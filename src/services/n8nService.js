@@ -8,6 +8,18 @@ const LOGS_STORAGE_KEY = 'trendy_backend_n8n_logs';
 // Read from .env (set once, never changes at runtime)
 const ENV_N8N_WEBHOOK_TOKEN = import.meta.env.VITE_N8N_WEBHOOK_TOKEN || '';
 const ENV_N8N_WEBHOOK_URL = import.meta.env.VITE_N8N_WEBHOOK_URL || '';
+const EXISTING_TRENDY_WEBHOOK = 'https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-backend-events';
+
+function usableWebhook(url) {
+  try {
+    const parsed = new URL(url || '');
+    if (!['https:', 'http:'].includes(parsed.protocol)) return '';
+    if (parsed.hostname === 'n8n.your-domain.com') return '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
 const SHEET_STATUSES = [
   'Order Placed',
   'Confirmed',
@@ -40,7 +52,7 @@ export function getBackendN8NConfig() {
       // Env values always override stored values when present
       return {
         ...stored,
-        webhookUrl:  ENV_N8N_WEBHOOK_URL || stored.webhookUrl,
+        webhookUrl:  usableWebhook(ENV_N8N_WEBHOOK_URL) || usableWebhook(stored.webhookUrl) || EXISTING_TRENDY_WEBHOOK,
         secretToken: ENV_N8N_WEBHOOK_TOKEN || stored.secretToken,
       };
     }
@@ -49,7 +61,7 @@ export function getBackendN8NConfig() {
   }
   return {
     enabled:       true,
-    webhookUrl:    ENV_N8N_WEBHOOK_URL || 'https://n8n.your-domain.com/webhook/trendy-backend-events',
+    webhookUrl:    usableWebhook(ENV_N8N_WEBHOOK_URL) || EXISTING_TRENDY_WEBHOOK,
     secretToken:   ENV_N8N_WEBHOOK_TOKEN,
     syncOrders:    true,
     syncInventory: true,
@@ -303,10 +315,15 @@ async function postTrackingLookup(data, { signal } = {}) {
 
 async function postStaffEvent(eventType, data) {
   const config = getBackendN8NConfig();
-  if (!config.enabled || !config.webhookUrl) return { connected: false };
+  if (!config.enabled) return { connected: false, errorCode: 'service_disabled' };
+  const webhookUrl = usableWebhook(config.webhookUrl);
+  if (!webhookUrl) return { connected: false, errorCode: 'not_configured' };
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
   try {
-    const response = await fetch(config.webhookUrl, {
+    const response = await fetch(webhookUrl, {
       method: 'POST',
+      signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
         'X-Trendy-Backend-Secret': ENV_N8N_WEBHOOK_TOKEN || config.secretToken || '',
@@ -320,12 +337,29 @@ async function postStaffEvent(eventType, data) {
         data,
       }),
     });
-    if (!response.ok) return { connected: false };
-    const payload = await response.json();
-    if (payload?.logged === 'event') return { connected: false };
-    return { connected: true, ...payload };
-  } catch {
-    return { connected: false };
+    if (!response.ok) {
+      const errorCode = response.status === 401 || response.status === 403 ? 'unauthorized'
+        : response.status === 404 ? 'webhook_missing'
+        : response.status === 429 ? 'rate_limited' : 'service_error';
+      return { connected: false, errorCode };
+    }
+    let payload;
+    try { payload = await response.json(); } catch {
+      return { connected: false, errorCode: 'invalid_response' };
+    }
+    const expectedKey = eventType === 'user.otp_request' ? 'sent'
+      : eventType === 'user.otp_verify' ? 'verified' : '';
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload) || payload.logged === 'event') {
+      return { connected: false, errorCode: 'invalid_response' };
+    }
+    if (expectedKey && typeof payload[expectedKey] !== 'boolean') {
+      return { connected: false, errorCode: 'invalid_response' };
+    }
+    return { ...payload, connected: true };
+  } catch (error) {
+    return { connected: false, errorCode: error.name === 'AbortError' ? 'timeout' : 'network_error' };
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
@@ -335,7 +369,8 @@ export async function requestOwnerOtp({ name, phone, email, purpose } = {}) {
 
 export async function verifyOwnerOtp({ name, phone, email, code, purpose } = {}) {
   const payload = await postStaffEvent('user.otp_verify', { name, phone, email, code, purpose });
-  if (!payload.connected || payload.verified == null) return { connected: false };
+  if (!payload.connected) return payload;
+  if (payload.verified == null) return { connected: false, errorCode: 'invalid_response' };
   return payload;
 }
 

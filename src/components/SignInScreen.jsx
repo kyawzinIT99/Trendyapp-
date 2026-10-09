@@ -44,6 +44,18 @@ export function SignInScreen({ onSignIn, onContinueAsGuest }) {
 
   const emailOk = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
   const explainOtp = (payload) => {
+    const errorKeys = {
+      not_configured: 'signin.otpNotConfigured',
+      service_disabled: 'signin.otpDisabled',
+      unauthorized: 'signin.otpUnauthorized',
+      webhook_missing: 'signin.otpWebhookMissing',
+      rate_limited: 'signin.otpWait',
+      service_error: 'signin.otpServiceError',
+      invalid_response: 'signin.otpInvalidResponse',
+      timeout: 'signin.otpTimeout',
+      network_error: 'signin.otpNetworkError',
+    };
+    if (errorKeys[payload?.errorCode]) return t(errorKeys[payload.errorCode]);
     const msg = String(payload?.message || '');
     if (/owner/i.test(msg)) return t('signin.ownerExists');
     if (/expired/i.test(msg)) return t('signin.otpExpired');

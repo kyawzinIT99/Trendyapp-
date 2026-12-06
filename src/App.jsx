@@ -11,6 +11,7 @@ import { CheckoutScreen } from './components/CheckoutScreen';
 import { OrderConfirmation } from './components/OrderConfirmation';
 import { OrdersTab } from './components/OrdersTab';
 import { SignInScreen } from './components/SignInScreen';
+import { useCatalogSearch } from './services/useCatalogSearch';
 import { getStoredItems, saveStoredItems, CATEGORIES } from './services/api';
 import { hydrateCatalog, catalogNeedsRewrite, isUploadedImageRef, catalogPhotoFor } from './services/catalogImages';
 import { dispatchBackendN8NEvent, lookupOrdersTracking, lookupOrderTracking, lookupCourierTracking, bookCourierShipment, reportCourierPickup, reportCourierStep, dispatchOrderSubmitted, withTrackingToken, TRACKING_POLL_MS } from './services/n8nService';
@@ -129,21 +130,30 @@ export default function App() {
     });
   }, [items]);
 
+  const query = searchQuery.trim();
+  const categoryItems = useMemo(
+    () => storefrontItems.filter((item) => activeCategory === 'all' || item.category_slug === activeCategory),
+    [storefrontItems, activeCategory]
+  );
+  const keywordItems = useMemo(() => {
+    if (!query) return categoryItems;
+    const keyword = query.toLowerCase();
+    return categoryItems.filter((item) => [item.name, item.category_name, item.description]
+      .some((field) => typeof field === 'string' && field.toLowerCase().includes(keyword)));
+  }, [categoryItems, query]);
+  const semantic = useCatalogSearch(
+    query, categoryItems, keywordItems.length === 0 && activeTab === 'home' && !checkoutView
+  );
   const filteredItems = useMemo(() => {
-    let result = storefrontItems.filter((item) => {
-      const matchesCategory = activeCategory === 'all' || item.category_slug === activeCategory;
-      const matchesSearch = searchQuery.trim() === '' ||
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.category_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (item.description && item.description.toLowerCase().includes(searchQuery.toLowerCase()));
-      return matchesCategory && matchesSearch;
-    });
+    const byId = new Map(categoryItems.map((item) => [item.id, item]));
+    const semanticItems = semantic.matches?.map((id) => byId.get(id)).filter(Boolean);
+    const result = [...(semanticItems?.length ? semanticItems : keywordItems)];
     if (sortBy === 'price_asc') result.sort((a, b) => a.price - b.price);
     else if (sortBy === 'price_desc') result.sort((a, b) => b.price - a.price);
     else if (sortBy === 'rating') result.sort((a, b) => b.rating - a.rating);
-    else result.sort((a, b) => Number(!!b.featured) - Number(!!a.featured));
+    else if (!semanticItems?.length) result.sort((a, b) => Number(!!b.featured) - Number(!!a.featured));
     return result;
-  }, [storefrontItems, activeCategory, searchQuery, sortBy]);
+  }, [categoryItems, keywordItems, semantic.matches, sortBy]);
 
   // Favorite Items list
   const favoriteItems = useMemo(() => {
@@ -476,7 +486,7 @@ export default function App() {
         {/* Customer Header */}
         <MobileHeader
           searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
+          setSearchQuery={(value) => { setSearchQuery(value); if (value.trim()) setActiveTab('home'); }}
           cartCount={totalCartCount}
           onOpenCart={() => setIsCartOpen(true)}
           favoritesCount={favorites.size}
@@ -537,7 +547,7 @@ export default function App() {
             <div className="section-headline">
               <span className="section-title">
                 {isSearching
-                  ? <>{t('home.resultsFor')} <em className="section-query">“{searchQuery.trim()}”</em></>
+                  ? <>{t(semantic.matches?.length ? 'home.similarResultsFor' : 'home.resultsFor')} <em className="section-query">“{searchQuery.trim()}”</em></>
                   : activeCategory === 'all' ? t('home.featured') : t(`cat.${activeCategory}`)}
               </span>
               <span className="count-tag">
@@ -545,7 +555,9 @@ export default function App() {
               </span>
             </div>
 
-            {filteredItems.length === 0 ? (
+            {semantic.pending ? (
+              <div className="search-empty" role="status">{t('home.searchingSimilar')}</div>
+            ) : filteredItems.length === 0 ? (
               <div className="search-empty">
                 <div className="search-empty-icon"><SearchX size={26} /></div>
                 <div className="search-empty-title">{t('home.emptyTitle', { query: searchQuery.trim() || t('home.thisFilter') })}</div>

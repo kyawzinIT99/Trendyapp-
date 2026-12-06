@@ -18,3 +18,17 @@ The local preview uses `http://127.0.0.1:5174/` by default. Copy `.env.example` 
 - Keep secret API keys out of `VITE_` variables and browser code. See `TRIGGER_SETUP.md` before adding Trigger.dev workflows.
 
 No production deployment is configured by this repository.
+
+### Semantic product search
+
+The storefront uses BGE-M3 on Cloudflare Workers AI when keyword search finds
+no matches. Add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` to your
+ignored `.env.local`, then restart Vite. Use an account-scoped Workers AI token
+and keep both values out of browser code. The preview searches the visible
+products in the active category and sends only the query and public product
+descriptions and specifications to Workers AI. Keyword search works without
+Workers AI credentials.
+
+Vite serves the same-origin `/api/catalog-search` route locally. A static
+deployment needs a server-side route for semantic search. The built storefront
+can still perform keyword search on a static host.

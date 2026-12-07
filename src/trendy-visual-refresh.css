@@ -1298,3 +1298,77 @@ html[data-telegram-mini-app="true"] .screen-scroll-view {
   border-color: #171914 !important;
   color: #a9dd35 !important;
 }
+
+
+/* Scrollable & refined Sign In / Register screen */
+.signin-screen {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  padding: calc(22px + env(safe-area-inset-top, 0px)) 16px calc(42px + env(safe-area-inset-bottom, 0px)) !important;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(196, 240, 91, 0.22), transparent 28rem),
+    #f8f7f2 !important;
+}
+
+.signin-logo-area {
+  margin-bottom: 16px !important;
+  flex-shrink: 0;
+}
+
+.signin-logo-orb {
+  background: linear-gradient(145deg, #c4f05b, #93ca2e) !important;
+  color: #171914 !important;
+  box-shadow: 0 10px 26px rgba(169, 221, 53, 0.32) !important;
+}
+
+.signin-logo-orb svg {
+  color: #171914 !important;
+}
+
+.signin-card {
+  width: 100%;
+  max-width: 440px !important;
+  background: #fffefa !important;
+  border: 1px solid rgba(23, 25, 20, 0.08) !important;
+  border-radius: 24px !important;
+  padding: 22px 20px !important;
+  box-shadow: 0 18px 46px rgba(23, 25, 20, 0.08) !important;
+  flex-shrink: 0;
+}
+
+.signin-card .staff-field input {
+  background: #f8f7f2 !important;
+  border: 1px solid rgba(23, 25, 20, 0.12) !important;
+  border-radius: 12px !important;
+  color: #171914 !important;
+  min-height: 44px;
+}
+
+.signin-card .staff-field input:focus {
+  border-color: #8cc226 !important;
+  background: #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(169, 221, 53, 0.28) !important;
+}
+
+.signin-card .google-demo-btn {
+  background: #171914 !important;
+  color: #f8f7f2 !important;
+  border-radius: 14px !important;
+  min-height: 46px;
+  font-weight: 750;
+  box-shadow: 0 10px 22px rgba(23, 25, 20, 0.16) !important;
+}
+
+.signin-card .signin-guest-btn {
+  border-radius: 14px !important;
+  min-height: 44px;
+}
+
+.signin-footer {
+  margin-top: 16px;
+  flex-shrink: 0;
+}

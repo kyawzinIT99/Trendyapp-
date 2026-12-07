@@ -300,6 +300,8 @@ export default function App() {
     setOrders(prev => [order, ...prev]);
     setCartItems([]);
     if (hired) {
+      // Log Australia / Thailand order to the dedicated CourierOrders Google Sheet tab + Telegram alert
+      dispatchOrderSubmitted(order).catch(() => {});
       const booked = await bookCourierShipment(order);
       if (booked.success) {
         setOrders((previous) => previous.map((item) => (

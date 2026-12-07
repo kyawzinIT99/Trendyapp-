@@ -19,7 +19,7 @@ export const trendyN8nGoogleSheets = task({
       googleSheets: {
         configured: Boolean(spreadsheetId),
         workbook: "Trendy Orders",
-        tabs: ["Orders", "CartEvents", "Users"],
+        tabs: ["Orders", "CourierOrders", "CartEvents", "Users"],
       },
       telegram: {
         bot: `@${telegramBot}`,

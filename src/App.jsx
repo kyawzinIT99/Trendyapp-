@@ -523,7 +523,10 @@ export default function App() {
   const handleSignOut = () => {
     signOut();
     setUser(null);
-    setShowSignIn(true);
+    setIsAdminOpen(false);
+    setCheckoutView(null);
+    setShowSignIn(false);
+    setActiveTab('home');
     showToast(t('toast.signedOut'));
   };
 
@@ -856,7 +859,7 @@ export default function App() {
       {/* Floating Bottom Nav */}
       <BottomNav
         activeTab={activeTab}
-        onSelectTab={(tab) => { hapticSelection(); setCheckoutView(null); setActiveTab(tab); }}
+        onSelectTab={(tab) => { hapticSelection(); setShowSignIn(false); setCheckoutView(null); setActiveTab(tab); }}
         favoritesCount={favorites.size}
         cartCount={totalCartCount}
         ordersCount={orders.length}

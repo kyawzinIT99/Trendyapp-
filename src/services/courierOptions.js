@@ -1,8 +1,12 @@
-/** Myanmar stays on the sheet. Thailand hires a courier and follows that courier's trail. */
+/** Australia & Thailand hire a courier and follow that courier's trail. Myanmar stays on the Google Sheet. */
 
-export const DELIVERY_COUNTRIES = ['Myanmar', 'Thailand'];
+export const DELIVERY_COUNTRIES = ['Australia', 'Myanmar', 'Thailand'];
 
 export const LOCATIONS = {
+  Australia: [
+    'New South Wales', 'Victoria', 'Queensland', 'Western Australia',
+    'South Australia', 'Tasmania', 'Australian Capital Territory', 'Northern Territory',
+  ],
   Myanmar: [
     'Ayeyarwady Region', 'Bago Region', 'Chin State', 'Kachin State',
     'Kayah State', 'Kayin State', 'Magway Region', 'Mandalay Region',
@@ -130,8 +134,72 @@ const CHIANG_MAI = {
   places: ['Chiang Mai'],
 };
 
+const AUSTRALIA = [
+  {
+    id: 'au-post',
+    labelKey: 'courier.auPost',
+    etaKey: 'courier.etaAu35',
+    noteKey: 'courier.hiredNote',
+    price: 12,
+    priceMmk: 18000,
+    currency: 'AUD',
+    tracking: API,
+    places: '*',
+  },
+  {
+    id: 'au-post-express',
+    labelKey: 'courier.auPostExpress',
+    etaKey: 'courier.eta12',
+    noteKey: 'courier.hiredNote',
+    price: 18,
+    priceMmk: 27000,
+    currency: 'AUD',
+    tracking: API,
+    places: '*',
+  },
+  {
+    id: 'au-startrack',
+    labelKey: 'courier.auStarTrack',
+    etaKey: 'courier.etaTh2',
+    noteKey: 'courier.hiredNote',
+    price: 16,
+    priceMmk: 24000,
+    currency: 'AUD',
+    tracking: API,
+    places: '*',
+  },
+  {
+    id: 'au-sendle',
+    labelKey: 'courier.auSendle',
+    etaKey: 'courier.etaAu35',
+    noteKey: 'courier.hiredNote',
+    price: 11,
+    priceMmk: 16500,
+    currency: 'AUD',
+    tracking: API,
+    places: [
+      'New South Wales', 'Victoria', 'Queensland',
+      'Western Australia', 'South Australia', 'Australian Capital Territory',
+    ],
+  },
+  {
+    id: 'au-dhl',
+    labelKey: 'courier.auDhl',
+    etaKey: 'courier.eta12',
+    noteKey: 'courier.hiredNote',
+    price: 22,
+    priceMmk: 33000,
+    currency: 'AUD',
+    tracking: API,
+    places: '*',
+  },
+];
+
 export function couriersFor(country, location) {
   if (!location) return [];
+  if (country === 'Australia') {
+    return AUSTRALIA.filter((courier) => courier.places === '*' || courier.places.includes(location));
+  }
   if (country === 'Thailand') {
     const list = location === 'Chiang Mai' ? [CHIANG_MAI, ...THAILAND] : THAILAND;
     return list.filter((courier) => courier.places === '*' || courier.places.includes(location));
@@ -141,12 +209,13 @@ export function couriersFor(country, location) {
 
 export function feeInMmk(courier) {
   if (!courier) return 0;
-  return courier.currency === 'THB' ? courier.priceMmk : courier.price;
+  return courier.currency === 'MMK' ? courier.price : (courier.priceMmk || 0);
 }
 
 export function formatCourierPrice(courier) {
   if (!courier) return '';
   if (courier.currency === 'THB') return `฿${courier.price}`;
+  if (courier.currency === 'AUD') return `A$${courier.price}`;
   return '';
 }
 
@@ -154,6 +223,11 @@ export function courierTrailUrl(courierId, trackingNumber) {
   const number = encodeURIComponent(String(trackingNumber || '').trim());
   if (!number) return '';
   const pages = {
+    'au-post': `https://auspost.com.au/mypost/track/#/details/${number}`,
+    'au-post-express': `https://auspost.com.au/mypost/track/#/details/${number}`,
+    'au-startrack': `https://startrack.com.au/track/details/${number}`,
+    'au-sendle': `https://track.sendle.com/tracking?ref=${number}`,
+    'au-dhl': `https://www.dhl.com/au-en/home/tracking.html?tracking-id=${number}`,
     'th-flash': `https://www.flashexpress.com/fle/tracking?se=${number}`,
     'th-kerry': `https://th.kerryexpress.com/en/track/?track=${number}`,
     'th-post': `https://track.thailandpost.co.th/?trackNumber=${number}`,

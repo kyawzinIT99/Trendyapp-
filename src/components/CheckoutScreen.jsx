@@ -12,10 +12,54 @@ const EMPTY_GUEST = {
   street: '',
   township: '',
   regionState: '',
-  country: 'Myanmar',
+  country: 'Australia',
 };
 
+const COUNTRY_META = {
+  Australia: {
+    flag: '🇦🇺',
+    guestBodyKey: 'checkout.guestBodyAu',
+    phoneLabelKey: 'checkout.phoneAu',
+    phonePh: '0412 345 678',
+    phoneErrKey: 'err.phoneInvalidAu',
+    phonePattern: /^(?:\+?61|0)4\d{8}$/,
+    localityLabelKey: 'checkout.suburb',
+    localityPhKey: 'checkout.suburbPh',
+    regionLabelKey: 'checkout.stateAu',
+    regionPhKey: 'checkout.stateAuPh',
+  },
+  Thailand: {
+    flag: '🇹🇭',
+    guestBodyKey: 'checkout.guestBodyTh',
+    phoneLabelKey: 'checkout.phoneTh',
+    phonePh: '08 1234 5678',
+    phoneErrKey: 'err.phoneInvalidTh',
+    phonePattern: /^(?:\+?66|0)[689]\d{8}$/,
+    localityLabelKey: 'checkout.district',
+    localityPhKey: 'checkout.districtPh',
+    regionLabelKey: 'checkout.province',
+    regionPhKey: 'checkout.provincePh',
+  },
+  Myanmar: {
+    flag: '🇲🇲',
+    guestBodyKey: 'checkout.guestBody',
+    phoneLabelKey: 'checkout.phone',
+    phonePh: '09 123 456 789',
+    phoneErrKey: 'err.phoneInvalid',
+    phonePattern: /^(?:\+?95|0)9\d{7,9}$/,
+    localityLabelKey: 'checkout.township',
+    localityPhKey: 'checkout.townshipPh',
+    regionLabelKey: 'checkout.region',
+    regionPhKey: 'checkout.regionPh',
+  },
+};
+
+function metaForCountry(country) {
+  return COUNTRY_META[country] || COUNTRY_META.Australia;
+}
+
 function guestFieldError(details, t) {
+  const meta = metaForCountry(details.country);
   if (!details.name.trim()) return { field: 'name', message: t('err.name') };
   if (!details.email.trim()) return { field: 'email', message: t('err.email') };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email.trim())) {
@@ -23,11 +67,8 @@ function guestFieldError(details, t) {
   }
   if (!details.phone.trim()) return { field: 'phone', message: t('err.phone') };
   const phoneDigits = details.phone.replace(/[^\d+]/g, '');
-  const phoneOk = details.country === 'Thailand'
-    ? /^(?:\+?66|0)[689]\d{8}$/.test(phoneDigits)
-    : /^(?:\+?95|0)9\d{7,9}$/.test(phoneDigits);
-  if (!phoneOk) {
-    return { field: 'phone', message: t(details.country === 'Thailand' ? 'err.phoneInvalidTh' : 'err.phoneInvalid') };
+  if (!meta.phonePattern.test(phoneDigits)) {
+    return { field: 'phone', message: t(meta.phoneErrKey) };
   }
   if (!details.street.trim()) return { field: 'street', message: t('err.street') };
   if (!details.township.trim()) return { field: 'township', message: t('err.township') };
@@ -59,6 +100,7 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
   const [stepError, setStepError] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
+  const countryMeta = metaForCountry(details.country);
   const locations = LOCATIONS[details.country] || [];
   const couriers = couriersFor(details.country, details.regionState);
   const courier = couriers.find((item) => item.id === courierId) || null;
@@ -179,10 +221,10 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
       <div className="checkout-body">
         <div className="checkout-section">
           <div className="myanmar-delivery-note">
-            <span className="myanmar-flag" aria-hidden="true">{details.country === 'Thailand' ? '🇹🇭' : '🇲🇲'}</span>
+            <span className="myanmar-flag" aria-hidden="true">{countryMeta.flag}</span>
             <div>
               <strong>{t('checkout.regionsTitle')}</strong>
-              <span>{t(details.country === 'Thailand' ? 'checkout.guestBodyTh' : 'checkout.guestBody')}</span>
+              <span>{t(countryMeta.guestBodyKey)}</span>
             </div>
           </div>
 
@@ -203,9 +245,9 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
             {[
               { key: 'name', label: t('checkout.name'), placeholder: t('checkout.namePh') },
               { key: 'email', label: t('checkout.email'), placeholder: t('checkout.emailPh') },
-              { key: 'phone', label: t(details.country === 'Thailand' ? 'checkout.phoneTh' : 'checkout.phone'), placeholder: details.country === 'Thailand' ? '08 1234 5678' : '09 123 456 789' },
+              { key: 'phone', label: t(countryMeta.phoneLabelKey), placeholder: countryMeta.phonePh },
               { key: 'street', label: t('checkout.street'), placeholder: t('checkout.streetPh') },
-              { key: 'township', label: t(details.country === 'Thailand' ? 'checkout.district' : 'checkout.township'), placeholder: t(details.country === 'Thailand' ? 'checkout.districtPh' : 'checkout.townshipPh') },
+              { key: 'township', label: t(countryMeta.localityLabelKey), placeholder: t(countryMeta.localityPhKey) },
             ].map((field) => (
               <div className="address-field-row" key={field.key}>
                 <label>{field.label}</label>
@@ -219,13 +261,13 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
               </div>
             ))}
             <div className="address-field-row">
-              <label>{t(details.country === 'Thailand' ? 'checkout.province' : 'checkout.region')}</label>
+              <label>{t(countryMeta.regionLabelKey)}</label>
               <select
                 value={details.regionState}
                 onChange={(event) => setLocation(event.target.value)}
                 className={invalidField === 'regionState' ? 'field-error' : ''}
               >
-                <option value="">{t(details.country === 'Thailand' ? 'checkout.provincePh' : 'checkout.regionPh')}</option>
+                <option value="">{t(countryMeta.regionPhKey)}</option>
                 {locations.map((region) => (
                   <option key={region} value={region}>{t(`region.${region}`)}</option>
                 ))}

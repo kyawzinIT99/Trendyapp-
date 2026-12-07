@@ -27,13 +27,13 @@ export function isPrivatePhoto(value) {
 
 export function phoneRecordImage(value) {
   if (typeof value !== 'string' || isPrivatePhoto(value)) return '';
-  return value;
+  return value.startsWith('/images/') ? value.slice(1) : value;
 }
 
 export function catalogPhotoFor(line, catalog) {
   const live = (catalog || []).find((item) => item.id === line?.id);
   if (live?.image) return live.image;
-  return phoneRecordImage(line?.image) || '/images/headset.jpg';
+  return phoneRecordImage(line?.image) || 'images/headset.jpg';
 }
 
 export function catalogImageKey(itemId) {
@@ -114,7 +114,7 @@ async function migrateDataUrl(item) {
     const saved = await saveCatalogImage(item.id, blob);
     return { ...item, imageKey: saved.key, image: saved.url };
   } catch {
-    return { ...item, image: '/images/headset.jpg', imageKey: undefined };
+    return { ...item, image: 'images/headset.jpg', imageKey: undefined };
   }
 }
 
@@ -157,7 +157,7 @@ export function persistableCatalog(items) {
       : isUploadedImageRef(item.image)
         ? item.image
         : (item.image?.startsWith('blob:') || item.image?.startsWith('data:'))
-          ? (item.imageKey || '/images/headset.jpg')
+          ? (item.imageKey || 'images/headset.jpg')
           : item.image;
     const { imageKey, draftId, ...rest } = item;
     return { ...rest, image };
@@ -174,7 +174,7 @@ export async function hydrateCatalog(items) {
     return {
       ...migrated,
       imageKey: key,
-      image: url || '/images/headset.jpg',
+      image: url || 'images/headset.jpg',
     };
   }));
 }

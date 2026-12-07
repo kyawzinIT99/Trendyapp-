@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Smartphone, Monitor, Settings, Sparkles, Zap, ShoppingBag, X } from 'lucide-react';
+import { isTelegramMiniApp } from '../services/telegramMiniApp';
 
 export function DeviceFrame({
   deviceMode,
@@ -11,6 +12,15 @@ export function DeviceFrame({
 }) {
   const [islandExpanded, setIslandExpanded] = useState(false);
   const currentTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const inTelegram = isTelegramMiniApp();
+
+  if (inTelegram) {
+    return (
+      <div className="telegram-miniapp-shell">
+        {children}
+      </div>
+    );
+  }
 
   return (
     <div className="app-wrapper">

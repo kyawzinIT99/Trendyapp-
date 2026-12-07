@@ -9,6 +9,7 @@ export default defineConfig(({ mode }) => {
     token: env.CLOUDFLARE_API_TOKEN,
   })
   return {
+    base: './',
     plugins: [react(), {
       name: 'trendy-catalog-search',
       configureServer(server) {

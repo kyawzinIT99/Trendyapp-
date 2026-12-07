@@ -5,6 +5,9 @@ export const trendyN8nGoogleSheets = task({
   run: async () => {
     const webhookUrl = process.env.N8N_WEBHOOK_URL;
     const spreadsheetId = process.env.GOOGLE_SHEET_ID;
+    const telegramToken = process.env.TELEGRAM_BOT_TOKEN;
+    const telegramChatId = process.env.TELEGRAM_CHAT_ID;
+    const telegramBot = process.env.TELEGRAM_BOT_USERNAME || "trendyApp_bot";
 
     return {
       app: "Trendy",
@@ -17,6 +20,11 @@ export const trendyN8nGoogleSheets = task({
         configured: Boolean(spreadsheetId),
         workbook: "Trendy Orders",
         tabs: ["Orders", "CartEvents", "Users"],
+      },
+      telegram: {
+        bot: `@${telegramBot}`,
+        configured: Boolean(telegramToken && telegramChatId),
+        taskId: "trendy-telegram-notify",
       },
     };
   },

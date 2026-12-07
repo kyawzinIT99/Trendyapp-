@@ -1013,3 +1013,16 @@ a:focus-visible {
   .admin-panel .n8n-console-body form,
   .admin-panel .n8n-console-body > form { min-width: 0; }
 }
+
+
+/* Telegram Mini App full-bleed native shell */
+.telegram-miniapp-shell {
+  width: 100%;
+  min-height: var(--tg-viewport-height, 100dvh);
+  height: var(--tg-viewport-height, 100dvh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-canvas, #f6f3ee);
+  position: relative;
+}

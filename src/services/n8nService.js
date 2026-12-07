@@ -671,7 +671,7 @@ export async function bookCourierShipment(order) {
     courierId: order.courierId || order.delivery?.id || '',
     courierName: order.courierName || order.delivery?.label || '',
     regionState: address.regionState || '',
-    country: address.country || 'Thailand',
+    country: address.country || 'Australia',
   });
   if (!posted.ok) return { success: false, error: posted.error };
   return parseCourierUpdate(posted.payload);

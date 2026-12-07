@@ -67,7 +67,7 @@ const emptyNewItem = () => ({
   stock: 20,
   badge: 'Trending Now',
   badge_type: 'accent',
-  image: '/images/headset.jpg',
+  image: 'images/headset.jpg',
   imageKey: null,
   draftId: null,
   visible: true,
@@ -77,10 +77,10 @@ const emptyNewItem = () => ({
 });
 
 const PRESET_PHOTOS = [
-  { label: 'Cyber ANC Headset', url: '/images/headset.jpg' },
-  { label: 'Nebula Genesis Key', url: '/images/keypass.jpg' },
-  { label: 'Chronos Smart Watch', url: '/images/smartwatch.jpg' },
-  { label: 'Aetherial AI Orb', url: '/images/orb.jpg' },
+  { label: 'Cyber ANC Headset', url: 'images/headset.jpg' },
+  { label: 'Nebula Genesis Key', url: 'images/keypass.jpg' },
+  { label: 'Chronos Smart Watch', url: 'images/smartwatch.jpg' },
+  { label: 'Aetherial AI Orb', url: 'images/orb.jpg' },
   { label: 'Futuristic Cyber Drone', url: 'https://images.unsplash.com/photo-1508614589041-895b88991e3e?w=600&auto=format&fit=crop&q=80' },
   { label: 'Cyberpunk Neon Sneakers', url: 'https://images.unsplash.com/photo-1552346154-21d32810aba3?w=600&auto=format&fit=crop&q=80' },
   { label: 'Minimalist Tech Backpack', url: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&auto=format&fit=crop&q=80' }
@@ -740,7 +740,7 @@ export function AdminPanelModal({
                     type="text"
                     className="input-n8n"
                     value={isCustomUpload(newItem) ? '' : newItem.image}
-                    placeholder={isCustomUpload(newItem) ? 'Uploaded photo attached' : '/images/headset.jpg'}
+                    placeholder={isCustomUpload(newItem) ? 'Uploaded photo attached' : 'images/headset.jpg'}
                     onChange={(e) => setNewItem({ ...newItem, image: e.target.value, imageKey: null, draftId: null })}
                   />
                 </div>

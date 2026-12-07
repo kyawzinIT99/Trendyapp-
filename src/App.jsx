@@ -41,7 +41,7 @@ export default function App() {
   // Catalog State (Dynamic, editable from Admin Panel)
   const [items, setItems] = useState(() => getStoredItems().map((item) => (
     isUploadedImageRef(item.image)
-      ? { ...item, imageKey: item.image, image: '/images/headset.jpg' }
+      ? { ...item, imageKey: item.image, image: 'images/headset.jpg' }
       : item
   )));
   const [activeCategory, setActiveCategory] = useState('all');

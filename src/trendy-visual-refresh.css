@@ -1212,3 +1212,61 @@ html[data-telegram-mini-app="true"] .floating-bottom-nav {
 html[data-telegram-mini-app="true"] .screen-scroll-view {
   padding-bottom: calc(84px + env(safe-area-inset-bottom));
 }
+
+
+/* Fix mobile & Telegram bottom scroll gap / rubber-band overscroll */
+@media (max-width: 640px) {
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: #f8f7f2 !important;
+  }
+
+  .trendy-web-stage,
+  .trendy-app-surface {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .screen-scroll-view {
+    flex: 1 1 auto;
+    min-height: 0;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .floating-bottom-nav {
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+html[data-telegram-mini-app="true"],
+html[data-telegram-mini-app="true"] body,
+html[data-telegram-mini-app="true"] #root {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #f8f7f2 !important;
+}
+
+html[data-telegram-mini-app="true"] .telegram-miniapp-shell {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+html[data-telegram-mini-app="true"] .screen-scroll-view {
+  flex: 1 1 auto;
+  min-height: 0;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}

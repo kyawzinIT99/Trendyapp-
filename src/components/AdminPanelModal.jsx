@@ -169,8 +169,28 @@ export function AdminPanelModal({
     }
   };
 
+  const isPrimaryOwner = isSheetOwner(user);
+
+  const canManageItem = (item) => {
+    if (!item) return false;
+    if (isPrimaryOwner) return true;
+    const myPhone = digitsOnly(user?.phone).replace(/^0+/, '');
+    const myEmail = String(user?.email || '').trim().toLowerCase();
+    const itemPhone = digitsOnly(item.ownerPhone).replace(/^0+/, '');
+    const itemEmail = String(item.ownerEmail || '').trim().toLowerCase();
+    if (myPhone && itemPhone && myPhone === itemPhone) return true;
+    if (myEmail && itemEmail && myEmail === itemEmail) return true;
+    return false;
+  };
+
+  const canEditSelected = canManageItem(editingItem);
+
   const handleSaveItemEdit = () => {
     if (!editingItem) return;
+    if (!canManageItem(editingItem)) {
+      onShowToast('You can only edit prices and details of your own items.');
+      return;
+    }
     const updated = items.map((item) => item.id === editingItem.id ? editingItem : item);
     if (publishCatalog(updated, `Live on storefront: "${editingItem.name}"`)) {
       dispatchBackendN8NEvent('catalog.item_updated', {
@@ -186,6 +206,10 @@ export function AdminPanelModal({
 
   const applyItemPatch = (patch, message) => {
     if (!editingItem) return;
+    if (!canManageItem(editingItem)) {
+      onShowToast('You can only edit your own items.');
+      return;
+    }
     const nextItem = { ...editingItem, ...patch };
     setEditingItem(nextItem);
     const updated = items.map((item) => item.id === nextItem.id ? nextItem : item);
@@ -196,6 +220,10 @@ export function AdminPanelModal({
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    if (target === 'edit' && !canManageItem(editingItem)) {
+      onShowToast('You can only change photos of your own items.');
+      return;
+    }
     setUploadingPhoto(true);
     try {
       const blob = await compressImageFile(file);
@@ -244,6 +272,9 @@ export function AdminPanelModal({
       reviews_count: 1,
       visible: newItem.visible !== false,
       featured: !!newItem.featured,
+      ownerPhone: digitsOnly(user?.phone),
+      ownerEmail: String(user?.email || '').trim().toLowerCase(),
+      ownerName: String(user?.name || '').trim(),
       draftId: undefined
     };
 
@@ -260,6 +291,11 @@ export function AdminPanelModal({
   };
 
   const handleDeleteItem = (id) => {
+    const target = items.find((item) => item.id === id);
+    if (!canManageItem(target)) {
+      onShowToast('You can only delete your own items.');
+      return;
+    }
     if (items.length <= 1) {
       onShowToast('Keep at least one item in the catalog.');
       return;
@@ -271,6 +307,10 @@ export function AdminPanelModal({
   };
 
   const moveItem = (id, direction) => {
+    if (!isPrimaryOwner) {
+      onShowToast('Only the primary shop owner can reorder the storefront.');
+      return;
+    }
     const index = items.findIndex((item) => item.id === id);
     const nextIndex = index + direction;
     if (index < 0 || nextIndex < 0 || nextIndex >= items.length) return;
@@ -349,6 +389,10 @@ export function AdminPanelModal({
   };
 
   const handleReset = () => {
+    if (!isPrimaryOwner) {
+      onShowToast('Only the primary shop owner can reset the catalog.');
+      return;
+    }
     if (confirm('Reset catalog back to original default showcase items?')) {
       const def = resetCatalogToDefault();
       onUpdateItems(def);
@@ -404,13 +448,15 @@ export function AdminPanelModal({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button
-              onClick={handleReset}
-              className="admin-reset-btn"
-              title="Reset default catalog"
-            >
-              <RefreshCw size={12} /> Reset
-            </button>
+            {isPrimaryOwner && (
+              <button
+                onClick={handleReset}
+                className="admin-reset-btn"
+                title="Reset default catalog"
+              >
+                <RefreshCw size={12} /> Reset
+              </button>
+            )}
             {onSignOut && (
               <button
                 type="button"
@@ -699,6 +745,7 @@ export function AdminPanelModal({
                   </div>
 
                   {/* Save and Delete Actions */}
+                  {canEditSelected ? (
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid rgba(28,25,23,0.08)' }}>
                     <button
                       onClick={() => handleDeleteItem(editingItem.id)}
@@ -726,6 +773,11 @@ export function AdminPanelModal({
                       <span>Save & Apply to Storefront</span>
                     </button>
                   </div>
+                  ) : (
+                    <div className="admin-live-banner" style={{ marginTop: 8 }}>
+                      🔒 View only — owned by <strong>{editingItem.ownerName || 'Main Store'}</strong>. You can only edit prices or delete items you created.
+                    </div>
+                  )}
                 </div>
               )}
             </div>

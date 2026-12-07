@@ -195,6 +195,20 @@ export function saveTelegramCloudFavorites(ids) {
   cloudStorageSet('trendy_favs_v1', (ids || []).slice(0, 100));
 }
 
+export function openExternalUrl(url) {
+  if (!url) return;
+  const tg = getTelegramWebApp();
+  if (isTelegramMiniApp() && tg?.openLink) {
+    try {
+      tg.openLink(url);
+      return;
+    } catch {
+      // Fallback to browser open
+    }
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
 export function initTelegramMiniApp() {
   const tg = getTelegramWebApp();
   if (!isTelegramMiniApp() || !tg) return false;

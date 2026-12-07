@@ -7,6 +7,7 @@ import { normalizeSheetStatus, getSheetStatuses } from '../services/n8nService';
 import { useI18n, translateSheetStatus } from '../services/i18n.jsx';
 import { catalogPhotoFor } from '../services/catalogImages';
 import { courierTrailUrl } from '../services/courierOptions';
+import { openExternalUrl } from '../services/telegramMiniApp';
 
 const SHEET_STATUS_STEPS = [
   { id: 'placed',     label: 'Order Placed',            icon: ShoppingBag,  descKey: 'track.placedDesc' },
@@ -202,7 +203,17 @@ function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber,
                 <button type="submit">{t('trail.saveNumber')}</button>
               </div>
               {trailUrl && (
-                <a href={trailUrl} target="_blank" rel="noopener noreferrer">{t('trail.open')}</a>
+                <a
+                  href={trailUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    openExternalUrl(trailUrl);
+                  }}
+                >
+                  {t('trail.open')}
+                </a>
               )}
             </form>
           )}

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { formatMmk } from './currency';
+import { DISPLAY_CURRENCY_KEY, formatMoney } from './currency';
 
 export const LANG_KEY = 'trendy_lang';
 export const LANGS = [
@@ -843,9 +843,27 @@ export function LanguageProvider({ children }) {
     return vars ? interpolate(raw, vars) : raw;
   }, [lang]);
 
-  const money = useCallback((amount) => formatMmk(amount, lang), [lang]);
+  const [currency, setCurrencyState] = useState(() => {
+    try {
+      const saved = localStorage.getItem(DISPLAY_CURRENCY_KEY);
+      return saved === 'MMK' || saved === 'THB' || saved === 'AUD' ? saved : 'AUD';
+    } catch {
+      return 'AUD';
+    }
+  });
 
-  const value = useMemo(() => ({ lang, setLang, t, money }), [lang, setLang, t, money]);
+  const setCurrency = useCallback((next) => {
+    const resolved = next === 'MMK' || next === 'THB' || next === 'AUD' ? next : 'AUD';
+    setCurrencyState(resolved);
+    try { localStorage.setItem(DISPLAY_CURRENCY_KEY, resolved); } catch { /* ignore */ }
+  }, []);
+
+  const money = useCallback((amount) => formatMoney(amount, currency, lang), [currency, lang]);
+
+  const value = useMemo(
+    () => ({ lang, setLang, currency, setCurrency, t, money }),
+    [lang, setLang, currency, setCurrency, t, money],
+  );
 
   return (
     <LanguageContext.Provider value={value}>
@@ -860,8 +878,10 @@ export function useI18n() {
     return {
       lang: 'en',
       setLang: () => {},
+      currency: 'AUD',
+      setCurrency: () => {},
       t: (key, vars) => interpolate(STRINGS.en[key] || key, vars),
-      money: (amount) => formatMmk(amount, 'en'),
+      money: (amount) => formatMoney(amount, 'AUD', 'en'),
     };
   }
   return ctx;

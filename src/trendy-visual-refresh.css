@@ -1200,3 +1200,15 @@ a:focus-visible {
     gap: 20px;
   }
 }
+
+
+/* Compact bottom dock inside Telegram Mini App so it pairs cleanly with Telegram MainButton */
+html[data-telegram-mini-app="true"] .floating-bottom-nav {
+  height: 56px !important;
+  bottom: 8px !important;
+  border-radius: 20px !important;
+}
+
+html[data-telegram-mini-app="true"] .screen-scroll-view {
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+}

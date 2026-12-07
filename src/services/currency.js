@@ -2,9 +2,37 @@
 
 export const CURRENCY_CODE = 'MMK';
 export const CURRENCY_FLAG_KEY = 'trendy_currency';
+export const DISPLAY_CURRENCY_KEY = 'trendy_display_currency';
 export const USD_TO_MMK = 3500;
+export const AUD_TO_MMK = 1500;
+export const THB_TO_MMK = 120;
+
+export const DISPLAY_CURRENCIES = [
+  { id: 'AUD', short: 'A$', label: 'Australian Dollar (AUD)' },
+  { id: 'THB', short: '฿', label: 'Thai Baht (THB)' },
+  { id: 'MMK', short: 'Ks', label: 'Myanmar Kyat (MMK)' },
+];
+
+export const COUNTRY_CURRENCY = {
+  Australia: 'AUD',
+  Thailand: 'THB',
+  Myanmar: 'MMK',
+};
 
 const MM_DIGITS = '၀၁၂၃၄၅၆၇၈၉';
+
+export function formatMoney(mmkAmount, currency = 'AUD', lang = 'en') {
+  const n = Math.round(Number(mmkAmount) || 0);
+  if (currency === 'AUD') {
+    const aud = Math.round(n / AUD_TO_MMK);
+    return `A$${aud.toLocaleString('en-US')}`;
+  }
+  if (currency === 'THB') {
+    const thb = Math.round(n / THB_TO_MMK);
+    return `฿${thb.toLocaleString('en-US')}`;
+  }
+  return formatMmk(n, lang);
+}
 
 export function looksLikeUsd(value) {
   const n = Number(value);

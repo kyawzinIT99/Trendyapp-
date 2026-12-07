@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Truck, Tag, Shield, Check, MapPin } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
+import { COUNTRY_CURRENCY } from '../services/currency';
 import {
   DELIVERY_COUNTRIES, LOCATIONS, couriersFor, feeInMmk, formatCourierPrice,
 } from '../services/courierOptions';
@@ -91,7 +92,7 @@ function createOrderIdentity() {
 }
 
 export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
-  const { t, money } = useI18n();
+  const { t, money, setCurrency } = useI18n();
   const [details, setDetails] = useState(() => {
     const tg = getTelegramProfile();
     return tg?.name ? { ...EMPTY_GUEST, name: tg.name } : EMPTY_GUEST;
@@ -125,6 +126,7 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
     setStepError(null);
     setCourierId('');
     setHandoff('');
+    if (COUNTRY_CURRENCY[country]) setCurrency(COUNTRY_CURRENCY[country]);
     setDetails((current) => ({ ...current, country, regionState: '', phone: '' }));
   };
 

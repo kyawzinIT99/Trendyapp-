@@ -14,7 +14,7 @@ import { SignInScreen } from './components/SignInScreen';
 import { useCatalogSearch } from './services/useCatalogSearch';
 import { getStoredItems, saveStoredItems, CATEGORIES } from './services/api';
 import { hydrateCatalog, catalogNeedsRewrite, isUploadedImageRef, catalogPhotoFor } from './services/catalogImages';
-import { dispatchBackendN8NEvent, lookupOrdersTracking, lookupOrderTracking, lookupCourierTracking, bookCourierShipment, reportCourierPickup, reportCourierStep, dispatchOrderSubmitted, registerTelegramUser, withTrackingToken, TRACKING_POLL_MS } from './services/n8nService';
+import { dispatchBackendN8NEvent, lookupOrdersTracking, lookupOrderTracking, lookupCourierTracking, bookCourierShipment, reportCourierPickup, reportCourierStep, dispatchOrderSubmitted, registerTelegramUser, requestTelegramInvoice, withTrackingToken, TRACKING_POLL_MS } from './services/n8nService';
 import {
   getCurrentUser, saveUser, signOut, getActiveUserId,
   getUserCart, saveUserCart,
@@ -36,10 +36,11 @@ import {
   loadTelegramCloudState,
   saveTelegramCloudCart,
   saveTelegramCloudFavorites,
+  openTelegramInvoice,
 } from './services/telegramMiniApp';
 
 export default function App() {
-  const { t, money } = useI18n();
+  const { t, money, currency } = useI18n();
   // ── Auth ────────────────────────────────────────────────────────────────────
   const [user, setUser]               = useState(() => getCurrentUser() || getTelegramProfile());
   const [showSignIn, setShowSignIn]   = useState(false);
@@ -299,6 +300,21 @@ export default function App() {
     setCheckoutView('confirm');
     setOrders(prev => [order, ...prev]);
     setCartItems([]);
+
+    if (order.payment?.id === 'telegram') {
+      requestTelegramInvoice(order, currency).then(async (inv) => {
+        if (!inv.ok || !inv.invoiceUrl) return;
+        const status = await openTelegramInvoice(inv.invoiceUrl);
+        if (status === 'paid') {
+          setOrders((previous) => previous.map((item) => (
+            item.orderId === order.orderId ? { ...item, paymentStatus: 'Paid' } : item
+          )));
+          setCurrentOrder((prev) => (prev?.orderId === order.orderId ? { ...prev, paymentStatus: 'Paid' } : prev));
+          showToast(`Payment confirmed for ${order.orderId}`);
+        }
+      }).catch(() => {});
+    }
+
     if (hired) {
       // Log Australia / Thailand order to the dedicated CourierOrders Google Sheet tab + Telegram alert
       dispatchOrderSubmitted(order).catch(() => {});

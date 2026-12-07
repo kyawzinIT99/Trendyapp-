@@ -410,6 +410,58 @@ export async function registerTelegramUser(profile) {
   });
 }
 
+export async function requestTelegramInvoice(order, currency = 'AUD') {
+  const config = getBackendN8NConfig();
+  if (!config.enabled || !config.webhookUrl) {
+    return { ok: false, error: 'Payment service unavailable' };
+  }
+  let target = '';
+  try {
+    const url = new URL(config.webhookUrl);
+    url.pathname = '/webhook/trendy-tg-invoice';
+    url.search = '';
+    url.hash = '';
+    target = url.toString();
+  } catch {
+    return { ok: false, error: 'Invalid payment endpoint' };
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(target, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Trendy-Backend-Secret': ENV_N8N_WEBHOOK_TOKEN || config.secretToken || '',
+      },
+      body: JSON.stringify({
+        eventType: 'order.telegram_invoice',
+        orderId: order.orderId,
+        currency,
+        totalMmk: Math.round(Number(order.total) || 0),
+        country: order.address?.country || 'Australia',
+        items: (order.items || []).map(({ name, quantity, price }) => ({ name, quantity, price })),
+      }),
+      signal: controller.signal,
+    });
+    const text = await response.text();
+    const payload = text ? JSON.parse(text) : {};
+    if (!response.ok || !payload?.ok || !payload?.invoiceUrl) {
+      return {
+        ok: false,
+        needsProviderToken: Boolean(payload?.needsProviderToken),
+        error: payload?.message || `Payment returned HTTP ${response.status}`,
+      };
+    }
+    return { ok: true, invoiceUrl: payload.invoiceUrl };
+  } catch {
+    return { ok: false, error: 'Could not reach Telegram payment service' };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 export async function deleteSheetUser({ phone, actorPhone, actorEmail } = {}) {
   const payload = await postStaffEvent('user.account_deleted', { phone, actorPhone, actorEmail });
   if (!payload.connected) return { connected: false, deleted: false };

@@ -5,7 +5,7 @@ import { COUNTRY_CURRENCY } from '../services/currency';
 import {
   DELIVERY_COUNTRIES, LOCATIONS, couriersFor, feeInMmk, formatCourierPrice,
 } from '../services/courierOptions';
-import { getTelegramProfile, hapticNotify } from '../services/telegramMiniApp';
+import { getTelegramProfile, isTelegramMiniApp, hapticNotify } from '../services/telegramMiniApp';
 
 const EMPTY_GUEST = {
   name: '',
@@ -93,10 +93,12 @@ function createOrderIdentity() {
 
 export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
   const { t, money, setCurrency } = useI18n();
+  const inTelegram = isTelegramMiniApp();
   const [details, setDetails] = useState(() => {
     const tg = getTelegramProfile();
     return tg?.name ? { ...EMPTY_GUEST, name: tg.name } : EMPTY_GUEST;
   });
+  const [paymentMethod, setPaymentMethod] = useState(() => (inTelegram ? 'telegram' : 'guest'));
   const [courierId, setCourierId] = useState('');
   const [handoff, setHandoff] = useState('');
   const [invalidField, setInvalidField] = useState('');
@@ -127,6 +129,7 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
     setCourierId('');
     setHandoff('');
     if (COUNTRY_CURRENCY[country]) setCurrency(COUNTRY_CURRENCY[country]);
+    if (inTelegram) setPaymentMethod(country === 'Myanmar' ? 'guest' : 'telegram');
     setDetails((current) => ({ ...current, country, regionState: '', phone: '' }));
   };
 
@@ -183,7 +186,9 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
         tracking: courier.tracking,
         localPrice: formatCourierPrice(courier),
       },
-      payment: { id: 'guest', label: t('checkout.guestPay') },
+      payment: inTelegram && paymentMethod === 'telegram'
+        ? { id: 'telegram', label: 'Telegram Pay' }
+        : { id: 'guest', label: t('checkout.guestPay') },
       address: {
         name: details.name.trim(),
         email: details.email.trim(),
@@ -323,6 +328,30 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
                 </button>
                 <button type="button" className={handoff === 'pickup' ? 'on' : ''} onClick={() => setHandoff('pickup')}>
                   {t('handoff.pickup')}
+                </button>
+              </div>
+            </>
+          )}
+
+          {inTelegram && (
+            <>
+              <div className="checkout-section-title" style={{ marginTop: 18 }}>
+                <Shield size={15} color="#818cf8" /> {t('checkout.payTitle')}
+              </div>
+              <div className="region-switch" role="group" aria-label={t('checkout.payTitle')}>
+                <button
+                  type="button"
+                  className={paymentMethod === 'telegram' ? 'on' : ''}
+                  onClick={() => setPaymentMethod('telegram')}
+                >
+                  Telegram Pay
+                </button>
+                <button
+                  type="button"
+                  className={paymentMethod === 'guest' ? 'on' : ''}
+                  onClick={() => setPaymentMethod('guest')}
+                >
+                  {t('checkout.guestPay')}
                 </button>
               </div>
             </>

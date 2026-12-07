@@ -209,6 +209,25 @@ export function openExternalUrl(url) {
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
+export function openTelegramInvoice(invoiceUrl) {
+  const tg = getTelegramWebApp();
+  if (!isTelegramMiniApp() || !tg?.openInvoice || !invoiceUrl) {
+    return Promise.resolve('unsupported');
+  }
+  return new Promise((resolve) => {
+    try {
+      tg.openInvoice(invoiceUrl, (status) => {
+        if (status === 'paid') hapticNotify('success');
+        else if (status === 'failed') hapticNotify('error');
+        else hapticImpact('light');
+        resolve(status || 'cancelled');
+      });
+    } catch {
+      resolve('failed');
+    }
+  });
+}
+
 export function initTelegramMiniApp() {
   const tg = getTelegramWebApp();
   if (!isTelegramMiniApp() || !tg) return false;

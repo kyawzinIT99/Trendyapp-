@@ -16,7 +16,7 @@ import { useI18n } from '../services/i18n.jsx';
 
 export function SignInScreen({ onSignIn, onContinueAsGuest }) {
   const { t } = useI18n();
-  const [authTab, setAuthTab] = useState('login'); // 'login' | 'register'
+  const [authTab, setAuthTab] = useState('login'); // 'login' | 'register' | 'forgot'
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [infoNote, setInfoNote] = useState('');
@@ -124,7 +124,7 @@ export function SignInScreen({ onSignIn, onContinueAsGuest }) {
       return;
     }
 
-    // Existing account from before password login was added -> guide 1-time password setup
+    // Existing account created before passwords existed -> prompt Forgot Password once
     if (result.needsPasswordSetup) {
       if (result.name) setName(result.name);
       if (result.phone) setPhone(result.phone);
@@ -132,8 +132,8 @@ export function SignInScreen({ onSignIn, onContinueAsGuest }) {
       if (result.role) setRole(result.role);
       setNewPassword(loginPassword);
       setOtpPurpose('reset');
-      setAuthTab('register');
-      setInfoNote('Set your password once with an email code — after this, you can sign in anytime without a code.');
+      setAuthTab('forgot');
+      setInfoNote('Your account predates passwords — set your password once via email code, then Sign In anytime without a code.');
       return;
     }
 
@@ -239,16 +239,16 @@ export function SignInScreen({ onSignIn, onContinueAsGuest }) {
           <button
             type="button"
             className={authTab === 'login' ? 'on' : ''}
-            onClick={() => { setAuthTab('login'); setError(null); setInfoNote(''); }}
+            onClick={() => { setAuthTab('login'); setError(null); setInfoNote(''); setOtpSentTo(''); }}
           >
             Sign In
           </button>
           <button
             type="button"
             className={authTab === 'register' ? 'on' : ''}
-            onClick={() => { setAuthTab('register'); setError(null); }}
+            onClick={() => { setAuthTab('register'); setOtpPurpose('signup'); setError(null); setInfoNote(''); setOtpSentTo(''); }}
           >
-            Register / Reset
+            Register
           </button>
         </div>
 
@@ -303,19 +303,24 @@ export function SignInScreen({ onSignIn, onContinueAsGuest }) {
                 if (identifier.includes('@')) setEmail(identifier.trim());
                 else if (identifier.trim()) setPhone(identifier.trim());
                 setOtpPurpose('reset');
-                setAuthTab('register');
+                setAuthTab('forgot');
+                setOtpSentTo('');
                 setError(null);
               }}
               disabled={loading}
             >
-              First time password or forgot password? Verify once via email code
+              Forgot password? Reset via email code
             </button>
           </form>
         ) : (
           <form onSubmit={handleRegisterOrReset}>
-            <div className="signin-card-title">Register or Set Password</div>
+            <div className="signin-card-title">
+              {authTab === 'forgot' ? 'Reset Forgotten Password' : 'Create Your Account'}
+            </div>
             <div className="signin-card-sub">
-              Verify once with an email code and set your password for instant future logins.
+              {authTab === 'forgot'
+                ? 'Verify your email with a code to save a new password.'
+                : 'A verification code is only sent once during initial registration.'}
             </div>
 
             <label className="staff-field">
@@ -331,7 +336,7 @@ export function SignInScreen({ onSignIn, onContinueAsGuest }) {
               <input value={email} onChange={(e) => { setEmail(e.target.value); setOtpSentTo(''); }} type="email" inputMode="email" autoComplete="email" placeholder="name@email.com" />
             </label>
             <label className="staff-field">
-              <span>Create Password (min 6 chars)</span>
+              <span>{authTab === 'forgot' ? 'New Password (min 6 chars)' : 'Create Password (min 6 chars)'}</span>
               <input
                 type="password"
                 value={newPassword}

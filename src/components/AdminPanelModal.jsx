@@ -880,68 +880,17 @@ export function AdminPanelModal({
             {/* Saved confirmation */}
             {paymentSaved && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)', borderRadius: 10, marginBottom: 18, fontSize: '0.82rem', fontWeight: 700, color: '#10b981' }}>
-                <CheckCircle2 size={15} /> Payment settings saved — changes are live on the checkout page
+                <CheckCircle2 size={15} /> Store contact settings saved
               </div>
             )}
 
-            {/* ── SCB / Bank Transfer ───────────────────── */}
+            {/* ── Stripe Security Notice (No Raw Bank Details) ── */}
             <div className="admin-settings-group">
-              <div className="admin-settings-group-title">🏦 Bank Transfer (SCB & Others)</div>
-              <p className="admin-settings-desc">This info is shown to customers when they select Bank Transfer at checkout.</p>
-
-              {[
-                { key: 'bankName',    label: 'Bank Name',       placeholder: 'e.g. SCB (Siam Commercial Bank)' },
-                { key: 'accountName', label: 'Account Name',    placeholder: 'e.g. Your Company Name' },
-                { key: 'accountNo',   label: 'Account Number',  placeholder: 'e.g. 123-4-56789-0' },
-                { key: 'bankNote',    label: 'Customer Note',   placeholder: 'Instruction for customers after transfer' },
-              ].map(f => (
-                <div key={f.key} className="admin-settings-field">
-                  <label>{f.label}</label>
-                  <input
-                    value={paymentSettings[f.key] || ''}
-                    placeholder={f.placeholder}
-                    onChange={e => setPaymentSettings(s => ({ ...s, [f.key]: e.target.value }))}
-                  />
-                </div>
-              ))}
-            </div>
-
-            {/* ── MPU Card ─────────────────────────────── */}
-            <div className="admin-settings-group">
-              <div className="admin-settings-group-title">💳 MPU / Credit Card Gateway</div>
-              <p className="admin-settings-desc">MPU Merchant ID is used to route card payments. Connect via n8n webhook for live processing.</p>
-              {[
-                { key: 'mpuMerchantId', label: 'MPU Merchant ID',   placeholder: 'e.g. MPU-MERCHANT-XXXXX' },
-                { key: 'mpuNote',       label: 'Customer Note',      placeholder: 'Message shown to card payers' },
-              ].map(f => (
-                <div key={f.key} className="admin-settings-field">
-                  <label>{f.label}</label>
-                  <input
-                    value={paymentSettings[f.key] || ''}
-                    placeholder={f.placeholder}
-                    onChange={e => setPaymentSettings(s => ({ ...s, [f.key]: e.target.value }))}
-                  />
-                </div>
-              ))}
-            </div>
-
-            {/* ── e-Wallet / QR ────────────────────────── */}
-            <div className="admin-settings-group">
-              <div className="admin-settings-group-title">📱 e-Wallet / PromptPay QR</div>
-              <p className="admin-settings-desc">PromptPay ID (phone or Tax ID) — QR code is generated automatically for customers.</p>
-              {[
-                { key: 'promptPayId',  label: 'PromptPay / QR ID',  placeholder: 'e.g. 0812345678 or 0-1234-56789-01-2' },
-                { key: 'ewalletNote',  label: 'Customer Note',       placeholder: 'e.g. Scan with any e-wallet app' },
-              ].map(f => (
-                <div key={f.key} className="admin-settings-field">
-                  <label>{f.label}</label>
-                  <input
-                    value={paymentSettings[f.key] || ''}
-                    placeholder={f.placeholder}
-                    onChange={e => setPaymentSettings(s => ({ ...s, [f.key]: e.target.value }))}
-                  />
-                </div>
-              ))}
+              <div className="admin-settings-group-title">🔒 Online Payments (Stripe Ready)</div>
+              <p className="admin-settings-desc" style={{ marginBottom: 0 }}>
+                Raw bank account numbers, MPU IDs, and QR IDs have been removed from client storage for security.
+                Online card, Apple Pay, and Google Pay checkout will run serverlessly via <strong>Stripe Checkout</strong> once enabled for Australia.
+              </p>
             </div>
 
             {/* ── Store Contact ─────────────────────────── */}
@@ -951,33 +900,40 @@ export function AdminPanelModal({
               {[
                 { key: 'storeName',    label: 'Store Name',     placeholder: 'e.g. Trendy Commerce' },
                 { key: 'supportEmail', label: 'Support Email',  placeholder: 'e.g. support@trendy.com' },
-                { key: 'supportPhone', label: 'Support Phone',  placeholder: 'e.g. +66 2 XXX XXXX' },
+                { key: 'supportPhone', label: 'Support Phone',  placeholder: 'e.g. +61 4XX XXX XXX' },
               ].map(f => (
                 <div key={f.key} className="admin-settings-field">
                   <label>{f.label}</label>
                   <input
                     value={paymentSettings[f.key] || ''}
                     placeholder={f.placeholder}
+                    disabled={!isSheetOwner(user)}
                     onChange={e => setPaymentSettings(s => ({ ...s, [f.key]: e.target.value }))}
                   />
                 </div>
               ))}
             </div>
 
-            {/* Save button */}
-            <button
-              className="admin-save-btn"
-              style={{ width: '100%', marginTop: 8, background: '#1c1917', color: '#f6f3ee', boxShadow: 'none' }}
-              onClick={() => {
-                savePaymentSettings(paymentSettings);
-                setPaymentSaved(true);
-                onShowToast('✓ Payment & Bank settings saved!');
-                setTimeout(() => setPaymentSaved(false), 4000);
-              }}
-            >
-              <Save size={16} />
-              Save Payment & Bank Settings
-            </button>
+            {/* Save button (primary owner only) */}
+            {isSheetOwner(user) && (
+              <button
+                className="admin-save-btn"
+                style={{ width: '100%', marginTop: 8, background: '#1c1917', color: '#f6f3ee', boxShadow: 'none' }}
+                onClick={() => {
+                  savePaymentSettings({
+                    storeName: paymentSettings.storeName || '',
+                    supportEmail: paymentSettings.supportEmail || '',
+                    supportPhone: paymentSettings.supportPhone || '',
+                  });
+                  setPaymentSaved(true);
+                  onShowToast('✓ Store contact settings saved!');
+                  setTimeout(() => setPaymentSaved(false), 4000);
+                }}
+              >
+                <Save size={16} />
+                Save Store Contact Settings
+              </button>
+            )}
           </div>
         )}
 

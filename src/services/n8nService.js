@@ -803,6 +803,34 @@ export async function reportCourierPickup(order, trackingNumber) {
   return reportCourierStep(order, { current: 'transit', trackingNumber });
 }
 
+export async function listCourierShipments(viewer) {
+  const posted = await postCourierEvent('order.courier_list', {
+    actorEmail: viewer?.email || '',
+    actorPhone: viewer?.phone || '',
+    actorRole: viewer?.role || '',
+  });
+  if (!posted.ok || !posted.payload?.success || !Array.isArray(posted.payload?.shipments)) {
+    return { ok: false, shipments: [], error: posted.error || posted.payload?.message || 'Could not load shipments' };
+  }
+  return { ok: true, shipments: posted.payload.shipments };
+}
+
+export async function updateCourierShipmentAdmin({ orderId, current, trackingNumber, viewer } = {}) {
+  const posted = await postCourierEvent('order.courier_admin_update', {
+    orderId: String(orderId || '').trim(),
+    current: current || '',
+    trackingNumber: String(trackingNumber || '').trim(),
+    actorEmail: viewer?.email || '',
+    actorPhone: viewer?.phone || '',
+    actorRole: viewer?.role || '',
+  });
+  if (!posted.ok) return { ok: false, error: posted.error };
+  if (!posted.payload?.success || !posted.payload?.found) {
+    return { ok: false, error: posted.payload?.message || 'Order ID not found' };
+  }
+  return { ok: true, shipment: posted.payload };
+}
+
 export async function lookupCourierTracking(orders, { signal } = {}) {
   const trackable = (orders || []).filter((order) => order?.orderId && order?.trackingToken);
   if (trackable.length === 0) return { success: true, updates: [] };

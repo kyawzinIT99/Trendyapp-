@@ -22,7 +22,8 @@ import {
   ChevronDown,
   Users,
   LogOut,
-  Video
+  Video,
+  Truck
 } from 'lucide-react';
 import { saveStoredItems, resetCatalogToDefault, generateUniqueId, CATEGORIES } from '../services/api';
 import {
@@ -42,8 +43,11 @@ import {
   dispatchBackendN8NEvent,
   listSheetUsers,
   saveSheetUser,
-  deleteSheetUser
+  deleteSheetUser,
+  listCourierShipments,
+  updateCourierShipmentAdmin
 } from '../services/n8nService';
+import { courierTrailUrl } from '../services/courierOptions';
 import { getPaymentSettings, savePaymentSettings } from '../services/paymentSettings';
 import {
   accountVisibleTo,
@@ -119,6 +123,11 @@ export function AdminPanelModal({
   const [usersFromSheet, setUsersFromSheet] = useState(false);
   const [usersLoading, setUsersLoading] = useState(false);
   const [usersNote, setUsersNote] = useState('');
+  const [shipments, setShipments] = useState([]);
+  const [shipmentsLoading, setShipmentsLoading] = useState(false);
+  const [shipmentsNote, setShipmentsNote] = useState('');
+  const [dispatchDrafts, setDispatchDrafts] = useState({});
+  const [manualDispatch, setManualDispatch] = useState({ orderId: '', current: 'transit', trackingNumber: '' });
   const [newAccount, setNewAccount] = useState({
     name: '',
     phone: '',
@@ -148,6 +157,45 @@ export function AdminPanelModal({
     if (!isOpen || activeAdminTab !== 'users') return;
     loadSheetUsers();
   }, [isOpen, activeAdminTab]);
+
+  const loadShipments = async () => {
+    setShipmentsLoading(true);
+    setShipmentsNote('');
+    const res = await listCourierShipments(user);
+    setShipmentsLoading(false);
+    if (!res.ok) {
+      setShipmentsNote(res.error || 'Could not load courier shipments.');
+      return;
+    }
+    setShipments(res.shipments);
+  };
+
+  useEffect(() => {
+    if (!isOpen || activeAdminTab !== 'dispatch') return;
+    loadShipments();
+  }, [isOpen, activeAdminTab]);
+
+  const handleDispatchUpdate = async ({ orderId, current, trackingNumber }) => {
+    const cleanId = String(orderId || '').trim();
+    if (!cleanId) {
+      onShowToast('Enter an Order ID (e.g. TRN-123456).');
+      return;
+    }
+    setShipmentsLoading(true);
+    const res = await updateCourierShipmentAdmin({
+      orderId: cleanId,
+      current,
+      trackingNumber,
+      viewer: user,
+    });
+    setShipmentsLoading(false);
+    if (!res.ok) {
+      onShowToast(res.error || 'Could not update shipment.');
+      return;
+    }
+    onShowToast(`✓ Updated ${cleanId} — buyer tracking is now live!`);
+    await loadShipments();
+  };
 
   useEffect(() => {
     if (!items?.length) return;
@@ -554,6 +602,13 @@ export function AdminPanelModal({
           >
             <Banknote size={15} />
             <span>Payment & Bank</span>
+          </button>
+          <button
+            className={`admin-tab ${activeAdminTab === 'dispatch' ? 'on' : ''}`}
+            onClick={() => setActiveAdminTab('dispatch')}
+          >
+            <Truck size={15} />
+            <span>Dispatch</span>
           </button>
           <button
             className={`admin-tab ${activeAdminTab === 'users' ? 'on' : ''}`}
@@ -1161,6 +1216,128 @@ export function AdminPanelModal({
                 Save Store Contact Settings
               </button>
             )}
+          </div>
+        )}
+
+        {activeAdminTab === 'dispatch' && (
+          <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+            <div className="admin-live-banner">
+              Update Australia & Thailand buyer courier shipments here. Once you enter a courier tracking number, the buyer&apos;s phone automatically shows the live tracking link.
+            </div>
+
+            <div className="admin-settings-group" style={{ marginTop: 12 }}>
+              <div className="admin-settings-group-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>🚚 Quick Update by Order ID</span>
+                <button type="button" className="admin-reset-btn" onClick={loadShipments} disabled={shipmentsLoading}>
+                  <RefreshCw size={12} /> Refresh
+                </button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 0.9fr 1.2fr auto', gap: 8, marginTop: 8 }}>
+                <input
+                  className="input-n8n"
+                  placeholder="Order ID (TRN-...)"
+                  value={manualDispatch.orderId}
+                  onChange={(e) => setManualDispatch((s) => ({ ...s, orderId: e.target.value.toUpperCase() }))}
+                />
+                <select
+                  className="input-n8n"
+                  value={manualDispatch.current}
+                  onChange={(e) => setManualDispatch((s) => ({ ...s, current: e.target.value }))}
+                >
+                  <option value="booked">Booked</option>
+                  <option value="pickup">Picked Up</option>
+                  <option value="transit">In Transit</option>
+                  <option value="delivered">Delivered</option>
+                </select>
+                <input
+                  className="input-n8n"
+                  placeholder="Tracking # (e.g. AP123...AU)"
+                  value={manualDispatch.trackingNumber}
+                  onChange={(e) => setManualDispatch((s) => ({ ...s, trackingNumber: e.target.value }))}
+                />
+                <button
+                  type="button"
+                  className="admin-save-btn"
+                  disabled={shipmentsLoading}
+                  onClick={async () => {
+                    await handleDispatchUpdate(manualDispatch);
+                    setManualDispatch({ orderId: '', current: 'transit', trackingNumber: '' });
+                  }}
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+
+            {shipmentsNote && (
+              <div className="admin-note" style={{ marginTop: 8 }}>
+                <p style={{ fontSize: '0.78rem', color: '#57534e', margin: 0 }}>{shipmentsNote}</p>
+              </div>
+            )}
+
+            <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {shipments.length === 0 && !shipmentsLoading && (
+                <p style={{ fontSize: '0.8rem', color: '#57534e' }}>No Australia or Thailand courier shipments booked yet.</p>
+              )}
+              {shipments.map((s) => {
+                const draft = dispatchDrafts[s.orderId] || {
+                  current: s.current || 'booked',
+                  trackingNumber: s.trackingNumber || '',
+                };
+                const link = courierTrailUrl(s.courierId, draft.trackingNumber || s.trackingNumber);
+                return (
+                  <div key={s.orderId} style={{ padding: 12, borderRadius: 14, background: '#f6f3ee', border: '1px solid rgba(28,25,23,0.08)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                      <strong style={{ color: '#1c1917', fontSize: '0.86rem' }}>{s.orderId} · {s.courierName}</strong>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#4d563c', background: '#e8f4cb', padding: '2px 8px', borderRadius: 999 }}>
+                        {[s.regionState, s.country].filter(Boolean).join(', ')} · {s.current}
+                      </span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '0.9fr 1.3fr auto', gap: 8 }}>
+                      <select
+                        className="input-n8n"
+                        value={draft.current}
+                        onChange={(e) => setDispatchDrafts((prev) => ({
+                          ...prev,
+                          [s.orderId]: { ...draft, current: e.target.value },
+                        }))}
+                      >
+                        <option value="booked">Booked</option>
+                        <option value="pickup">Picked Up</option>
+                        <option value="transit">In Transit</option>
+                        <option value="delivered">Delivered</option>
+                      </select>
+                      <input
+                        className="input-n8n"
+                        placeholder="Paste courier tracking #"
+                        value={draft.trackingNumber}
+                        onChange={(e) => setDispatchDrafts((prev) => ({
+                          ...prev,
+                          [s.orderId]: { ...draft, trackingNumber: e.target.value },
+                        }))}
+                      />
+                      <button
+                        type="button"
+                        className="admin-save-btn"
+                        disabled={shipmentsLoading}
+                        onClick={() => handleDispatchUpdate({
+                          orderId: s.orderId,
+                          current: draft.current,
+                          trackingNumber: draft.trackingNumber,
+                        })}
+                      >
+                        Update
+                      </button>
+                    </div>
+                    {link && (
+                      <a href={link} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 6, fontSize: '0.74rem', color: '#4f46e5', fontWeight: 600 }}>
+                        Open carrier trail ↗
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 

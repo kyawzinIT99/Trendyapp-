@@ -1270,3 +1270,31 @@ html[data-telegram-mini-app="true"] .screen-scroll-view {
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
 }
+
+
+/* Eliminate nested mobile scroll-fighting in Checkout courier list */
+.checkout-screen .courier-scroll {
+  max-height: none !important;
+  overflow: visible !important;
+  display: flex !important;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 0;
+}
+
+.checkout-screen .courier-scroll .delivery-option-card {
+  margin-bottom: 0 !important;
+  touch-action: pan-y;
+}
+
+.checkout-screen .delivery-option-card.selected {
+  background: #f4fbe4 !important;
+  border-color: #8cc226 !important;
+  box-shadow: 0 0 0 2px rgba(169, 221, 53, 0.25) !important;
+}
+
+.checkout-screen .delivery-option-card.selected .delivery-radio.on {
+  background: #171914 !important;
+  border-color: #171914 !important;
+  color: #a9dd35 !important;
+}

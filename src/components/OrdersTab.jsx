@@ -56,7 +56,7 @@ function formatStatusTime(value) {
   });
 }
 
-function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber, onChooseHandoff, onMarkHandoff }) {
+function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber, onChooseHandoff, onMarkHandoff, canManageShipping = false }) {
   const { t, money } = useI18n();
   const [trackingDraft, setTrackingDraft] = useState(order.trackingNumber || '');
   const hired = order.trackingMode === 'api';
@@ -162,17 +162,24 @@ function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber,
             <div className="sheet-field-label">
               <StickyNote size={11} /> {t('orders.note')}
             </div>
-            <p>{waitingForHandoff ? handoffHint : waitingForNumber ? t('handoff.withCourier', { courier: courierLabel }) : (order.statusNote || t(currentStatus.descKey, { courier: courierLabel }))}</p>
+            <p>
+              {canManageShipping
+                ? (waitingForHandoff ? handoffHint : waitingForNumber ? t('handoff.withCourier', { courier: courierLabel }) : (order.statusNote || t(currentStatus.descKey, { courier: courierLabel })))
+                : (order.trackingNumber
+                  ? `${courierLabel} · ${t('trail.number', { number: order.trackingNumber })}`
+                  : (order.statusNote || t(currentStatus.descKey, { courier: courierLabel })))}
+            </p>
           </div>
 
-          {waitingForHandoff && !order.handoff && (
+          {/* Seller-only dispatch & tracking number controls */}
+          {canManageShipping && waitingForHandoff && !order.handoff && (
             <div className="courier-handoff">
               <button type="button" onClick={() => onChooseHandoff?.(order, 'dropoff')}>{t('handoff.dropoff')}</button>
               <button type="button" onClick={() => onChooseHandoff?.(order, 'pickup')}>{t('handoff.pickup')}</button>
             </div>
           )}
 
-          {waitingForHandoff && order.handoff && (
+          {canManageShipping && waitingForHandoff && order.handoff && (
             <button
               type="button"
               className="courier-handoff-done"
@@ -182,7 +189,7 @@ function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber,
             </button>
           )}
 
-          {hired && (order.handoff || waitingForNumber || order.trackingNumber) && (
+          {canManageShipping && hired && (order.handoff || waitingForNumber || order.trackingNumber) && (
             <form
               className="courier-number-form"
               onSubmit={(event) => {
@@ -218,6 +225,23 @@ function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber,
             </form>
           )}
 
+          {/* Buyer read-only carrier tracking link once Seller adds tracking number */}
+          {!canManageShipping && hired && trailUrl && (
+            <div className="courier-number-form">
+              <a
+                href={trailUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(event) => {
+                  event.preventDefault();
+                  openExternalUrl(trailUrl);
+                }}
+              >
+                {t('trail.open')} ({order.trackingNumber})
+              </a>
+            </div>
+          )}
+
           <div className="order-payment-row">
             <CreditCard size={12} />
             <div className="order-payment-copy">
@@ -251,7 +275,7 @@ function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber,
   );
 }
 
-export function OrdersTab({ orders, trackingSync, onRefreshTracking, onSaveTrackingNumber, onChooseHandoff, onMarkHandoff, catalog, sheetOwner = false }) {
+export function OrdersTab({ orders, trackingSync, onRefreshTracking, onSaveTrackingNumber, onChooseHandoff, onMarkHandoff, catalog, sheetOwner = false, canManageShipping = false }) {
   const { t } = useI18n();
   const [expandedId, setExpandedId] = useState(orders[0]?.orderId || null);
   const syncState = trackingSync || { status: 'idle', lastChecked: null, error: '' };
@@ -320,6 +344,7 @@ export function OrdersTab({ orders, trackingSync, onRefreshTracking, onSaveTrack
             onSaveTrackingNumber={onSaveTrackingNumber}
             onChooseHandoff={onChooseHandoff}
             onMarkHandoff={onMarkHandoff}
+            canManageShipping={canManageShipping}
             onToggle={() => setExpandedId(expandedId === order.orderId ? null : order.orderId)}
           />
         ))}

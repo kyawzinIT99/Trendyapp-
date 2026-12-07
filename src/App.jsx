@@ -784,6 +784,7 @@ export default function App() {
                 catalog={items}
                 trackingSync={trackingSync}
                 onRefreshTracking={refreshTracking}
+                canManageShipping={user?.role === 'Business Owner' || user?.role === 'Shop Keeper'}
                 onChooseHandoff={(order, handoff) => {
                   const statusNote = handoff === 'dropoff'
                     ? t('handoff.dropoffHint', { courier: order.courierName || order.delivery?.label || '' })

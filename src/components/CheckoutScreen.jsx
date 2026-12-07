@@ -100,7 +100,6 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
   });
   const [paymentMethod, setPaymentMethod] = useState(() => (inTelegram ? 'telegram' : 'guest'));
   const [courierId, setCourierId] = useState('');
-  const [handoff, setHandoff] = useState('');
   const [invalidField, setInvalidField] = useState('');
   const [promo, setPromo] = useState('');
   const [promoApplied, setPromoApplied] = useState(false);
@@ -127,7 +126,6 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
     setInvalidField('');
     setStepError(null);
     setCourierId('');
-    setHandoff('');
     if (COUNTRY_CURRENCY[country]) setCurrency(COUNTRY_CURRENCY[country]);
     if (inTelegram) setPaymentMethod(country === 'Myanmar' ? 'guest' : 'telegram');
     setDetails((current) => ({ ...current, country, regionState: '', phone: '' }));
@@ -161,11 +159,6 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
     if (!courier) {
       hapticNotify('error');
       setStepError(t('err.delivery'));
-      return;
-    }
-    if (courier.tracking === 'api' && !handoff) {
-      hapticNotify('error');
-      setStepError(t('handoff.choose'));
       return;
     }
     setIsProcessing(true);
@@ -207,12 +200,12 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
       courierId: courier.id,
       courierName: t(courier.labelKey),
       courierStep: courier.tracking === 'api' ? 'booked' : '',
-      handoff: courier.tracking === 'api' ? handoff : '',
+      handoff: '',
       deliveryStatus: 'Order Placed',
       statusIndex: 0,
       paymentStatus: 'Pending',
       statusNote: courier.tracking === 'api'
-        ? t(handoff === 'dropoff' ? 'handoff.dropoffHint' : 'handoff.pickupHint', { courier: t(courier.labelKey) })
+        ? `${t(courier.labelKey)} booked. The seller will add the tracking number once dispatched.`
         : 'Your order has been received.',
       statusUpdatedAt: placedAt,
     });
@@ -318,20 +311,6 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
               );
             })}
           </div>
-
-          {courier?.tracking === 'api' && (
-            <>
-              <p className="courier-scroll-hint">{t('handoff.choose')}</p>
-              <div className="region-switch" role="group" aria-label={t('handoff.choose')}>
-                <button type="button" className={handoff === 'dropoff' ? 'on' : ''} onClick={() => setHandoff('dropoff')}>
-                  {t('handoff.dropoff')}
-                </button>
-                <button type="button" className={handoff === 'pickup' ? 'on' : ''} onClick={() => setHandoff('pickup')}>
-                  {t('handoff.pickup')}
-                </button>
-              </div>
-            </>
-          )}
 
           {inTelegram && (
             <>

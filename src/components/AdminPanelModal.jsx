@@ -1222,7 +1222,9 @@ export function AdminPanelModal({
         {activeAdminTab === 'dispatch' && (
           <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
             <div className="admin-live-banner">
-              Update Australia & Thailand buyer courier shipments here. Once you enter a courier tracking number, the buyer&apos;s phone automatically shows the live tracking link.
+              {isSheetOwner(user)
+                ? 'Primary Owner view: showing all Australia & Thailand buyer shipments. Enter a courier tracking number to push live tracking to the buyer.'
+                : 'Showing only Australia & Thailand orders containing your own sold items. Enter a courier tracking number to push live tracking to the buyer.'}
             </div>
 
             <div className="admin-settings-group" style={{ marginTop: 12 }}>
@@ -1287,12 +1289,17 @@ export function AdminPanelModal({
                 const link = courierTrailUrl(s.courierId, draft.trackingNumber || s.trackingNumber);
                 return (
                   <div key={s.orderId} style={{ padding: 12, borderRadius: 14, background: '#f6f3ee', border: '1px solid rgba(28,25,23,0.08)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: s.itemSummary ? 4 : 6 }}>
                       <strong style={{ color: '#1c1917', fontSize: '0.86rem' }}>{s.orderId} · {s.courierName}</strong>
                       <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#4d563c', background: '#e8f4cb', padding: '2px 8px', borderRadius: 999 }}>
                         {[s.regionState, s.country].filter(Boolean).join(', ')} · {s.current}
                       </span>
                     </div>
+                    {s.itemSummary && (
+                      <div style={{ fontSize: '0.75rem', color: '#57534e', marginBottom: 6 }}>
+                        Items: {s.itemSummary}
+                      </div>
+                    )}
                     <div style={{ display: 'grid', gridTemplateColumns: '0.9fr 1.3fr auto', gap: 8 }}>
                       <select
                         className="input-n8n"

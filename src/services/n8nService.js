@@ -764,6 +764,23 @@ function parseCourierUpdate(result) {
 
 export async function bookCourierShipment(order) {
   const address = order?.address || {};
+  const items = Array.isArray(order?.items) ? order.items : [];
+  const sellerEmails = new Set();
+  const sellerPhones = new Set();
+  items.forEach((item) => {
+    const email = String(item?.ownerEmail || '').trim().toLowerCase();
+    const phone = String(item?.ownerPhone || '').replace(/\D/g, '').replace(/^0+/, '');
+    if (email) sellerEmails.add(email);
+    if (phone) sellerPhones.add(phone);
+    if (!email && !phone) {
+      sellerEmails.add('kyawzin.ccna@gmail.com');
+      sellerPhones.add('95043252');
+    }
+  });
+  const itemSummary = items
+    .map((item) => `${item?.name || 'Item'}${(item?.quantity || 1) > 1 ? ` ×${item.quantity}` : ''}`)
+    .join(', ')
+    .slice(0, 140);
   const posted = await postCourierEvent('order.courier_book', {
     orderId: order.orderId,
     trackingToken: order.trackingToken,
@@ -771,6 +788,9 @@ export async function bookCourierShipment(order) {
     courierName: order.courierName || order.delivery?.label || '',
     regionState: address.regionState || '',
     country: address.country || 'Australia',
+    sellerEmails: Array.from(sellerEmails),
+    sellerPhones: Array.from(sellerPhones),
+    itemSummary,
   });
   if (!posted.ok) return { success: false, error: posted.error };
   return parseCourierUpdate(posted.payload);

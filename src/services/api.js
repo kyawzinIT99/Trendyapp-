@@ -9,7 +9,7 @@ const STORAGE_KEY = 'trendy_admin_catalog_items';
 export const INITIAL_ITEMS = [
   {
     id: 1,
-    name: "Trendy CyberPulse Studio ANC",
+    name: "Studio Wireless ANC Headphones",
     category_slug: "hardware",
     category_name: "Audio Tech",
     type: "physical",
@@ -34,7 +34,7 @@ export const INITIAL_ITEMS = [
   },
   {
     id: 5,
-    name: "Trendy AeroBeats Pro Studio Buds",
+    name: "Pro Wireless Earbuds",
     category_slug: "hardware",
     category_name: "Audio Tech",
     type: "physical",
@@ -57,9 +57,9 @@ export const INITIAL_ITEMS = [
   },
   {
     id: 2,
-    name: "Trendy Prime Genesis Pass",
+    name: "Trendy VIP Gift Voucher",
     category_slug: "digital",
-    category_name: "Digital Passes",
+    category_name: "Digital & Vouchers",
     type: "digital",
     price: 665000,
     original_price: null,
@@ -79,7 +79,7 @@ export const INITIAL_ITEMS = [
   },
   {
     id: 3,
-    name: "Trendy Chronos Titanium Watch",
+    name: "Titanium Smart Watch",
     category_slug: "smart_tech",
     category_name: "Smart Devices",
     type: "physical",
@@ -102,9 +102,9 @@ export const INITIAL_ITEMS = [
   },
   {
     id: 4,
-    name: "Trendy Aetherial AI Levitator",
-    category_slug: "collectibles",
-    category_name: "Cybernetics",
+    name: "Smart Home Ambient Speaker",
+    category_slug: "home",
+    category_name: "Home & Living",
     type: "hardware_iot",
     price: 1660000,
     original_price: 1820000,
@@ -320,10 +320,22 @@ export const CATEGORIES = [
 
 const DEVICE_IDS = new Set([11, 12, 13, 14, 15, 16, 17]);
 
+const LEGACY_NAMES = {
+  'Trendy CyberPulse Studio ANC': { name: 'Studio Wireless ANC Headphones' },
+  'Trendy AeroBeats Pro Studio Buds': { name: 'Pro Wireless Earbuds' },
+  'Trendy Prime Genesis Pass': { name: 'Trendy VIP Gift Voucher', category_name: 'Digital & Vouchers' },
+  'Trendy Chronos Titanium Watch': { name: 'Titanium Smart Watch' },
+  'Trendy Aetherial AI Levitator': { name: 'Smart Home Ambient Speaker', category_slug: 'home', category_name: 'Home & Living' },
+};
+
+function withFamiliarNames(items) {
+  return items.map((item) => (LEGACY_NAMES[item?.name] ? { ...item, ...LEGACY_NAMES[item.name] } : item));
+}
+
 function withDeviceListings(items) {
   const present = new Set(items.map((item) => item.id));
   const missing = INITIAL_ITEMS.filter((item) => DEVICE_IDS.has(item.id) && !present.has(item.id));
-  return missing.length ? [...items, ...missing] : items;
+  return withFamiliarNames(missing.length ? [...items, ...missing] : items);
 }
 
 export function getStoredItems() {

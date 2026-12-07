@@ -26,11 +26,19 @@ import { PromoHeroBanner } from './components/PromoHeroBanner';
 import { useI18n } from './services/i18n.jsx';
 import { migrateCartToMmk, migrateOrdersToMmk } from './services/currency';
 import { isBusinessOwner, canReviseBackend, isSheetOwner } from './services/roles';
+import {
+  getTelegramProfile,
+  hapticImpact,
+  hapticSelection,
+  hapticNotify,
+  syncTelegramBackButton,
+  syncTelegramMainButton,
+} from './services/telegramMiniApp';
 
 export default function App() {
   const { t, money } = useI18n();
   // ── Auth ────────────────────────────────────────────────────────────────────
-  const [user, setUser]               = useState(getCurrentUser); // null = not signed in
+  const [user, setUser]               = useState(() => getCurrentUser() || getTelegramProfile());
   const [showSignIn, setShowSignIn]   = useState(false);
   const activeUserId                  = getActiveUserId(user);
 
@@ -190,6 +198,7 @@ export default function App() {
   };
 
   const handleToggleFavorite = (itemId) => {
+    hapticImpact('light');
     setFavorites((prev) => {
       const next = new Set(prev);
       if (next.has(itemId)) {
@@ -205,6 +214,7 @@ export default function App() {
   };
 
   const handleAddToCart = (item, quantity = 1) => {
+    hapticImpact('medium');
     setCartItems((prev) => {
       const existing = prev.find(i => i.id === item.id);
       if (existing) {
@@ -240,6 +250,7 @@ export default function App() {
   };
 
   const handleOrderConfirmed = async (rawOrder) => {
+    hapticNotify('success');
     const hired = rawOrder.trackingMode === 'api';
     const order = (hired || !user || isSheetOwner(user) || !user.ordersSheetId)
       ? rawOrder
@@ -473,6 +484,46 @@ export default function App() {
     setCurrentOrder(null);
     setActiveTab('home');
   };
+
+  const totalCartSubtotal = cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
+
+  // Native Telegram BackButton — closes overlays or returns to Home smoothly
+  useEffect(() => {
+    const hasOverlay = Boolean(isAdminOpen || showSignIn || checkoutView || isCartOpen || selectedItem || activeTab !== 'home');
+    return syncTelegramBackButton(hasOverlay, () => {
+      if (isAdminOpen) { setIsAdminOpen(false); return; }
+      if (showSignIn) { setShowSignIn(false); return; }
+      if (checkoutView) { setCheckoutView(null); return; }
+      if (isCartOpen) { setIsCartOpen(false); return; }
+      if (selectedItem) { setSelectedItem(null); return; }
+      if (activeTab !== 'home') { setActiveTab('home'); }
+    });
+  }, [isAdminOpen, showSignIn, checkoutView, isCartOpen, selectedItem, activeTab]);
+
+  // Native Telegram MainButton — Add to Bag on product detail, View Bag while browsing
+  useEffect(() => {
+    if (isAdminOpen || showSignIn || checkoutView || isCartOpen) {
+      return syncTelegramMainButton({ visible: false });
+    }
+    if (selectedItem) {
+      return syncTelegramMainButton({
+        visible: true,
+        text: `${t('item.addBag')} · ${money(selectedItem.price)}`,
+        onClick: () => {
+          handleAddToCart(selectedItem, 1);
+          setSelectedItem(null);
+        },
+      });
+    }
+    if (totalCartCount > 0 && (activeTab === 'home' || activeTab === 'saved')) {
+      return syncTelegramMainButton({
+        visible: true,
+        text: `${t('nav.bag')} (${totalCartCount}) · ${money(totalCartSubtotal)}`,
+        onClick: () => setIsCartOpen(true),
+      });
+    }
+    return syncTelegramMainButton({ visible: false });
+  }, [isAdminOpen, showSignIn, checkoutView, isCartOpen, selectedItem, totalCartCount, totalCartSubtotal, activeTab, t, money]);
 
   return (
     <DeviceFrame
@@ -747,7 +798,7 @@ export default function App() {
       {/* Floating Bottom Nav */}
       <BottomNav
         activeTab={activeTab}
-        onSelectTab={(tab) => { setCheckoutView(null); setActiveTab(tab); }}
+        onSelectTab={(tab) => { hapticSelection(); setCheckoutView(null); setActiveTab(tab); }}
         favoritesCount={favorites.size}
         cartCount={totalCartCount}
         ordersCount={orders.length}

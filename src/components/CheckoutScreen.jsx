@@ -4,6 +4,7 @@ import { useI18n } from '../services/i18n.jsx';
 import {
   DELIVERY_COUNTRIES, LOCATIONS, couriersFor, feeInMmk, formatCourierPrice,
 } from '../services/courierOptions';
+import { getTelegramProfile, hapticNotify } from '../services/telegramMiniApp';
 
 const EMPTY_GUEST = {
   name: '',
@@ -91,7 +92,10 @@ function createOrderIdentity() {
 
 export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
   const { t, money } = useI18n();
-  const [details, setDetails] = useState(EMPTY_GUEST);
+  const [details, setDetails] = useState(() => {
+    const tg = getTelegramProfile();
+    return tg?.name ? { ...EMPTY_GUEST, name: tg.name } : EMPTY_GUEST;
+  });
   const [courierId, setCourierId] = useState('');
   const [handoff, setHandoff] = useState('');
   const [invalidField, setInvalidField] = useState('');
@@ -131,10 +135,12 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
 
   const handleApplyPromo = () => {
     if (promo.trim().toUpperCase() === 'TRENDY10') {
+      hapticNotify('success');
       setPromoApplied(true);
       setPromo('TRENDY10');
       setStepError(null);
     } else {
+      hapticNotify('error');
       setStepError(t('err.promo'));
     }
   };
@@ -142,15 +148,18 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
   const handlePlaceOrder = async () => {
     const problem = guestFieldError(details, t);
     if (problem) {
+      hapticNotify('error');
       setInvalidField(problem.field);
       setStepError(problem.message);
       return;
     }
     if (!courier) {
+      hapticNotify('error');
       setStepError(t('err.delivery'));
       return;
     }
     if (courier.tracking === 'api' && !handoff) {
+      hapticNotify('error');
       setStepError(t('handoff.choose'));
       return;
     }

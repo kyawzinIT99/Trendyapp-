@@ -398,6 +398,18 @@ export async function saveSheetUser({ name, phone, email, role, active, viewer }
   });
 }
 
+export async function registerTelegramUser(profile) {
+  if (!profile?.telegramId) return { connected: false, saved: false };
+  return postStaffEvent('user.account_saved', {
+    name: profile.name || 'Telegram Shopper',
+    phone: String(profile.telegramId),
+    email: profile.username ? `@${profile.username}` : `tg-${profile.telegramId}@telegram`,
+    role: 'Telegram User',
+    active: 'Yes',
+    source: 'telegram_mini_app',
+  });
+}
+
 export async function deleteSheetUser({ phone, actorPhone, actorEmail } = {}) {
   const payload = await postStaffEvent('user.account_deleted', { phone, actorPhone, actorEmail });
   if (!payload.connected) return { connected: false, deleted: false };

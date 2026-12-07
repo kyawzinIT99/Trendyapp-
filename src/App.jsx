@@ -14,7 +14,7 @@ import { SignInScreen } from './components/SignInScreen';
 import { useCatalogSearch } from './services/useCatalogSearch';
 import { getStoredItems, saveStoredItems, CATEGORIES } from './services/api';
 import { hydrateCatalog, catalogNeedsRewrite, isUploadedImageRef, catalogPhotoFor } from './services/catalogImages';
-import { dispatchBackendN8NEvent, lookupOrdersTracking, lookupOrderTracking, lookupCourierTracking, bookCourierShipment, reportCourierPickup, reportCourierStep, dispatchOrderSubmitted, withTrackingToken, TRACKING_POLL_MS } from './services/n8nService';
+import { dispatchBackendN8NEvent, lookupOrdersTracking, lookupOrderTracking, lookupCourierTracking, bookCourierShipment, reportCourierPickup, reportCourierStep, dispatchOrderSubmitted, registerTelegramUser, withTrackingToken, TRACKING_POLL_MS } from './services/n8nService';
 import {
   getCurrentUser, saveUser, signOut, getActiveUserId,
   getUserCart, saveUserCart,
@@ -33,6 +33,9 @@ import {
   hapticNotify,
   syncTelegramBackButton,
   syncTelegramMainButton,
+  loadTelegramCloudState,
+  saveTelegramCloudCart,
+  saveTelegramCloudFavorites,
 } from './services/telegramMiniApp';
 
 export default function App() {
@@ -77,12 +80,48 @@ export default function App() {
     setFavorites(new Set(getUserFavorites(activeUserId)));
   }, [activeUserId]);
 
-  // Auto-save cart when it changes
-  useEffect(() => { saveUserCart(activeUserId, cartItems); }, [cartItems, activeUserId]);
+  // Auto-save cart when it changes (+ sync to Telegram CloudStorage)
+  useEffect(() => {
+    saveUserCart(activeUserId, cartItems);
+    saveTelegramCloudCart(cartItems);
+  }, [cartItems, activeUserId]);
   // Auto-save orders
   useEffect(() => { saveUserOrders(activeUserId, orders); }, [orders, activeUserId]);
-  // Auto-save favorites
-  useEffect(() => { saveUserFavorites(activeUserId, [...favorites]); }, [favorites, activeUserId]);
+  // Auto-save favorites (+ sync to Telegram CloudStorage)
+  useEffect(() => {
+    const favList = [...favorites];
+    saveUserFavorites(activeUserId, favList);
+    saveTelegramCloudFavorites(favList);
+  }, [favorites, activeUserId]);
+
+  // Inside Telegram Mini App: auto-register shopper to Users Google Sheet + hydrate CloudStorage
+  useEffect(() => {
+    const tgProfile = getTelegramProfile();
+    if (!tgProfile) return;
+    let cancelled = false;
+
+    const regKey = `trendy_tg_synced_${tgProfile.telegramId}`;
+    try {
+      if (!sessionStorage.getItem(regKey)) {
+        sessionStorage.setItem(regKey, '1');
+        registerTelegramUser(tgProfile).catch(() => {});
+      }
+    } catch {
+      registerTelegramUser(tgProfile).catch(() => {});
+    }
+
+    loadTelegramCloudState().then(({ cart, favorites: cloudFavs }) => {
+      if (cancelled) return;
+      if (Array.isArray(cart) && cart.length > 0) {
+        setCartItems((prev) => (prev.length > 0 ? prev : migrateCartToMmk(cart)));
+      }
+      if (Array.isArray(cloudFavs) && cloudFavs.length > 0) {
+        setFavorites((prev) => (prev.size > 0 ? prev : new Set(cloudFavs)));
+      }
+    });
+
+    return () => { cancelled = true; };
+  }, []);
 
   // Toast System
   const [toast, setToast] = useState(null);

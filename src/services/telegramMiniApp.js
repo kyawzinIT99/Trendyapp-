@@ -129,6 +129,72 @@ export function syncTelegramMainButton({
   };
 }
 
+export function cloudStorageGet(key) {
+  const cs = getTelegramWebApp()?.CloudStorage;
+  if (!isTelegramMiniApp() || !cs?.getItem) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      cs.getItem(key, (err, value) => resolve(err ? null : (value || null)));
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export function cloudStorageSet(key, value) {
+  const cs = getTelegramWebApp()?.CloudStorage;
+  if (!isTelegramMiniApp() || !cs?.setItem) return Promise.resolve(false);
+  const str = typeof value === 'string' ? value : JSON.stringify(value);
+  if (str.length > 4000) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    try {
+      cs.setItem(key, str, (err, ok) => resolve(!err && Boolean(ok)));
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+export async function loadTelegramCloudState() {
+  if (!isTelegramMiniApp()) return { cart: null, favorites: null };
+  const [cartRaw, favRaw] = await Promise.all([
+    cloudStorageGet('trendy_cart_v1'),
+    cloudStorageGet('trendy_favs_v1'),
+  ]);
+  let cart = null;
+  let favorites = null;
+  try {
+    if (cartRaw) {
+      const parsed = JSON.parse(cartRaw);
+      if (Array.isArray(parsed)) cart = parsed;
+    }
+  } catch { /* ignore corrupt cloud value */ }
+  try {
+    if (favRaw) {
+      const parsed = JSON.parse(favRaw);
+      if (Array.isArray(parsed)) favorites = parsed;
+    }
+  } catch { /* ignore corrupt cloud value */ }
+  return { cart, favorites };
+}
+
+export function saveTelegramCloudCart(items) {
+  if (!isTelegramMiniApp()) return;
+  const compact = (items || []).slice(0, 30).map(({ id, name, price, image, quantity }) => ({
+    id,
+    name: String(name || '').slice(0, 60),
+    price,
+    image: typeof image === 'string' && !image.startsWith('data:') && !image.startsWith('blob:') ? image : '',
+    quantity,
+  }));
+  cloudStorageSet('trendy_cart_v1', compact);
+}
+
+export function saveTelegramCloudFavorites(ids) {
+  if (!isTelegramMiniApp()) return;
+  cloudStorageSet('trendy_favs_v1', (ids || []).slice(0, 100));
+}
+
 export function initTelegramMiniApp() {
   const tg = getTelegramWebApp();
   if (!isTelegramMiniApp() || !tg) return false;

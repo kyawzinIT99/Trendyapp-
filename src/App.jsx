@@ -897,6 +897,7 @@ export default function App() {
         onUpdateItems={setItems}
         onShowToast={showToast}
         user={user}
+        onSignOut={handleSignOut}
       />
 
       {/* Toast Notification */}

@@ -20,7 +20,8 @@ import {
   Star,
   ChevronUp,
   ChevronDown,
-  Users
+  Users,
+  LogOut
 } from 'lucide-react';
 import { saveStoredItems, resetCatalogToDefault, generateUniqueId, CATEGORIES } from '../services/api';
 import {
@@ -93,6 +94,7 @@ export function AdminPanelModal({
   onUpdateItems,
   onShowToast,
   user,
+  onSignOut,
 }) {
   const [activeAdminTab, setActiveAdminTab] = useState('editor'); // 'editor' | 'add' | 'payment' | 'users' | 'n8n'
   const [editingItem, setEditingItem] = useState(null);
@@ -409,6 +411,20 @@ export function AdminPanelModal({
             >
               <RefreshCw size={12} /> Reset
             </button>
+            {onSignOut && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose?.();
+                  onSignOut();
+                }}
+                className="admin-reset-btn"
+                style={{ color: '#dc2626', borderColor: 'rgba(220,38,38,0.25)' }}
+                title="Sign out of Admin Panel"
+              >
+                <LogOut size={12} /> Sign Out
+              </button>
+            )}
             <button onClick={onClose} className="admin-close-btn" aria-label="Close">
               <X size={18} />
             </button>

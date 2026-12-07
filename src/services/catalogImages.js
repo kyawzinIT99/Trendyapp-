@@ -18,6 +18,10 @@ export function isUploadedImageRef(value) {
   return typeof value === 'string' && value.startsWith('idb:');
 }
 
+export function isUploadedVideoRef(value) {
+  return typeof value === 'string' && value.startsWith('idbv:');
+}
+
 /** Uploaded photos stay in the shared phone catalog. They are not part of a person's record. */
 export function isPrivatePhoto(value) {
   return typeof value === 'string' && (
@@ -150,6 +154,73 @@ export async function compressImageFile(file, { maxSize = 1200, quality = 0.82 }
   }
 }
 
+export async function saveCatalogVideo(itemId, file) {
+  if (!file?.type?.startsWith('video/')) {
+    throw new Error('Please choose an MP4, WebM, or MOV video file');
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error('Keep preview videos under 15 MB (short 5–15s clip)');
+  }
+  const db = await openDb();
+  const storageKey = `video-${itemId}`;
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(file, storageKey);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  const previous = objectUrlCache.get(storageKey);
+  if (previous) URL.revokeObjectURL(previous);
+  const url = URL.createObjectURL(file);
+  objectUrlCache.set(storageKey, url);
+  return { key: `idbv:${itemId}`, url };
+}
+
+export async function loadCatalogVideoUrl(itemId) {
+  const storageKey = `video-${itemId}`;
+  const cached = objectUrlCache.get(storageKey);
+  if (cached) return cached;
+  try {
+    const db = await openDb();
+    const blob = await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const req = tx.objectStore(STORE).get(storageKey);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+    if (!blob) return null;
+    const url = URL.createObjectURL(blob);
+    objectUrlCache.set(storageKey, url);
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+export async function rekeyCatalogVideo(fromId, toId) {
+  const db = await openDb();
+  const fromKey = `video-${fromId}`;
+  const toKey = `video-${toId}`;
+  const blob = await new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const req = tx.objectStore(STORE).get(fromKey);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+  if (!blob) return null;
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    store.put(blob, toKey);
+    store.delete(fromKey);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  const url = URL.createObjectURL(blob);
+  objectUrlCache.set(toKey, url);
+  return { key: `idbv:${toId}`, url };
+}
+
 export function persistableCatalog(items) {
   return items.map((item) => {
     const image = isUploadedImageRef(item.imageKey)
@@ -159,23 +230,35 @@ export function persistableCatalog(items) {
         : (item.image?.startsWith('blob:') || item.image?.startsWith('data:'))
           ? (item.imageKey || 'images/headset.jpg')
           : item.image;
-    const { imageKey, draftId, ...rest } = item;
-    return { ...rest, image };
+    const video = isUploadedVideoRef(item.videoKey)
+      ? item.videoKey
+      : isUploadedVideoRef(item.video)
+        ? item.video
+        : (item.video?.startsWith('blob:') || item.video?.startsWith('data:'))
+          ? (item.videoKey || '')
+          : (item.video || '');
+    const { imageKey, videoKey, draftId, ...rest } = item;
+    return { ...rest, image, ...(video ? { video } : { video: '' }) };
   });
 }
 
 export async function hydrateCatalog(items) {
   return Promise.all((items || []).map(async (item) => {
     const migrated = await migrateDataUrl(item);
+    let next = migrated;
     const key = isUploadedImageRef(migrated.image) ? migrated.image : migrated.imageKey;
-    if (!isUploadedImageRef(key)) return migrated;
-    const itemId = key.slice(4);
-    const url = await loadCatalogImageUrl(itemId);
-    return {
-      ...migrated,
-      imageKey: key,
-      image: url || 'images/headset.jpg',
-    };
+    if (isUploadedImageRef(key)) {
+      const itemId = key.slice(4);
+      const url = await loadCatalogImageUrl(itemId);
+      next = { ...next, imageKey: key, image: url || 'images/headset.jpg' };
+    }
+    const vKey = isUploadedVideoRef(next.video) ? next.video : next.videoKey;
+    if (isUploadedVideoRef(vKey)) {
+      const vId = vKey.slice(5);
+      const vUrl = await loadCatalogVideoUrl(vId);
+      next = { ...next, videoKey: vKey, video: vUrl || '' };
+    }
+    return next;
   }));
 }
 

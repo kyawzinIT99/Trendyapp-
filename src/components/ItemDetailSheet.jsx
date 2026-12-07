@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
-  X, Star, ShoppingBag, Heart, ShieldCheck, Truck, Layers, Zap, Minus, Plus, RotateCcw
+  X, Star, ShoppingBag, Heart, ShieldCheck, Truck, Layers, Zap, Minus, Plus, RotateCcw, Play
 } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 
@@ -21,8 +21,22 @@ export function ItemDetailSheet({
   const [selectedPhoto, setSelectedPhoto]     = useState(item?.image || '');
   const [selectedVariant, setSelectedVariant] = useState(VARIANTS[0].name);
   const [quantity, setQuantity]               = useState(1);
+  const [showVideo, setShowVideo]             = useState(false);
+  const [previewEnded, setPreviewEnded]       = useState(false);
+  const videoRef                              = useRef(null);
 
   if (!item) return null;
+
+  const hasVideo = Boolean(item.video);
+  const previewSeconds = Math.max(3, Math.min(30, Number(item.videoDurationSec) || 10));
+
+  const handleReplayVideo = () => {
+    setPreviewEnded(false);
+    if (videoRef.current) {
+      videoRef.current.currentTime = 0;
+      videoRef.current.play().catch(() => {});
+    }
+  };
 
   const isDigital = item.type === 'digital';
   const maxQty    = isDigital ? 10 : Math.max(1, Math.min(10, item.stock || 10));
@@ -54,11 +68,86 @@ export function ItemDetailSheet({
         <div className="sheet-scroll-body">
           {/* Media */}
           <div className="sheet-media-header">
-            <img src={selectedPhoto || item.image} alt={item.name} />
+            {showVideo && hasVideo ? (
+              <>
+                <video
+                  ref={videoRef}
+                  src={item.video}
+                  playsInline
+                  autoPlay
+                  muted
+                  controls
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', background: '#171914' }}
+                  onTimeUpdate={(e) => {
+                    if (e.currentTarget.currentTime >= previewSeconds) {
+                      e.currentTarget.pause();
+                      setPreviewEnded(true);
+                    }
+                  }}
+                  onEnded={() => setPreviewEnded(true)}
+                />
+                {previewEnded && (
+                  <button
+                    type="button"
+                    onClick={handleReplayVideo}
+                    style={{
+                      position: 'absolute',
+                      left: '50%',
+                      top: '50%',
+                      transform: 'translate(-50%, -50%)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '8px 14px',
+                      borderRadius: 999,
+                      border: '1px solid rgba(255,255,255,0.35)',
+                      background: 'rgba(23,25,20,0.85)',
+                      color: '#fff',
+                      fontSize: '0.76rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <RotateCcw size={13} /> Replay {previewSeconds}s Preview
+                  </button>
+                )}
+              </>
+            ) : (
+              <img src={selectedPhoto || item.image} alt={item.name} />
+            )}
             <button className="sheet-close-btn" onClick={onClose} aria-label={t('sheet.close')}>
               <X size={16} />
             </button>
             {discount > 0 && <span className="sheet-discount-pill">−{discount}%</span>}
+            {hasVideo && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewEnded(false);
+                  setShowVideo((v) => !v);
+                }}
+                style={{
+                  position: 'absolute',
+                  left: 12,
+                  bottom: 12,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 12px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(255,255,255,0.28)',
+                  background: showVideo ? 'rgba(23,25,20,0.86)' : 'rgba(169,221,53,0.95)',
+                  color: showVideo ? '#fff' : '#171914',
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  boxShadow: '0 6px 16px rgba(0,0,0,0.22)',
+                }}
+              >
+                <Play size={12} fill="currentColor" />
+                {showVideo ? 'Back to Photo' : `Watch ${previewSeconds}s Preview`}
+              </button>
+            )}
           </div>
 
           {photos.length > 1 && (

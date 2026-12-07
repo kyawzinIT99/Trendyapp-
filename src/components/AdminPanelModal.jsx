@@ -21,14 +21,18 @@ import {
   ChevronUp,
   ChevronDown,
   Users,
-  LogOut
+  LogOut,
+  Video
 } from 'lucide-react';
 import { saveStoredItems, resetCatalogToDefault, generateUniqueId, CATEGORIES } from '../services/api';
 import {
   compressImageFile,
   saveCatalogImage,
   rekeyCatalogImage,
-  isUploadedImageRef
+  isUploadedImageRef,
+  saveCatalogVideo,
+  rekeyCatalogVideo,
+  isUploadedVideoRef,
 } from '../services/catalogImages';
 import {
   getBackendN8NConfig,
@@ -70,6 +74,9 @@ const emptyNewItem = () => ({
   badge_type: 'accent',
   image: 'images/headset.jpg',
   imageKey: null,
+  video: '',
+  videoKey: null,
+  videoDurationSec: 10,
   draftId: null,
   visible: true,
   featured: false,
@@ -105,6 +112,7 @@ export function AdminPanelModal({
   const [paymentSettings, setPaymentSettings] = useState(getPaymentSettings());
   const [paymentSaved, setPaymentSaved] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
 
   const [newItem, setNewItem] = useState(emptyNewItem);
   const [sheetUsers, setSheetUsers] = useState([]);
@@ -247,6 +255,41 @@ export function AdminPanelModal({
     }
   };
 
+  const handleVideoUpload = async (event, target = 'edit') => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (target === 'edit' && !canManageItem(editingItem)) {
+      onShowToast('You can only change videos of your own items.');
+      return;
+    }
+    setUploadingVideo(true);
+    try {
+      if (target === 'edit') {
+        if (!editingItem) return;
+        const saved = await saveCatalogVideo(editingItem.id, file);
+        const nextItem = {
+          ...editingItem,
+          video: saved.url,
+          videoKey: saved.key,
+          videoDurationSec: Number(editingItem.videoDurationSec) || 10,
+        };
+        setEditingItem(nextItem);
+        const updated = items.map((item) => item.id === nextItem.id ? nextItem : item);
+        publishCatalog(updated, `Short video attached to "${nextItem.name}"`);
+      } else {
+        const draftId = newItem.draftId || `draft-${Date.now()}`;
+        const saved = await saveCatalogVideo(draftId, file);
+        setNewItem({ ...newItem, draftId, video: saved.url, videoKey: saved.key });
+        onShowToast('Short video attached. Publish to put it on the storefront.');
+      }
+    } catch (error) {
+      onShowToast(error.message || 'Video upload failed');
+    } finally {
+      setUploadingVideo(false);
+    }
+  };
+
   const handleCreateNewItem = async (event) => {
     event.preventDefault();
     if (!newItem.name.trim()) return;
@@ -254,11 +297,18 @@ export function AdminPanelModal({
     const createdId = generateUniqueId();
     let image = newItem.image;
     let imageKey = newItem.imageKey;
+    let video = newItem.video || '';
+    let videoKey = newItem.videoKey || null;
     if (newItem.draftId) {
       const moved = await rekeyCatalogImage(newItem.draftId, createdId);
       if (moved) {
         image = moved.url;
         imageKey = moved.key;
+      }
+      const movedVid = await rekeyCatalogVideo(newItem.draftId, createdId);
+      if (movedVid) {
+        video = movedVid.url;
+        videoKey = movedVid.key;
       }
     }
 
@@ -267,6 +317,9 @@ export function AdminPanelModal({
       id: createdId,
       image,
       imageKey,
+      video,
+      videoKey,
+      videoDurationSec: Number(newItem.videoDurationSec) || 10,
       original_price: newItem.original_price ? Number(newItem.original_price) : null,
       rating: 5.0,
       reviews_count: 1,
@@ -403,6 +456,9 @@ export function AdminPanelModal({
 
   const isCustomUpload = (item) =>
     isUploadedImageRef(item?.imageKey) || item?.image?.startsWith('blob:');
+
+  const isCustomVideoUpload = (item) =>
+    isUploadedVideoRef(item?.videoKey) || item?.video?.startsWith('blob:');
 
   // Save n8n backend config
   const backendEditor = canReviseBackend(user);
@@ -620,6 +676,60 @@ export function AdminPanelModal({
                       </div>
                     </div>
 
+                    {/* Optional Short Preview Video */}
+                    <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(28,25,23,0.08)' }}>
+                      <div className="admin-photo-box-title" style={{ marginBottom: 8 }}>
+                        <Video size={14} />
+                        <span>Optional Product Preview Video (seconds)</span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8, alignItems: 'end' }}>
+                        <div className="form-group-n8n" style={{ marginBottom: 0 }}>
+                          <label className="form-label-n8n">Video URL (.mp4 / .webm) or Upload</label>
+                          <input
+                            type="text"
+                            className="input-n8n"
+                            disabled={!canEditSelected}
+                            value={isCustomVideoUpload(editingItem) ? '' : (editingItem.video || '')}
+                            placeholder={isCustomVideoUpload(editingItem) ? 'Short video attached' : 'Optional https://…/clip.mp4'}
+                            onChange={(e) => setEditingItem({ ...editingItem, video: e.target.value, videoKey: undefined })}
+                          />
+                        </div>
+                        <div className="form-group-n8n" style={{ marginBottom: 0 }}>
+                          <label className="form-label-n8n">Preview</label>
+                          <select
+                            className="input-n8n"
+                            disabled={!canEditSelected}
+                            value={Number(editingItem.videoDurationSec) || 10}
+                            onChange={(e) => setEditingItem({ ...editingItem, videoDurationSec: Number(e.target.value) })}
+                          >
+                            <option value={5}>5 sec</option>
+                            <option value={10}>10 sec</option>
+                            <option value={15}>15 sec</option>
+                            <option value={20}>20 sec</option>
+                          </select>
+                        </div>
+                      </div>
+                      {canEditSelected && (
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
+                          <label className="admin-upload-btn">
+                            <Video size={13} />
+                            <span>{uploadingVideo ? 'Uploading…' : 'Upload Short Video'}</span>
+                            <input type="file" accept="video/mp4,video/webm,video/quicktime,video/*" onChange={(e) => handleVideoUpload(e, 'edit')} style={{ display: 'none' }} />
+                          </label>
+                          {editingItem.video && (
+                            <button
+                              type="button"
+                              className="admin-reset-btn"
+                              onClick={() => applyItemPatch({ video: '', videoKey: undefined }, 'Preview video removed')}
+                            >
+                              Remove Video
+                            </button>
+                          )}
+                          <span style={{ fontSize: '0.7rem', color: '#64748b' }}>Optional · max 15 MB · plays for shoppers before buying</span>
+                        </div>
+                      )}
+                    </div>
+
                     {/* Preset Photos Quick Select */}
                     <div style={{ marginTop: 12 }}>
                       <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginBottom: 6 }}>Preset Studio Photos:</div>
@@ -812,6 +922,55 @@ export function AdminPanelModal({
                     onChange={(e) => setNewItem({ ...newItem, image: e.target.value, imageKey: null, draftId: null })}
                   />
                 </div>
+              </div>
+            </div>
+
+            <div className="admin-photo-box" style={{ marginBottom: 14 }}>
+              <div className="admin-photo-box-title" style={{ marginBottom: 8 }}>
+                <Video size={14} />
+                <span>Optional Short Preview Video (seconds)</span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8, alignItems: 'end' }}>
+                <div className="form-group-n8n" style={{ marginBottom: 0 }}>
+                  <label className="form-label-n8n">Video URL (.mp4 / .webm) or Upload</label>
+                  <input
+                    type="text"
+                    className="input-n8n"
+                    value={isCustomVideoUpload(newItem) ? '' : (newItem.video || '')}
+                    placeholder={isCustomVideoUpload(newItem) ? 'Short video attached' : 'Optional https://…/clip.mp4'}
+                    onChange={(e) => setNewItem({ ...newItem, video: e.target.value, videoKey: null })}
+                  />
+                </div>
+                <div className="form-group-n8n" style={{ marginBottom: 0 }}>
+                  <label className="form-label-n8n">Preview</label>
+                  <select
+                    className="input-n8n"
+                    value={Number(newItem.videoDurationSec) || 10}
+                    onChange={(e) => setNewItem({ ...newItem, videoDurationSec: Number(e.target.value) })}
+                  >
+                    <option value={5}>5 sec</option>
+                    <option value={10}>10 sec</option>
+                    <option value={15}>15 sec</option>
+                    <option value={20}>20 sec</option>
+                  </select>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
+                <label className="admin-upload-btn">
+                  <Video size={13} />
+                  <span>{uploadingVideo ? 'Uploading…' : 'Upload Short Video'}</span>
+                  <input type="file" accept="video/mp4,video/webm,video/quicktime,video/*" onChange={(e) => handleVideoUpload(e, 'new')} style={{ display: 'none' }} />
+                </label>
+                {newItem.video && (
+                  <button
+                    type="button"
+                    className="admin-reset-btn"
+                    onClick={() => setNewItem({ ...newItem, video: '', videoKey: null })}
+                  >
+                    Remove Video
+                  </button>
+                )}
+                <span style={{ fontSize: '0.7rem', color: '#64748b' }}>Optional · max 15 MB</span>
               </div>
             </div>
 

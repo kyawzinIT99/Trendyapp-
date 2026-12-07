@@ -1015,7 +1015,7 @@ a:focus-visible {
 }
 
 
-/* Unified Telegram Mini App & Web storefront shell */
+/* Unified Telegram Mini App & Lazada-style responsive Web storefront shell */
 .telegram-miniapp-shell {
   width: 100%;
   min-height: var(--tg-viewport-height, 100dvh);
@@ -1032,35 +1032,31 @@ a:focus-visible {
   min-height: 100dvh;
   width: 100%;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: clamp(16px, 3vh, 32px) 16px;
+  flex-direction: column;
+  padding: 0;
   position: relative;
-  background:
-    radial-gradient(ellipse at 50% -10%, rgba(196, 240, 91, 0.2), transparent 36rem),
-    linear-gradient(145deg, #f3f2eb, #e8e9e1 72%, #eeede7);
+  background: #f8f7f2;
 }
 
 .trendy-app-surface {
-  width: min(100%, 440px);
-  height: min(92dvh, 880px);
-  min-height: 640px;
+  width: 100%;
+  height: 100dvh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   position: relative;
-  border-radius: 28px;
+  border-radius: 0;
   background: #f8f7f2;
-  border: 1px solid rgba(23, 25, 20, 0.09);
-  box-shadow:
-    0 24px 70px rgba(24, 27, 19, 0.14),
-    0 2px 10px rgba(24, 27, 19, 0.05);
+  border: 0;
+  box-shadow: none;
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 .owner-floating-admin-btn {
   position: fixed;
   top: max(14px, env(safe-area-inset-top, 14px));
-  right: 14px;
+  right: 16px;
   z-index: 60;
   display: inline-flex;
   align-items: center;
@@ -1082,21 +1078,90 @@ a:focus-visible {
   background: #171914;
 }
 
-@media (max-width: 640px) {
-  .trendy-web-stage {
-    padding: 0;
-    align-items: stretch;
-    background: #f8f7f2;
+/* Tablet (640px+): 3-column storefront */
+@media (min-width: 640px) {
+  .editorial-home .items-grid-container {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 16px;
+    padding: 0 24px 24px;
   }
 
-  .trendy-app-surface {
+  .editorial-home .spotlight-container {
+    padding: 8px 24px 16px;
+  }
+
+  .editorial-home .spotlight-card {
+    height: 280px;
+    padding: 26px 28px;
+  }
+
+  .floating-bottom-nav {
+    width: min(520px, calc(100% - 32px)) !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%);
+    bottom: 16px !important;
+  }
+
+  .cart-drawer,
+  .item-detail-sheet {
+    max-width: 480px;
+    left: auto !important;
+    right: 0 !important;
+    border-left: 1px solid rgba(23, 25, 20, 0.08);
+    box-shadow: -18px 0 50px rgba(23, 25, 20, 0.12);
+  }
+}
+
+/* Laptop / Desktop (960px+): full-width Lazada-style 4-column storefront */
+@media (min-width: 960px) {
+  .app-header.editorial-header,
+  .editorial-home,
+  .orders-tab {
     width: 100%;
-    max-width: 100%;
-    height: 100dvh;
-    min-height: 100dvh;
-    border-radius: 0;
-    border: 0;
-    box-shadow: none;
-    padding-top: env(safe-area-inset-top, 0px);
+    max-width: 1280px;
+    margin-inline: auto;
+  }
+
+  .app-header.editorial-header {
+    padding: 16px 32px 12px !important;
+  }
+
+  .editorial-home .spotlight-container {
+    padding: 10px 32px 20px;
+  }
+
+  .editorial-home .spotlight-card {
+    height: 320px;
+    padding: 32px 36px;
+    border-radius: 28px;
+  }
+
+  .editorial-home .spotlight-title {
+    font-size: 2rem !important;
+  }
+
+  .editorial-home .items-grid-container {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 18px;
+    padding: 0 32px 32px;
+  }
+
+  .checkout-screen .checkout-body,
+  .checkout-screen .checkout-header,
+  .checkout-screen .checkout-footer,
+  .order-confirm-screen,
+  .signin-screen {
+    max-width: 720px;
+    width: 100%;
+    margin-inline: auto;
+  }
+}
+
+/* Wide Desktop (1280px+): 5-column product grid like Lazada */
+@media (min-width: 1280px) {
+  .editorial-home .items-grid-container {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 20px;
   }
 }

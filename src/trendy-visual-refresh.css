@@ -1015,7 +1015,7 @@ a:focus-visible {
 }
 
 
-/* Telegram Mini App full-bleed native shell */
+/* Unified Telegram Mini App & Web storefront shell */
 .telegram-miniapp-shell {
   width: 100%;
   min-height: var(--tg-viewport-height, 100dvh);
@@ -1023,6 +1023,80 @@ a:focus-visible {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--bg-canvas, #f6f3ee);
+  background: var(--bg-canvas, #f8f7f2);
   position: relative;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.trendy-web-stage {
+  min-height: 100dvh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 3vh, 32px) 16px;
+  position: relative;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(196, 240, 91, 0.2), transparent 36rem),
+    linear-gradient(145deg, #f3f2eb, #e8e9e1 72%, #eeede7);
+}
+
+.trendy-app-surface {
+  width: min(100%, 440px);
+  height: min(92dvh, 880px);
+  min-height: 640px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  border-radius: 28px;
+  background: #f8f7f2;
+  border: 1px solid rgba(23, 25, 20, 0.09);
+  box-shadow:
+    0 24px 70px rgba(24, 27, 19, 0.14),
+    0 2px 10px rgba(24, 27, 19, 0.05);
+}
+
+.owner-floating-admin-btn {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top, 14px));
+  right: 14px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(23, 25, 20, 0.14);
+  background: rgba(23, 25, 20, 0.9);
+  color: #f6f3ee;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(23, 25, 20, 0.18);
+  cursor: pointer;
+}
+
+.owner-floating-admin-btn:hover {
+  background: #171914;
+}
+
+@media (max-width: 640px) {
+  .trendy-web-stage {
+    padding: 0;
+    align-items: stretch;
+    background: #f8f7f2;
+  }
+
+  .trendy-app-surface {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
 }

@@ -118,7 +118,7 @@ const STRINGS = {
     'signin.sub': 'Sign in to access your cart, orders & personalized experience — all stored privately on your device.',
     'signin.google': 'Continue',
     'signin.name': 'Full name',
-    'signin.phone': 'Myanmar mobile',
+    'signin.phone': 'Mobile number',
     'signin.email': 'Email',
     'signin.emailInvalid': 'Enter a valid email, or leave it blank.',
     'signin.otpNotConfigured': 'Email codes are not configured. The store owner must connect the email-code service.',

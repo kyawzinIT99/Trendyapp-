@@ -273,7 +273,7 @@ export function SignInScreen({ onSignIn, onContinueAsGuest }) {
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 autoComplete="username"
-                placeholder="name@email.com or 09…"
+                placeholder="name@email.com or 04… / 08… / 09…"
               />
             </label>
 
@@ -329,7 +329,7 @@ export function SignInScreen({ onSignIn, onContinueAsGuest }) {
             </label>
             <label className="staff-field">
               <span>{t('signin.phone')}</span>
-              <input value={phone} onChange={(e) => { setPhone(e.target.value); setOtpSentTo(''); }} inputMode="tel" autoComplete="tel" placeholder="09… or 04…" />
+              <input value={phone} onChange={(e) => { setPhone(e.target.value); setOtpSentTo(''); }} inputMode="tel" autoComplete="tel" placeholder="04…, 08…, 09… or +61…" />
             </label>
             <label className="staff-field">
               <span>{t('signin.email')}</span>

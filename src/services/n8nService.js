@@ -363,14 +363,49 @@ async function postStaffEvent(eventType, data) {
   }
 }
 
+async function hashPasswordClient(password) {
+  const clean = String(password || '');
+  if (!clean) return '';
+  if (globalThis.crypto?.subtle) {
+    const buf = await globalThis.crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(`trendy-auth-v1:${clean}`),
+    );
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return '';
+}
+
 export async function requestOwnerOtp({ name, phone, email, purpose } = {}) {
   return postStaffEvent('user.otp_request', { name, phone, email, purpose });
 }
 
-export async function verifyOwnerOtp({ name, phone, email, code, purpose } = {}) {
-  const payload = await postStaffEvent('user.otp_verify', { name, phone, email, code, purpose });
+export async function verifyOwnerOtp({ name, phone, email, code, purpose, password, role } = {}) {
+  const passwordDigest = password ? await hashPasswordClient(password) : '';
+  const payload = await postStaffEvent('user.otp_verify', {
+    name,
+    phone,
+    email,
+    code,
+    purpose,
+    role,
+    ...(passwordDigest ? { passwordDigest } : {}),
+  });
   if (!payload.connected) return payload;
   if (payload.verified == null) return { connected: false, errorCode: 'invalid_response' };
+  return payload;
+}
+
+export async function loginWithPassword({ identifier, password } = {}) {
+  const raw = String(identifier || '').trim();
+  const isEmail = raw.includes('@');
+  const passwordDigest = await hashPasswordClient(password);
+  const payload = await postStaffEvent('user.role_lookup', {
+    mode: 'password_login',
+    email: isEmail ? raw.toLowerCase() : '',
+    phone: isEmail ? '' : raw,
+    passwordDigest,
+  });
   return payload;
 }
 

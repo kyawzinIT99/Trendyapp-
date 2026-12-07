@@ -1,8 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Sparkles, Headphones, Key, Watch, Cpu, Laptop, SlidersHorizontal, Check } from 'lucide-react';
+import {
+  Sparkles, Headphones, Key, Watch, Cpu, Laptop, SlidersHorizontal, Check,
+  Shirt, Heart, Home, Coffee, Dumbbell, Baby, Pill, Car
+} from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 
-const ICON_MAP = { Sparkles, Headphones, Key, Watch, Cpu, Laptop };
+const ICON_MAP = {
+  Sparkles, Headphones, Key, Watch, Cpu, Laptop,
+  Shirt, Heart, Home, Coffee, Dumbbell, Baby, Pill, Car,
+};
 
 const SORT_IDS = ['featured', 'price_asc', 'price_desc', 'rating'];
 

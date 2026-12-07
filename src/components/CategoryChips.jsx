@@ -1,5 +1,8 @@
 import React from 'react';
-import { Sparkles, Headphones, Key, Watch, Cpu, ShoppingBag, Grid, Laptop } from 'lucide-react';
+import {
+  Sparkles, Headphones, Key, Watch, Cpu, ShoppingBag, Grid, Laptop,
+  Shirt, Heart, Home, Coffee, Dumbbell, Baby, Pill, Car
+} from 'lucide-react';
 
 const ICON_MAP = {
   Sparkles,
@@ -10,6 +13,14 @@ const ICON_MAP = {
   ShoppingBag,
   Grid,
   Laptop,
+  Shirt,
+  Heart,
+  Home,
+  Coffee,
+  Dumbbell,
+  Baby,
+  Pill,
+  Car,
 };
 
 export function CategoryChips({ categories, activeCategory, onSelectCategory }) {

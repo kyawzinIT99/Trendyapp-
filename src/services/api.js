@@ -305,9 +305,17 @@ export const CATEGORIES = [
   { id: "all", name: "All Trendy", icon: "Sparkles" },
   { id: "devices", name: "Mac & iPhone", icon: "Laptop" },
   { id: "hardware", name: "Audio Tech", icon: "Headphones" },
-  { id: "digital", name: "Digital Passes", icon: "Key" },
   { id: "smart_tech", name: "Smart Devices", icon: "Watch" },
-  { id: "collectibles", name: "Cybernetics", icon: "Cpu" }
+  { id: "fashion", name: "Fashion & Apparel", icon: "Shirt" },
+  { id: "beauty", name: "Beauty & Skincare", icon: "Heart" },
+  { id: "home", name: "Home & Living", icon: "Home" },
+  { id: "groceries", name: "Food & Groceries", icon: "Coffee" },
+  { id: "sports", name: "Sports & Outdoor", icon: "Dumbbell" },
+  { id: "baby", name: "Baby & Toys", icon: "Baby" },
+  { id: "health", name: "Health & Wellness", icon: "Pill" },
+  { id: "auto", name: "Auto & Travel", icon: "Car" },
+  { id: "digital", name: "Digital & Vouchers", icon: "Key" },
+  { id: "collectibles", name: "Collectibles", icon: "Cpu" }
 ];
 
 const DEVICE_IDS = new Set([11, 12, 13, 14, 15, 16, 17]);

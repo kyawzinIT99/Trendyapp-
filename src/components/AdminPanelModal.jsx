@@ -559,8 +559,14 @@ export function AdminPanelModal({
               <Settings size={18} />
             </div>
             <div>
-              <h3 className="admin-panel-title">Trendy Admin Panel</h3>
-              <div className="admin-panel-sub">Front Frame Editor & Backend Automation Engine</div>
+              <h3 className="admin-panel-title">
+                {isPrimaryOwner ? 'Trendy Admin Panel' : `Seller Center · ${user?.name || 'My Shop'}`}
+              </h3>
+              <div className="admin-panel-sub">
+                {isPrimaryOwner
+                  ? 'Storefront Editor, Seller Dispatch & Backend Automation'
+                  : 'Manage Your Products, Bulk CSV Upload & Order Dispatch'}
+              </div>
             </div>
           </div>
 
@@ -600,7 +606,7 @@ export function AdminPanelModal({
             onClick={() => setActiveAdminTab('editor')}
           >
             <ImageIcon size={15} />
-            <span>Edit Photos & Front Frame</span>
+            <span>{isPrimaryOwner ? 'Edit Photos & Front Frame' : 'My Products'}</span>
           </button>
           <button
             className={`admin-tab ${activeAdminTab === 'add' ? 'on' : ''}`}
@@ -617,33 +623,37 @@ export function AdminPanelModal({
             <span>Bulk CSV</span>
           </button>
           <button
-            className={`admin-tab ${activeAdminTab === 'payment' ? 'on' : ''}`}
-            onClick={() => setActiveAdminTab('payment')}
-          >
-            <Banknote size={15} />
-            <span>Payment & Bank</span>
-          </button>
-          <button
             className={`admin-tab ${activeAdminTab === 'dispatch' ? 'on' : ''}`}
             onClick={() => setActiveAdminTab('dispatch')}
           >
             <Truck size={15} />
-            <span>Dispatch</span>
+            <span>{isPrimaryOwner ? 'Dispatch' : 'My Dispatch'}</span>
           </button>
-          <button
-            className={`admin-tab ${activeAdminTab === 'users' ? 'on' : ''}`}
-            onClick={() => setActiveAdminTab('users')}
-          >
-            <Users size={15} />
-            <span>Users</span>
-          </button>
-          <button
-            className={`admin-tab ${activeAdminTab === 'n8n' ? 'on' : ''}`}
-            onClick={() => setActiveAdminTab('n8n')}
-          >
-            <Radio size={15} />
-            <span>Backend Automation (n8n)</span>
-          </button>
+          {isPrimaryOwner && (
+            <>
+              <button
+                className={`admin-tab ${activeAdminTab === 'payment' ? 'on' : ''}`}
+                onClick={() => setActiveAdminTab('payment')}
+              >
+                <Banknote size={15} />
+                <span>Payment & Bank</span>
+              </button>
+              <button
+                className={`admin-tab ${activeAdminTab === 'users' ? 'on' : ''}`}
+                onClick={() => setActiveAdminTab('users')}
+              >
+                <Users size={15} />
+                <span>Users</span>
+              </button>
+              <button
+                className={`admin-tab ${activeAdminTab === 'n8n' ? 'on' : ''}`}
+                onClick={() => setActiveAdminTab('n8n')}
+              >
+                <Radio size={15} />
+                <span>Backend Automation (n8n)</span>
+              </button>
+            </>
+          )}
         </div>
 
         {/* Tab 1: Edit Photos & Front Frame */}

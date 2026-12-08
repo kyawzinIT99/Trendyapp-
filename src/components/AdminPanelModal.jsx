@@ -172,6 +172,7 @@ export function AdminPanelModal({
   const [dispatchFilter, setDispatchFilter] = useState('all');
   const [bulkCsvText, setBulkCsvText] = useState('');
   const [bulkPreview, setBulkPreview] = useState({ items: [], errors: [] });
+  const [bulkUploadingPhotos, setBulkUploadingPhotos] = useState(false);
   const [manualDispatch, setManualDispatch] = useState({ orderId: '', current: 'transit', trackingNumber: '' });
   const [newAccount, setNewAccount] = useState({
     name: '',
@@ -370,6 +371,108 @@ export function AdminPanelModal({
       onShowToast(error.message || 'Photo upload failed');
     } finally {
       setUploadingPhoto(false);
+    }
+  };
+
+  const storeBulkPhotoForItem = async (itemId, file) => {
+    const blob = await compressImageFile(file);
+    const cloudUrl = await uploadProductMediaToSupabase(blob, { folder: 'photos', itemId });
+    if (cloudUrl) {
+      return { image: cloudUrl, photos: [cloudUrl], imageKey: undefined };
+    }
+    const saved = await saveCatalogImage(itemId, blob);
+    return { image: saved.url, photos: [saved.url], imageKey: saved.key };
+  };
+
+  const handleBulkSinglePhoto = async (itemId, file) => {
+    if (!file) return;
+    setBulkUploadingPhotos(true);
+    try {
+      const media = await storeBulkPhotoForItem(itemId, file);
+      setBulkPreview((prev) => ({
+        ...prev,
+        items: prev.items.map((it) =>
+          it.id === itemId
+            ? { ...it, ...media, needsPhoto: false, brokenPhoto: false, photoNote: `Uploaded: ${file.name}` }
+            : it
+        ),
+      }));
+      onShowToast(`Photo attached (${file.name})`);
+    } catch (error) {
+      onShowToast(error.message || 'Photo upload failed');
+    } finally {
+      setBulkUploadingPhotos(false);
+    }
+  };
+
+  const handleBulkBatchPhotos = async (fileList) => {
+    const files = Array.from(fileList || []).filter((f) => f && f.type.startsWith('image/'));
+    if (!files.length) return;
+    setBulkUploadingPhotos(true);
+    try {
+      const stripExt = (name) => String(name || '').toLowerCase().replace(/\.[^.]+$/, '').trim();
+      const lowerName = (name) => String(name || '').toLowerCase().trim();
+      const pendingItems = bulkPreview.items.filter((it) => it.needsPhoto || it.brokenPhoto || !it.image);
+      const assignedIds = new Set();
+      const assignments = [];
+      const unmatchedFiles = [];
+
+      // Pass 1: exact or stem filename match against expectedPhotoFile
+      for (const file of files) {
+        const match = pendingItems.find(
+          (it) =>
+            !assignedIds.has(it.id) &&
+            it.expectedPhotoFile &&
+            (lowerName(it.expectedPhotoFile) === lowerName(file.name) ||
+              stripExt(it.expectedPhotoFile) === stripExt(file.name))
+        );
+        if (match) {
+          assignedIds.add(match.id);
+          assignments.push({ itemId: match.id, file, matchedByName: true });
+        } else {
+          unmatchedFiles.push(file);
+        }
+      }
+
+      // Pass 2: assign remaining files to remaining rows needing photos in order
+      const remainingItems = pendingItems.filter((it) => !assignedIds.has(it.id));
+      for (let i = 0; i < Math.min(unmatchedFiles.length, remainingItems.length); i += 1) {
+        assignments.push({ itemId: remainingItems[i].id, file: unmatchedFiles[i], matchedByName: false });
+      }
+
+      if (!assignments.length) {
+        onShowToast('All items already have photos attached.');
+        return;
+      }
+
+      const updates = new Map();
+      let matchedCount = 0;
+      for (const entry of assignments) {
+        const media = await storeBulkPhotoForItem(entry.itemId, entry.file);
+        if (entry.matchedByName) matchedCount += 1;
+        updates.set(entry.itemId, {
+          ...media,
+          needsPhoto: false,
+          brokenPhoto: false,
+          photoNote: entry.matchedByName ? `Matched: ${entry.file.name}` : `Uploaded: ${entry.file.name}`,
+        });
+      }
+
+      setBulkPreview((prev) => ({
+        ...prev,
+        items: prev.items.map((it) => (updates.has(it.id) ? { ...it, ...updates.get(it.id) } : it)),
+      }));
+
+      const total = updates.size;
+      onShowToast(
+        matchedCount > 0
+          ? `Attached ${total} photo${total === 1 ? '' : 's'} (${matchedCount} auto-matched by filename)`
+          : `Attached ${total} photo${total === 1 ? '' : 's'} to items needing photos`
+      );
+    } catch (error) {
+      onShowToast(error.message || 'Batch photo upload failed');
+    } finally {
+      setBulkUploadingPhotos(false);
     }
   };
 
@@ -1290,7 +1393,7 @@ export function AdminPanelModal({
               <div>
                 <strong>Required columns:</strong>{' '}
                 <code>{REQUIRED_CSV_COLUMNS.join(', ')}</code>{' '}
-                <span style={{ color: '#78716c' }}>(optional: <code>currency, original_price, badge</code> · max {MAX_BULK_ITEMS} items)</span>
+                <span style={{ color: '#78716c' }}>(optional in CSV: <code>currency, original_price, badge, image_url</code> — photos can be linked in CSV or uploaded below · max {MAX_BULK_ITEMS} items)</span>
               </div>
               <div style={{ marginTop: 4 }}>
                 <strong>Supported currencies:</strong>{' '}
@@ -1303,6 +1406,15 @@ export function AdminPanelModal({
               <div style={{ marginTop: 4, color: '#78716c' }}>
                 <strong>Restricted:</strong> Weapons, illegal drugs, counterfeit/replica goods, and adult/gambling items are blocked automatically.
               </div>
+            </div>
+
+            <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: 'rgba(14,165,233,0.07)', border: '1px solid rgba(14,165,233,0.22)', fontSize: '0.74rem', color: '#0c4a6e', lineHeight: 1.5 }}>
+              <div style={{ fontWeight: 800, marginBottom: 4 }}>
+                📸 Required Product Photos — 3 Easy Ways (every item needs a real photo before publishing):
+              </div>
+              <div>1. <strong>Upload from Phone / PC (Easiest):</strong> Leave <code>image_url</code> blank or type the photo filename (e.g. <code>cotton-tee.jpg</code>), import your CSV, then tap <strong>Select Photos</strong> below to attach or auto-match all photos at once.</div>
+              <div>2. <strong>Google Drive / Dropbox Link:</strong> Share the photo as <em>"Anyone with the link"</em> and paste it in <code>image_url</code> — Trendy auto-converts it into a working storefront image.</div>
+              <div>3. <strong>Direct Photo URL:</strong> Paste any public <code>https://…jpg / .png / .webp</code> link. <em>(Avoid Facebook/Instagram page links or local <code>C:\…</code> paths.)</em></div>
             </div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
@@ -1403,46 +1515,95 @@ export function AdminPanelModal({
               </div>
             )}
 
-            {bulkPreview.items.length > 0 && (
+            {bulkPreview.items.length > 0 && (() => {
+              const missingPhotoCount = bulkPreview.items.filter((it) => it.needsPhoto || it.brokenPhoto || !it.image).length;
+              const canPublishBulk = !bulkPreview.blocked && missingPhotoCount === 0 && !bulkUploadingPhotos;
+              return (
               <div style={{ marginTop: 12 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
-                  <strong style={{ fontSize: '0.82rem', color: '#1c1917' }}>
-                    {bulkPreview.blocked
-                      ? `Valid rows: ${bulkPreview.items.length} (fix errors above to publish)`
-                      : `All checks passed — Ready to Publish: ${bulkPreview.items.length} item${bulkPreview.items.length === 1 ? '' : 's'}`}
-                  </strong>
-                  <button
-                    type="button"
-                    className="admin-save-btn"
-                    disabled={bulkPreview.blocked}
-                    style={bulkPreview.blocked ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
-                    onClick={() => {
-                      if (bulkPreview.blocked) {
-                        onShowToast('Please fix the highlighted CSV issues first.');
-                        return;
-                      }
-                      const nextCatalog = [...bulkPreview.items, ...items];
-                      saveStoredItems(nextCatalog);
-                      onUpdateItems(nextCatalog);
-                      setEditingItem(bulkPreview.items[0]);
-                      dispatchBackendN8NEvent('inventory.bulk_imported', {
-                        count: bulkPreview.items.length,
-                        sellerEmail: user?.email || '',
-                        sellerName: user?.name || '',
-                        sampleNames: bulkPreview.items.slice(0, 5).map((it) => it.name),
-                      }).catch(() => {});
-                      onShowToast(`Published ${bulkPreview.items.length} items to storefront!`);
-                      setBulkCsvText('');
-                      setBulkPreview({ items: [], errors: [] });
-                      setActiveAdminTab('editor');
-                    }}
-                  >
-                    <CheckCircle2 size={14} /> Publish {bulkPreview.items.length} Items
-                  </button>
+                  <div>
+                    <strong style={{ fontSize: '0.82rem', color: canPublishBulk ? '#1c1917' : '#b45309' }}>
+                      {bulkPreview.blocked
+                        ? `Valid rows: ${bulkPreview.items.length} (fix errors above to publish)`
+                        : missingPhotoCount > 0
+                          ? `${bulkPreview.items.length} items loaded — add required photos to ${missingPhotoCount} item${missingPhotoCount === 1 ? '' : 's'} before publishing`
+                          : `All checks & photos passed — Ready to Publish: ${bulkPreview.items.length} item${bulkPreview.items.length === 1 ? '' : 's'}`}
+                    </strong>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    {missingPhotoCount > 0 && (
+                      <label
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '6px 12px',
+                          borderRadius: 999,
+                          background: '#0284c7',
+                          color: '#ffffff',
+                          fontSize: '0.74rem',
+                          fontWeight: 700,
+                          cursor: bulkUploadingPhotos ? 'wait' : 'pointer',
+                          opacity: bulkUploadingPhotos ? 0.65 : 1,
+                        }}
+                      >
+                        <Upload size={13} />
+                        <span>{bulkUploadingPhotos ? 'Uploading Photos…' : `Select Photos (${missingPhotoCount} needed)`}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          disabled={bulkUploadingPhotos}
+                          style={{ display: 'none' }}
+                          onChange={(e) => {
+                            handleBulkBatchPhotos(e.target.files);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    )}
+                    <button
+                      type="button"
+                      className="admin-save-btn"
+                      disabled={!canPublishBulk}
+                      style={!canPublishBulk ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+                      onClick={() => {
+                        if (!canPublishBulk) {
+                          onShowToast(
+                            missingPhotoCount > 0
+                              ? `Please attach required photos to ${missingPhotoCount} item(s) first.`
+                              : 'Please fix the highlighted CSV issues first.'
+                          );
+                          return;
+                        }
+                        const cleanedItems = bulkPreview.items.map(
+                          ({ needsPhoto: _np, brokenPhoto: _bp, expectedPhotoFile: _ef, photoNote: _pn, ...clean }) => clean
+                        );
+                        const nextCatalog = [...cleanedItems, ...items];
+                        saveStoredItems(nextCatalog);
+                        onUpdateItems(nextCatalog);
+                        setEditingItem(cleanedItems[0]);
+                        dispatchBackendN8NEvent('inventory.bulk_imported', {
+                          count: cleanedItems.length,
+                          sellerEmail: user?.email || '',
+                          sellerName: user?.name || '',
+                          sampleNames: cleanedItems.slice(0, 5).map((it) => it.name),
+                        }).catch(() => {});
+                        onShowToast(`Published ${cleanedItems.length} items with photos to storefront!`);
+                        setBulkCsvText('');
+                        setBulkPreview({ items: [], errors: [] });
+                        setActiveAdminTab('editor');
+                      }}
+                    >
+                      <CheckCircle2 size={14} /> Publish {bulkPreview.items.length} Items
+                    </button>
+                  </div>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 240, overflowY: 'auto' }}>
-                  {bulkPreview.items.slice(0, 30).map((it) => (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 280, overflowY: 'auto' }}>
+                  {bulkPreview.items.slice(0, 50).map((it) => {
+                    const photoMissing = it.needsPhoto || it.brokenPhoto || !it.image;
+                    return (
                     <div
                       key={it.id}
                       style={{
@@ -1452,28 +1613,106 @@ export function AdminPanelModal({
                         gap: 10,
                         padding: '8px 10px',
                         borderRadius: 10,
-                        background: '#f6f3ee',
-                        border: '1px solid rgba(28,25,23,0.08)',
+                        background: photoMissing ? 'rgba(245,158,11,0.08)' : '#f6f3ee',
+                        border: photoMissing ? '1px solid rgba(245,158,11,0.35)' : '1px solid rgba(28,25,23,0.08)',
                         fontSize: '0.78rem',
                       }}
                     >
-                      <div style={{ minWidth: 0 }}>
-                        <strong style={{ color: '#1c1917' }}>{it.name}</strong>
-                        <div style={{ fontSize: '0.7rem', color: '#57534e' }}>
-                          {it.category_name} · Stock {it.stock} · {it.badge}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                        <div
+                          style={{
+                            width: 44,
+                            height: 44,
+                            borderRadius: 8,
+                            overflow: 'hidden',
+                            flexShrink: 0,
+                            background: photoMissing ? 'rgba(245,158,11,0.16)' : '#e7e5e4',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            border: '1px solid rgba(28,25,23,0.08)',
+                          }}
+                        >
+                          {it.image && !it.brokenPhoto ? (
+                            <img
+                              src={it.image}
+                              alt={it.name}
+                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                              onError={() => {
+                                setBulkPreview((prev) => ({
+                                  ...prev,
+                                  items: prev.items.map((row) =>
+                                    row.id === it.id ? { ...row, brokenPhoto: true, needsPhoto: true } : row
+                                  ),
+                                }));
+                              }}
+                            />
+                          ) : (
+                            <ImageIcon size={18} color="#b45309" />
+                          )}
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <strong style={{ color: '#1c1917', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {it.name}
+                          </strong>
+                          <div style={{ fontSize: '0.7rem', color: '#57534e' }}>
+                            {it.category_name} · Stock {it.stock} · {formatMoney(it.price, 'AUD')} ({it.sourceCurrency} {Number(it.sourcePrice || 0).toLocaleString()})
+                          </div>
+                          {it.brokenPhoto ? (
+                            <div style={{ fontSize: '0.68rem', color: '#b91c1c', fontWeight: 700 }}>
+                              Photo URL failed to load — set Drive link to "Anyone with link" or upload below
+                            </div>
+                          ) : it.needsPhoto ? (
+                            <div style={{ fontSize: '0.68rem', color: '#b45309', fontWeight: 700 }}>
+                              {it.expectedPhotoFile
+                                ? `Photo required · Waiting for "${it.expectedPhotoFile}"`
+                                : 'Photo required before publishing'}
+                            </div>
+                          ) : it.photoNote ? (
+                            <div style={{ fontSize: '0.68rem', color: '#047857', fontWeight: 600 }}>
+                              ✓ {it.photoNote}
+                            </div>
+                          ) : null}
                         </div>
                       </div>
-                      <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <strong style={{ color: '#1c1917' }}>{formatMoney(it.price, 'AUD')}</strong>
-                        <div style={{ fontSize: '0.68rem', color: '#57534e' }}>
-                          {it.sourceCurrency} {Number(it.sourcePrice || 0).toLocaleString()} · {formatMoney(it.price, 'THB')}
-                        </div>
-                      </div>
+                      <label
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          padding: '5px 10px',
+                          borderRadius: 999,
+                          background: photoMissing ? '#1c1917' : '#ffffff',
+                          color: photoMissing ? '#f6f3ee' : '#44403c',
+                          border: photoMissing ? 'none' : '1px solid rgba(28,25,23,0.14)',
+                          fontSize: '0.71rem',
+                          fontWeight: 700,
+                          cursor: bulkUploadingPhotos ? 'wait' : 'pointer',
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Upload size={12} />
+                        <span>{photoMissing ? 'Add Photo' : 'Change'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={bulkUploadingPhotos}
+                          style={{ display: 'none' }}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleBulkSinglePhoto(it.id, f);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
-            )}
+              );
+            })()}
           </div>
         )}
 

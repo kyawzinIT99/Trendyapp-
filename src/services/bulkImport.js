@@ -24,11 +24,10 @@ export const REQUIRED_CSV_COLUMNS = [
   'category',
   'price',
   'stock',
-  'image_url',
   'description',
 ];
 
-export const OPTIONAL_CSV_COLUMNS = ['currency', 'original_price', 'badge'];
+export const OPTIONAL_CSV_COLUMNS = ['currency', 'original_price', 'badge', 'image_url'];
 
 const CSV_HEADERS = [
   'name',
@@ -74,7 +73,7 @@ export function buildCsvTemplate() {
       '39',
       '40',
       'New Arrival',
-      'images/headset.jpg',
+      'cotton-tee.jpg',
       'Breathable 100% combed cotton crewneck t-shirt for everyday wear.',
     ],
     [
@@ -85,7 +84,7 @@ export function buildCsvTemplate() {
       '1890',
       '25',
       'Best Seller',
-      'images/headset.jpg',
+      '',
       'Active noise cancellation with 30-hour battery case and USB-C fast charging.',
     ],
     [
@@ -235,15 +234,91 @@ function parseStrictNumber(value) {
   return Number.isFinite(num) ? num : NaN;
 }
 
-function isValidImagePath(url) {
-  const clean = String(url || '').trim();
-  if (!clean) return false;
-  if (/^images\/[a-zA-Z0-9._/-]+$/.test(clean)) return true;
+const IMAGE_FILENAME_RE = /^[^<>:"|?*\r\n/\\]+\.(jpe?g|png|webp|gif|heic|avif)$/i;
+const LOCAL_PATH_WITH_IMAGE_RE = /(?:^|[\\/])([^\\/]+\.(jpe?g|png|webp|gif|heic|avif))$/i;
+const SOCIAL_PAGE_HOST_RE = /(?:^|\.)(facebook\.com|fb\.com|instagram\.com|tiktok\.com)$/i;
+
+/**
+ * Normalizes a CSV image_url cell:
+ * - Blank -> missing (seller attaches photo in preview before publishing)
+ * - Local filename / path (e.g. "shirt.jpg" or "C:\Photos\shirt.jpg") -> filename match slot
+ * - Google Drive / Dropbox share links -> auto-converted to direct image URL
+ * - Social media page URLs -> rejected with clear guidance
+ * - Direct https:// or images/... -> accepted as-is
+ */
+export function normalizeCsvImageInput(raw) {
+  const clean = String(raw || '').trim();
+  if (!clean) {
+    return { status: 'missing', url: '', expectedFile: '' };
+  }
+  if (/^images\/[a-zA-Z0-9._/-]+$/.test(clean)) {
+    return { status: 'ok', url: clean, expectedFile: '' };
+  }
+  if (IMAGE_FILENAME_RE.test(clean)) {
+    return { status: 'filename', url: '', expectedFile: clean };
+  }
+  if (/^[a-zA-Z]:\\|^\/|^~\/|^\.\\/.test(clean)) {
+    const m = clean.match(LOCAL_PATH_WITH_IMAGE_RE);
+    if (m?.[1]) {
+      return { status: 'filename', url: '', expectedFile: m[1] };
+    }
+    return {
+      status: 'invalid',
+      url: '',
+      expectedFile: '',
+      error: 'local file paths cannot be read from CSV — leave image_url blank or enter just the filename (e.g. shirt.jpg) and upload photos below',
+    };
+  }
   try {
     const parsed = new URL(clean);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return {
+        status: 'invalid',
+        url: '',
+        expectedFile: '',
+        error: 'image_url must be a valid https:// photo link, Google Drive link, or filename (e.g. shirt.jpg)',
+      };
+    }
+    if (SOCIAL_PAGE_HOST_RE.test(parsed.hostname)) {
+      return {
+        status: 'invalid',
+        url: '',
+        expectedFile: '',
+        error: 'Facebook/Instagram/TikTok links are web pages, not direct photos — leave blank and upload the photo below, or use Google Drive',
+      };
+    }
+    // Google Drive share links -> direct high-res thumbnail URL
+    if (/(?:^|\.)drive\.google\.com$/i.test(parsed.hostname)) {
+      const fileMatch = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      const id = fileMatch?.[1] || parsed.searchParams.get('id');
+      if (id) {
+        return {
+          status: 'ok',
+          url: `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1000`,
+          expectedFile: '',
+          note: 'Google Drive link converted',
+        };
+      }
+    }
+    // Dropbox share links -> direct raw image URL
+    if (/(?:^|\.)dropbox\.com$/i.test(parsed.hostname)) {
+      parsed.searchParams.delete('dl');
+      parsed.searchParams.set('raw', '1');
+      return {
+        status: 'ok',
+        url: parsed.toString(),
+        expectedFile: '',
+        note: 'Dropbox link converted',
+      };
+    }
+    return { status: 'ok', url: clean, expectedFile: '' };
   } catch {
-    return false;
+    return {
+      status: 'invalid',
+      url: '',
+      expectedFile: '',
+      error: 'image_url must be a valid https:// photo link, Google Drive link, or filename (e.g. shirt.jpg)',
+    };
   }
 }
 
@@ -364,9 +439,9 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
       rowIssues.push('stock must be a whole number from 1 to 10,000');
     }
 
-    const image = get('image_url').trim();
-    if (!isValidImagePath(image)) {
-      rowIssues.push('image_url must be a valid https:// photo URL or images/... path');
+    const imageCheck = normalizeCsvImageInput(get('image_url'));
+    if (imageCheck.status === 'invalid') {
+      rowIssues.push(imageCheck.error);
     }
 
     const description = get('description').trim();
@@ -386,6 +461,9 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
 
     const badge = get('badge').trim().slice(0, 32) || 'In Stock';
 
+    const needsPhoto = imageCheck.status !== 'ok';
+    const image = imageCheck.url || '';
+
     items.push({
       id: generateUniqueId(),
       name,
@@ -402,7 +480,10 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
       badge,
       badge_type: 'success',
       image,
-      photos: [image],
+      photos: image ? [image] : [],
+      needsPhoto,
+      expectedPhotoFile: imageCheck.expectedFile || '',
+      photoNote: imageCheck.note || '',
       visible: true,
       featured: false,
       description,

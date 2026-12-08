@@ -199,13 +199,13 @@ const KNOWLEDGE_BASE = [
   },
   {
     id: 'payments',
-    match: /(pay|payment|stripe|telegram pay|mpu|card|invoice|declined)/i,
+    match: /(pay|payment|stripe|telegram pay|mpu|card|invoice|declined|payid|promptpay|transfer)/i,
     answer: () =>
       [
         'Payments & Currencies on Trendy:',
-        '• Supported currencies: AUD (Australia), THB (Thailand), and MMK (Myanmar).',
-        '• Current checkout: Place orders smoothly using Order Request / Pay on Delivery.',
-        '• Online Cards & Telegram Pay: Visa, Mastercard, Apple Pay, and Google Pay for Australia & Thailand will activate once online card checkout is enabled. Domestic-only Myanmar MPU cards are not supported by international card processors.',
+        '• Direct Buyer ↔ Seller Settlement: Buyers and sellers arrange payment directly (PayID / Bank Transfer in Australia, PromptPay in Thailand, or Cash on Delivery).',
+        '• Non-Custodial Marketplace: Trendy does not hold funds, act as a financial intermediary, or store raw bank account numbers.',
+        '• Supported display currencies: AUD (Australia), THB (Thailand), and MMK (Myanmar). Once payment is confirmed between buyer and seller, the seller ships and enters live courier tracking.',
       ].join('\n'),
   },
   {

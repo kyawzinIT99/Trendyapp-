@@ -1407,12 +1407,12 @@ export function AdminPanelModal({
               </div>
             )}
 
-            {/* ── Stripe Security Notice (No Raw Bank Details) ── */}
+            {/* ── Non-Custodial Direct Settlement Notice ── */}
             <div className="admin-settings-group">
-              <div className="admin-settings-group-title">🔒 Online Payments (Stripe Ready)</div>
+              <div className="admin-settings-group-title">🔒 Direct Buyer ↔ Seller Settlement</div>
               <p className="admin-settings-desc" style={{ marginBottom: 0 }}>
-                Raw bank account numbers, MPU IDs, and QR IDs have been removed from client storage for security.
-                Online card, Apple Pay, and Google Pay checkout will run serverlessly via <strong>Stripe Checkout</strong> once enabled for Australia.
+                Trendy operates strictly as a marketplace and live courier tracking platform — it does not hold buyer funds or store raw bank account numbers.
+                Each seller settles payment directly into their own bank account (PayID / Bank Transfer, PromptPay, or Cash on Delivery), with optional <strong>Stripe Connect</strong> support later so sellers connect their own accounts directly.
               </p>
             </div>
 

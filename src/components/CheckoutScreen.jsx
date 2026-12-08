@@ -6,7 +6,7 @@ import {
   DELIVERY_COUNTRIES, LOCATIONS, couriersFor, feeInMmk, formatCourierPrice,
 } from '../services/courierOptions';
 import { STORE_VOUCHERS, evaluateVoucher } from '../services/vouchers';
-import { getTelegramProfile, isTelegramMiniApp, hapticNotify } from '../services/telegramMiniApp';
+import { getTelegramProfile, hapticNotify } from '../services/telegramMiniApp';
 
 const EMPTY_GUEST = {
   name: '',
@@ -94,12 +94,11 @@ function createOrderIdentity() {
 
 export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
   const { t, money, setCurrency } = useI18n();
-  const inTelegram = isTelegramMiniApp();
   const [details, setDetails] = useState(() => {
     const tg = getTelegramProfile();
     return tg?.name ? { ...EMPTY_GUEST, name: tg.name } : EMPTY_GUEST;
   });
-  const [paymentMethod, setPaymentMethod] = useState(() => (inTelegram ? 'telegram' : 'guest'));
+  const [paymentMethod] = useState('direct');
   const [courierId, setCourierId] = useState('');
   const [invalidField, setInvalidField] = useState('');
   const [promo, setPromo] = useState('');
@@ -128,7 +127,6 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
     setStepError(null);
     setCourierId('');
     if (COUNTRY_CURRENCY[country]) setCurrency(COUNTRY_CURRENCY[country]);
-    if (inTelegram) setPaymentMethod(country === 'Myanmar' ? 'guest' : 'telegram');
     setDetails((current) => ({ ...current, country, regionState: '', phone: '' }));
   };
 
@@ -183,9 +181,7 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
         tracking: courier.tracking,
         localPrice: formatCourierPrice(courier),
       },
-      payment: inTelegram && paymentMethod === 'telegram'
-        ? { id: 'telegram', label: 'Telegram Pay' }
-        : { id: 'guest', label: t('checkout.guestPay') },
+      payment: { id: paymentMethod, label: 'Direct Seller Settlement' },
       address: {
         name: details.name.trim(),
         email: details.email.trim(),
@@ -317,29 +313,25 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
             })}
           </div>
 
-          {inTelegram && (
-            <>
-              <div className="checkout-section-title" style={{ marginTop: 18 }}>
-                <Shield size={15} color="#818cf8" /> {t('checkout.payTitle')}
-              </div>
-              <div className="region-switch" role="group" aria-label={t('checkout.payTitle')}>
-                <button
-                  type="button"
-                  className={paymentMethod === 'telegram' ? 'on' : ''}
-                  onClick={() => setPaymentMethod('telegram')}
-                >
-                  Telegram Pay
-                </button>
-                <button
-                  type="button"
-                  className={paymentMethod === 'guest' ? 'on' : ''}
-                  onClick={() => setPaymentMethod('guest')}
-                >
-                  {t('checkout.guestPay')}
-                </button>
-              </div>
-            </>
-          )}
+          <div className="checkout-section-title" style={{ marginTop: 18 }}>
+            <Shield size={15} color="#818cf8" /> {t('checkout.payTitle')}
+          </div>
+          <div
+            style={{
+              padding: '10px 12px',
+              borderRadius: 12,
+              background: '#f6f3ee',
+              border: '1px solid rgba(28,25,23,0.1)',
+              fontSize: '0.75rem',
+              color: '#44403c',
+              lineHeight: 1.48,
+            }}
+          >
+            <strong style={{ color: '#1c1917', display: 'block', marginBottom: 3 }}>
+              Direct Buyer ↔ Seller Settlement
+            </strong>
+            Settle payment directly with the seller (PayID / Bank Transfer in Australia, PromptPay in Thailand, or Cash on Delivery). Trendy never holds funds or stores bank details — once confirmed, the seller dispatches your parcel and updates live courier tracking in your Orders tab.
+          </div>
 
           <div className="checkout-section-title" style={{ marginTop: 18 }}>
             <Tag size={15} color="#818cf8" /> {t('checkout.promo')}

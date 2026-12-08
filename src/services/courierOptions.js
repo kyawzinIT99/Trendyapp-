@@ -1,4 +1,4 @@
-/** Australia & Thailand hire a courier and follow that courier's trail. Myanmar stays on the Google Sheet. */
+/** Australia, Thailand, and Myanmar all route through the unified Seller My Dispatch tracking flow. */
 
 export const DELIVERY_COUNTRIES = ['Australia', 'Myanmar', 'Thailand'];
 
@@ -19,7 +19,6 @@ export const LOCATIONS = {
   ],
 };
 
-const SHEET = 'sheet';
 const API = 'api';
 
 const MYANMAR = [
@@ -27,50 +26,50 @@ const MYANMAR = [
     id: 'mm-nationwide',
     labelKey: 'courier.mmNationwide',
     etaKey: 'courier.eta37',
-    noteKey: 'courier.sheetNote',
+    noteKey: 'courier.hiredNote',
     price: 8000,
     currency: 'MMK',
-    tracking: SHEET,
+    tracking: API,
     places: '*',
   },
   {
     id: 'mm-city',
     labelKey: 'courier.mmCity',
     etaKey: 'courier.eta12',
-    noteKey: 'courier.sheetNote',
+    noteKey: 'courier.hiredNote',
     price: 5000,
     currency: 'MMK',
-    tracking: SHEET,
+    tracking: API,
     places: ['Yangon Region', 'Mandalay Region', 'Nay Pyi Taw Union Territory'],
   },
   {
     id: 'mm-day',
     labelKey: 'courier.mmDay',
     etaKey: 'courier.etaSame',
-    noteKey: 'courier.sheetNote',
+    noteKey: 'courier.hiredNote',
     price: 3500,
     currency: 'MMK',
-    tracking: SHEET,
+    tracking: API,
     places: ['Yangon Region'],
   },
   {
     id: 'mm-royal',
     labelKey: 'courier.mmRoyal',
     etaKey: 'courier.eta37',
-    noteKey: 'courier.sheetNote',
+    noteKey: 'courier.hiredNote',
     price: 7000,
     currency: 'MMK',
-    tracking: SHEET,
+    tracking: API,
     places: '*',
   },
   {
     id: 'mm-ninja',
     labelKey: 'courier.mmNinja',
     etaKey: 'courier.eta12',
-    noteKey: 'courier.sheetNote',
+    noteKey: 'courier.hiredNote',
     price: 4500,
     currency: 'MMK',
-    tracking: SHEET,
+    tracking: API,
     places: ['Yangon Region', 'Mandalay Region', 'Nay Pyi Taw Union Territory', 'Bago Region'],
   },
 ];
@@ -232,6 +231,8 @@ export function courierTrailUrl(courierId, trackingNumber) {
     'th-kerry': `https://th.kerryexpress.com/en/track/?track=${number}`,
     'th-post': `https://track.thailandpost.co.th/?trackNumber=${number}`,
     'th-jt': `https://www.jtexpress.co.th/service/track?waybillNo=${number}`,
+    'mm-royal': `https://www.royalx.net/track?waybill=${number}`,
+    'mm-ninja': `https://www.ninjavan.co/en-mm/tracking?id=${number}`,
   };
   return pages[courierId] || '';
 }
@@ -247,6 +248,8 @@ export function courierPortalUrl(courierId) {
     'th-kerry': 'https://th.kerryexpress.com/en/home',
     'th-post': 'https://www.thailandpost.co.th/un/home',
     'th-jt': 'https://www.jtexpress.co.th/',
+    'mm-royal': 'https://www.royalx.net/',
+    'mm-ninja': 'https://www.ninjavan.co/en-mm',
   };
   return portals[courierId] || '';
 }

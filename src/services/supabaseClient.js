@@ -103,16 +103,16 @@ export async function fetchCatalogFromSupabase() {
 }
 
 /**
- * Fetches public deposit-only seller payout & contact profiles from Supabase Postgres.
+ * Fetches deposit-only seller payout & contact profiles via the hardened scoped RPC
+ * (`get_seller_profiles_for_checkout`, capped at 10 keys — no full table reads).
  */
 export async function fetchSellerProfilesFromSupabase(ownerKeys) {
   const client = getSupabase();
-  const keys = Array.isArray(ownerKeys) ? ownerKeys.filter(Boolean) : [];
+  const keys = Array.isArray(ownerKeys) ? ownerKeys.filter(Boolean).slice(0, 10) : [];
   if (!client || keys.length === 0) return null;
-  const { data, error } = await client
-    .from('seller_profiles')
-    .select('*')
-    .in('owner_key', keys);
+  const { data, error } = await client.rpc('get_seller_profiles_for_checkout', {
+    p_owner_keys: keys,
+  });
   if (error || !Array.isArray(data)) return null;
   const map = {};
   data.forEach((row) => {

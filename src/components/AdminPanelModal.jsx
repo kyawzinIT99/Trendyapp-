@@ -1587,8 +1587,8 @@ export function AdminPanelModal({
           <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
             <div className="admin-live-banner">
               {isSheetOwner(user)
-                ? 'Primary Owner view: showing all Australia & Thailand buyer shipments. Enter a courier tracking number to push live tracking to the buyer.'
-                : 'Showing only Australia & Thailand orders containing your own sold items. Enter a courier tracking number to push live tracking to the buyer.'}
+                ? 'Primary Owner view: showing all Australia, Thailand & Myanmar buyer shipments. Update status or enter a courier tracking number to sync live to the buyer.'
+                : 'Showing only Australia, Thailand & Myanmar orders containing your own sold items. Update status or enter a courier tracking number to sync live to the buyer.'}
             </div>
 
             <div className="admin-settings-group" style={{ marginTop: 12 }}>
@@ -1689,7 +1689,7 @@ export function AdminPanelModal({
 
             <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
               {shipments.length === 0 && !shipmentsLoading && (
-                <p style={{ fontSize: '0.8rem', color: '#57534e' }}>No Australia or Thailand courier shipments booked yet.</p>
+                <p style={{ fontSize: '0.8rem', color: '#57534e' }}>No Australia, Thailand, or Myanmar courier shipments booked yet.</p>
               )}
               {shipments
                 .filter((s) => {

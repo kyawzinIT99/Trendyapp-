@@ -12,8 +12,14 @@ export function ItemCard({
   index = 0,   // used for staggered entrance animation
 }) {
   const { t, money } = useI18n();
-  const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgSrc, setImgSrc] = useState(item.image);
+  const [imgLoaded, setImgLoaded] = useState(() => Boolean(item.image?.startsWith('blob:') || item.image?.startsWith('data:')));
   const [addedFlash, setAddedFlash] = useState(false);
+
+  if (item.image !== imgSrc && imgSrc !== 'images/headset.jpg') {
+    setImgSrc(item.image);
+    setImgLoaded(Boolean(item.image?.startsWith('blob:') || item.image?.startsWith('data:')));
+  }
 
   const isPhysical = item.type !== 'digital';
   const isLowStock = isPhysical && item.stock && item.stock <= 15;
@@ -48,11 +54,16 @@ export function ItemCard({
       <div className="item-image-wrapper">
         {!imgLoaded && <div className="img-shimmer" />}
         <img
-          src={item.image}
+          key={imgSrc}
+          src={imgSrc || 'images/headset.jpg'}
           alt={item.name}
           loading="lazy"
           onLoad={() => setImgLoaded(true)}
-          style={{ opacity: imgLoaded ? 1 : 0, transition: 'opacity 0.3s ease' }}
+          onError={() => {
+            if (imgSrc !== 'images/headset.jpg') setImgSrc('images/headset.jpg');
+            setImgLoaded(true);
+          }}
+          style={{ opacity: imgLoaded ? 1 : 0, transition: 'opacity 0.25s ease' }}
         />
         <div className="card-image-scrim" />
 

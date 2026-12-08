@@ -54,7 +54,7 @@ export async function saveCatalogImage(itemId, blob) {
   });
   db.close();
   const previous = objectUrlCache.get(String(itemId));
-  if (previous) URL.revokeObjectURL(previous);
+  if (previous) setTimeout(() => URL.revokeObjectURL(previous), 2500);
   const url = URL.createObjectURL(blob);
   objectUrlCache.set(String(itemId), url);
   return { key: catalogImageKey(itemId), url };
@@ -122,16 +122,19 @@ async function migrateDataUrl(item) {
   }
 }
 
-export async function compressImageFile(file, { maxSize = 1200, quality = 0.82 } = {}) {
-  if (!file?.type?.startsWith('image/')) {
-    throw new Error('Please choose a JPG, PNG, or WebP photo');
+export async function compressImageFile(file, { maxSize = 1200, quality = 0.85 } = {}) {
+  const looksLikeImage =
+    file?.type?.startsWith('image/') ||
+    /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file?.name || '');
+  if (!looksLikeImage) {
+    throw new Error('Please choose a JPG, PNG, WebP, or HEIC photo');
   }
   const sourceUrl = URL.createObjectURL(file);
   try {
     const image = await new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('Could not read that photo'));
+      img.onerror = () => reject(new Error('Could not read that photo format — try JPG, PNG, or WebP'));
       img.src = sourceUrl;
     });
     const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
@@ -141,7 +144,7 @@ export async function compressImageFile(file, { maxSize = 1200, quality = 0.82 }
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#0b1220';
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, width, height);
     ctx.drawImage(image, 0, 0, width, height);
     const blob = await new Promise((resolve) => {
@@ -250,7 +253,8 @@ export async function hydrateCatalog(items) {
     if (isUploadedImageRef(key)) {
       const itemId = key.slice(4);
       const url = await loadCatalogImageUrl(itemId);
-      next = { ...next, imageKey: key, image: url || 'images/headset.jpg' };
+      const resolved = url || 'images/headset.jpg';
+      next = { ...next, imageKey: key, image: resolved, photos: [resolved] };
     }
     const vKey = isUploadedVideoRef(next.video) ? next.video : next.videoKey;
     if (isUploadedVideoRef(vKey)) {

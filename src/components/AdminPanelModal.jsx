@@ -330,14 +330,14 @@ export function AdminPanelModal({
       if (target === 'edit') {
         if (!editingItem) return;
         const saved = await saveCatalogImage(editingItem.id, blob);
-        const nextItem = { ...editingItem, image: saved.url, imageKey: saved.key };
+        const nextItem = { ...editingItem, image: saved.url, photos: [saved.url], imageKey: saved.key };
         setEditingItem(nextItem);
         const updated = items.map((item) => item.id === nextItem.id ? nextItem : item);
         publishCatalog(updated, `Photo is live on the storefront for "${nextItem.name}"`);
       } else {
         const draftId = newItem.draftId || `draft-${Date.now()}`;
         const saved = await saveCatalogImage(draftId, blob);
-        setNewItem({ ...newItem, draftId, image: saved.url, imageKey: saved.key });
+        setNewItem({ ...newItem, draftId, image: saved.url, photos: [saved.url], imageKey: saved.key });
         onShowToast('Photo attached. Publish to put it on the storefront.');
       }
     } catch (error) {
@@ -408,6 +408,7 @@ export function AdminPanelModal({
       ...newItem,
       id: createdId,
       image,
+      photos: [image],
       imageKey,
       video,
       videoKey,

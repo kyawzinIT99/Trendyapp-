@@ -499,38 +499,65 @@ body {
 }
 
 .floating-bottom-nav {
-  left: 12px !important;
-  right: 12px !important;
+  left: 10px !important;
+  right: 10px !important;
   bottom: 10px !important;
-  height: 64px !important;
+  height: 66px !important;
   padding: 0 8px;
-  background: rgba(255, 254, 250, 0.91) !important;
-  border: 1px solid rgba(23, 25, 20, 0.075) !important;
-  border-radius: 23px !important;
-  box-shadow: 0 12px 30px rgba(23, 25, 20, 0.12), inset 0 1px #fff !important;
-  backdrop-filter: blur(22px);
+  background: #ffffff !important;
+  border: 1px solid rgba(23, 25, 20, 0.14) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 12px 30px rgba(23, 25, 20, 0.16), 0 2px 6px rgba(23, 25, 20, 0.06) !important;
+  backdrop-filter: none;
 }
 
-.nav-tab-btn { color: #999b91; }
-.nav-tab-btn.active { color: #20231a; }
+.nav-tab-btn {
+  color: #4b5046 !important;
+  border-radius: 14px;
+  padding: 5px 8px;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.nav-tab-btn.active {
+  color: #171914 !important;
+  background: #e8f4cb;
+}
 .nav-tab-btn.active .nav-icon-container,
-.nav-tab-btn.active .nav-label { color: #20231a; }
+.nav-tab-btn.active .nav-label {
+  color: #171914 !important;
+  font-weight: 800;
+}
 
 .floating-bottom-nav .center-trendy-orb {
-  width: 37px;
-  height: 37px;
-  color: #1a1d14;
-  background: linear-gradient(145deg, #d2f88a, #b4e849);
-  box-shadow: 0 6px 14px rgba(169, 221, 53, 0.3);
+  width: 38px;
+  height: 38px;
+  color: #171914;
+  background: linear-gradient(145deg, #d2f88a, #a9dd35);
+  border: 1.5px solid rgba(23, 25, 20, 0.18);
+  box-shadow: 0 6px 14px rgba(132, 185, 26, 0.34);
+}
+
+.center-trendy-btn .orb-label {
+  color: #171914 !important;
+  font-weight: 800;
 }
 
 .center-trendy-btn.orb-active .center-trendy-orb {
-  background: #20231a;
+  background: #171914;
   color: var(--brand-lime);
 }
 
-.nav-label { font-size: 0.59rem; font-weight: 700; }
-.nav-badge-pill { color: #1b1e15 !important; background: var(--brand-lime) !important; }
+.nav-label {
+  font-size: 0.68rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+}
+.nav-badge-pill {
+  color: #171914 !important;
+  background: var(--brand-lime) !important;
+  border: 1.5px solid #ffffff;
+  font-weight: 800;
+}
 
 .editorial-home .search-empty {
   margin: 6px 16px 24px;

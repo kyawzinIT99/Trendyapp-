@@ -77,7 +77,7 @@ import {
   buildShopShareUrl,
   buildSocialShareLinks,
 } from '../services/sellerProfiles';
-import { getActivityLogs, loadMergedActivityLogs, clearActivityLogs, logActivity, isIssueEntry } from '../services/activityLog';
+import { getActivityLogs, clearActivityLogs, logActivity, isIssueEntry } from '../services/activityLog';
 import { uploadProductMediaToSupabase } from '../services/supabaseClient';
 import { getPaymentSettings, savePaymentSettings } from '../services/paymentSettings';
 import {
@@ -900,7 +900,6 @@ export function AdminPanelModal({
                 className={`admin-tab ${activeAdminTab === 'monitor' ? 'on' : ''}`}
                 onClick={() => {
                   setActivityLogs(getActivityLogs());
-                  loadMergedActivityLogs().then(setActivityLogs).catch(() => {});
                   setActiveAdminTab('monitor');
                 }}
               >
@@ -2619,7 +2618,7 @@ export function AdminPanelModal({
         {isPrimaryOwner && activeAdminTab === 'monitor' && (
           <div className="n8n-console-body" style={{ display: 'flex', flexDirection: 'column', maxHeight: '72vh', overflow: 'hidden' }}>
             <div className="admin-live-banner">
-              <strong>Admin-Only Activity &amp; Issue Monitor</strong> (private — never shown to regular users or other sellers). Track individual activity, spot errors or unpaid cancellations, and contact users directly to assist.
+              <strong>Activity &amp; Issue Monitor</strong> shows activity recorded on this device. Filter for errors, order updates, or cancellations.
             </div>
 
             {(() => {
@@ -2656,7 +2655,6 @@ export function AdminPanelModal({
                       className="admin-reset-btn"
                       onClick={() => {
                         setActivityLogs(getActivityLogs());
-                        loadMergedActivityLogs().then(setActivityLogs).catch(() => {});
                       }}
                     >
                       <RefreshCw size={12} /> Refresh

@@ -1,5 +1,3 @@
-import { insertActivityLogToSupabase, fetchActivityLogsFromSupabase } from './supabaseClient';
-
 const ACTIVITY_LOG_KEY = 'trendy_activity_monitor_log_v1';
 const MAX_ENTRIES = 150;
 
@@ -67,19 +65,7 @@ export function logActivity({
   } catch {
     // ignore
   }
-  // Best-effort cloud sync to Supabase `activity_logs` (write-only for non-admins)
-  insertActivityLogToSupabase(entry).catch(() => {});
   return entry;
-}
-
-export async function loadMergedActivityLogs() {
-  const local = safeRead();
-  const cloud = await fetchActivityLogsFromSupabase(120);
-  if (!cloud.length) return local;
-  const seen = new Set(cloud.map((e) => e.id));
-  const merged = [...cloud, ...local.filter((e) => !seen.has(e.id))];
-  merged.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-  return merged.slice(0, MAX_ENTRIES);
 }
 
 export function getActivityLogs() {

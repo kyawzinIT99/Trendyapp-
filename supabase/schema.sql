@@ -298,7 +298,7 @@ revoke all on function public.get_seller_profiles_for_checkout(text[]) from publ
 grant execute on function public.get_seller_profiles_for_checkout(text[]) to service_role;
 
 -- ============================================================================
--- 7. ACTIVITY & ISSUE MONITOR LOGS (Write-only from app, Primary Admin Read-only)
+-- Activity and issue logs (server-only)
 -- ============================================================================
 create table if not exists public.activity_logs (
   id bigserial primary key,
@@ -321,36 +321,19 @@ create index if not exists idx_activity_logs_actor on public.activity_logs(actor
 
 alter table public.activity_logs enable row level security;
 
-revoke all on table public.activity_logs from public, anon, authenticated;
-grant insert (
+revoke all on table public.activity_logs from public, anon, authenticated, service_role;
+-- Earlier revisions granted column-level INSERT, which is independent of table grants.
+revoke insert (
   client_id, actor_email, actor_name, actor_phone, actor_role,
   event_type, severity, summary, detail, order_id
-) on public.activity_logs to anon, authenticated;
-grant usage, select on sequence public.activity_logs_id_seq to anon, authenticated;
-grant select on public.activity_logs to authenticated;
+) on public.activity_logs from public, anon, authenticated;
+revoke all on sequence public.activity_logs_id_seq from public, anon, authenticated, service_role;
 
 drop policy if exists "App can write activity logs" on public.activity_logs;
-create policy "App can write activity logs"
-  on public.activity_logs for insert
-  to anon, authenticated
-  with check (
-    char_length(event_type) between 1 and 64
-    and severity in ('info', 'success', 'warning', 'error')
-  );
-
 drop policy if exists "Primary owner can read activity logs" on public.activity_logs;
-create policy "Primary owner can read activity logs"
-  on public.activity_logs for select
-  to authenticated
-  using (
-    exists (
-      select 1
-      from public.seller_memberships sm
-      where sm.user_id = (select auth.uid())
-        and sm.active = true
-        and sm.role = 'primary_owner'
-    )
-  );
+
+grant select, insert on public.activity_logs to service_role;
+grant usage on sequence public.activity_logs_id_seq to service_role;
 
 -- ============================================================================
 -- Storage Bucket: product-media

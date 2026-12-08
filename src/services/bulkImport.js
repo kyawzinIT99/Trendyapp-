@@ -2,6 +2,17 @@ import { CATEGORIES, generateUniqueId } from './api';
 
 const STORE_CATEGORIES = CATEGORIES.filter((c) => c.id !== 'all');
 
+export const REQUIRED_CSV_COLUMNS = [
+  'name',
+  'category',
+  'price',
+  'stock',
+  'image_url',
+  'description',
+];
+
+export const OPTIONAL_CSV_COLUMNS = ['original_price', 'badge'];
+
 const CSV_HEADERS = [
   'name',
   'category',
@@ -11,6 +22,17 @@ const CSV_HEADERS = [
   'badge',
   'image_url',
   'description',
+];
+
+export const MAX_BULK_ITEMS = 100;
+
+export const ALLOWED_CATEGORY_SLUGS = STORE_CATEGORIES.map((c) => c.id);
+
+const RESTRICTED_ITEM_PATTERNS = [
+  /\b(weapon|gun|firearm|ammunition|explosive|knife\s*weapon|taser)\b/i,
+  /\b(cocaine|heroin|meth|marijuana|cannabis|narcotic|illegal\s*drug)\b/i,
+  /\b(counterfeit|fake\s*luxury|replica\s*rolex|replica\s*gucci|pirated|stolen)\b/i,
+  /\b(porn|adult\s*toy|escort|gambling|casino\s*chip)\b/i,
 ];
 
 function escapeCsvCell(value) {
@@ -107,7 +129,6 @@ function parseDelimitedText(rawText) {
   const text = String(rawText || '').replace(/^\uFEFF/, '').trim();
   if (!text) return [];
 
-  // Detect delimiter from first line (tab vs comma)
   const firstLine = text.split(/\r?\n/)[0] || '';
   const tabCount = (firstLine.match(/\t/g) || []).length;
   const commaCount = (firstLine.match(/,/g) || []).length;
@@ -155,33 +176,48 @@ function parseDelimitedText(rawText) {
   return rows;
 }
 
-function matchCategory(raw) {
+function matchApprovedCategory(raw) {
   const q = String(raw || '').trim().toLowerCase();
-  if (!q) return STORE_CATEGORIES[0];
-  const exact = STORE_CATEGORIES.find(
-    (c) => c.id.toLowerCase() === q || c.name.toLowerCase() === q
+  if (!q) return null;
+  return (
+    STORE_CATEGORIES.find((c) => c.id.toLowerCase() === q || c.name.toLowerCase() === q) ||
+    STORE_CATEGORIES.find((c) => c.name.toLowerCase().includes(q)) ||
+    null
   );
-  if (exact) return exact;
-  const partial = STORE_CATEGORIES.find(
-    (c) => c.name.toLowerCase().includes(q) || q.includes(c.id.toLowerCase())
-  );
-  return partial || STORE_CATEGORIES[0];
 }
 
-function parseNumber(value, fallback = 0) {
-  const cleaned = String(value ?? '').replace(/[^\d.-]/g, '');
+function parseStrictNumber(value) {
+  const cleaned = String(value ?? '').replace(/[,\s]/g, '');
+  if (!cleaned) return NaN;
   const num = Number(cleaned);
-  return Number.isFinite(num) && num >= 0 ? num : fallback;
+  return Number.isFinite(num) ? num : NaN;
+}
+
+function isValidImagePath(url) {
+  const clean = String(url || '').trim();
+  if (!clean) return false;
+  if (/^images\/[a-zA-Z0-9._/-]+$/.test(clean)) return true;
+  try {
+    const parsed = new URL(clean);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function isRestrictedListing(name, description) {
+  const combined = `${name} ${description}`;
+  return RESTRICTED_ITEM_PATTERNS.some((re) => re.test(combined));
 }
 
 const HEADER_ALIASES = {
   name: ['name', 'product', 'product name', 'title', 'item', 'item name'],
-  category: ['category', 'category_slug', 'department', 'type'],
-  price: ['price', 'price_mmk', 'sale_price', 'amount'],
-  original_price: ['original_price', 'compare_at', 'mrp', 'old_price', 'list_price'],
+  category: ['category', 'category_slug', 'department'],
+  price: ['price', 'price_mmk', 'sale_price'],
+  original_price: ['original_price', 'compare_at', 'old_price'],
   stock: ['stock', 'qty', 'quantity', 'inventory'],
   badge: ['badge', 'tag', 'label'],
-  image: ['image_url', 'image', 'photo', 'photo_url', 'picture'],
+  image_url: ['image_url', 'image', 'photo', 'photo_url', 'picture'],
   description: ['description', 'desc', 'details'],
 };
 
@@ -196,56 +232,110 @@ function mapHeaderIndex(headerRow) {
 }
 
 /**
- * Parses seller CSV / pasted spreadsheet text into ready-to-publish catalog items.
+ * Strictly validates seller CSV / pasted spreadsheet text and returns clear reminders on failure.
  */
 export function parseBulkCatalogCsv(rawText, ownerUser) {
   const rows = parseDelimitedText(rawText);
   if (rows.length === 0) {
-    return { items: [], errors: ['Paste CSV rows or select a .csv file first.'] };
+    return {
+      items: [],
+      errors: ['Please upload a .csv file or paste your spreadsheet rows first.'],
+      missingColumns: [],
+      blocked: true,
+    };
   }
 
-  let headerIndex = mapHeaderIndex(rows[0]);
-  let startRow = 1;
-  if (headerIndex.name == null && headerIndex.price == null) {
-    // Allow headerless paste in standard template column order
-    headerIndex = {
-      name: 0,
-      category: 1,
-      price: 2,
-      original_price: 3,
-      stock: 4,
-      badge: 5,
-      image: 6,
-      description: 7,
+  const headerIndex = mapHeaderIndex(rows[0]);
+  const missingColumns = REQUIRED_CSV_COLUMNS.filter((col) => headerIndex[col] == null);
+  if (missingColumns.length > 0) {
+    return {
+      items: [],
+      missingColumns,
+      errors: [
+        `Missing required column(s): ${missingColumns.join(', ')}. Please include the header row from the official .csv template.`,
+      ],
+      blocked: true,
     };
-    startRow = 0;
+  }
+
+  const dataRowCount = rows.length - 1;
+  if (dataRowCount <= 0) {
+    return {
+      items: [],
+      missingColumns: [],
+      errors: ['Your CSV only has a header row. Add at least 1 product row below the header.'],
+      blocked: true,
+    };
+  }
+
+  const errors = [];
+  if (dataRowCount > MAX_BULK_ITEMS) {
+    errors.push(`Limit is ${MAX_BULK_ITEMS} items per upload (you have ${dataRowCount}). Please split into smaller files.`);
+    return { items: [], missingColumns: [], errors, blocked: true };
   }
 
   const items = [];
-  const errors = [];
+  let hasRestricted = false;
 
-  for (let i = startRow; i < rows.length; i += 1) {
+  for (let i = 1; i < rows.length; i += 1) {
     const cols = rows[i];
+    const rowNum = i + 1;
     const get = (field) => (headerIndex[field] != null ? (cols[headerIndex[field]] || '') : '');
+    const rowIssues = [];
+
     const name = get('name').trim();
-    const price = parseNumber(get('price'), -1);
-
-    if (!name) {
-      errors.push(`Row ${i + 1}: missing product name (skipped).`);
-      continue;
-    }
-    if (price <= 0) {
-      errors.push(`Row ${i + 1} (${name}): invalid or missing price (skipped).`);
-      continue;
+    if (name.length < 3 || name.length > 120) {
+      rowIssues.push('name must be 3–120 characters');
     }
 
-    const cat = matchCategory(get('category'));
-    const origRaw = get('original_price');
-    const originalPrice = origRaw ? parseNumber(origRaw, 0) : null;
-    const stock = Math.max(0, Math.round(parseNumber(get('stock'), 20)));
-    const image = get('image').trim() || 'images/headset.jpg';
-    const badge = get('badge').trim() || 'In Stock';
-    const description = get('description').trim() || `${name} — available for tracked courier delivery.`;
+    const catRaw = get('category').trim();
+    const cat = matchApprovedCategory(catRaw);
+    if (!cat) {
+      rowIssues.push(`category "${catRaw || '(empty)'}" is not approved (use: ${ALLOWED_CATEGORY_SLUGS.slice(0, 6).join(', ')}, ...)`);
+    }
+
+    const price = parseStrictNumber(get('price'));
+    if (!Number.isFinite(price) || price < 500 || price > 50000000) {
+      rowIssues.push('price must be a valid number between 500 and 50,000,000 MMK');
+    }
+
+    const origRaw = get('original_price').trim();
+    let originalPrice = null;
+    if (origRaw) {
+      const parsedOrig = parseStrictNumber(origRaw);
+      if (!Number.isFinite(parsedOrig) || (Number.isFinite(price) && parsedOrig <= price)) {
+        rowIssues.push('original_price must be higher than price (or leave blank)');
+      } else {
+        originalPrice = parsedOrig;
+      }
+    }
+
+    const stock = parseStrictNumber(get('stock'));
+    if (!Number.isInteger(stock) || stock < 1 || stock > 10000) {
+      rowIssues.push('stock must be a whole number from 1 to 10,000');
+    }
+
+    const image = get('image_url').trim();
+    if (!isValidImagePath(image)) {
+      rowIssues.push('image_url must be a valid https:// photo URL or images/... path');
+    }
+
+    const description = get('description').trim();
+    if (description.length < 10) {
+      rowIssues.push('description must be at least 10 characters');
+    }
+
+    if (isRestrictedListing(name, description)) {
+      hasRestricted = true;
+      rowIssues.push('restricted or prohibited item — not allowed on Trendy Marketplace');
+    }
+
+    if (rowIssues.length > 0) {
+      errors.push(`Row ${rowNum}${name ? ` (${name})` : ''}: ${rowIssues.join('; ')}.`);
+      continue;
+    }
+
+    const badge = get('badge').trim().slice(0, 32) || 'In Stock';
 
     items.push({
       id: generateUniqueId(),
@@ -254,7 +344,7 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
       category_name: cat.name,
       type: 'physical',
       price,
-      original_price: originalPrice && originalPrice > price ? originalPrice : null,
+      original_price: originalPrice,
       stock,
       rating: 4.8,
       reviews_count: 0,
@@ -272,5 +362,10 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
     });
   }
 
-  return { items, errors };
+  return {
+    items,
+    missingColumns: [],
+    errors,
+    blocked: hasRestricted || errors.length > 0 || items.length === 0,
+  };
 }

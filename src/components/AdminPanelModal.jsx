@@ -56,6 +56,9 @@ import {
   exportItemsToCsv,
   downloadCsvFile,
   parseBulkCatalogCsv,
+  REQUIRED_CSV_COLUMNS,
+  ALLOWED_CATEGORY_SLUGS,
+  MAX_BULK_ITEMS,
 } from '../services/bulkImport';
 import { getPaymentSettings, savePaymentSettings } from '../services/paymentSettings';
 import {
@@ -1189,7 +1192,22 @@ export function AdminPanelModal({
         {activeAdminTab === 'bulk' && (
           <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
             <div className="admin-live-banner">
-              Prepare your products offline in Excel, Numbers, or Google Sheets at your own pace — then upload your <strong>.csv</strong> file or paste rows below to publish in one click.
+              Prepare your products offline in Excel, Numbers, or Google Sheets at your own pace — then upload your <strong>.csv</strong> file or paste rows below. All required columns and marketplace rules are checked automatically before publishing.
+            </div>
+
+            <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: '#f6f3ee', border: '1px solid rgba(28,25,23,0.08)', fontSize: '0.74rem', color: '#44403c', lineHeight: 1.5 }}>
+              <div>
+                <strong>Required columns:</strong>{' '}
+                <code>{REQUIRED_CSV_COLUMNS.join(', ')}</code>{' '}
+                <span style={{ color: '#78716c' }}>(optional: <code>original_price, badge</code> · max {MAX_BULK_ITEMS} items)</span>
+              </div>
+              <div style={{ marginTop: 4 }}>
+                <strong>Approved categories:</strong>{' '}
+                <span style={{ color: '#57534e' }}>{ALLOWED_CATEGORY_SLUGS.join(', ')}</span>
+              </div>
+              <div style={{ marginTop: 4, color: '#78716c' }}>
+                <strong>Restricted:</strong> Weapons, illegal drugs, counterfeit/replica goods, and adult/gambling items are blocked automatically.
+              </div>
             </div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
@@ -1266,23 +1284,48 @@ export function AdminPanelModal({
             </div>
 
             {bulkPreview.errors.length > 0 && (
-              <div className="admin-note" style={{ marginTop: 8, background: 'rgba(239,68,68,0.08)', borderColor: 'rgba(239,68,68,0.25)' }}>
-                {bulkPreview.errors.slice(0, 5).map((err, i) => (
-                  <p key={i} style={{ margin: '2px 0', fontSize: '0.75rem', color: '#b91c1c' }}>{err}</p>
+              <div
+                className="admin-note"
+                style={{
+                  marginTop: 10,
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  background: 'rgba(239,68,68,0.08)',
+                  border: '1px solid rgba(239,68,68,0.28)',
+                }}
+              >
+                <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#b91c1c', marginBottom: 4 }}>
+                  ⚠️ Seller Reminder — Please fix {bulkPreview.errors.length} issue{bulkPreview.errors.length === 1 ? '' : 's'} before publishing:
+                </div>
+                {bulkPreview.errors.slice(0, 8).map((err, i) => (
+                  <p key={i} style={{ margin: '3px 0', fontSize: '0.74rem', color: '#991b1b' }}>• {err}</p>
                 ))}
+                {bulkPreview.errors.length > 8 && (
+                  <p style={{ margin: '4px 0 0', fontSize: '0.72rem', color: '#991b1b', fontWeight: 700 }}>
+                    + {bulkPreview.errors.length - 8} more issue(s). Download the .csv Template for exact formatting.
+                  </p>
+                )}
               </div>
             )}
 
             {bulkPreview.items.length > 0 && (
               <div style={{ marginTop: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
                   <strong style={{ fontSize: '0.82rem', color: '#1c1917' }}>
-                    Ready to Publish: {bulkPreview.items.length} item{bulkPreview.items.length === 1 ? '' : 's'}
+                    {bulkPreview.blocked
+                      ? `Valid rows: ${bulkPreview.items.length} (fix errors above to publish)`
+                      : `All checks passed — Ready to Publish: ${bulkPreview.items.length} item${bulkPreview.items.length === 1 ? '' : 's'}`}
                   </strong>
                   <button
                     type="button"
                     className="admin-save-btn"
+                    disabled={bulkPreview.blocked}
+                    style={bulkPreview.blocked ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
                     onClick={() => {
+                      if (bulkPreview.blocked) {
+                        onShowToast('Please fix the highlighted CSV issues first.');
+                        return;
+                      }
                       const nextCatalog = [...bulkPreview.items, ...items];
                       saveStoredItems(nextCatalog);
                       onUpdateItems(nextCatalog);

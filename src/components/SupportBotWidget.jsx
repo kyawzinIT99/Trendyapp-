@@ -174,7 +174,6 @@ function SupportBotBody({ mode = 'customer', compact = false, userName = '', sel
         <div style={{ display: 'flex', gap: 6 }}>
           <input
             type="text"
-            className="input-n8n"
             maxLength={BOT_MAX_CHARS}
             value={input}
             onPaste={handlePaste}
@@ -187,12 +186,33 @@ function SupportBotBody({ mode = 'customer', compact = false, userName = '', sel
                 ? 'Ask about Bulk CSV, My Dispatch, or products...'
                 : 'Ask about orders, tracking, vouchers, or sign-in...'
             }
-            style={{ flex: 1 }}
+            style={{
+              flex: 1,
+              padding: '9px 12px',
+              borderRadius: 10,
+              border: '1.5px solid rgba(28,25,23,0.2)',
+              background: '#f8f7f2',
+              color: '#171914',
+              caretColor: '#171914',
+              fontSize: '0.82rem',
+              outline: 'none',
+            }}
           />
           <button
             type="submit"
-            className="admin-save-btn"
-            style={{ padding: '0 14px', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            style={{
+              padding: '0 14px',
+              borderRadius: 10,
+              border: 'none',
+              background: '#171914',
+              color: '#f6f3ee',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              cursor: 'pointer',
+            }}
           >
             <Send size={13} />
             <span>Ask</span>

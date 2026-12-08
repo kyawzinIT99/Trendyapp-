@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Search, ShoppingBag, X } from 'lucide-react';
+import {
+  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogIn, LogOut, User
+} from 'lucide-react';
 import { LANGS, useI18n } from '../services/i18n.jsx';
 import { DISPLAY_CURRENCIES } from '../services/currency';
 
@@ -8,16 +10,57 @@ export function MobileHeader({
   setSearchQuery,
   cartCount,
   onOpenCart,
+  favoritesCount = 0,
+  ordersCount = 0,
+  activeTab = 'home',
+  onSelectTab,
+  canOpenAdmin = false,
+  onOpenAdminPanel,
   user,
+  onSignIn,
+  onSignOut,
 }) {
   const { lang, setLang, currency, setCurrency, t } = useI18n();
   const [isFocused, setIsFocused] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const displayName = (user?.name || 'Trendy').trim().split(/\s+/)[0];
+
+  const navItems = [
+    { id: 'home',     label: t('nav.home'),    Icon: Home,        badge: null },
+    { id: 'trending', label: t('nav.trendy'),  Icon: Sparkles,    badge: null },
+    { id: 'orders',   label: t('nav.orders'),  Icon: Package,     badge: ordersCount > 0 ? ordersCount : null },
+    { id: 'saved',    label: t('nav.saved'),   Icon: Heart,       badge: favoritesCount > 0 ? favoritesCount : null },
+    { id: 'bag',      label: t('nav.bag'),     Icon: ShoppingBag, badge: cartCount > 0 ? cartCount : null },
+  ];
+
+  const handleNavPick = (tabId) => {
+    setMenuOpen(false);
+    if (tabId === 'bag') {
+      onOpenCart?.();
+      return;
+    }
+    onSelectTab?.(tabId);
+  };
 
   return (
     <>
       <header className="app-header editorial-header">
-        <div className="header-user">
+        <div className="header-user" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button
+            type="button"
+            className="icon-btn-round"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+            style={{
+              background: '#ffffff',
+              color: '#171914',
+              border: '1px solid rgba(23,25,20,0.14)',
+              flexShrink: 0,
+            }}
+          >
+            <Menu size={17} />
+          </button>
           <div className="user-name">{t('header.hello', { name: displayName })}</div>
         </div>
 
@@ -64,6 +107,172 @@ export function MobileHeader({
           </button>
         </div>
       </header>
+
+      {/* Top-left Hamburger Navigation Drawer */}
+      {menuOpen && (
+        <div
+          onClick={() => setMenuOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1100,
+            background: 'rgba(23, 25, 20, 0.45)',
+            backdropFilter: 'blur(3px)',
+            display: 'flex',
+            justifyContent: 'flex-start',
+          }}
+        >
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            aria-label="Storefront navigation"
+            style={{
+              width: 'min(300px, 84vw)',
+              height: '100%',
+              background: '#ffffff',
+              boxShadow: '12px 0 36px rgba(23,25,20,0.22)',
+              display: 'flex',
+              flexDirection: 'column',
+              padding: '16px 14px',
+              overflowY: 'auto',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12, borderBottom: '1px solid rgba(28,25,23,0.08)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ width: 32, height: 32, borderRadius: 10, background: '#171914', color: '#a9dd35', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Sparkles size={16} />
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#171914' }}>Trendy</div>
+                  <div style={{ fontSize: '0.68rem', color: '#57534e' }}>
+                    {user ? `${user.name} · ${user.role || 'Shopper'}` : 'Guest Shopper'}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                aria-label="Close menu"
+                style={{ background: '#f6f3ee', border: 'none', borderRadius: 10, width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#171914', cursor: 'pointer' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <nav style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 14 }}>
+              {navItems.map(({ id, label, Icon, badge }) => {
+                const isActive = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => handleNavPick(id)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '11px 12px',
+                      borderRadius: 12,
+                      border: 'none',
+                      background: isActive ? '#e8f4cb' : 'transparent',
+                      color: '#171914',
+                      fontSize: '0.86rem',
+                      fontWeight: isActive ? 800 : 600,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <Icon size={17} strokeWidth={isActive ? 2.4 : 1.9} />
+                      <span>{label}</span>
+                    </span>
+                    {badge !== null && (
+                      <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: '#171914', color: '#a9dd35' }}>
+                        {badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div style={{ marginTop: 'auto', paddingTop: 14, borderTop: '1px solid rgba(28,25,23,0.08)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {canOpenAdmin && onOpenAdminPanel && (
+                <button
+                  type="button"
+                  onClick={() => { setMenuOpen(false); onOpenAdminPanel(); }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                    border: 'none',
+                    background: '#171914',
+                    color: '#a9dd35',
+                    fontSize: '0.82rem',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Settings size={15} />
+                  <span>Seller Center / Admin</span>
+                </button>
+              )}
+
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => { setMenuOpen(false); onSignOut?.(); }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                    border: '1px solid rgba(220,38,38,0.25)',
+                    background: '#fff',
+                    color: '#dc2626',
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <LogOut size={15} />
+                  <span>Sign Out</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => { setMenuOpen(false); onSignIn?.(); }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                    border: '1px solid rgba(28,25,23,0.14)',
+                    background: '#f6f3ee',
+                    color: '#171914',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <LogIn size={15} />
+                  <span>Sign In / Register</span>
+                </button>
+              )}
+
+              {user && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.68rem', color: '#78716c', padding: '2px 4px' }}>
+                  <User size={11} />
+                  <span>{user.email || user.phone}</span>
+                </div>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
 
       <div className="search-container">
         <div className={`search-input-box ${isFocused ? 'focused' : ''}`}>

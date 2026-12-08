@@ -5,7 +5,6 @@ import { UnifiedControlBar } from './components/UnifiedControlBar';
 import { ItemCard } from './components/ItemCard';
 import { ItemDetailSheet } from './components/ItemDetailSheet';
 import { BagItemRow, CartDrawer } from './components/CartDrawer';
-import { BottomNav } from './components/BottomNav';
 import { AdminPanelModal } from './components/AdminPanelModal';
 import { CheckoutScreen } from './components/CheckoutScreen';
 import { OrderConfirmation } from './components/OrderConfirmation';
@@ -606,14 +605,18 @@ export default function App() {
       cartCount={totalCartCount}
     >
       <div className="screen-scroll-view">
-        {/* Customer Header */}
+        {/* Customer Header + Top Hamburger Navigation Drawer */}
         <MobileHeader
           searchQuery={searchQuery}
           setSearchQuery={(value) => { setSearchQuery(value); if (value.trim()) setActiveTab('home'); }}
           cartCount={totalCartCount}
           onOpenCart={() => setIsCartOpen(true)}
           favoritesCount={favorites.size}
-          onNavigateSaved={() => setActiveTab('saved')}
+          ordersCount={orders.length}
+          activeTab={activeTab}
+          onSelectTab={(tab) => { hapticSelection(); setShowSignIn(false); setCheckoutView(null); setActiveTab(tab); }}
+          canOpenAdmin={isBusinessOwner(user)}
+          onOpenAdminPanel={openAdminPanel}
           user={user}
           onSignIn={() => setShowSignIn(true)}
           onSignOut={handleSignOut}
@@ -868,15 +871,6 @@ export default function App() {
           </>
         )}
       </div>
-
-      {/* Floating Bottom Nav */}
-      <BottomNav
-        activeTab={activeTab}
-        onSelectTab={(tab) => { hapticSelection(); setShowSignIn(false); setCheckoutView(null); setActiveTab(tab); }}
-        favoritesCount={favorites.size}
-        cartCount={totalCartCount}
-        ordersCount={orders.length}
-      />
 
       {/* Item Detail Sheet with Multi-Photo Gallery & Variants */}
       {selectedItem && (

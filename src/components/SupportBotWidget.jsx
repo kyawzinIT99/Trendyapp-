@@ -251,7 +251,7 @@ export function FloatingCustomerBot({ userName = '', catalogItems = [] }) {
           style={{
             position: 'fixed',
             right: 14,
-            bottom: 132,
+            bottom: 72,
             zIndex: 960,
             width: 'min(360px, calc(100vw - 28px))',
             background: '#ffffff',
@@ -300,7 +300,7 @@ export function FloatingCustomerBot({ userName = '', catalogItems = [] }) {
         style={{
           position: 'fixed',
           right: 14,
-          bottom: 78,
+          bottom: 18,
           zIndex: 950,
           display: 'inline-flex',
           alignItems: 'center',

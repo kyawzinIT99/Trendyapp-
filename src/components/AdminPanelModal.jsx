@@ -25,7 +25,8 @@ import {
   Video,
   Truck,
   FileSpreadsheet,
-  Download
+  Download,
+  Bot
 } from 'lucide-react';
 import { saveStoredItems, resetCatalogToDefault, generateUniqueId, CATEGORIES } from '../services/api';
 import {
@@ -61,6 +62,7 @@ import {
   ALLOWED_CATEGORY_SLUGS,
   MAX_BULK_ITEMS,
 } from '../services/bulkImport';
+import { SellerSupportBotPanel } from './SupportBotWidget';
 import { getPaymentSettings, savePaymentSettings } from '../services/paymentSettings';
 import {
   accountVisibleTo,
@@ -632,6 +634,13 @@ export function AdminPanelModal({
           >
             <Truck size={15} />
             <span>{isPrimaryOwner ? 'Dispatch' : 'My Dispatch'}</span>
+          </button>
+          <button
+            className={`admin-tab ${activeAdminTab === 'helpbot' ? 'on' : ''}`}
+            onClick={() => setActiveAdminTab('helpbot')}
+          >
+            <Bot size={15} />
+            <span>Help Bot</span>
           </button>
           {isPrimaryOwner && (
             <>
@@ -1651,6 +1660,25 @@ export function AdminPanelModal({
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {activeAdminTab === 'helpbot' && (
+          <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+            <SellerSupportBotPanel
+              userName={user?.name || ''}
+              sellerItems={
+                isPrimaryOwner
+                  ? items
+                  : items.filter((it) => {
+                      const e = String(user?.email || '').trim().toLowerCase();
+                      const p = digitsOnly(user?.phone);
+                      return (e && String(it.ownerEmail || '').trim().toLowerCase() === e)
+                        || (p && p.length >= 6 && digitsOnly(it.ownerPhone) === p);
+                    })
+              }
+              catalogItems={items}
+            />
           </div>
         )}
 

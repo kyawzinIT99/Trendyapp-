@@ -11,6 +11,7 @@ import { CheckoutScreen } from './components/CheckoutScreen';
 import { OrderConfirmation } from './components/OrderConfirmation';
 import { OrdersTab } from './components/OrdersTab';
 import { SignInScreen } from './components/SignInScreen';
+import { FloatingCustomerBot } from './components/SupportBotWidget';
 import { useCatalogSearch } from './services/useCatalogSearch';
 import { getStoredItems, saveStoredItems, CATEGORIES } from './services/api';
 import { hydrateCatalog, catalogNeedsRewrite, isUploadedImageRef, catalogPhotoFor } from './services/catalogImages';
@@ -903,6 +904,14 @@ export default function App() {
         user={user}
         onSignOut={handleSignOut}
       />
+
+      {/* Customer Support Bot (Storefront — strictly website-only, no links/PNGs/large text) */}
+      {!isAdminOpen && !checkoutView && (
+        <FloatingCustomerBot
+          userName={user?.name || ''}
+          catalogItems={storefrontItems}
+        />
+      )}
 
       {/* Toast Notification */}
       {toast && (

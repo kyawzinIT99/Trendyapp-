@@ -77,7 +77,28 @@ import {
   ROLE_KEEPER,
   ROLE_OWNER,
 } from '../services/roles';
-import { formatMmk, formatMoney } from '../services/currency';
+import { formatMmk, formatMoney, AUD_TO_MMK, THB_TO_MMK, USD_TO_MMK } from '../services/currency';
+
+const ADMIN_CURRENCY_RATES = {
+  AUD: { rate: AUD_TO_MMK, label: 'AUD (A$)', step: '1' },
+  THB: { rate: THB_TO_MMK, label: 'THB (฿)', step: '10' },
+  USD: { rate: USD_TO_MMK, label: 'USD ($)', step: '1' },
+  MMK: { rate: 1, label: 'MMK (Ks)', step: '1000' },
+};
+
+function mmkToInputCurrency(mmk, ccy) {
+  const n = Number(mmk);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const rate = ADMIN_CURRENCY_RATES[ccy]?.rate || 1;
+  return Math.round(n / rate);
+}
+
+function inputCurrencyToMmk(val, ccy) {
+  const n = parseFloat(val);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  const rate = ADMIN_CURRENCY_RATES[ccy]?.rate || 1;
+  return Math.round(n * rate);
+}
 
 const STORE_CATEGORIES = CATEGORIES.filter((c) => c.id !== 'all');
 const categoryNameFor = (slug) => STORE_CATEGORIES.find((c) => c.id === slug)?.name || 'Audio Tech';
@@ -136,6 +157,7 @@ export function AdminPanelModal({
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
 
+  const [priceCurrency, setPriceCurrency] = useState('AUD');
   const [newItem, setNewItem] = useState(emptyNewItem);
   const [sheetUsers, setSheetUsers] = useState([]);
   const [usersFromSheet, setUsersFromSheet] = useState(false);
@@ -871,24 +893,37 @@ export function AdminPanelModal({
                     </div>
 
                     <div className="form-group-n8n">
-                      <label className="form-label-n8n">Price (MMK ကျပ်)</label>
+                      <label className="form-label-n8n">Price Currency</label>
+                      <select
+                        className="input-n8n"
+                        value={priceCurrency}
+                        onChange={(e) => setPriceCurrency(e.target.value)}
+                      >
+                        {Object.entries(ADMIN_CURRENCY_RATES).map(([code, meta]) => (
+                          <option key={code} value={code}>{meta.label}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="form-group-n8n">
+                      <label className="form-label-n8n">Price ({ADMIN_CURRENCY_RATES[priceCurrency].label})</label>
                       <input
                         type="number"
-                        step="1000"
+                        step={ADMIN_CURRENCY_RATES[priceCurrency].step}
                         className="input-n8n"
-                        value={editingItem.price}
-                        onChange={(e) => setEditingItem({ ...editingItem, price: parseFloat(e.target.value) || 0 })}
+                        value={mmkToInputCurrency(editingItem.price, priceCurrency)}
+                        onChange={(e) => setEditingItem({ ...editingItem, price: inputCurrencyToMmk(e.target.value, priceCurrency) })}
                       />
                     </div>
 
                     <div className="form-group-n8n">
-                      <label className="form-label-n8n">Compare-at Price (MMK)</label>
+                      <label className="form-label-n8n">Compare-at Price ({ADMIN_CURRENCY_RATES[priceCurrency].label})</label>
                       <input
                         type="number"
-                        step="1000"
+                        step={ADMIN_CURRENCY_RATES[priceCurrency].step}
                         className="input-n8n"
-                        value={editingItem.original_price || ''}
-                        onChange={(e) => setEditingItem({ ...editingItem, original_price: e.target.value === '' ? null : parseFloat(e.target.value) || 0 })}
+                        value={editingItem.original_price ? mmkToInputCurrency(editingItem.original_price, priceCurrency) : ''}
+                        onChange={(e) => setEditingItem({ ...editingItem, original_price: e.target.value === '' ? null : inputCurrencyToMmk(e.target.value, priceCurrency) })}
                         placeholder="Optional strike-through"
                       />
                     </div>
@@ -1092,25 +1127,38 @@ export function AdminPanelModal({
               </div>
 
               <div className="form-group-n8n">
-                <label className="form-label-n8n">Price (MMK ကျပ်) *</label>
+                <label className="form-label-n8n">Price Currency</label>
+                <select
+                  className="input-n8n"
+                  value={priceCurrency}
+                  onChange={(e) => setPriceCurrency(e.target.value)}
+                >
+                  {Object.entries(ADMIN_CURRENCY_RATES).map(([code, meta]) => (
+                    <option key={code} value={code}>{meta.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group-n8n">
+                <label className="form-label-n8n">Price ({ADMIN_CURRENCY_RATES[priceCurrency].label}) *</label>
                 <input
                   type="number"
-                  step="1000"
+                  step={ADMIN_CURRENCY_RATES[priceCurrency].step}
                   className="input-n8n"
-                  value={newItem.price}
-                  onChange={(e) => setNewItem({ ...newItem, price: parseFloat(e.target.value) || 0 })}
+                  value={mmkToInputCurrency(newItem.price, priceCurrency)}
+                  onChange={(e) => setNewItem({ ...newItem, price: inputCurrencyToMmk(e.target.value, priceCurrency) })}
                   required
                 />
               </div>
 
               <div className="form-group-n8n">
-                <label className="form-label-n8n">Compare-at Price (MMK)</label>
+                <label className="form-label-n8n">Compare-at Price ({ADMIN_CURRENCY_RATES[priceCurrency].label})</label>
                 <input
                   type="number"
-                  step="1000"
+                  step={ADMIN_CURRENCY_RATES[priceCurrency].step}
                   className="input-n8n"
-                  value={newItem.original_price}
-                  onChange={(e) => setNewItem({ ...newItem, original_price: e.target.value })}
+                  value={newItem.original_price ? mmkToInputCurrency(newItem.original_price, priceCurrency) : ''}
+                  onChange={(e) => setNewItem({ ...newItem, original_price: e.target.value === '' ? '' : inputCurrencyToMmk(e.target.value, priceCurrency) })}
                   placeholder="Optional"
                 />
               </div>

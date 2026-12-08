@@ -35,6 +35,7 @@ jobs:
           VITE_N8N_WEBHOOK_URL: ${{ secrets.VITE_N8N_WEBHOOK_URL }}
           VITE_N8N_WEBHOOK_TOKEN: ${{ secrets.VITE_N8N_WEBHOOK_TOKEN }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_TRENDY_VERIFIED_SELLER_ACTIONS: ${{ vars.VITE_TRENDY_VERIFIED_SELLER_ACTIONS }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: npm run build
 

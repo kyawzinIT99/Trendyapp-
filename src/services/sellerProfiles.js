@@ -8,6 +8,7 @@
  */
 
 import { saveSellerProfileRemote, fetchSellerProfilesRemote } from './n8nService';
+import { requiresSellerVerification } from './sellerVerification';
 
 const PROFILES_KEY = 'trendy_seller_profiles_v1';
 const PRIMARY_OWNER_KEY = 'kyawzin.ccna@gmail.com';
@@ -139,13 +140,15 @@ export async function syncSaveSellerProfile(ownerKey, profile, viewer) {
       error: 'Card numbers are never allowed. Enter deposit-only PayID, BSB/Account, or PromptPay only.',
     };
   }
-  const localSaved = saveSellerProfile(ownerKey, profile);
-  const remote = await saveSellerProfileRemote({ ownerKey, profile: localSaved, viewer });
+  const verifiedOnly = requiresSellerVerification('seller.profile_save');
+  const submitted = verifiedOnly ? profile : saveSellerProfile(ownerKey, profile);
+  const remote = await saveSellerProfileRemote({ ownerKey, profile: submitted, viewer });
   if (remote.ok && remote.profile) {
     saveSellerProfile(ownerKey, remote.profile);
     return { ok: true, synced: true, profile: remote.profile };
   }
-  return { ok: true, synced: false, profile: localSaved, error: remote.error || '' };
+  if (verifiedOnly) return { ok: false, error: remote.error || 'Could not save the verified payout details.' };
+  return { ok: true, synced: false, profile: submitted, error: remote.error || '' };
 }
 
 /**

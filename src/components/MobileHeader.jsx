@@ -98,11 +98,13 @@ export function MobileHeader({
           <button
             className="icon-btn-round cart-btn-hdr"
             onClick={onOpenCart}
+            type="button"
+            aria-label={t('header.bag')}
             title={t('header.bag')}
           >
             <ShoppingBag size={16} />
             {cartCount > 0 && (
-              <span className="badge-counter cart-badge">{cartCount}</span>
+              <span className="badge-counter cart-badge" aria-hidden="true">{cartCount}</span>
             )}
           </button>
         </div>

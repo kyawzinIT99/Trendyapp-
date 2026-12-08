@@ -1,3 +1,5 @@
+import { postVerifiedSellerEvent, requiresSellerVerification } from './sellerVerification';
+
 // Trendy Backend Automation & n8n Service
 // Operates strictly in the backend / admin panel for automated order routing,
 // stock monitoring, and webhook event processing.
@@ -707,6 +709,9 @@ function courierWebhookUrl() {
 }
 
 async function postCourierEvent(eventType, data, { signal } = {}) {
+  if (requiresSellerVerification(eventType)) {
+    return postVerifiedSellerEvent(eventType, data, signal);
+  }
   const config = getBackendN8NConfig();
   const target = courierWebhookUrl();
   if (!config.enabled || !target) {
@@ -817,7 +822,11 @@ export async function bookCourierShipment(order) {
   return parseCourierUpdate(posted.payload);
 }
 
-export async function reportCourierStep(order, { current, trackingNumber = '' }) {
+export async function reportCourierStep(order, { current, trackingNumber = '', viewer } = {}) {
+  if (viewer && requiresSellerVerification('order.courier_admin_update')) {
+    const result = await updateCourierShipmentAdmin({ orderId: order.orderId, current, trackingNumber, viewer });
+    return result.ok ? parseCourierUpdate(result.shipment) : { success: false, error: result.error };
+  }
   const number = String(trackingNumber || '').trim();
   const posted = await postCourierEvent('order.courier_event', {
     orderId: order.orderId,
@@ -840,8 +849,8 @@ export async function reportCourierStep(order, { current, trackingNumber = '' })
   return parseCourierUpdate(posted.payload);
 }
 
-export async function reportCourierPickup(order, trackingNumber) {
-  return reportCourierStep(order, { current: 'transit', trackingNumber });
+export async function reportCourierPickup(order, trackingNumber, viewer) {
+  return reportCourierStep(order, { current: 'transit', trackingNumber, viewer });
 }
 
 export async function listCourierShipments(viewer) {

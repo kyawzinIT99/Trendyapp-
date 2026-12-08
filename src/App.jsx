@@ -35,6 +35,7 @@ import {
   readStorefrontDeepLink,
 } from './services/sellerProfiles';
 import { logActivity } from './services/activityLog';
+import { clearSellerVerification } from './services/sellerVerification';
 import {
   getTelegramProfile,
   hapticImpact,
@@ -594,6 +595,7 @@ export default function App() {
   };
 
   const handleSignOut = () => {
+    clearSellerVerification().catch(() => {});
     signOut();
     setUser(null);
     setIsAdminOpen(false);
@@ -1103,7 +1105,7 @@ export default function App() {
                   )));
                 }}
                 onMarkHandoff={async (order) => {
-                  const reported = await reportCourierStep(order, { current: 'pickup' });
+                  const reported = await reportCourierStep(order, { current: 'pickup', viewer: user });
                   if (!reported.success) return;
                   const statusNote = t('handoff.withCourier', { courier: order.courierName || order.delivery?.label || '' });
                   setOrders((previous) => previous.map((item) => (
@@ -1111,7 +1113,7 @@ export default function App() {
                   )));
                 }}
                 onSaveTrackingNumber={async (order, trackingNumber) => {
-                  const reported = await reportCourierPickup(order, trackingNumber);
+                  const reported = await reportCourierPickup(order, trackingNumber, user);
                   if (!reported.success) return;
                   setOrders((previous) => previous.map((item) => (
                     item.orderId === order.orderId ? { ...item, ...reported.update } : item

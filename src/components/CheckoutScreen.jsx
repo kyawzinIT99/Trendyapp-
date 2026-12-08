@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Truck, Tag, Shield, Check, MapPin } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
-import { COUNTRY_CURRENCY } from '../services/currency';
+import { COUNTRY_CURRENCY, formatMoney } from '../services/currency';
 import {
   DELIVERY_COUNTRIES, LOCATIONS, couriersFor, feeInMmk, formatCourierPrice,
 } from '../services/courierOptions';
@@ -123,7 +123,7 @@ function saveCheckoutProfile(user, payload) {
 }
 
 export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
-  const { t, money, setCurrency } = useI18n();
+  const { t, lang, setCurrency } = useI18n();
   const initialSaved = loadSavedCheckout(user);
   const [autoFilled, setAutoFilled] = useState(() => Boolean(initialSaved || user?.name || user?.email || user?.phone));
   const [details, setDetails] = useState(() => {
@@ -168,6 +168,9 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
     return () => { active = false; };
   }, [cartItems]);
 
+  const checkoutCurrency = COUNTRY_CURRENCY[details.country] || 'AUD';
+  const money = (amount) => formatMoney(amount, checkoutCurrency, lang);
+  const paymentLabel = t(paymentMethod === 'cod' ? 'checkout.payCod' : 'checkout.payTransfer');
   const countryMeta = metaForCountry(details.country);
   const locations = LOCATIONS[details.country] || [];
   const couriers = couriersFor(details.country, details.regionState);
@@ -243,6 +246,7 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
     await new Promise((resolve) => setTimeout(resolve, 600));
     setIsProcessing(false);
     const { orderId, trackingToken, placedAt } = createOrderIdentity();
+    setCurrency(checkoutCurrency);
     onConfirmOrder({
       orderId,
       trackingToken,
@@ -302,7 +306,7 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
       </div>
 
       {stepError && (
-        <div className="checkout-error-banner">
+        <div className="checkout-error-banner" id="checkout-error-message" role="alert">
           <span>{stepError}</span>
         </div>
       )}
@@ -323,6 +327,7 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
                 key={country}
                 type="button"
                 className={details.country === country ? 'on' : ''}
+                aria-pressed={details.country === country}
                 onClick={() => setCountry(country)}
               >
                 {t(`country.${country}`)}
@@ -346,7 +351,7 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
                 marginBottom: 8,
               }}
             >
-              <span>✓ Auto-filled from your saved profile</span>
+              <span>{t('checkout.autofilled')}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -365,34 +370,42 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
                   padding: 0,
                 }}
               >
-                Use different address
+                {t('checkout.differentAddress')}
               </button>
             </div>
           )}
 
           <div className="address-card">
             {[
-              { key: 'name', label: t('checkout.name'), placeholder: t('checkout.namePh') },
-              { key: 'email', label: t('checkout.email'), placeholder: t('checkout.emailPh') },
-              { key: 'phone', label: t(countryMeta.phoneLabelKey), placeholder: countryMeta.phonePh },
-              { key: 'contact', label: 'Telegram / LINE (Optional)', placeholder: '@username or LINE ID for seller' },
-              { key: 'street', label: t('checkout.street'), placeholder: t('checkout.streetPh') },
-              { key: 'township', label: t(countryMeta.localityLabelKey), placeholder: t(countryMeta.localityPhKey) },
+              { key: 'name', autoComplete: 'name', label: t('checkout.name'), placeholder: t('checkout.namePh') },
+              { key: 'email', type: 'email', autoComplete: 'email', label: t('checkout.email'), placeholder: t('checkout.emailPh') },
+              { key: 'phone', type: 'tel', autoComplete: 'tel', label: t(countryMeta.phoneLabelKey), placeholder: countryMeta.phonePh },
+              { key: 'contact', label: t('checkout.contact'), placeholder: t('checkout.contactPh') },
+              { key: 'street', autoComplete: 'address-line1', label: t('checkout.street'), placeholder: t('checkout.streetPh') },
+              { key: 'township', autoComplete: 'address-level2', label: t(countryMeta.localityLabelKey), placeholder: t(countryMeta.localityPhKey) },
             ].map((field) => (
               <div className="address-field-row" key={field.key}>
-                <label>{field.label}</label>
+                <label htmlFor={"checkout-" + field.key}>{field.label}</label>
                 <input
+                  id={"checkout-" + field.key}
+                  type={field.type || "text"}
+                  aria-invalid={invalidField === field.key}
+                  aria-describedby={stepError && invalidField === field.key ? "checkout-error-message" : undefined}
                   value={details[field.key]}
                   placeholder={field.placeholder}
                   onChange={(event) => setField(field.key, event.target.value)}
                   className={invalidField === field.key ? 'field-error' : ''}
-                  autoComplete="off"
+                  autoComplete={field.autoComplete || "off"}
                 />
               </div>
             ))}
             <div className="address-field-row">
-              <label>{t(countryMeta.regionLabelKey)}</label>
+              <label htmlFor="checkout-region">{t(countryMeta.regionLabelKey)}</label>
               <select
+                id="checkout-region"
+                autoComplete="address-level1"
+                aria-invalid={invalidField === "regionState"}
+                aria-describedby={stepError && invalidField === "regionState" ? "checkout-error-message" : undefined}
                 value={details.regionState}
                 onChange={(event) => setLocation(event.target.value)}
                 className={invalidField === 'regionState' ? 'field-error' : ''}
@@ -418,6 +431,7 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
                   key={option.id}
                   type="button"
                   className={`delivery-option-card ${selected ? 'selected' : ''}`}
+                  aria-pressed={selected}
                   onClick={() => setCourierId(option.id)}
                 >
                   <div className="delivery-option-icon"><Truck size={18} /></div>
@@ -436,33 +450,22 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
           <div className="checkout-section-title" style={{ marginTop: 18 }}>
             <Shield size={15} color="#818cf8" /> {t('checkout.payTitle')}
           </div>
-          <div
-            style={{
-              fontSize: '0.69rem',
-              color: '#365314',
-              background: '#e8f4cb',
-              padding: '6px 10px',
-              borderRadius: 10,
-              fontWeight: 700,
-              marginBottom: 8,
-            }}
-          >
-            🔒 HTTPS Encrypted · Zero Card/PIN Storage · Deposit-Only Direct Seller Settlement
-          </div>
           <div className="region-switch" role="group" aria-label={t('checkout.payTitle')} style={{ marginBottom: 10 }}>
             <button
               type="button"
               className={paymentMethod === 'bank_transfer' ? 'on' : ''}
+              aria-pressed={paymentMethod === 'bank_transfer'}
               onClick={() => setPaymentMethod('bank_transfer')}
             >
-              Bank / PayID / PromptPay
+              {t('checkout.payTransfer')}
             </button>
             <button
               type="button"
               className={paymentMethod === 'cod' ? 'on' : ''}
+              aria-pressed={paymentMethod === 'cod'}
               onClick={() => setPaymentMethod('cod')}
             >
-              Cash on Delivery (COD)
+              {t('checkout.payCod')}
             </button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -487,30 +490,30 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
                     <strong style={{ color: '#1c1917', fontSize: '0.82rem' }}>
                       {group.shopName}
                       {group.isOfficial && (
-                        <span style={{ marginLeft: 6, fontSize: '0.62rem', padding: '1px 6px', borderRadius: 999, background: '#a9dd35', color: '#171914' }}>Flagship</span>
+                        <span style={{ marginLeft: 6, fontSize: '0.62rem', padding: '1px 6px', borderRadius: 999, background: '#a9dd35', color: '#171914' }}>{t('checkout.flagship')}</span>
                       )}
                     </strong>
-                    <strong style={{ color: '#1c1917' }}>{money(group.subtotal)}</strong>
+                    <strong style={{ color: '#1c1917' }}>{t('checkout.sellerSubtotal', { total: money(group.subtotal) })}</strong>
                   </div>
                   <div style={{ fontSize: '0.7rem', color: '#57534e', marginBottom: 6 }}>
-                    Items: {group.items.map((it) => `${it.name}${it.quantity > 1 ? ` ×${it.quantity}` : ''}`).join(', ')}
+                    {t('checkout.sellerItems')} {group.items.map((it) => `${it.name}${it.quantity > 1 ? ` ×${it.quantity}` : ''}`).join(', ')}
                   </div>
                   {paymentMethod === 'cod' ? (
                     <div style={{ padding: '7px 9px', borderRadius: 10, background: '#fff', border: '1px solid rgba(28,25,23,0.08)', marginBottom: 6, fontSize: '0.72rem' }}>
-                      <strong>Cash on Delivery selected:</strong> Pay directly when your parcel arrives{courier ? ` via ${t(courier.labelKey)}` : ''}.
+                      {t('checkout.codInstructions')}
                     </div>
                   ) : hasBank ? (
                     <div style={{ padding: '7px 9px', borderRadius: 10, background: '#fff', border: '1px solid rgba(28,25,23,0.08)', marginBottom: 6 }}>
-                      {p.auPayId && <div><strong>🇦🇺 Australia PayID:</strong> {p.auPayId}</div>}
-                      {p.auBsbAccount && <div><strong>🇦🇺 Australia Bank:</strong> {p.auBsbAccount}</div>}
-                      {p.thPromptPay && <div><strong>🇹🇭 Thailand PromptPay:</strong> {p.thPromptPay}</div>}
+                      {p.auPayId && <div><strong>{t('checkout.auPayId')}</strong> {p.auPayId}</div>}
+                      {p.auBsbAccount && <div><strong>{t('checkout.auBank')}</strong> {p.auBsbAccount}</div>}
+                      {p.thPromptPay && <div><strong>{t('checkout.thPromptPay')}</strong> {p.thPromptPay}</div>}
                       <div style={{ fontSize: '0.69rem', color: '#57534e', marginTop: 3 }}>
-                        Your exact Order ID reference will be generated right after you tap Place Order.
+                        {t('checkout.transferReference')}
                       </div>
                     </div>
                   ) : (
                     <div style={{ fontSize: '0.72rem', color: '#57534e', marginBottom: 6 }}>
-                      Direct Buyer ↔ Seller Transfer — contact this seller below once your Order ID is generated on the next screen.
+                      {t('checkout.transferContact')}
                     </div>
                   )}
                   {contacts.length > 0 && (
@@ -578,7 +581,7 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
                 >
                   <div>{v.code} · {v.title}</div>
                   <div style={{ fontSize: '0.62rem', fontWeight: 600, color: '#57534e' }}>
-                    {active ? 'Applied · Tap to remove' : v.subtitle}
+                    {active ? t('checkout.voucherRemove') : v.subtitle}
                   </div>
                 </button>
               );
@@ -587,7 +590,8 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
           <div className="promo-row">
             <input
               className="promo-input"
-              placeholder="TRENDY10, FREESHIP, or SAVE20K"
+              aria-label={t('checkout.promo')}
+              placeholder={t('checkout.promoPh')}
               value={promo}
               onChange={(event) => setPromo(event.target.value.toUpperCase())}
               disabled={Boolean(appliedVoucherCode)}
@@ -602,7 +606,7 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
           </div>
           {appliedVoucherCode && voucherEval.valid && (
             <div className="promo-success-tag">
-              ✓ {appliedVoucherCode} applied — saving {money(discount)}
+              {t('checkout.voucherSaved', { code: appliedVoucherCode, total: money(discount) })}
             </div>
           )}
 
@@ -639,12 +643,16 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
             <div className="total-row"><span>{t('checkout.subtotal')}</span><span>{money(subtotal)}</span></div>
             <div className="total-row">
               <span>{t('checkout.deliveryRow', { label: courier ? t(courier.labelKey) : t('checkout.delivTitle') })}</span>
-              <span>{courier ? (formatCourierPrice(courier) ? `${formatCourierPrice(courier)} · +${money(deliveryFee)}` : `+${money(deliveryFee)}`) : '—'}</span>
+              <span>{courier ? '+' + money(deliveryFee) : '—'}</span>
             </div>
             {discount > 0 && (
-              <div className="total-row discount"><span>{t('checkout.promoRow')}</span><span>−{money(discount)}</span></div>
+              <div className="total-row discount"><span>{t('checkout.discountRow')}</span><span>−{money(discount)}</span></div>
             )}
-            <div className="total-row grand"><span>{t('checkout.total')}</span><span>{money(total)}</span></div>
+            <div className="total-row"><span>{t('checkout.payTitle')}</span><span>{paymentLabel}</span></div>
+            <div className="total-row grand">
+              <span>{t('checkout.totalCurrency', { currency: checkoutCurrency })}</span>
+              <span>{courier ? money(total) : '—'}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -661,7 +669,7 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
         >
           {isProcessing
             ? <><span className="checkout-spinner" /> {t('checkout.processing')}</>
-            : <><Shield size={14} /> {t('checkout.place', { total: money(total) })}</>
+            : <><Shield size={14} /> {courier ? t('checkout.place', { total: money(total) }) : t('checkout.placeWithoutTotal')}</>
           }
         </button>
       </div>

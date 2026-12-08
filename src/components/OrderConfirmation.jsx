@@ -3,11 +3,13 @@ import {
   CheckCircle2, Package, ArrowRight, Copy, Star, ShoppingBag, Truck, CreditCard
 } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
+import { COUNTRY_CURRENCY, formatMoney } from '../services/currency';
 import { resolveDeliveryState, resolvePaymentState } from '../services/orderStatus';
 import { SellerPaymentCard } from './SellerPaymentCard';
 
 export function OrderConfirmation({ order, onTrackOrder, onContinueShopping, onMarkPaymentSent }) {
-  const { t, money } = useI18n();
+  const { t, currency, lang } = useI18n();
+  const total = formatMoney(order.total, COUNTRY_CURRENCY[order.address?.country] || currency, lang);
   const [copied, setCopied] = useState(false);
   const [showContent, setShowContent] = useState(false);
   const deliveryState = resolveDeliveryState(order, t);
@@ -59,7 +61,7 @@ export function OrderConfirmation({ order, onTrackOrder, onContinueShopping, onM
           <span className="confirm-order-label">{t('confirm.orderId')}</span>
           <div className="confirm-order-id">
             <span>{order.orderId}</span>
-            <button className="copy-id-btn" onClick={handleCopy} title="Copy order ID">
+            <button className="copy-id-btn" onClick={handleCopy} type="button" aria-label={t('confirm.copyId')}>
               {copied ? <CheckCircle2 size={12} color="#10b981" /> : <Copy size={12} />}
             </button>
           </div>
@@ -77,7 +79,7 @@ export function OrderConfirmation({ order, onTrackOrder, onContinueShopping, onM
           </div>
           <div className="confirm-chip highlight">
             <Star size={12} fill="currentColor" />
-            <span>{t('confirm.total', { total: money(order.total) })}</span>
+            <span>{t('confirm.total', { total })}</span>
           </div>
         </div>
 

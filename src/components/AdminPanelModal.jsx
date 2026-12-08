@@ -79,6 +79,8 @@ import {
 } from '../services/sellerProfiles';
 import { getActivityLogs, clearActivityLogs, logActivity, isIssueEntry } from '../services/activityLog';
 import { uploadProductMediaToSupabase } from '../services/supabaseClient';
+import { requiresSellerVerification } from '../services/sellerVerification';
+import { SellerVerificationPanel } from './SellerVerificationPanel';
 import { getPaymentSettings, savePaymentSettings } from '../services/paymentSettings';
 import {
   accountVisibleTo,
@@ -847,6 +849,17 @@ export function AdminPanelModal({
             </button>
           </div>
         </div>
+
+        {requiresSellerVerification() && (
+          <SellerVerificationPanel
+            key={user?.email}
+            email={String(user?.email || '').trim().toLowerCase()}
+            onVerified={() => {
+              if (activeAdminTab === 'dispatch') loadShipments();
+              if (activeAdminTab === 'editor') syncMyCatalogToCloud(items, { silent: true }).catch(() => {});
+            }}
+          />
+        )}
 
         <div className="admin-tabs">
           <button

@@ -1,2 +1,5 @@
 [functions.trendyapp-review-mcp]
 verify_jwt = false
+
+[functions.trendy-seller-actions]
+verify_jwt = false

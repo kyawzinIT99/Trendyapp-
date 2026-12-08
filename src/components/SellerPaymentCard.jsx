@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Copy, MessageCircle, ShieldCheck, Clock, AlertTriangle } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
+import { COUNTRY_CURRENCY, formatMoney } from '../services/currency';
 import {
   groupItemsBySeller,
   hydrateSellerProfilesForItems,
@@ -10,7 +11,7 @@ import { isCodOrder } from '../services/orderStatus';
 import { openExternalUrl } from '../services/telegramMiniApp';
 
 export function SellerPaymentCard({ order, onMarkPaymentSent }) {
-  const { money } = useI18n();
+  const { t, lang, currency } = useI18n();
   const [, setHydratedTick] = useState(0);
   const [copiedId, setCopiedId] = useState('');
 
@@ -37,16 +38,18 @@ export function SellerPaymentCard({ order, onMarkPaymentSent }) {
   const isVerifying = payStatus === 'Verifying';
   const needsTransfer = !isCancelled && !isCod && !isPaid && !isVerifying;
   const groups = groupItemsBySeller(order.items || []);
+  const orderCurrency = COUNTRY_CURRENCY[order.address?.country] || currency;
+  const money = (amount) => formatMoney(amount, orderCurrency, lang);
 
   if (isCancelled) {
     return (
       <div style={{ width: '100%', margin: '10px 0 12px', padding: '10px 12px', borderRadius: 12, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.28)', fontSize: '0.73rem', color: '#991b1b', lineHeight: 1.45, textAlign: 'left' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800 }}>
           <AlertTriangle size={14} />
-          <span>Order Cancelled</span>
+          <span>{t('sellerPay.cancelled')}</span>
         </div>
         <div style={{ marginTop: 3 }}>
-          {order.statusNote || 'This order was cancelled before payment/delivery. No payment is required.'}
+          {order.statusNote || t('sellerPay.cancelledBody')}
         </div>
       </div>
     );
@@ -65,47 +68,49 @@ export function SellerPaymentCard({ order, onMarkPaymentSent }) {
         <div style={{ padding: '8px 10px', borderRadius: 10, background: '#ecfdf5', border: '1px solid #6ee7b7', fontSize: '0.7rem', color: '#065f46', lineHeight: 1.42 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 700 }}>
             <ShieldCheck size={13} />
-            <span>Cash on Delivery (COD) — No advance payment needed</span>
+            <span>{t('checkout.payCod')}</span>
           </div>
           <div style={{ marginTop: 2 }}>
-            Pay when your parcel arrives. You can message the seller anytime below.
+            {t('checkout.codInstructions')}
           </div>
         </div>
       ) : isPaid ? (
         <div style={{ padding: '8px 10px', borderRadius: 10, background: '#ecfdf5', border: '1px solid #6ee7b7', fontSize: '0.7rem', color: '#065f46', lineHeight: 1.42 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 700 }}>
             <CheckCircle2 size={13} />
-            <span>Payment Confirmed</span>
+            <span>{t('sellerPay.confirmed')}</span>
           </div>
           <div style={{ marginTop: 2 }}>
-            Your payment is confirmed. Contact the seller below if you have any delivery questions.
+            {t('sellerPay.confirmedBody')}
           </div>
         </div>
       ) : isVerifying ? (
         <div style={{ padding: '8px 10px', borderRadius: 10, background: '#eff6ff', border: '1px solid #93c5fd', fontSize: '0.7rem', color: '#1e3a8a', lineHeight: 1.42 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 700 }}>
             <Clock size={13} />
-            <span>Payment Sent — Waiting for Seller Verification</span>
+            <span>{t('sellerPay.verifying')}</span>
           </div>
           <div style={{ marginTop: 2 }}>
-            Tap a seller contact button below to send your payment screenshot so the seller can verify and ship right away.
+            {t('sellerPay.verifyingBody')}
           </div>
         </div>
       ) : (
         <div style={{ padding: '8px 10px', borderRadius: 10, background: '#fffbeb', border: '1px solid #fcd34d', fontSize: '0.7rem', color: '#92400e', lineHeight: 1.42 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 700 }}>
             <AlertTriangle size={13} />
-            <span>Action Needed: Pay Seller &amp; Confirm to Start Delivery</span>
+            <span>{t('sellerPay.action')}</span>
           </div>
           <div style={{ marginTop: 2 }}>
-            Sellers wait for payment before dispatching. Transfer below, send your receipt, then tap <strong>&ldquo;I&apos;ve Paid&rdquo;</strong>.
+            {t('sellerPay.actionBody')}
           </div>
         </div>
       )}
 
       {groups.map((group) => {
         const p = group.profile || {};
-        const receiptMsg = `Hi ${group.shopName}, I placed Order ${order.orderId} (${money(group.subtotal)}). Sending my payment receipt to confirm delivery.`;
+        const singleSellerTotal = groups.length === 1 && order.total != null;
+        const amount = money(singleSellerTotal ? order.total : group.subtotal);
+        const receiptMsg = `Hi ${group.shopName}, I placed Order ${order.orderId} (${amount}). Sending my payment receipt to confirm delivery.`;
         const contacts = sellerContactLinks(p, receiptMsg);
         const hasBank = Boolean(p.auPayId || p.auBsbAccount || p.thPromptPay);
         return (
@@ -122,26 +127,28 @@ export function SellerPaymentCard({ order, onMarkPaymentSent }) {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-              <strong style={{ color: '#1c1917' }}>Seller: {group.shopName}</strong>
-              <strong style={{ color: '#1c1917' }}>{money(group.subtotal)}</strong>
+              <strong style={{ color: '#1c1917' }}>{group.shopName}</strong>
+              <strong style={{ color: '#1c1917', textAlign: 'right' }}>
+                {t(singleSellerTotal ? 'sellerPay.amount' : 'checkout.sellerSubtotal', { total: amount })}
+              </strong>
             </div>
 
             {!isCod && (
               <div style={{ padding: '7px 9px', borderRadius: 8, background: '#fff', marginBottom: 8, border: '1px solid rgba(28,25,23,0.07)' }}>
                 {hasBank ? (
                   <>
-                    {p.auPayId && <div><strong>🇦🇺 PayID:</strong> {p.auPayId}</div>}
-                    {p.auBsbAccount && <div><strong>🇦🇺 Bank:</strong> {p.auBsbAccount}</div>}
-                    {p.thPromptPay && <div><strong>🇹🇭 PromptPay:</strong> {p.thPromptPay}</div>}
+                    {p.auPayId && <div><strong>{t('checkout.auPayId')}</strong> {p.auPayId}</div>}
+                    {p.auBsbAccount && <div><strong>{t('checkout.auBank')}</strong> {p.auBsbAccount}</div>}
+                    {p.thPromptPay && <div><strong>{t('checkout.thPromptPay')}</strong> {p.thPromptPay}</div>}
                     {p.note && <div style={{ fontSize: '0.68rem', color: '#57534e', marginTop: 2 }}>{p.note}</div>}
                   </>
                 ) : (
                   <div style={{ fontSize: '0.7rem', color: '#57534e' }}>
-                    Message the seller below to get their bank / QR transfer details for this order.
+                    {t('checkout.transferContact')}
                   </div>
                 )}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 5, paddingTop: 5, borderTop: '1px dashed rgba(28,25,23,0.12)', fontSize: '0.7rem', color: '#1c1917' }}>
-                  <span>Transfer Ref: <strong>{order.orderId}</strong></span>
+                  <span>{t('sellerPay.reference')} <strong>{order.orderId}</strong></span>
                   <button
                     type="button"
                     onClick={() => copyValue(`ref-${group.ownerKey}`, order.orderId)}
@@ -160,7 +167,7 @@ export function SellerPaymentCard({ order, onMarkPaymentSent }) {
                     }}
                   >
                     {copiedId === `ref-${group.ownerKey}` ? <CheckCircle2 size={11} color="#10b981" /> : <Copy size={11} />}
-                    <span>{copiedId === `ref-${group.ownerKey}` ? 'Copied' : 'Copy Ref'}</span>
+                    <span>{copiedId === `ref-${group.ownerKey}` ? t('sellerPay.copied') : t('sellerPay.copyRef')}</span>
                   </button>
                 </div>
               </div>
@@ -170,7 +177,7 @@ export function SellerPaymentCard({ order, onMarkPaymentSent }) {
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.68rem', fontWeight: 700, color: '#57534e', marginBottom: 5 }}>
                   <MessageCircle size={12} />
-                  <span>{isCod || isPaid ? 'Connect with Seller:' : 'Send Payment Slip to Seller (1-tap):'}</span>
+                  <span>{isCod || isPaid ? t('sellerPay.contact') : t('sellerPay.receipt')}</span>
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {contacts.map((c) => (
@@ -226,7 +233,7 @@ export function SellerPaymentCard({ order, onMarkPaymentSent }) {
           }}
         >
           <CheckCircle2 size={15} />
-          <span>I&apos;ve Paid — Notify Seller to Verify &amp; Ship</span>
+          <span>{t('sellerPay.markPaid')}</span>
         </button>
       )}
     </div>

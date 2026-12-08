@@ -1,6 +1,23 @@
 import { CATEGORIES, generateUniqueId } from './api';
+import { AUD_TO_MMK, THB_TO_MMK, USD_TO_MMK } from './currency';
 
 const STORE_CATEGORIES = CATEGORIES.filter((c) => c.id !== 'all');
+
+export const SUPPORTED_CSV_CURRENCIES = ['AUD', 'THB', 'USD', 'MMK'];
+
+const CURRENCY_RATES_TO_MMK = {
+  AUD: AUD_TO_MMK,
+  THB: THB_TO_MMK,
+  USD: USD_TO_MMK,
+  MMK: 1,
+};
+
+const CURRENCY_BOUNDS = {
+  AUD: { min: 1, max: 30000, label: 'AUD (A$1 – A$30,000)' },
+  THB: { min: 20, max: 400000, label: 'THB (฿20 – ฿400,000)' },
+  USD: { min: 1, max: 15000, label: 'USD ($1 – $15,000)' },
+  MMK: { min: 500, max: 50000000, label: 'MMK (500 – 50,000,000)' },
+};
 
 export const REQUIRED_CSV_COLUMNS = [
   'name',
@@ -11,11 +28,12 @@ export const REQUIRED_CSV_COLUMNS = [
   'description',
 ];
 
-export const OPTIONAL_CSV_COLUMNS = ['original_price', 'badge'];
+export const OPTIONAL_CSV_COLUMNS = ['currency', 'original_price', 'badge'];
 
 const CSV_HEADERS = [
   'name',
   'category',
+  'currency',
   'price',
   'original_price',
   'stock',
@@ -51,8 +69,9 @@ export function buildCsvTemplate() {
     [
       'Organic Cotton Everyday Tee',
       'fashion',
-      '35000',
-      '45000',
+      'AUD',
+      '29',
+      '39',
       '40',
       'New Arrival',
       'images/headset.jpg',
@@ -61,8 +80,9 @@ export function buildCsvTemplate() {
     [
       'Wireless Noise-Cancelling Earbuds',
       'hardware',
-      '185000',
-      '220000',
+      'THB',
+      '1490',
+      '1890',
       '25',
       'Best Seller',
       'images/headset.jpg',
@@ -71,6 +91,7 @@ export function buildCsvTemplate() {
     [
       'Hydrating Vitamin C Serum 30ml',
       'beauty',
+      'MMK',
       '48000',
       '',
       '60',
@@ -87,14 +108,17 @@ export function buildCsvTemplate() {
 }
 
 /**
- * Exports an owner's catalog items as a UTF-8 CSV so they can edit offline in Excel or Google Sheets.
+ * Exports an owner's catalog items as a UTF-8 CSV (in AUD by default) so they can edit offline.
  */
-export function exportItemsToCsv(items) {
+export function exportItemsToCsv(items, currency = 'AUD') {
+  const code = SUPPORTED_CSV_CURRENCIES.includes(currency) ? currency : 'AUD';
+  const rate = CURRENCY_RATES_TO_MMK[code] || 1;
   const rows = (items || []).map((item) => [
     item.name || '',
     item.category_slug || 'hardware',
-    item.price || 0,
-    item.original_price || '',
+    code,
+    Math.round((Number(item.price) || 0) / rate),
+    item.original_price ? Math.round(Number(item.original_price) / rate) : '',
     item.stock ?? 0,
     item.badge || '',
     item.image || '',
@@ -186,6 +210,24 @@ function matchApprovedCategory(raw) {
   );
 }
 
+function detectCurrencyAndAmount(rawPrice, explicitCurrency) {
+  const text = String(rawPrice ?? '').trim();
+  const explicit = String(explicitCurrency || '').trim().toUpperCase();
+  let detected = '';
+  if (/^A\$|AUD\b/i.test(text)) detected = 'AUD';
+  else if (/^฿|THB\b/i.test(text)) detected = 'THB';
+  else if (/^US\$|^\$|USD\b/i.test(text)) detected = 'USD';
+  else if (/^KS\b|MMK\b|ကျပ်/i.test(text)) detected = 'MMK';
+
+  const currency = explicit || detected || 'AUD';
+  if (!SUPPORTED_CSV_CURRENCIES.includes(currency)) {
+    return { currency, amount: NaN, invalidCurrency: true };
+  }
+  const numericText = text.replace(/(?:A\$|US\$|AUD|THB|USD|MMK|KS|฿|\$|ကျပ်|,|\s)/gi, '');
+  const amount = numericText ? Number(numericText) : NaN;
+  return { currency, amount: Number.isFinite(amount) ? amount : NaN, invalidCurrency: false };
+}
+
 function parseStrictNumber(value) {
   const cleaned = String(value ?? '').replace(/[,\s]/g, '');
   if (!cleaned) return NaN;
@@ -213,7 +255,8 @@ function isRestrictedListing(name, description) {
 const HEADER_ALIASES = {
   name: ['name', 'product', 'product name', 'title', 'item', 'item name'],
   category: ['category', 'category_slug', 'department'],
-  price: ['price', 'price_mmk', 'sale_price'],
+  currency: ['currency', 'curr', 'ccy'],
+  price: ['price', 'price_mmk', 'price_aud', 'price_thb', 'sale_price'],
   original_price: ['original_price', 'compare_at', 'old_price'],
   stock: ['stock', 'qty', 'quantity', 'inventory'],
   badge: ['badge', 'tag', 'label'],
@@ -294,19 +337,25 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
       rowIssues.push(`category "${catRaw || '(empty)'}" is not approved (use: ${ALLOWED_CATEGORY_SLUGS.slice(0, 6).join(', ')}, ...)`);
     }
 
-    const price = parseStrictNumber(get('price'));
-    if (!Number.isFinite(price) || price < 500 || price > 50000000) {
-      rowIssues.push('price must be a valid number between 500 and 50,000,000 MMK');
+    const parsedPrice = detectCurrencyAndAmount(get('price'), get('currency'));
+    const bounds = CURRENCY_BOUNDS[parsedPrice.currency] || CURRENCY_BOUNDS.AUD;
+    let priceMmk = NaN;
+    if (parsedPrice.invalidCurrency) {
+      rowIssues.push(`currency "${parsedPrice.currency}" is not supported (use: ${SUPPORTED_CSV_CURRENCIES.join(', ')})`);
+    } else if (!Number.isFinite(parsedPrice.amount) || parsedPrice.amount < bounds.min || parsedPrice.amount > bounds.max) {
+      rowIssues.push(`price must be within ${bounds.label}`);
+    } else {
+      priceMmk = Math.round(parsedPrice.amount * CURRENCY_RATES_TO_MMK[parsedPrice.currency]);
     }
 
     const origRaw = get('original_price').trim();
-    let originalPrice = null;
+    let originalPriceMmk = null;
     if (origRaw) {
-      const parsedOrig = parseStrictNumber(origRaw);
-      if (!Number.isFinite(parsedOrig) || (Number.isFinite(price) && parsedOrig <= price)) {
+      const parsedOrig = detectCurrencyAndAmount(origRaw, parsedPrice.currency);
+      if (!Number.isFinite(parsedOrig.amount) || (Number.isFinite(parsedPrice.amount) && parsedOrig.amount <= parsedPrice.amount)) {
         rowIssues.push('original_price must be higher than price (or leave blank)');
       } else {
-        originalPrice = parsedOrig;
+        originalPriceMmk = Math.round(parsedOrig.amount * CURRENCY_RATES_TO_MMK[parsedOrig.currency]);
       }
     }
 
@@ -343,8 +392,10 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
       category_slug: cat.id,
       category_name: cat.name,
       type: 'physical',
-      price,
-      original_price: originalPrice,
+      price: priceMmk,
+      original_price: originalPriceMmk,
+      sourceCurrency: parsedPrice.currency,
+      sourcePrice: parsedPrice.amount,
       stock,
       rating: 4.8,
       reviews_count: 0,

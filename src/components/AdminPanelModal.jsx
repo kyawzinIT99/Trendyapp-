@@ -57,6 +57,7 @@ import {
   downloadCsvFile,
   parseBulkCatalogCsv,
   REQUIRED_CSV_COLUMNS,
+  SUPPORTED_CSV_CURRENCIES,
   ALLOWED_CATEGORY_SLUGS,
   MAX_BULK_ITEMS,
 } from '../services/bulkImport';
@@ -73,7 +74,7 @@ import {
   ROLE_KEEPER,
   ROLE_OWNER,
 } from '../services/roles';
-import { formatMmk } from '../services/currency';
+import { formatMmk, formatMoney } from '../services/currency';
 
 const STORE_CATEGORIES = CATEGORIES.filter((c) => c.id !== 'all');
 const categoryNameFor = (slug) => STORE_CATEGORIES.find((c) => c.id === slug)?.name || 'Audio Tech';
@@ -1199,7 +1200,11 @@ export function AdminPanelModal({
               <div>
                 <strong>Required columns:</strong>{' '}
                 <code>{REQUIRED_CSV_COLUMNS.join(', ')}</code>{' '}
-                <span style={{ color: '#78716c' }}>(optional: <code>original_price, badge</code> · max {MAX_BULK_ITEMS} items)</span>
+                <span style={{ color: '#78716c' }}>(optional: <code>currency, original_price, badge</code> · max {MAX_BULK_ITEMS} items)</span>
+              </div>
+              <div style={{ marginTop: 4 }}>
+                <strong>Supported currencies:</strong>{' '}
+                <span style={{ color: '#57534e' }}>{SUPPORTED_CSV_CURRENCIES.join(', ')} (via <code>currency</code> column or <code>A$</code>, <code>฿</code>, <code>$</code> prefix — defaults to AUD)</span>
               </div>
               <div style={{ marginTop: 4 }}>
                 <strong>Approved categories:</strong>{' '}
@@ -1368,7 +1373,12 @@ export function AdminPanelModal({
                           {it.category_name} · Stock {it.stock} · {it.badge}
                         </div>
                       </div>
-                      <strong style={{ color: '#1c1917', whiteSpace: 'nowrap' }}>{formatMmk(it.price)}</strong>
+                      <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <strong style={{ color: '#1c1917' }}>{formatMoney(it.price, 'AUD')}</strong>
+                        <div style={{ fontSize: '0.68rem', color: '#57534e' }}>
+                          {it.sourceCurrency} {Number(it.sourcePrice || 0).toLocaleString()} · {formatMoney(it.price, 'THB')}
+                        </div>
+                      </div>
                     </div>
                   ))}
                 </div>

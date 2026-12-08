@@ -151,26 +151,36 @@ export async function hydrateSellerProfilesForItems(items) {
   return remote.profiles;
 }
 
+function normalizeIntlDigits(value) {
+  const digits = normalizePhoneDigits(value);
+  if (!digits) return '';
+  // Convert common local AU (04...), MM (09...), and TH (06/08/09...) numbers to E.164 digits
+  if (digits.startsWith('04') && digits.length === 10) return `61${digits.slice(1)}`;
+  if (digits.startsWith('09') && digits.length >= 9 && digits.length <= 11) return `95${digits.slice(1)}`;
+  if (/^0[68]/.test(digits) && digits.length === 10) return `66${digits.slice(1)}`;
+  return digits.replace(/^0+/, '');
+}
+
 /**
  * Builds direct deep-links for common Australia / Thailand / Myanmar messaging apps.
  */
 export function sellerContactLinks(profile) {
   const links = [];
-  const waDigits = normalizePhoneDigits(profile?.whatsapp);
+  const waDigits = normalizeIntlDigits(profile?.whatsapp);
   if (waDigits.length >= 7) {
-    links.push({ id: 'whatsapp', label: 'WhatsApp', url: `https://wa.me/${waDigits}`, color: '#16a34a' });
+    links.push({ id: 'whatsapp', label: 'WhatsApp', display: `+${waDigits}`, url: `https://wa.me/${waDigits}`, color: '#16a34a' });
   }
   const lineHandle = String(profile?.lineId || '').trim().replace(/^@/, '');
   if (lineHandle) {
-    links.push({ id: 'line', label: 'LINE', url: `https://line.me/ti/p/~${encodeURIComponent(lineHandle)}`, color: '#059669' });
+    links.push({ id: 'line', label: 'LINE', display: lineHandle, url: `https://line.me/ti/p/~${encodeURIComponent(lineHandle)}`, color: '#059669' });
   }
-  const viberDigits = normalizePhoneDigits(profile?.viber);
+  const viberDigits = normalizeIntlDigits(profile?.viber);
   if (viberDigits.length >= 7) {
-    links.push({ id: 'viber', label: 'Viber', url: `viber://chat?number=%2B${viberDigits}`, color: '#7c3aed' });
+    links.push({ id: 'viber', label: 'Viber', display: `+${viberDigits}`, url: `viber://chat?number=%2B${viberDigits}`, color: '#7c3aed' });
   }
   const tgHandle = String(profile?.telegram || '').trim().replace(/^@/, '');
   if (tgHandle) {
-    links.push({ id: 'telegram', label: 'Telegram', url: `https://t.me/${encodeURIComponent(tgHandle)}`, color: '#0284c7' });
+    links.push({ id: 'telegram', label: 'Telegram', display: `@${tgHandle}`, url: `https://t.me/${encodeURIComponent(tgHandle)}`, color: '#0284c7' });
   }
   return links;
 }

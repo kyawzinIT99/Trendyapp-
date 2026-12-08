@@ -514,7 +514,11 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
                         <button
                           key={c.id}
                           type="button"
-                          onClick={() => openExternalUrl(c.url)}
+                          onClick={() => {
+                            if (c.display) navigator.clipboard?.writeText(c.display).catch(() => {});
+                            openExternalUrl(c.url);
+                          }}
+                          title={c.display ? `${c.label}: ${c.display} (opens app & copies)` : c.label}
                           style={{
                             fontSize: '0.7rem',
                             fontWeight: 700,
@@ -526,7 +530,7 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
                             cursor: 'pointer',
                           }}
                         >
-                          {c.label} ↗
+                          {c.label}{c.display ? ` · ${c.display}` : ''} ↗
                         </button>
                       ))}
                     </div>

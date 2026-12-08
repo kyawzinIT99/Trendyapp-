@@ -197,6 +197,17 @@ export function saveTelegramCloudFavorites(ids) {
 
 export function openExternalUrl(url) {
   if (!url) return;
+  const isHttp = /^https?:\/\//i.test(url);
+  if (!isHttp) {
+    // Custom app schemes (viber://, tel:, mailto:) must navigate directly;
+    // Telegram WebApp.openLink() rejects non-http(s) URLs.
+    try {
+      window.location.href = url;
+    } catch {
+      // Ignore unsupported scheme in desktop browsers
+    }
+    return;
+  }
   const tg = getTelegramWebApp();
   if (isTelegramMiniApp() && tg?.openLink) {
     try {

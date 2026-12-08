@@ -47,7 +47,8 @@ import {
   listCourierShipments,
   updateCourierShipmentAdmin
 } from '../services/n8nService';
-import { courierTrailUrl } from '../services/courierOptions';
+import { courierTrailUrl, courierPortalUrl } from '../services/courierOptions';
+import { openExternalUrl } from '../services/telegramMiniApp';
 import { getPaymentSettings, savePaymentSettings } from '../services/paymentSettings';
 import {
   accountVisibleTo,
@@ -127,6 +128,8 @@ export function AdminPanelModal({
   const [shipmentsLoading, setShipmentsLoading] = useState(false);
   const [shipmentsNote, setShipmentsNote] = useState('');
   const [dispatchDrafts, setDispatchDrafts] = useState({});
+  const [dispatchQuery, setDispatchQuery] = useState('');
+  const [dispatchFilter, setDispatchFilter] = useState('all');
   const [manualDispatch, setManualDispatch] = useState({ orderId: '', current: 'transit', trackingNumber: '' });
   const [newAccount, setNewAccount] = useState({
     name: '',
@@ -1277,16 +1280,73 @@ export function AdminPanelModal({
               </div>
             )}
 
-            <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {shipments.length > 0 && (() => {
+              const pendingCount = shipments.filter((s) => s.current === 'booked' || s.current === 'pickup').length;
+              const transitCount = shipments.filter((s) => s.current === 'transit').length;
+              const deliveredCount = shipments.filter((s) => s.current === 'delivered').length;
+              const filters = [
+                { id: 'all', label: `All (${shipments.length})` },
+                { id: 'pending', label: `Needs Dispatch (${pendingCount})` },
+                { id: 'transit', label: `In Transit (${transitCount})` },
+                { id: 'delivered', label: `Delivered (${deliveredCount})` },
+              ];
+              return (
+                <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <input
+                    className="input-n8n"
+                    placeholder="Search Order ID, courier, item, state, or tracking #..."
+                    value={dispatchQuery}
+                    onChange={(e) => setDispatchQuery(e.target.value)}
+                  />
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {filters.map((f) => {
+                      const active = dispatchFilter === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setDispatchFilter(f.id)}
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            padding: '5px 10px',
+                            borderRadius: 999,
+                            border: '1px solid rgba(28,25,23,0.12)',
+                            background: active ? '#1c1917' : '#f6f3ee',
+                            color: active ? '#f6f3ee' : '#44403c',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {f.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
               {shipments.length === 0 && !shipmentsLoading && (
                 <p style={{ fontSize: '0.8rem', color: '#57534e' }}>No Australia or Thailand courier shipments booked yet.</p>
               )}
-              {shipments.map((s) => {
+              {shipments
+                .filter((s) => {
+                  if (dispatchFilter === 'pending' && s.current !== 'booked' && s.current !== 'pickup') return false;
+                  if (dispatchFilter === 'transit' && s.current !== 'transit') return false;
+                  if (dispatchFilter === 'delivered' && s.current !== 'delivered') return false;
+                  const q = dispatchQuery.trim().toLowerCase();
+                  if (!q) return true;
+                  return [s.orderId, s.courierName, s.itemSummary, s.regionState, s.country, s.trackingNumber]
+                    .some((v) => String(v || '').toLowerCase().includes(q));
+                })
+                .map((s) => {
                 const draft = dispatchDrafts[s.orderId] || {
                   current: s.current || 'booked',
                   trackingNumber: s.trackingNumber || '',
                 };
                 const link = courierTrailUrl(s.courierId, draft.trackingNumber || s.trackingNumber);
+                const portal = courierPortalUrl(s.courierId);
                 return (
                   <div key={s.orderId} style={{ padding: 12, borderRadius: 14, background: '#f6f3ee', border: '1px solid rgba(28,25,23,0.08)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: s.itemSummary ? 4 : 6 }}>
@@ -1336,10 +1396,27 @@ export function AdminPanelModal({
                         Update
                       </button>
                     </div>
-                    {link && (
-                      <a href={link} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 6, fontSize: '0.74rem', color: '#4f46e5', fontWeight: 600 }}>
-                        Open carrier trail ↗
-                      </a>
+                    {(portal || link) && (
+                      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
+                        {portal && (
+                          <button
+                            type="button"
+                            onClick={() => openExternalUrl(portal)}
+                            style={{ background: 'none', border: 'none', padding: 0, fontSize: '0.74rem', color: '#44403c', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
+                          >
+                            Book / Open {s.courierName} ↗
+                          </button>
+                        )}
+                        {link && (
+                          <button
+                            type="button"
+                            onClick={() => openExternalUrl(link)}
+                            style={{ background: 'none', border: 'none', padding: 0, fontSize: '0.74rem', color: '#4f46e5', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
+                          >
+                            Open carrier trail ↗
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 );

@@ -235,3 +235,18 @@ export function courierTrailUrl(courierId, trackingNumber) {
   };
   return pages[courierId] || '';
 }
+
+export function courierPortalUrl(courierId) {
+  const portals = {
+    'au-post': 'https://auspost.com.au/sending/send-within-australia',
+    'au-post-express': 'https://auspost.com.au/sending/send-within-australia/express-post',
+    'au-startrack': 'https://startrack.com.au/',
+    'au-sendle': 'https://app.sendle.com/',
+    'au-dhl': 'https://mydhl.express.dhl/au/en/home.html',
+    'th-flash': 'https://www.flashexpress.com/',
+    'th-kerry': 'https://th.kerryexpress.com/en/home',
+    'th-post': 'https://www.thailandpost.co.th/un/home',
+    'th-jt': 'https://www.jtexpress.co.th/',
+  };
+  return portals[courierId] || '';
+}

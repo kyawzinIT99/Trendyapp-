@@ -1702,8 +1702,34 @@ export function AdminPanelModal({
                       </span>
                     </div>
                     {s.itemSummary && (
-                      <div style={{ fontSize: '0.75rem', color: '#57534e', marginBottom: 6 }}>
-                        Items: {s.itemSummary}
+                      <div style={{ fontSize: '0.75rem', color: '#1c1917', fontWeight: 600, marginBottom: 4 }}>
+                        📦 Items: {s.itemSummary}
+                      </div>
+                    )}
+                    {(s.buyerName || s.buyerPhone || s.buyerAddress) && (
+                      <div
+                        style={{
+                          fontSize: '0.73rem',
+                          color: '#44403c',
+                          background: '#ffffff',
+                          border: '1px solid rgba(28,25,23,0.08)',
+                          borderRadius: 10,
+                          padding: '7px 9px',
+                          marginBottom: 8,
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        <div>
+                          <strong>Ship To:</strong> {[s.buyerName, s.buyerPhone].filter(Boolean).join(' · ')}
+                          {s.buyerEmail ? ` (${s.buyerEmail})` : ''}
+                        </div>
+                        {s.buyerAddress && <div><strong>Address:</strong> {s.buyerAddress}</div>}
+                        {s.paymentLabel && (
+                          <div>
+                            <strong>Payment:</strong> {s.paymentLabel}
+                            {s.totalMmk ? ` · ${formatMoney(s.totalMmk, 'AUD')} (${formatMoney(s.totalMmk, 'THB')})` : ''}
+                          </div>
+                        )}
                       </div>
                     )}
                     <div style={{ display: 'grid', gridTemplateColumns: '0.9fr 1.3fr auto', gap: 8 }}>

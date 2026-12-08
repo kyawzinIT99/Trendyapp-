@@ -781,6 +781,12 @@ export async function bookCourierShipment(order) {
     .map((item) => `${item?.name || 'Item'}${(item?.quantity || 1) > 1 ? ` ×${item.quantity}` : ''}`)
     .join(', ')
     .slice(0, 140);
+  const buyerAddress = [
+    address.street,
+    address.township,
+    address.regionState,
+    address.country,
+  ].filter(Boolean).join(', ').slice(0, 220);
   const posted = await postCourierEvent('order.courier_book', {
     orderId: order.orderId,
     trackingToken: order.trackingToken,
@@ -788,6 +794,12 @@ export async function bookCourierShipment(order) {
     courierName: order.courierName || order.delivery?.label || '',
     regionState: address.regionState || '',
     country: address.country || 'Australia',
+    buyerName: String(address.name || '').trim().slice(0, 80),
+    buyerPhone: String(address.phone || '').trim().slice(0, 40),
+    buyerEmail: String(address.email || '').trim().slice(0, 80),
+    buyerAddress,
+    paymentLabel: String(order?.payment?.label || 'Direct Seller Settlement').slice(0, 60),
+    totalMmk: Math.round(Number(order?.total) || 0),
     sellerEmails: Array.from(sellerEmails),
     sellerPhones: Array.from(sellerPhones),
     itemSummary,

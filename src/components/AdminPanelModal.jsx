@@ -213,6 +213,7 @@ export function AdminPanelModal({
       return;
     }
     setShipments(res.shipments);
+    setDispatchDrafts({});
   };
 
   useEffect(() => {
@@ -227,6 +228,7 @@ export function AdminPanelModal({
       return;
     }
     setShipmentsLoading(true);
+    setShipmentsNote('');
     const res = await updateCourierShipmentAdmin({
       orderId: cleanId,
       current,
@@ -235,10 +237,19 @@ export function AdminPanelModal({
     });
     setShipmentsLoading(false);
     if (!res.ok) {
+      setShipmentsNote(res.error || 'Could not update shipment.');
       onShowToast(res.error || 'Could not update shipment.');
       return;
     }
-    onShowToast(`✓ Updated ${cleanId} — buyer tracking is now live!`);
+    if (res.shipment) {
+      setShipments((prev) => prev.map((row) => (row.orderId === cleanId ? { ...row, ...res.shipment } : row)));
+    }
+    setDispatchDrafts((prev) => {
+      const next = { ...prev };
+      delete next[cleanId];
+      return next;
+    });
+    onShowToast(`✓ Updated ${cleanId} to ${res.shipment?.current || current} — buyer tracking is live!`);
     await loadShipments();
   };
 
@@ -1747,42 +1758,52 @@ export function AdminPanelModal({
                         )}
                       </div>
                     )}
-                    <div style={{ display: 'grid', gridTemplateColumns: '0.9fr 1.3fr auto', gap: 8 }}>
-                      <select
-                        className="input-n8n"
-                        value={draft.current}
-                        onChange={(e) => setDispatchDrafts((prev) => ({
-                          ...prev,
-                          [s.orderId]: { ...draft, current: e.target.value },
-                        }))}
-                      >
-                        <option value="booked">Booked</option>
-                        <option value="pickup">Picked Up</option>
-                        <option value="transit">In Transit</option>
-                        <option value="delivered">Delivered</option>
-                      </select>
-                      <input
-                        className="input-n8n"
-                        placeholder="Paste courier tracking #"
-                        value={draft.trackingNumber}
-                        onChange={(e) => setDispatchDrafts((prev) => ({
-                          ...prev,
-                          [s.orderId]: { ...draft, trackingNumber: e.target.value },
-                        }))}
-                      />
-                      <button
-                        type="button"
-                        className="admin-save-btn"
-                        disabled={shipmentsLoading}
-                        onClick={() => handleDispatchUpdate({
-                          orderId: s.orderId,
-                          current: draft.current,
-                          trackingNumber: draft.trackingNumber,
-                        })}
-                      >
-                        Update
-                      </button>
-                    </div>
+                    {(() => {
+                      const hasUnsaved =
+                        draft.current !== (s.current || 'booked') ||
+                        String(draft.trackingNumber || '').trim() !== String(s.trackingNumber || '').trim();
+                      return (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                          <select
+                            className="input-n8n"
+                            style={{ flex: '1 1 130px', minWidth: 120, color: '#171914', background: '#ffffff' }}
+                            value={draft.current}
+                            onChange={(e) => setDispatchDrafts((prev) => ({
+                              ...prev,
+                              [s.orderId]: { ...draft, current: e.target.value },
+                            }))}
+                          >
+                            <option value="booked">Booked</option>
+                            <option value="pickup">Picked Up</option>
+                            <option value="transit">In Transit</option>
+                            <option value="delivered">Delivered</option>
+                          </select>
+                          <input
+                            className="input-n8n"
+                            style={{ flex: '1 1 150px', minWidth: 140, color: '#171914', background: '#ffffff' }}
+                            placeholder="Paste courier tracking #"
+                            value={draft.trackingNumber}
+                            onChange={(e) => setDispatchDrafts((prev) => ({
+                              ...prev,
+                              [s.orderId]: { ...draft, trackingNumber: e.target.value },
+                            }))}
+                          />
+                          <button
+                            type="button"
+                            className="admin-save-btn"
+                            disabled={shipmentsLoading}
+                            style={hasUnsaved ? { background: '#65a30d', color: '#ffffff', flex: '0 0 auto' } : { flex: '0 0 auto' }}
+                            onClick={() => handleDispatchUpdate({
+                              orderId: s.orderId,
+                              current: draft.current,
+                              trackingNumber: draft.trackingNumber,
+                            })}
+                          >
+                            {shipmentsLoading ? 'Saving…' : (hasUnsaved ? 'Save Change' : 'Update')}
+                          </button>
+                        </div>
+                      );
+                    })()}
                     {(portal || link) && (
                       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
                         {portal && (

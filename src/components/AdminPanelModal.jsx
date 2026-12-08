@@ -64,6 +64,7 @@ import {
 } from '../services/bulkImport';
 import { SellerSupportBotPanel } from './SupportBotWidget';
 import { getSellerProfile, syncSaveSellerProfile, sellerKeyFromUser } from '../services/sellerProfiles';
+import { uploadProductMediaToSupabase } from '../services/supabaseClient';
 import { getPaymentSettings, savePaymentSettings } from '../services/paymentSettings';
 import {
   accountVisibleTo,
@@ -329,16 +330,30 @@ export function AdminPanelModal({
       const blob = await compressImageFile(file);
       if (target === 'edit') {
         if (!editingItem) return;
-        const saved = await saveCatalogImage(editingItem.id, blob);
-        const nextItem = { ...editingItem, image: saved.url, photos: [saved.url], imageKey: saved.key };
-        setEditingItem(nextItem);
-        const updated = items.map((item) => item.id === nextItem.id ? nextItem : item);
-        publishCatalog(updated, `Photo is live on the storefront for "${nextItem.name}"`);
+        const cloudUrl = await uploadProductMediaToSupabase(blob, { folder: 'photos', itemId: editingItem.id });
+        if (cloudUrl) {
+          const nextItem = { ...editingItem, image: cloudUrl, photos: [cloudUrl], imageKey: undefined };
+          setEditingItem(nextItem);
+          const updated = items.map((item) => item.id === nextItem.id ? nextItem : item);
+          publishCatalog(updated, `Photo uploaded to Cloud Storage for "${nextItem.name}"`);
+        } else {
+          const saved = await saveCatalogImage(editingItem.id, blob);
+          const nextItem = { ...editingItem, image: saved.url, photos: [saved.url], imageKey: saved.key };
+          setEditingItem(nextItem);
+          const updated = items.map((item) => item.id === nextItem.id ? nextItem : item);
+          publishCatalog(updated, `Photo is live on the storefront for "${nextItem.name}"`);
+        }
       } else {
         const draftId = newItem.draftId || `draft-${Date.now()}`;
-        const saved = await saveCatalogImage(draftId, blob);
-        setNewItem({ ...newItem, draftId, image: saved.url, photos: [saved.url], imageKey: saved.key });
-        onShowToast('Photo attached. Publish to put it on the storefront.');
+        const cloudUrl = await uploadProductMediaToSupabase(blob, { folder: 'photos', itemId: draftId });
+        if (cloudUrl) {
+          setNewItem({ ...newItem, draftId, image: cloudUrl, photos: [cloudUrl], imageKey: null });
+          onShowToast('Photo uploaded to Cloud Storage. Publish to put it live!');
+        } else {
+          const saved = await saveCatalogImage(draftId, blob);
+          setNewItem({ ...newItem, draftId, image: saved.url, photos: [saved.url], imageKey: saved.key });
+          onShowToast('Photo attached. Publish to put it on the storefront.');
+        }
       }
     } catch (error) {
       onShowToast(error.message || 'Photo upload failed');

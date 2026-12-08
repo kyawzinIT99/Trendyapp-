@@ -11,6 +11,7 @@
     "trigger:dev": "trigger dev"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "@trigger.dev/sdk": "^4.6.3",
     "firebase": "^12.19.0",
     "lucide-react": "^1.46.0",

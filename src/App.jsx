@@ -177,8 +177,7 @@ export default function App() {
 
   const storefrontItems = useMemo(() => {
     if (!activeShopKey) return visibleCatalogItems;
-    const matched = visibleCatalogItems.filter((item) => sellerKeyFromItem(item) === activeShopKey);
-    return matched.length > 0 ? matched : visibleCatalogItems;
+    return visibleCatalogItems.filter((item) => sellerKeyFromItem(item) === activeShopKey);
   }, [visibleCatalogItems, activeShopKey]);
 
   // Open ?item=<id> deep-link if shared directly, and hydrate seller profile for ?shop=<key>
@@ -189,12 +188,9 @@ export default function App() {
       if (found) setSelectedItem(found);
     }
     if (shopKey) {
-      const shopItems = visibleCatalogItems.filter((it) => sellerKeyFromItem(it) === shopKey);
-      if (shopItems.length) {
-        hydrateSellerProfilesForItems(shopItems).then((res) => {
-          if (res && Object.keys(res).length) setShopProfileTick((n) => n + 1);
-        }).catch(() => {});
-      }
+      hydrateSellerProfilesForItems([{ ownerEmail: shopKey }]).then((res) => {
+        if (res && Object.keys(res).length) setShopProfileTick((n) => n + 1);
+      }).catch(() => {});
     }
   }, [visibleCatalogItems]);
 
@@ -730,32 +726,52 @@ export default function App() {
           <div className="editorial-home">
             {activeShopKey && (() => {
               const prof = getSellerProfile(activeShopKey);
-              const shopItems = visibleCatalogItems.filter((it) => sellerKeyFromItem(it) === activeShopKey);
+              const shopItems = storefrontItems;
               const shopTitle = prof.shopName || activeShopLabel || shopItems[0]?.ownerName || activeShopKey;
               const minPrice = shopItems.length ? Math.min(...shopItems.map((it) => Number(it.price) || 0)) : 0;
               const contacts = sellerContactLinks(prof);
               const shareUrl = buildShopShareUrl(activeShopKey, shopTitle);
+              const initial = String(shopTitle || 'S').trim().charAt(0).toUpperCase();
               return (
                 <div
                   style={{
-                    margin: '10px 14px 12px',
-                    padding: '12px 14px',
-                    borderRadius: 16,
+                    margin: '12px 14px 14px',
+                    padding: '16px',
+                    borderRadius: 18,
                     background: '#ffffff',
                     border: '1.5px solid rgba(28,25,23,0.1)',
-                    boxShadow: '0 6px 20px rgba(28,25,23,0.06)',
+                    boxShadow: '0 8px 24px rgba(28,25,23,0.06)',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
-                    <div>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.68rem', fontWeight: 800, color: '#047857', background: '#ecfdf5', padding: '2px 8px', borderRadius: 999, marginBottom: 4 }}>
-                        <Store size={12} />
-                        <span>Verified Seller Storefront</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <div
+                        style={{
+                          width: 48,
+                          height: 48,
+                          borderRadius: 14,
+                          background: '#1c1917',
+                          color: '#d9f99d',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '1.2rem',
+                          fontWeight: 800,
+                          flexShrink: 0,
+                        }}
+                      >
+                        {initial}
                       </div>
-                      <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#1c1917' }}>{shopTitle}</div>
-                      <div style={{ fontSize: '0.74rem', color: '#57534e', marginTop: 2 }}>
-                        {shopItems.length} product{shopItems.length === 1 ? '' : 's'}
-                        {minPrice > 0 ? ` · Starting from ${money(minPrice)}` : ''}
+                      <div>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.67rem', fontWeight: 800, color: '#047857', background: '#ecfdf5', padding: '2px 8px', borderRadius: 999, marginBottom: 4 }}>
+                          <Store size={11} />
+                          <span>Seller Profile</span>
+                        </div>
+                        <div style={{ fontSize: '1.12rem', fontWeight: 800, color: '#1c1917', lineHeight: 1.2 }}>{shopTitle}</div>
+                        <div style={{ fontSize: '0.74rem', color: '#57534e', marginTop: 3 }}>
+                          {shopItems.length} product{shopItems.length === 1 ? '' : 's'}
+                          {minPrice > 0 ? ` · Starting from ${money(minPrice)}` : ''}
+                        </div>
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -763,13 +779,13 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           navigator.clipboard?.writeText(shareUrl).catch(() => {});
-                          showToast(`Copied ${shopTitle} HTTPS shop link!`);
+                          showToast(`Copied ${shopTitle} profile link!`);
                         }}
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: 5,
-                          padding: '6px 10px',
+                          padding: '6px 11px',
                           borderRadius: 999,
                           border: 'none',
                           background: '#1c1917',
@@ -780,7 +796,7 @@ export default function App() {
                         }}
                       >
                         <Share2 size={12} />
-                        <span>Share Shop</span>
+                        <span>Share Profile</span>
                       </button>
                       <button
                         type="button"
@@ -795,7 +811,7 @@ export default function App() {
                           } catch { /* ignore */ }
                         }}
                         style={{
-                          padding: '6px 10px',
+                          padding: '6px 11px',
                           borderRadius: 999,
                           border: '1px solid rgba(28,25,23,0.16)',
                           background: '#f6f3ee',
@@ -805,12 +821,17 @@ export default function App() {
                           cursor: 'pointer',
                         }}
                       >
-                        All Stores
+                        ← Trendy Marketplace
                       </button>
                     </div>
                   </div>
+                  {prof.note && (
+                    <div style={{ marginTop: 10, fontSize: '0.76rem', color: '#44403c', lineHeight: 1.45 }}>
+                      {prof.note}
+                    </div>
+                  )}
                   {contacts.length > 0 && (
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
                       {contacts.map((c) => (
                         <button
                           key={c.id}
@@ -820,9 +841,9 @@ export default function App() {
                             openExternalUrl(c.url);
                           }}
                           style={{
-                            fontSize: '0.69rem',
+                            fontSize: '0.7rem',
                             fontWeight: 700,
-                            padding: '4px 10px',
+                            padding: '5px 11px',
                             borderRadius: 999,
                             border: 'none',
                             background: c.color,
@@ -830,7 +851,7 @@ export default function App() {
                             cursor: 'pointer',
                           }}
                         >
-                          {c.label} ↗
+                          {c.label}{c.display ? ` · ${c.display}` : ''} ↗
                         </button>
                       ))}
                     </div>
@@ -846,28 +867,40 @@ export default function App() {
               />
             )}
 
-            <UnifiedControlBar
-              categories={CATEGORIES}
-              activeCategory={activeCategory}
-              onSelectCategory={setActiveCategory}
-              sortBy={sortBy}
-              setSortBy={setSortBy}
-              counts={categoryCounts}
-            />
+            {!activeShopKey && (
+              <UnifiedControlBar
+                categories={CATEGORIES}
+                activeCategory={activeCategory}
+                onSelectCategory={setActiveCategory}
+                sortBy={sortBy}
+                setSortBy={setSortBy}
+                counts={categoryCounts}
+              />
+            )}
 
             <div className="section-headline">
               <span className="section-title">
-                {isSearching
-                  ? <>{t(semantic.matches?.length ? 'home.similarResultsFor' : 'home.resultsFor')} <em className="section-query">“{searchQuery.trim()}”</em></>
-                  : activeCategory === 'all' ? t('home.featured') : t(`cat.${activeCategory}`)}
+                {activeShopKey
+                  ? `${getSellerProfile(activeShopKey).shopName || activeShopLabel || 'Seller'} Items (${filteredItems.length})`
+                  : isSearching
+                    ? <>{t(semantic.matches?.length ? 'home.similarResultsFor' : 'home.resultsFor')} <em className="section-query">“{searchQuery.trim()}”</em></>
+                    : activeCategory === 'all' ? t('home.featured') : t(`cat.${activeCategory}`)}
               </span>
-              <span className="count-tag">
-                {t('home.seeAll')}
-              </span>
+              {!activeShopKey && (
+                <span className="count-tag">
+                  {t('home.seeAll')}
+                </span>
+              )}
             </div>
 
             {semantic.pending ? (
               <div className="search-empty" role="status">{t('home.searchingSimilar')}</div>
+            ) : filteredItems.length === 0 && activeShopKey ? (
+              <div className="search-empty">
+                <div className="search-empty-icon"><Store size={26} /></div>
+                <div className="search-empty-title">No public items listed in this seller profile yet</div>
+                <div className="search-empty-sub">Contact the seller directly above for their latest stock and prices.</div>
+              </div>
             ) : filteredItems.length === 0 ? (
               <div className="search-empty">
                 <div className="search-empty-icon"><SearchX size={26} /></div>

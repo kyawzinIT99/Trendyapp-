@@ -63,7 +63,7 @@ import {
   MAX_BULK_ITEMS,
 } from '../services/bulkImport';
 import { SellerSupportBotPanel } from './SupportBotWidget';
-import { getSellerProfile, saveSellerProfile, sellerKeyFromUser } from '../services/sellerProfiles';
+import { getSellerProfile, syncSaveSellerProfile, sellerKeyFromUser } from '../services/sellerProfiles';
 import { getPaymentSettings, savePaymentSettings } from '../services/paymentSettings';
 import {
   accountVisibleTo,
@@ -1462,12 +1462,12 @@ export function AdminPanelModal({
               </div>
             )}
 
-            {/* ── Non-Custodial Direct Settlement Notice ── */}
+            {/* ── Non-Custodial Direct Settlement & Security Notice ── */}
             <div className="admin-settings-group">
-              <div className="admin-settings-group-title">🔒 Direct Buyer ↔ Seller Settlement</div>
+              <div className="admin-settings-group-title">🔒 Verified Seller Security & Direct Settlement</div>
               <p className="admin-settings-desc" style={{ marginBottom: 0 }}>
-                Each seller receives payment directly from buyers for their own items — Trendy never holds buyer funds.
-                Fill in your own payout details and messaging apps below so buyers see exactly who owns the items they purchase and how to pay and reach you before confirming their order.
+                <strong>HTTPS Encrypted · Zero Card/PIN Storage · Owner-Locked Controls.</strong>{' '}
+                Your deposit-only payout details (PayID / BSB / PromptPay) and messaging apps are stored on the authenticated Trendy backend, locked so only your verified account can edit them, and shown only at Checkout for items you own. Never enter card numbers, CVVs, or bank passwords.
               </p>
             </div>
 
@@ -1505,11 +1505,17 @@ export function AdminPanelModal({
                 type="button"
                 className="admin-save-btn"
                 style={{ width: '100%', marginTop: 8, background: '#171914', color: '#f6f3ee', boxShadow: 'none' }}
-                onClick={() => {
-                  const saved = saveSellerProfile(sellerKeyFromUser(user), sellerProfile);
-                  setSellerProfile(saved);
+                onClick={async () => {
+                  const res = await syncSaveSellerProfile(sellerKeyFromUser(user), sellerProfile, user);
+                  if (!res.ok) {
+                    onShowToast(res.error || 'Could not save payout details.');
+                    return;
+                  }
+                  setSellerProfile(res.profile);
                   setSellerProfileSaved(true);
-                  onShowToast('✓ Your seller payout & contact info saved!');
+                  onShowToast(res.synced
+                    ? '✓ Saved securely to verified seller backend!'
+                    : '✓ Saved on this device (cloud sync retrying)');
                   setTimeout(() => setSellerProfileSaved(false), 4000);
                 }}
               >

@@ -6,7 +6,7 @@ import {
   GOOGLE_CLIENT_ID,
 } from '../services/authService';
 import { ROLE_KEEPER, ROLE_OWNER, isSheetOwner, userFromSheetRow } from '../services/roles';
-import { saveSellerProfile, sellerKeyFromUser } from '../services/sellerProfiles';
+import { syncSaveSellerProfile, sellerKeyFromUser } from '../services/sellerProfiles';
 import { DELIVERY_COUNTRIES, LOCATIONS } from '../services/courierOptions';
 import {
   joinOrdersSheet,
@@ -99,11 +99,15 @@ export function SignInScreen({ onSignIn, onContinueAsGuest }) {
     if (authTab !== 'register' || !sheetUser) return;
     const hasPayoutOrContact = Object.values(regPayout).some((v) => String(v || '').trim());
     if (hasPayoutOrContact) {
-      saveSellerProfile(sellerKeyFromUser(sheetUser), {
-        shopName: sheetUser.name || '',
-        ...regPayout,
-        note: 'Please include your Order ID (TRN-...) as the transfer reference.',
-      });
+      syncSaveSellerProfile(
+        sellerKeyFromUser(sheetUser),
+        {
+          shopName: sheetUser.name || '',
+          ...regPayout,
+          note: 'Please include your Order ID (TRN-...) as the transfer reference.',
+        },
+        sheetUser
+      ).catch(() => {});
     }
     const hasAddress = Boolean(regAddress.street.trim() || regAddress.township.trim() || regAddress.regionState);
     if (hasAddress) {
@@ -489,7 +493,7 @@ export function SignInScreen({ onSignIn, onContinueAsGuest }) {
                     💳 Payout Bank & Direct Contact Apps (For Sellers · Optional)
                   </div>
                   <div style={{ fontSize: '0.68rem', color: '#57534e', marginBottom: 6 }}>
-                    Shown to buyers at Checkout only for items owned by your account.
+                    🔒 Deposit-only transfer info (never card numbers or passwords). Stored on the verified Trendy backend, locked to your account, and shown at Checkout only for your own items.
                   </div>
                   <label className="staff-field">
                     <span>🇦🇺 Australia PayID (Phone or Email)</span>

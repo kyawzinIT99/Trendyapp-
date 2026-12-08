@@ -851,6 +851,31 @@ export async function updateCourierShipmentAdmin({ orderId, current, trackingNum
   return { ok: true, shipment: posted.payload };
 }
 
+export async function saveSellerProfileRemote({ ownerKey, profile, viewer } = {}) {
+  const posted = await postCourierEvent('seller.profile_save', {
+    ownerKey: ownerKey || '',
+    ...(profile || {}),
+    actorEmail: viewer?.email || '',
+    actorPhone: viewer?.phone || '',
+    actorRole: viewer?.role || '',
+  });
+  if (!posted.ok) return { ok: false, error: posted.error };
+  if (!posted.payload?.success) {
+    return { ok: false, error: posted.payload?.message || 'Could not save seller payout profile' };
+  }
+  return { ok: true, ownerKey: posted.payload.ownerKey, profile: posted.payload.profile };
+}
+
+export async function fetchSellerProfilesRemote(ownerKeys) {
+  const keys = Array.isArray(ownerKeys) ? ownerKeys.filter(Boolean) : [];
+  if (keys.length === 0) return { ok: true, profiles: {} };
+  const posted = await postCourierEvent('seller.profiles_lookup', { ownerKeys: keys });
+  if (!posted.ok || !posted.payload?.success) {
+    return { ok: false, profiles: {} };
+  }
+  return { ok: true, profiles: posted.payload.profiles || {} };
+}
+
 export async function lookupCourierTracking(orders, { signal } = {}) {
   const trackable = (orders || []).filter((order) => order?.orderId && order?.trackingToken);
   if (trackable.length === 0) return { success: true, updates: [] };

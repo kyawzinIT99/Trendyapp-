@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Truck, Tag, Shield, Check, MapPin } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import { COUNTRY_CURRENCY } from '../services/currency';
@@ -6,7 +6,7 @@ import {
   DELIVERY_COUNTRIES, LOCATIONS, couriersFor, feeInMmk, formatCourierPrice,
 } from '../services/courierOptions';
 import { STORE_VOUCHERS, evaluateVoucher } from '../services/vouchers';
-import { groupItemsBySeller, sellerContactLinks } from '../services/sellerProfiles';
+import { groupItemsBySeller, sellerContactLinks, hydrateSellerProfilesForItems } from '../services/sellerProfiles';
 import { getTelegramProfile, hapticNotify, openExternalUrl } from '../services/telegramMiniApp';
 
 const EMPTY_GUEST = {
@@ -154,6 +154,17 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
   const [appliedVoucherCode, setAppliedVoucherCode] = useState('');
   const [stepError, setStepError] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [, setSellerSyncTick] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    hydrateSellerProfilesForItems(cartItems).then((profiles) => {
+      if (active && Object.keys(profiles || {}).length > 0) {
+        setSellerSyncTick((n) => n + 1);
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [cartItems]);
 
   const countryMeta = metaForCountry(details.country);
   const locations = LOCATIONS[details.country] || [];
@@ -419,6 +430,19 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
 
           <div className="checkout-section-title" style={{ marginTop: 18 }}>
             <Shield size={15} color="#818cf8" /> {t('checkout.payTitle')}
+          </div>
+          <div
+            style={{
+              fontSize: '0.69rem',
+              color: '#365314',
+              background: '#e8f4cb',
+              padding: '6px 10px',
+              borderRadius: 10,
+              fontWeight: 700,
+              marginBottom: 8,
+            }}
+          >
+            🔒 HTTPS Encrypted · Zero Card/PIN Storage · Deposit-Only Direct Seller Settlement
           </div>
           <div className="region-switch" role="group" aria-label={t('checkout.payTitle')} style={{ marginBottom: 10 }}>
             <button

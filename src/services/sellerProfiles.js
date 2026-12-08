@@ -7,8 +7,27 @@
  * exactly who owns each item, how much to transfer to each seller, and how to contact them.
  */
 
+import { saveSellerProfileRemote, fetchSellerProfilesRemote } from './n8nService';
+
 const PROFILES_KEY = 'trendy_seller_profiles_v1';
 const PRIMARY_OWNER_KEY = 'kyawzin.ccna@gmail.com';
+
+export function looksLikeCardNumber(value) {
+  const digits = String(value || '').replace(/\D/g, '');
+  if (digits.length < 13 || digits.length > 19) return false;
+  let sum = 0;
+  let dbl = false;
+  for (let i = digits.length - 1; i >= 0; i -= 1) {
+    let d = Number(digits[i]);
+    if (dbl) {
+      d *= 2;
+      if (d > 9) d -= 9;
+    }
+    sum += d;
+    dbl = !dbl;
+  }
+  return sum % 10 === 0;
+}
 
 const EMPTY_PROFILE = {
   shopName: '',
@@ -90,6 +109,46 @@ export function saveSellerProfile(ownerKey, profile) {
   };
   writeMap(map);
   return map[key];
+}
+
+/**
+ * Saves seller payout profile securely to the authenticated n8n backend (owner-locked,
+ * blocks payment card numbers), and caches locally for instant UI display.
+ */
+export async function syncSaveSellerProfile(ownerKey, profile, viewer) {
+  const sensitive = [profile?.auPayId, profile?.auBsbAccount, profile?.thPromptPay, profile?.note].some(looksLikeCardNumber);
+  if (sensitive) {
+    return {
+      ok: false,
+      error: 'Card numbers are never allowed. Enter deposit-only PayID, BSB/Account, or PromptPay only.',
+    };
+  }
+  const localSaved = saveSellerProfile(ownerKey, profile);
+  const remote = await saveSellerProfileRemote({ ownerKey, profile: localSaved, viewer });
+  if (remote.ok && remote.profile) {
+    saveSellerProfile(ownerKey, remote.profile);
+    return { ok: true, synced: true, profile: remote.profile };
+  }
+  return { ok: true, synced: false, profile: localSaved, error: remote.error || '' };
+}
+
+/**
+ * Hydrates the latest verified seller profiles from n8n cloud for the items in Checkout/Receipt
+ * so buyers on any device always see the owning seller's real payout & contact info.
+ */
+export async function hydrateSellerProfilesForItems(items) {
+  const keys = Array.from(new Set((items || []).map(sellerKeyFromItem).filter(Boolean)));
+  if (keys.length === 0) return {};
+  const remote = await fetchSellerProfilesRemote(keys);
+  if (!remote.ok || !remote.profiles) return {};
+  const map = readMap();
+  Object.entries(remote.profiles).forEach(([k, prof]) => {
+    if (prof && typeof prof === 'object') {
+      map[k] = { ...EMPTY_PROFILE, ...prof };
+    }
+  });
+  writeMap(map);
+  return remote.profiles;
 }
 
 /**

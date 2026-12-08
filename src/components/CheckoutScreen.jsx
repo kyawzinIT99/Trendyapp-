@@ -6,7 +6,8 @@ import {
   DELIVERY_COUNTRIES, LOCATIONS, couriersFor, feeInMmk, formatCourierPrice,
 } from '../services/courierOptions';
 import { STORE_VOUCHERS, evaluateVoucher } from '../services/vouchers';
-import { getTelegramProfile, hapticNotify } from '../services/telegramMiniApp';
+import { groupItemsBySeller, sellerContactLinks } from '../services/sellerProfiles';
+import { getTelegramProfile, hapticNotify, openExternalUrl } from '../services/telegramMiniApp';
 
 const EMPTY_GUEST = {
   name: '',
@@ -316,21 +317,74 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
           <div className="checkout-section-title" style={{ marginTop: 18 }}>
             <Shield size={15} color="#818cf8" /> {t('checkout.payTitle')}
           </div>
-          <div
-            style={{
-              padding: '10px 12px',
-              borderRadius: 12,
-              background: '#f6f3ee',
-              border: '1px solid rgba(28,25,23,0.1)',
-              fontSize: '0.75rem',
-              color: '#44403c',
-              lineHeight: 1.48,
-            }}
-          >
-            <strong style={{ color: '#1c1917', display: 'block', marginBottom: 3 }}>
-              Direct Buyer ↔ Seller Settlement
-            </strong>
-            Settle payment directly with the seller (PayID / Bank Transfer in Australia, PromptPay in Thailand, or Cash on Delivery). Trendy never holds funds or stores bank details — once confirmed, the seller dispatches your parcel and updates live courier tracking in your Orders tab.
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {groupItemsBySeller(cartItems).map((group) => {
+              const p = group.profile || {};
+              const contacts = sellerContactLinks(p);
+              const hasBank = Boolean(p.auPayId || p.auBsbAccount || p.thPromptPay);
+              return (
+                <div
+                  key={group.ownerKey}
+                  style={{
+                    padding: '12px 13px',
+                    borderRadius: 14,
+                    background: '#f6f3ee',
+                    border: '1px solid rgba(28,25,23,0.1)',
+                    fontSize: '0.76rem',
+                    color: '#44403c',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                    <strong style={{ color: '#1c1917', fontSize: '0.82rem' }}>
+                      {group.shopName}
+                      {group.isOfficial && (
+                        <span style={{ marginLeft: 6, fontSize: '0.62rem', padding: '1px 6px', borderRadius: 999, background: '#a9dd35', color: '#171914' }}>Flagship</span>
+                      )}
+                    </strong>
+                    <strong style={{ color: '#1c1917' }}>{money(group.subtotal)}</strong>
+                  </div>
+                  <div style={{ fontSize: '0.7rem', color: '#57534e', marginBottom: 6 }}>
+                    Items: {group.items.map((it) => `${it.name}${it.quantity > 1 ? ` ×${it.quantity}` : ''}`).join(', ')}
+                  </div>
+                  {hasBank ? (
+                    <div style={{ padding: '7px 9px', borderRadius: 10, background: '#fff', border: '1px solid rgba(28,25,23,0.08)', marginBottom: 6 }}>
+                      {p.auPayId && <div><strong>🇦🇺 Australia PayID:</strong> {p.auPayId}</div>}
+                      {p.auBsbAccount && <div><strong>🇦🇺 Australia Bank:</strong> {p.auBsbAccount}</div>}
+                      {p.thPromptPay && <div><strong>🇹🇭 Thailand PromptPay:</strong> {p.thPromptPay}</div>}
+                      {p.note && <div style={{ fontSize: '0.69rem', color: '#57534e', marginTop: 3 }}>{p.note}</div>}
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: '0.72rem', color: '#57534e', marginBottom: 6 }}>
+                      Direct Buyer ↔ Seller Settlement — arrange transfer directly with this seller once your Order ID is generated.
+                    </div>
+                  )}
+                  {contacts.length > 0 && (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                      {contacts.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => openExternalUrl(c.url)}
+                          style={{
+                            fontSize: '0.7rem',
+                            fontWeight: 700,
+                            padding: '4px 10px',
+                            borderRadius: 999,
+                            border: 'none',
+                            background: c.color,
+                            color: '#fff',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {c.label} ↗
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           <div className="checkout-section-title" style={{ marginTop: 18 }}>

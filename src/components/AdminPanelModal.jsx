@@ -63,6 +63,7 @@ import {
   MAX_BULK_ITEMS,
 } from '../services/bulkImport';
 import { SellerSupportBotPanel } from './SupportBotWidget';
+import { getSellerProfile, saveSellerProfile, sellerKeyFromUser } from '../services/sellerProfiles';
 import { getPaymentSettings, savePaymentSettings } from '../services/paymentSettings';
 import {
   accountVisibleTo,
@@ -130,6 +131,8 @@ export function AdminPanelModal({
   const [isTestingN8N, setIsTestingN8N] = useState(false);
   const [paymentSettings, setPaymentSettings] = useState(getPaymentSettings());
   const [paymentSaved, setPaymentSaved] = useState(false);
+  const [sellerProfile, setSellerProfile] = useState(() => getSellerProfile(sellerKeyFromUser(user)));
+  const [sellerProfileSaved, setSellerProfileSaved] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
 
@@ -636,6 +639,16 @@ export function AdminPanelModal({
             <span>{isPrimaryOwner ? 'Dispatch' : 'My Dispatch'}</span>
           </button>
           <button
+            className={`admin-tab ${activeAdminTab === 'payment' ? 'on' : ''}`}
+            onClick={() => {
+              setSellerProfile(getSellerProfile(sellerKeyFromUser(user)));
+              setActiveAdminTab('payment');
+            }}
+          >
+            <Banknote size={15} />
+            <span>{isPrimaryOwner ? 'Payout & Contact' : 'My Payout & Contact'}</span>
+          </button>
+          <button
             className={`admin-tab ${activeAdminTab === 'helpbot' ? 'on' : ''}`}
             onClick={() => setActiveAdminTab('helpbot')}
           >
@@ -644,13 +657,6 @@ export function AdminPanelModal({
           </button>
           {isPrimaryOwner && (
             <>
-              <button
-                className={`admin-tab ${activeAdminTab === 'payment' ? 'on' : ''}`}
-                onClick={() => setActiveAdminTab('payment')}
-              >
-                <Banknote size={15} />
-                <span>Payment & Bank</span>
-              </button>
               <button
                 className={`admin-tab ${activeAdminTab === 'users' ? 'on' : ''}`}
                 onClick={() => setActiveAdminTab('users')}
@@ -1411,9 +1417,56 @@ export function AdminPanelModal({
             <div className="admin-settings-group">
               <div className="admin-settings-group-title">🔒 Direct Buyer ↔ Seller Settlement</div>
               <p className="admin-settings-desc" style={{ marginBottom: 0 }}>
-                Trendy operates strictly as a marketplace and live courier tracking platform — it does not hold buyer funds or store raw bank account numbers.
-                Each seller settles payment directly into their own bank account (PayID / Bank Transfer, PromptPay, or Cash on Delivery), with optional <strong>Stripe Connect</strong> support later so sellers connect their own accounts directly.
+                Each seller receives payment directly from buyers for their own items — Trendy never holds buyer funds.
+                Fill in your own payout details and messaging apps below so buyers see exactly who owns the items they purchase and how to pay and reach you before confirming their order.
               </p>
+            </div>
+
+            {sellerProfileSaved && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)', borderRadius: 10, marginBottom: 14, fontSize: '0.82rem', fontWeight: 700, color: '#10b981' }}>
+                <CheckCircle2 size={15} /> Your seller payout & contact details are live at Checkout
+              </div>
+            )}
+
+            {/* ── Individual Seller Payout & Direct Contact Form ── */}
+            <div className="admin-settings-group">
+              <div className="admin-settings-group-title">💳 Your Payout & Direct Contact ({user?.name || 'My Shop'})</div>
+              <p className="admin-settings-desc">Shown to buyers at Checkout & Receipt ONLY for items owned by your account.</p>
+              {[
+                { key: 'shopName',     label: 'Shop Display Name',               placeholder: user?.name || 'e.g. Trendy Official Store' },
+                { key: 'auPayId',      label: '🇦🇺 Australia PayID (Phone/Email)', placeholder: 'e.g. pay@myshop.com.au or 0412 345 678' },
+                { key: 'auBsbAccount', label: '🇦🇺 Australia BSB & Account #',     placeholder: 'e.g. BSB 062-000 · Acc 1234 5678 (Name)' },
+                { key: 'thPromptPay',  label: '🇹🇭 Thailand PromptPay',            placeholder: 'e.g. 081-234-5678 (Account Name)' },
+                { key: 'whatsapp',     label: 'WhatsApp (Common in Australia)',   placeholder: 'e.g. +61 412 345 678' },
+                { key: 'lineId',       label: 'LINE ID (Common in Thailand)',     placeholder: 'e.g. myshop_th' },
+                { key: 'viber',        label: 'Viber Number',                     placeholder: 'e.g. +95 9 504 3252 or +61...' },
+                { key: 'telegram',     label: 'Telegram Username',                placeholder: 'e.g. @myshop_support' },
+                { key: 'note',         label: 'Buyer Transfer Instruction Note',  placeholder: 'e.g. Include Order ID (TRN-...) as reference' },
+              ].map((f) => (
+                <div key={f.key} className="admin-settings-field">
+                  <label>{f.label}</label>
+                  <input
+                    value={sellerProfile[f.key] || ''}
+                    placeholder={f.placeholder}
+                    onChange={(e) => setSellerProfile((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                  />
+                </div>
+              ))}
+              <button
+                type="button"
+                className="admin-save-btn"
+                style={{ width: '100%', marginTop: 8, background: '#171914', color: '#f6f3ee', boxShadow: 'none' }}
+                onClick={() => {
+                  const saved = saveSellerProfile(sellerKeyFromUser(user), sellerProfile);
+                  setSellerProfile(saved);
+                  setSellerProfileSaved(true);
+                  onShowToast('✓ Your seller payout & contact info saved!');
+                  setTimeout(() => setSellerProfileSaved(false), 4000);
+                }}
+              >
+                <Save size={16} />
+                Save My Payout & Contact Details
+              </button>
             </div>
 
             {/* ── Store Contact ─────────────────────────── */}

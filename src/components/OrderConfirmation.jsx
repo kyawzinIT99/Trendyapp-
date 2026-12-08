@@ -3,6 +3,8 @@ import {
   CheckCircle2, Package, ArrowRight, Copy, Star, ShoppingBag, Clock3
 } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
+import { groupItemsBySeller, sellerContactLinks } from '../services/sellerProfiles';
+import { openExternalUrl } from '../services/telegramMiniApp';
 
 export function OrderConfirmation({ order, onTrackOrder, onContinueShopping }) {
   const { t, money } = useI18n();
@@ -67,6 +69,67 @@ export function OrderConfirmation({ order, onTrackOrder, onContinueShopping }) {
             <Star size={12} fill="currentColor" />
             <span>{t('confirm.total', { total: money(order.total) })}</span>
           </div>
+        </div>
+
+        {/* Per-Seller Direct Payout & Contact Cards */}
+        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8, margin: '10px 0 12px', textAlign: 'left' }}>
+          {groupItemsBySeller(order.items).map((group) => {
+            const p = group.profile || {};
+            const contacts = sellerContactLinks(p);
+            const hasBank = Boolean(p.auPayId || p.auBsbAccount || p.thPromptPay);
+            return (
+              <div
+                key={group.ownerKey}
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  background: '#f6f3ee',
+                  border: '1px solid rgba(28,25,23,0.1)',
+                  fontSize: '0.74rem',
+                  color: '#44403c',
+                  lineHeight: 1.48,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <strong style={{ color: '#1c1917' }}>Seller: {group.shopName}</strong>
+                  <strong style={{ color: '#1c1917' }}>{money(group.subtotal)}</strong>
+                </div>
+                {hasBank && (
+                  <div style={{ padding: '6px 8px', borderRadius: 8, background: '#fff', marginBottom: 6 }}>
+                    {p.auPayId && <div><strong>🇦🇺 PayID:</strong> {p.auPayId}</div>}
+                    {p.auBsbAccount && <div><strong>🇦🇺 Bank:</strong> {p.auBsbAccount}</div>}
+                    {p.thPromptPay && <div><strong>🇹🇭 PromptPay:</strong> {p.thPromptPay}</div>}
+                    <div style={{ fontSize: '0.68rem', color: '#57534e', marginTop: 2 }}>
+                      Reference: <strong>{order.orderId}</strong>
+                    </div>
+                  </div>
+                )}
+                {contacts.length > 0 && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {contacts.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => openExternalUrl(c.url)}
+                        style={{
+                          fontSize: '0.69rem',
+                          fontWeight: 700,
+                          padding: '4px 10px',
+                          borderRadius: 999,
+                          border: 'none',
+                          background: c.color,
+                          color: '#fff',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Message on {c.label} ↗
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
 
         {/* ETA banner */}

@@ -1,7 +1,7 @@
 import { normalizeSheetStatus } from './n8nService';
 import { translateSheetStatus } from './i18n.jsx';
 
-const COURIER_STEP_IDS = ['placed', 'booked', 'pickup', 'transit', 'delivered'];
+const COURIER_STEP_IDS = ['placed', 'booked', 'pickup', 'transit', 'delivered', 'cancelled'];
 
 const SHEET_LABEL_TO_STEP_ID = {
   'Order Placed': 'placed',
@@ -9,6 +9,7 @@ const SHEET_LABEL_TO_STEP_ID = {
   'Order Pickup': 'pickup',
   'Order Processing': 'processing',
   'Delivered to your home': 'delivered',
+  'Cancelled': 'cancelled',
 };
 
 /**
@@ -69,6 +70,9 @@ export function resolvePaymentState(order, t) {
   }
   if (raw === 'Failed') {
     return { className: 'failed', label: t('payStatus.Failed') };
+  }
+  if (raw === 'Cancelled') {
+    return { className: 'failed', label: t('payStatus.Cancelled') };
   }
   if (isCodOrder(order)) {
     return { className: 'cod', label: t('payStatus.CodCollection') };

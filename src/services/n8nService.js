@@ -32,7 +32,7 @@ const LEGACY_STATUS_MAP = {
   'Out for Delivery': 'Order Pickup',
   'Delivered': 'Delivered to your home',
 };
-const PAYMENT_STATUSES = ['Pending', 'Verifying', 'Paid', 'Failed'];
+const PAYMENT_STATUSES = ['Pending', 'Verifying', 'Paid', 'Failed', 'Cancelled'];
 
 export function getSheetStatuses() {
   return SHEET_STATUSES;
@@ -40,8 +40,15 @@ export function getSheetStatuses() {
 
 export function normalizeSheetStatus(status) {
   if (SHEET_STATUSES.includes(status)) return status;
+  if (/^cancel(?:led|ed)?$/i.test(String(status || '').trim())) return 'Cancelled';
   if (LEGACY_STATUS_MAP[status]) return LEGACY_STATUS_MAP[status];
   return null;
+}
+
+function normalizePaymentStatus(status) {
+  const clean = String(status || '').trim();
+  if (/^cancel(?:led|ed)?$/i.test(clean)) return 'Cancelled';
+  return PAYMENT_STATUSES.includes(clean) ? clean : null;
 }
 
 export function getBackendN8NConfig() {
@@ -222,7 +229,8 @@ function parseTrackingUpdate(result) {
   if (!deliveryStatus) {
     return { success: false, error: 'Tracking service returned an invalid delivery status' };
   }
-  if (!PAYMENT_STATUSES.includes(result.paymentStatus)) {
+  const paymentStatus = normalizePaymentStatus(result.paymentStatus);
+  if (!paymentStatus) {
     return { success: false, error: 'Tracking service returned an invalid payment status' };
   }
   return {
@@ -230,7 +238,7 @@ function parseTrackingUpdate(result) {
     update: {
       deliveryStatus,
       statusIndex: SHEET_STATUSES.indexOf(deliveryStatus),
-      paymentStatus: result.paymentStatus,
+      paymentStatus,
       statusNote: result.statusNote || '',
       statusUpdatedAt: result.statusUpdatedAt || '',
       trackingRegionState: result.regionState || '',
@@ -682,7 +690,7 @@ function orderWithoutPhotos(order) {
   };
 }
 
-const COURIER_STEPS = ['placed', 'booked', 'pickup', 'transit', 'delivered'];
+const COURIER_STEPS = ['placed', 'booked', 'pickup', 'transit', 'delivered', 'cancelled'];
 
 function courierWebhookUrl() {
   const config = getBackendN8NConfig();

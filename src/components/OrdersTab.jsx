@@ -40,9 +40,10 @@ function formatStatusTime(value) {
   });
 }
 
-function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber, onChooseHandoff, onMarkHandoff, onMarkPaymentSent, canManageShipping = false }) {
+function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber, onChooseHandoff, onMarkHandoff, onMarkPaymentSent, onCancelOrder, canManageShipping = false }) {
   const { t, money } = useI18n();
   const [trackingDraft, setTrackingDraft] = useState(order.trackingNumber || '');
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const deliveryState = resolveDeliveryState(order, t);
   const paymentState = resolvePaymentState(order, t);
   const hired = deliveryState.mode === 'api';
@@ -257,13 +258,85 @@ function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber,
                 ].filter(Boolean).join(', ')}
             </span>
           </div>
+
+          {/* Buyer Cancel Order (only before payment is confirmed and before transit/delivery) */}
+          {typeof onCancelOrder === 'function' &&
+            stepId !== 'cancelled' &&
+            stepId !== 'transit' &&
+            stepId !== 'delivered' &&
+            order.paymentStatus !== 'Paid' &&
+            order.paymentStatus !== 'Cancelled' && (
+              <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed rgba(28,25,23,0.12)' }}>
+                {confirmCancel ? (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.73rem', fontWeight: 700, color: '#991b1b' }}>
+                      Cancel this unpaid order?
+                    </span>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmCancel(false);
+                          onCancelOrder(order);
+                        }}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: 999,
+                          border: 'none',
+                          background: '#dc2626',
+                          color: '#fff',
+                          fontSize: '0.71rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Confirm Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmCancel(false)}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: 999,
+                          border: '1px solid rgba(28,25,23,0.18)',
+                          background: '#fff',
+                          color: '#44403c',
+                          fontSize: '0.71rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Keep Order
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmCancel(true)}
+                    style={{
+                      padding: '5px 11px',
+                      borderRadius: 999,
+                      border: '1px solid rgba(220,38,38,0.35)',
+                      background: 'rgba(239,68,68,0.06)',
+                      color: '#b91c1c',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Cancel Order
+                  </button>
+                )}
+              </div>
+            )}
         </div>
       )}
     </div>
   );
 }
 
-export function OrdersTab({ orders, trackingSync, onRefreshTracking, onSaveTrackingNumber, onChooseHandoff, onMarkHandoff, onMarkPaymentSent, catalog, sheetOwner = false, canManageShipping = false }) {
+export function OrdersTab({ orders, trackingSync, onRefreshTracking, onSaveTrackingNumber, onChooseHandoff, onMarkHandoff, onMarkPaymentSent, onCancelOrder, catalog, sheetOwner = false, canManageShipping = false }) {
   const { t } = useI18n();
   const [expandedId, setExpandedId] = useState(orders[0]?.orderId || null);
   const syncState = trackingSync || { status: 'idle', lastChecked: null, error: '' };
@@ -333,6 +406,7 @@ export function OrdersTab({ orders, trackingSync, onRefreshTracking, onSaveTrack
             onChooseHandoff={onChooseHandoff}
             onMarkHandoff={onMarkHandoff}
             onMarkPaymentSent={onMarkPaymentSent}
+            onCancelOrder={onCancelOrder}
             canManageShipping={canManageShipping}
             onToggle={() => setExpandedId(expandedId === order.orderId ? null : order.orderId)}
           />

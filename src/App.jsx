@@ -839,6 +839,31 @@ export default function App() {
                   }).catch(() => {});
                   showToast('Marked as Payment Sent (Verifying) — send your receipt to the seller to speed up delivery!');
                 }}
+                onCancelOrder={async (order) => {
+                  const cancelledAt = new Date().toISOString();
+                  const cancelPatch = {
+                    courierStep: 'cancelled',
+                    deliveryStatus: 'Cancelled',
+                    paymentStatus: 'Cancelled',
+                    statusNote: 'Cancelled by buyer before payment',
+                    statusUpdatedAt: cancelledAt,
+                  };
+                  setOrders((previous) => previous.map((o) => (
+                    o.orderId === order.orderId ? { ...o, ...cancelPatch } : o
+                  )));
+                  setCurrentOrder((previous) => (
+                    previous?.orderId === order.orderId ? { ...previous, ...cancelPatch } : previous
+                  ));
+                  reportCourierStep(order, { current: 'cancelled' }).catch(() => {});
+                  dispatchBackendN8NEvent('order.cancelled', {
+                    orderId: order.orderId,
+                    cancelledBy: 'buyer',
+                    buyerName: order?.address?.name || user?.name || '',
+                    buyerPhone: order?.address?.phone || user?.phone || '',
+                    reason: 'Cancelled by buyer before payment',
+                  }).catch(() => {});
+                  showToast(`Order ${order.orderId} cancelled.`);
+                }}
                 onChooseHandoff={(order, handoff) => {
                   const statusNote = handoff === 'dropoff'
                     ? t('handoff.dropoffHint', { courier: order.courierName || order.delivery?.label || '' })

@@ -170,6 +170,7 @@ export function AdminPanelModal({
   const [dispatchDrafts, setDispatchDrafts] = useState({});
   const [dispatchQuery, setDispatchQuery] = useState('');
   const [dispatchFilter, setDispatchFilter] = useState('all');
+  const [cancelConfirmOrderId, setCancelConfirmOrderId] = useState('');
   const [bulkCsvText, setBulkCsvText] = useState('');
   const [bulkPreview, setBulkPreview] = useState({ items: [], errors: [] });
   const [bulkQueuedPhotos, setBulkQueuedPhotos] = useState([]);
@@ -2005,11 +2006,13 @@ export function AdminPanelModal({
               const pendingCount = shipments.filter((s) => s.current === 'booked' || s.current === 'pickup').length;
               const transitCount = shipments.filter((s) => s.current === 'transit').length;
               const deliveredCount = shipments.filter((s) => s.current === 'delivered').length;
+              const cancelledCount = shipments.filter((s) => s.current === 'cancelled').length;
               const filters = [
                 { id: 'all', label: `All (${shipments.length})` },
                 { id: 'pending', label: `Needs Dispatch (${pendingCount})` },
                 { id: 'transit', label: `In Transit (${transitCount})` },
                 { id: 'delivered', label: `Delivered (${deliveredCount})` },
+                ...(cancelledCount > 0 ? [{ id: 'cancelled', label: `Cancelled (${cancelledCount})` }] : []),
               ];
               return (
                 <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -2056,6 +2059,7 @@ export function AdminPanelModal({
                   if (dispatchFilter === 'pending' && s.current !== 'booked' && s.current !== 'pickup') return false;
                   if (dispatchFilter === 'transit' && s.current !== 'transit') return false;
                   if (dispatchFilter === 'delivered' && s.current !== 'delivered') return false;
+                  if (dispatchFilter === 'cancelled' && s.current !== 'cancelled') return false;
                   const q = dispatchQuery.trim().toLowerCase();
                   if (!q) return true;
                   return [s.orderId, s.courierName, s.itemSummary, s.regionState, s.country, s.trackingNumber]
@@ -2157,6 +2161,7 @@ export function AdminPanelModal({
                             <option value="pickup">Picked Up</option>
                             <option value="transit">In Transit</option>
                             <option value="delivered">Delivered</option>
+                            <option value="cancelled">Cancelled (Unpaid)</option>
                           </select>
                           <input
                             className="input-n8n"
@@ -2184,6 +2189,83 @@ export function AdminPanelModal({
                         </div>
                       );
                     })()}
+                    {/* Seller Cancel Unpaid Order action */}
+                    {s.current !== 'delivered' && s.current !== 'cancelled' && (
+                      <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px dashed rgba(28,25,23,0.1)' }}>
+                        {cancelConfirmOrderId === s.orderId ? (
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#991b1b' }}>
+                              Cancel order (no payment received)?
+                            </span>
+                            <div style={{ display: 'flex', gap: 6 }}>
+                              <button
+                                type="button"
+                                disabled={shipmentsLoading}
+                                onClick={async () => {
+                                  setCancelConfirmOrderId('');
+                                  await handleDispatchUpdate({
+                                    orderId: s.orderId,
+                                    current: 'cancelled',
+                                    trackingNumber: draft.trackingNumber || s.trackingNumber || '',
+                                  });
+                                  dispatchBackendN8NEvent('order.cancelled', {
+                                    orderId: s.orderId,
+                                    cancelledBy: 'seller',
+                                    sellerEmail: user?.email || '',
+                                    reason: 'No payment received',
+                                  }).catch(() => {});
+                                }}
+                                style={{
+                                  padding: '4px 10px',
+                                  borderRadius: 999,
+                                  border: 'none',
+                                  background: '#dc2626',
+                                  color: '#ffffff',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Yes, Cancel Order
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setCancelConfirmOrderId('')}
+                                style={{
+                                  padding: '4px 10px',
+                                  borderRadius: 999,
+                                  border: '1px solid rgba(28,25,23,0.16)',
+                                  background: '#ffffff',
+                                  color: '#44403c',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 600,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Keep
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setCancelConfirmOrderId(s.orderId)}
+                            style={{
+                              padding: '4px 10px',
+                              borderRadius: 999,
+                              border: '1px solid rgba(220,38,38,0.35)',
+                              background: 'rgba(239,68,68,0.06)',
+                              color: '#b91c1c',
+                              fontSize: '0.7rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Cancel Order (No Payment)
+                          </button>
+                        )}
+                      </div>
+                    )}
                     {(portal || link) && (
                       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
                         {portal && (

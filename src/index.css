@@ -3046,6 +3046,8 @@ html[lang="my"] .ucb-chip {
 .orders-tab .region-th .tracker-step.current .tracker-step-desc { color: #0f766e !important; }
 .orders-tab .order-status-badge.booked { color: #0f766e !important; background: #ccfbf1 !important; border-color: #99f6e4 !important; }
 .orders-tab .order-status-badge.transit { color: #1d4ed8 !important; background: #dbeafe !important; border-color: #bfdbfe !important; }
+.orders-tab .order-status-badge.cancelled,
+.order-confirm-screen .order-status-badge.cancelled { color: #b91c1c !important; background: #fee2e2 !important; border-color: #fecaca !important; }
 .orders-tab .courier-handoff button {
   background: #fff !important; color: #0f172a !important; border-color: #cbd5e1 !important;
   font-size: 0.75rem; line-height: 1.25; padding: 8px;

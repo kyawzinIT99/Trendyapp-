@@ -29,10 +29,28 @@ export function SellerPaymentCard({ order, onMarkPaymentSent }) {
 
   const isCod = isCodOrder(order);
   const payStatus = String(order.paymentStatus || '').trim();
+  const isCancelled =
+    String(order.courierStep || '').toLowerCase() === 'cancelled' ||
+    String(order.deliveryStatus || '').toLowerCase() === 'cancelled' ||
+    payStatus === 'Cancelled';
   const isPaid = payStatus === 'Paid';
   const isVerifying = payStatus === 'Verifying';
-  const needsTransfer = !isCod && !isPaid && !isVerifying;
+  const needsTransfer = !isCancelled && !isCod && !isPaid && !isVerifying;
   const groups = groupItemsBySeller(order.items || []);
+
+  if (isCancelled) {
+    return (
+      <div style={{ width: '100%', margin: '10px 0 12px', padding: '10px 12px', borderRadius: 12, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.28)', fontSize: '0.73rem', color: '#991b1b', lineHeight: 1.45, textAlign: 'left' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800 }}>
+          <AlertTriangle size={14} />
+          <span>Order Cancelled</span>
+        </div>
+        <div style={{ marginTop: 3 }}>
+          {order.statusNote || 'This order was cancelled before payment/delivery. No payment is required.'}
+        </div>
+      </div>
+    );
+  }
 
   const copyValue = (key, text) => {
     navigator.clipboard?.writeText(text).catch(() => {});
@@ -44,19 +62,19 @@ export function SellerPaymentCard({ order, onMarkPaymentSent }) {
     <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8, margin: '10px 0 12px', textAlign: 'left' }}>
       {/* Clear status banner so buyers are never puzzled about payment & delivery */}
       {isCod ? (
-        <div style={{ padding: '9px 11px', borderRadius: 12, background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.28)', fontSize: '0.73rem', color: '#065f46', lineHeight: 1.45 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800 }}>
-            <ShieldCheck size={14} />
+        <div style={{ padding: '8px 10px', borderRadius: 10, background: '#ecfdf5', border: '1px solid #6ee7b7', fontSize: '0.7rem', color: '#065f46', lineHeight: 1.42 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 700 }}>
+            <ShieldCheck size={13} />
             <span>Cash on Delivery (COD) — No advance payment needed</span>
           </div>
-          <div style={{ marginTop: 3 }}>
+          <div style={{ marginTop: 2 }}>
             Pay when your parcel arrives. You can message the seller anytime below.
           </div>
         </div>
       ) : isPaid ? (
-        <div style={{ padding: '9px 11px', borderRadius: 12, background: 'rgba(16,185,129,0.09)', border: '1px solid rgba(16,185,129,0.3)', fontSize: '0.73rem', color: '#065f46', lineHeight: 1.45 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800 }}>
-            <CheckCircle2 size={14} />
+        <div style={{ padding: '8px 10px', borderRadius: 10, background: '#ecfdf5', border: '1px solid #6ee7b7', fontSize: '0.7rem', color: '#065f46', lineHeight: 1.42 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 700 }}>
+            <CheckCircle2 size={13} />
             <span>Payment Confirmed</span>
           </div>
           <div style={{ marginTop: 2 }}>
@@ -64,23 +82,23 @@ export function SellerPaymentCard({ order, onMarkPaymentSent }) {
           </div>
         </div>
       ) : isVerifying ? (
-        <div style={{ padding: '10px 12px', borderRadius: 12, background: 'rgba(59,130,246,0.09)', border: '1px solid rgba(59,130,246,0.3)', fontSize: '0.73rem', color: '#1e40af', lineHeight: 1.48 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800 }}>
-            <Clock size={14} />
+        <div style={{ padding: '8px 10px', borderRadius: 10, background: '#eff6ff', border: '1px solid #93c5fd', fontSize: '0.7rem', color: '#1e3a8a', lineHeight: 1.42 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 700 }}>
+            <Clock size={13} />
             <span>Payment Sent — Waiting for Seller Verification</span>
           </div>
-          <div style={{ marginTop: 3 }}>
-            Tap a seller contact button below to send your payment screenshot (if you haven&apos;t yet) so the seller can verify and ship right away.
+          <div style={{ marginTop: 2 }}>
+            Tap a seller contact button below to send your payment screenshot so the seller can verify and ship right away.
           </div>
         </div>
       ) : (
-        <div style={{ padding: '10px 12px', borderRadius: 12, background: 'rgba(245,158,11,0.11)', border: '1px solid rgba(245,158,11,0.38)', fontSize: '0.74rem', color: '#92400e', lineHeight: 1.5 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800 }}>
-            <AlertTriangle size={14} />
+        <div style={{ padding: '8px 10px', borderRadius: 10, background: '#fffbeb', border: '1px solid #fcd34d', fontSize: '0.7rem', color: '#92400e', lineHeight: 1.42 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 700 }}>
+            <AlertTriangle size={13} />
             <span>Action Needed: Pay Seller &amp; Confirm to Start Delivery</span>
           </div>
-          <div style={{ marginTop: 3 }}>
-            Sellers wait for payment before dispatching parcels. Transfer to the seller below, send your receipt via Viber / WhatsApp / Telegram, then tap <strong>&ldquo;I&apos;ve Paid&rdquo;</strong>.
+          <div style={{ marginTop: 2 }}>
+            Sellers wait for payment before dispatching. Transfer below, send your receipt, then tap <strong>&ldquo;I&apos;ve Paid&rdquo;</strong>.
           </div>
         </div>
       )}
@@ -196,14 +214,15 @@ export function SellerPaymentCard({ order, onMarkPaymentSent }) {
             alignItems: 'center',
             justifyContent: 'center',
             gap: 8,
-            padding: '10px 14px',
-            borderRadius: 12,
+            padding: '8px 12px',
+            borderRadius: 10,
             border: 'none',
-            background: '#1c1917',
-            color: '#f6f3ee',
-            fontSize: '0.8rem',
-            fontWeight: 800,
+            background: '#059669',
+            color: '#ffffff',
+            fontSize: '0.74rem',
+            fontWeight: 700,
             cursor: 'pointer',
+            boxShadow: '0 4px 12px rgba(5, 150, 105, 0.22)',
           }}
         >
           <CheckCircle2 size={15} />

@@ -3,11 +3,10 @@ import {
   CheckCircle2, Package, ArrowRight, Copy, Star, ShoppingBag, Truck, CreditCard
 } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
-import { groupItemsBySeller, sellerContactLinks } from '../services/sellerProfiles';
-import { openExternalUrl } from '../services/telegramMiniApp';
 import { resolveDeliveryState, resolvePaymentState } from '../services/orderStatus';
+import { SellerPaymentCard } from './SellerPaymentCard';
 
-export function OrderConfirmation({ order, onTrackOrder, onContinueShopping }) {
+export function OrderConfirmation({ order, onTrackOrder, onContinueShopping, onMarkPaymentSent }) {
   const { t, money } = useI18n();
   const [copied, setCopied] = useState(false);
   const [showContent, setShowContent] = useState(false);
@@ -82,75 +81,8 @@ export function OrderConfirmation({ order, onTrackOrder, onContinueShopping }) {
           </div>
         </div>
 
-        {/* Per-Seller Direct Payout & Contact Cards */}
-        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8, margin: '10px 0 12px', textAlign: 'left' }}>
-          {groupItemsBySeller(order.items).map((group) => {
-            const p = group.profile || {};
-            const contacts = sellerContactLinks(p);
-            const hasBank = Boolean(p.auPayId || p.auBsbAccount || p.thPromptPay);
-            return (
-              <div
-                key={group.ownerKey}
-                style={{
-                  padding: '10px 12px',
-                  borderRadius: 12,
-                  background: '#f6f3ee',
-                  border: '1px solid rgba(28,25,23,0.1)',
-                  fontSize: '0.74rem',
-                  color: '#44403c',
-                  lineHeight: 1.48,
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <strong style={{ color: '#1c1917' }}>Seller: {group.shopName}</strong>
-                  <strong style={{ color: '#1c1917' }}>{money(group.subtotal)}</strong>
-                </div>
-                {order.payment?.id === 'cod' ? (
-                  <div style={{ padding: '6px 8px', borderRadius: 8, background: '#fff', marginBottom: 6, fontSize: '0.72rem' }}>
-                    <strong>Cash on Delivery (COD):</strong> Pay on arrival · Order Ref: <strong>{order.orderId}</strong>
-                  </div>
-                ) : hasBank && (
-                  <div style={{ padding: '6px 8px', borderRadius: 8, background: '#fff', marginBottom: 6 }}>
-                    {p.auPayId && <div><strong>🇦🇺 PayID:</strong> {p.auPayId}</div>}
-                    {p.auBsbAccount && <div><strong>🇦🇺 Bank:</strong> {p.auBsbAccount}</div>}
-                    {p.thPromptPay && <div><strong>🇹🇭 PromptPay:</strong> {p.thPromptPay}</div>}
-                    {p.note && <div style={{ fontSize: '0.68rem', color: '#57534e', marginTop: 2 }}>{p.note}</div>}
-                    <div style={{ fontSize: '0.68rem', color: '#1c1917', marginTop: 2 }}>
-                      Transfer Reference: <strong>{order.orderId}</strong>
-                    </div>
-                  </div>
-                )}
-                {contacts.length > 0 && (
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {contacts.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => {
-                          if (c.display) navigator.clipboard?.writeText(c.display).catch(() => {});
-                          openExternalUrl(c.url);
-                        }}
-                        title={c.display ? `${c.label}: ${c.display} (opens app & copies)` : c.label}
-                        style={{
-                          fontSize: '0.69rem',
-                          fontWeight: 700,
-                          padding: '4px 10px',
-                          borderRadius: 999,
-                          border: 'none',
-                          background: c.color,
-                          color: '#fff',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {c.label}{c.display ? ` · ${c.display}` : ''} ↗
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+        {/* Per-Seller Direct Payout, Contact & Payment Confirmation */}
+        <SellerPaymentCard order={order} onMarkPaymentSent={onMarkPaymentSent} />
 
         {/* ETA banner */}
         <div className="confirm-eta-banner">

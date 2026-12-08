@@ -645,6 +645,25 @@ export default function App() {
             order={currentOrder}
             onTrackOrder={handleTrackOrder}
             onContinueShopping={handleFinishOrder}
+            onMarkPaymentSent={(orderId) => {
+              const markedAt = new Date().toISOString();
+              setOrders((previous) => previous.map((o) => (
+                o.orderId === orderId ? { ...o, paymentStatus: 'Verifying', paymentMarkedAt: markedAt } : o
+              )));
+              setCurrentOrder((previous) => (
+                previous?.orderId === orderId ? { ...previous, paymentStatus: 'Verifying', paymentMarkedAt: markedAt } : previous
+              ));
+              const matched = orders.find((o) => o.orderId === orderId) || currentOrder;
+              dispatchBackendN8NEvent('order.payment_marked_sent', {
+                orderId,
+                buyerName: matched?.address?.name || user?.name || '',
+                buyerPhone: matched?.address?.phone || user?.phone || '',
+                buyerEmail: matched?.address?.email || user?.email || '',
+                totalMmk: matched?.total || 0,
+                paymentLabel: matched?.payment?.label || '',
+              }).catch(() => {});
+              showToast('Marked as Payment Sent (Verifying) — send your receipt to the seller to speed up delivery!');
+            }}
           />
         )}
 
@@ -804,6 +823,22 @@ export default function App() {
                 trackingSync={trackingSync}
                 onRefreshTracking={refreshTracking}
                 canManageShipping={isBusinessOwner(user)}
+                onMarkPaymentSent={(orderId) => {
+                  const markedAt = new Date().toISOString();
+                  setOrders((previous) => previous.map((o) => (
+                    o.orderId === orderId ? { ...o, paymentStatus: 'Verifying', paymentMarkedAt: markedAt } : o
+                  )));
+                  const matched = orders.find((o) => o.orderId === orderId);
+                  dispatchBackendN8NEvent('order.payment_marked_sent', {
+                    orderId,
+                    buyerName: matched?.address?.name || user?.name || '',
+                    buyerPhone: matched?.address?.phone || user?.phone || '',
+                    buyerEmail: matched?.address?.email || user?.email || '',
+                    totalMmk: matched?.total || 0,
+                    paymentLabel: matched?.payment?.label || '',
+                  }).catch(() => {});
+                  showToast('Marked as Payment Sent (Verifying) — send your receipt to the seller to speed up delivery!');
+                }}
                 onChooseHandoff={(order, handoff) => {
                   const statusNote = handoff === 'dropoff'
                     ? t('handoff.dropoffHint', { courier: order.courierName || order.delivery?.label || '' })

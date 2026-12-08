@@ -9,6 +9,7 @@ import { catalogPhotoFor } from '../services/catalogImages';
 import { courierTrailUrl } from '../services/courierOptions';
 import { openExternalUrl } from '../services/telegramMiniApp';
 import { resolveDeliveryState, resolvePaymentState } from '../services/orderStatus';
+import { SellerPaymentCard } from './SellerPaymentCard';
 
 const SHEET_STATUS_STEPS = [
   { id: 'placed',     label: 'Order Placed',            icon: ShoppingBag,  descKey: 'track.placedDesc' },
@@ -39,7 +40,7 @@ function formatStatusTime(value) {
   });
 }
 
-function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber, onChooseHandoff, onMarkHandoff, canManageShipping = false }) {
+function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber, onChooseHandoff, onMarkHandoff, onMarkPaymentSent, canManageShipping = false }) {
   const { t, money } = useI18n();
   const [trackingDraft, setTrackingDraft] = useState(order.trackingNumber || '');
   const deliveryState = resolveDeliveryState(order, t);
@@ -238,6 +239,8 @@ function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber,
             </div>
           </div>
 
+          <SellerPaymentCard order={order} onMarkPaymentSent={onMarkPaymentSent} />
+
           <div className="order-address-row">
             <MapPin size={12} color="#818cf8" />
             <span>
@@ -260,7 +263,7 @@ function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber,
   );
 }
 
-export function OrdersTab({ orders, trackingSync, onRefreshTracking, onSaveTrackingNumber, onChooseHandoff, onMarkHandoff, catalog, sheetOwner = false, canManageShipping = false }) {
+export function OrdersTab({ orders, trackingSync, onRefreshTracking, onSaveTrackingNumber, onChooseHandoff, onMarkHandoff, onMarkPaymentSent, catalog, sheetOwner = false, canManageShipping = false }) {
   const { t } = useI18n();
   const [expandedId, setExpandedId] = useState(orders[0]?.orderId || null);
   const syncState = trackingSync || { status: 'idle', lastChecked: null, error: '' };
@@ -329,6 +332,7 @@ export function OrdersTab({ orders, trackingSync, onRefreshTracking, onSaveTrack
             onSaveTrackingNumber={onSaveTrackingNumber}
             onChooseHandoff={onChooseHandoff}
             onMarkHandoff={onMarkHandoff}
+            onMarkPaymentSent={onMarkPaymentSent}
             canManageShipping={canManageShipping}
             onToggle={() => setExpandedId(expandedId === order.orderId ? null : order.orderId)}
           />

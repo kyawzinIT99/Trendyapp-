@@ -164,11 +164,12 @@ function normalizeIntlDigits(value) {
 /**
  * Builds direct deep-links for common Australia / Thailand / Myanmar messaging apps.
  */
-export function sellerContactLinks(profile) {
+export function sellerContactLinks(profile, prefillText = '') {
   const links = [];
   const waDigits = normalizeIntlDigits(profile?.whatsapp);
   if (waDigits.length >= 7) {
-    links.push({ id: 'whatsapp', label: 'WhatsApp', display: `+${waDigits}`, url: `https://wa.me/${waDigits}`, color: '#16a34a' });
+    const query = prefillText ? `?text=${encodeURIComponent(prefillText)}` : '';
+    links.push({ id: 'whatsapp', label: 'WhatsApp', display: `+${waDigits}`, url: `https://wa.me/${waDigits}${query}`, color: '#16a34a' });
   }
   const lineHandle = String(profile?.lineId || '').trim().replace(/^@/, '');
   if (lineHandle) {

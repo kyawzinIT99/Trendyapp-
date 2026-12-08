@@ -23,7 +23,9 @@ import {
   Users,
   LogOut,
   Video,
-  Truck
+  Truck,
+  FileSpreadsheet,
+  Download
 } from 'lucide-react';
 import { saveStoredItems, resetCatalogToDefault, generateUniqueId, CATEGORIES } from '../services/api';
 import {
@@ -49,6 +51,12 @@ import {
 } from '../services/n8nService';
 import { courierTrailUrl, courierPortalUrl } from '../services/courierOptions';
 import { openExternalUrl } from '../services/telegramMiniApp';
+import {
+  buildCsvTemplate,
+  exportItemsToCsv,
+  downloadCsvFile,
+  parseBulkCatalogCsv,
+} from '../services/bulkImport';
 import { getPaymentSettings, savePaymentSettings } from '../services/paymentSettings';
 import {
   accountVisibleTo,
@@ -130,6 +138,8 @@ export function AdminPanelModal({
   const [dispatchDrafts, setDispatchDrafts] = useState({});
   const [dispatchQuery, setDispatchQuery] = useState('');
   const [dispatchFilter, setDispatchFilter] = useState('all');
+  const [bulkCsvText, setBulkCsvText] = useState('');
+  const [bulkPreview, setBulkPreview] = useState({ items: [], errors: [] });
   const [manualDispatch, setManualDispatch] = useState({ orderId: '', current: 'transit', trackingNumber: '' });
   const [newAccount, setNewAccount] = useState({
     name: '',
@@ -598,6 +608,13 @@ export function AdminPanelModal({
           >
             <Plus size={15} />
             <span>Add New Item</span>
+          </button>
+          <button
+            className={`admin-tab ${activeAdminTab === 'bulk' ? 'on' : ''}`}
+            onClick={() => setActiveAdminTab('bulk')}
+          >
+            <FileSpreadsheet size={15} />
+            <span>Bulk CSV</span>
           </button>
           <button
             className={`admin-tab ${activeAdminTab === 'payment' ? 'on' : ''}`}
@@ -1156,6 +1173,155 @@ export function AdminPanelModal({
               </button>
             </div>
           </form>
+        )}
+
+        {/* Tab 2B: Comfortable Bulk CSV Upload for Sellers */}
+        {activeAdminTab === 'bulk' && (
+          <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+            <div className="admin-live-banner">
+              Prepare your products offline in Excel, Numbers, or Google Sheets at your own pace — then upload your <strong>.csv</strong> file or paste rows below to publish in one click.
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+              <button
+                type="button"
+                className="admin-reset-btn"
+                onClick={() => {
+                  downloadCsvFile('trendy-seller-template.csv', buildCsvTemplate());
+                  onShowToast('Downloaded CSV template');
+                }}
+              >
+                <Download size={13} /> Download .csv Template
+              </button>
+              <button
+                type="button"
+                className="admin-reset-btn"
+                onClick={() => {
+                  const mine = isPrimaryOwner
+                    ? items
+                    : items.filter((it) => !it.ownerEmail || it.ownerEmail === String(user?.email || '').trim().toLowerCase());
+                  downloadCsvFile('trendy-catalog-export.csv', exportItemsToCsv(mine));
+                  onShowToast(`Exported ${mine.length} items to CSV`);
+                }}
+              >
+                <Download size={13} /> Export My Items (.csv)
+              </button>
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 12px',
+                  borderRadius: 999,
+                  background: '#1c1917',
+                  color: '#f6f3ee',
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <Upload size={13} />
+                <span>Choose .csv File</span>
+                <input
+                  type="file"
+                  accept=".csv,.tsv,.txt,text/csv"
+                  style={{ display: 'none' }}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const text = await file.text();
+                    setBulkCsvText(text);
+                    setBulkPreview(parseBulkCatalogCsv(text, user));
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+
+            <div className="form-group-n8n" style={{ marginTop: 12 }}>
+              <label className="form-label-n8n">
+                Or Paste CSV / Excel / Google Sheets Rows (columns: name, category, price, original_price, stock, badge, image_url, description)
+              </label>
+              <textarea
+                rows={6}
+                className="input-n8n"
+                placeholder={'name,category,price,original_price,stock,badge,image_url,description\nClassic Linen Shirt,fashion,45000,55000,30,New Arrival,images/headset.jpg,Breathable summer linen shirt'}
+                value={bulkCsvText}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setBulkCsvText(val);
+                  setBulkPreview(val.trim() ? parseBulkCatalogCsv(val, user) : { items: [], errors: [] });
+                }}
+              />
+            </div>
+
+            {bulkPreview.errors.length > 0 && (
+              <div className="admin-note" style={{ marginTop: 8, background: 'rgba(239,68,68,0.08)', borderColor: 'rgba(239,68,68,0.25)' }}>
+                {bulkPreview.errors.slice(0, 5).map((err, i) => (
+                  <p key={i} style={{ margin: '2px 0', fontSize: '0.75rem', color: '#b91c1c' }}>{err}</p>
+                ))}
+              </div>
+            )}
+
+            {bulkPreview.items.length > 0 && (
+              <div style={{ marginTop: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <strong style={{ fontSize: '0.82rem', color: '#1c1917' }}>
+                    Ready to Publish: {bulkPreview.items.length} item{bulkPreview.items.length === 1 ? '' : 's'}
+                  </strong>
+                  <button
+                    type="button"
+                    className="admin-save-btn"
+                    onClick={() => {
+                      const nextCatalog = [...bulkPreview.items, ...items];
+                      saveStoredItems(nextCatalog);
+                      onUpdateItems(nextCatalog);
+                      setEditingItem(bulkPreview.items[0]);
+                      dispatchBackendN8NEvent('inventory.bulk_imported', {
+                        count: bulkPreview.items.length,
+                        sellerEmail: user?.email || '',
+                        sellerName: user?.name || '',
+                        sampleNames: bulkPreview.items.slice(0, 5).map((it) => it.name),
+                      }).catch(() => {});
+                      onShowToast(`Published ${bulkPreview.items.length} items to storefront!`);
+                      setBulkCsvText('');
+                      setBulkPreview({ items: [], errors: [] });
+                      setActiveAdminTab('editor');
+                    }}
+                  >
+                    <CheckCircle2 size={14} /> Publish {bulkPreview.items.length} Items
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 240, overflowY: 'auto' }}>
+                  {bulkPreview.items.slice(0, 30).map((it) => (
+                    <div
+                      key={it.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 10,
+                        padding: '8px 10px',
+                        borderRadius: 10,
+                        background: '#f6f3ee',
+                        border: '1px solid rgba(28,25,23,0.08)',
+                        fontSize: '0.78rem',
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <strong style={{ color: '#1c1917' }}>{it.name}</strong>
+                        <div style={{ fontSize: '0.7rem', color: '#57534e' }}>
+                          {it.category_name} · Stock {it.stock} · {it.badge}
+                        </div>
+                      </div>
+                      <strong style={{ color: '#1c1917', whiteSpace: 'nowrap' }}>{formatMmk(it.price)}</strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         {/* Tab 3: Payment & Bank Settings */}

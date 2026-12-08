@@ -897,6 +897,30 @@ export async function fetchSellerProfilesRemote(ownerKeys) {
   return { ok: true, profiles: posted.payload.profiles || {} };
 }
 
+export async function syncSellerCatalogRemote({ ownerKey, items, viewer } = {}) {
+  const posted = await postCourierEvent('seller.catalog_sync', {
+    ownerKey: ownerKey || '',
+    items: Array.isArray(items) ? items : [],
+    actorEmail: viewer?.email || '',
+    actorPhone: viewer?.phone || '',
+    actorRole: viewer?.role || '',
+  });
+  if (!posted.ok || !posted.payload?.success) {
+    return { ok: false, error: posted.error || posted.payload?.message || 'Could not sync shop items to cloud' };
+  }
+  return { ok: true, ownerKey: posted.payload.ownerKey, count: posted.payload.count || 0 };
+}
+
+export async function fetchSellerCatalogRemote(ownerKey = '') {
+  const posted = await postCourierEvent('seller.catalog_lookup', {
+    ownerKey: String(ownerKey || '').trim().toLowerCase(),
+  });
+  if (!posted.ok || !posted.payload?.success || !Array.isArray(posted.payload?.items)) {
+    return { ok: false, items: [] };
+  }
+  return { ok: true, items: posted.payload.items };
+}
+
 export async function lookupCourierTracking(orders, { signal } = {}) {
   const trackable = (orders || []).filter((order) => order?.orderId && order?.trackingToken);
   if (trackable.length === 0) return { success: true, updates: [] };

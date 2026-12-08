@@ -271,3 +271,39 @@ export function catalogNeedsRewrite(items) {
     typeof item.image === 'string' && (item.image.startsWith('data:') || item.image.startsWith('blob:'))
   );
 }
+
+/**
+ * Converts a local blob: photo URL into a compact JPEG data URL (<85KB) so phone-uploaded
+ * product photos display across every buyer's device when synced to the cloud catalog.
+ * Passes https:// and images/... paths through untouched.
+ */
+export async function toShareableImageSrc(src) {
+  const clean = String(src || '').trim();
+  if (!clean) return 'images/headset.jpg';
+  if (/^https?:\/\//i.test(clean) || /^images\//.test(clean)) return clean;
+  if (/^data:image\//i.test(clean) && clean.length <= 90000) return clean;
+  if (!clean.startsWith('blob:') && !clean.startsWith('data:image/')) return 'images/headset.jpg';
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = clean;
+    });
+    const maxDim = 560;
+    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const w = Math.max(1, Math.round((img.naturalWidth || 400) * scale));
+    const h = Math.max(1, Math.round((img.naturalHeight || 400) * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return 'images/headset.jpg';
+    ctx.drawImage(img, 0, 0, w, h);
+    let dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+    if (dataUrl.length > 90000) dataUrl = canvas.toDataURL('image/jpeg', 0.5);
+    return dataUrl.length <= 90000 ? dataUrl : 'images/headset.jpg';
+  } catch {
+    return 'images/headset.jpg';
+  }
+}

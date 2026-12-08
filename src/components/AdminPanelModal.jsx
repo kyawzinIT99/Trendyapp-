@@ -40,6 +40,7 @@ import {
   saveCatalogVideo,
   rekeyCatalogVideo,
   isUploadedVideoRef,
+  toShareableImageSrc,
 } from '../services/catalogImages';
 import {
   getBackendN8NConfig,
@@ -51,7 +52,8 @@ import {
   saveSheetUser,
   deleteSheetUser,
   listCourierShipments,
-  updateCourierShipmentAdmin
+  updateCourierShipmentAdmin,
+  syncSellerCatalogRemote
 } from '../services/n8nService';
 import { courierTrailUrl, courierPortalUrl } from '../services/courierOptions';
 import { openExternalUrl } from '../services/telegramMiniApp';
@@ -235,6 +237,11 @@ export function AdminPanelModal({
   };
 
   useEffect(() => {
+    if (!isOpen || activeAdminTab !== 'editor') return;
+    syncMyCatalogToCloud(items, { silent: true }).catch(() => {});
+  }, [isOpen, activeAdminTab]);
+
+  useEffect(() => {
     if (!isOpen || activeAdminTab !== 'dispatch') return;
     loadShipments();
   }, [isOpen, activeAdminTab]);
@@ -313,11 +320,37 @@ export function AdminPanelModal({
 
   if (!isOpen) return null;
 
+  const syncMyCatalogToCloud = async (catalogItems, { silent = true } = {}) => {
+    const myKey = sellerKeyFromUser(user);
+    if (!myKey) return false;
+    const mine = (catalogItems || []).filter((it) => itemBelongsToSellerKey(it, myKey));
+    try {
+      const prepared = await Promise.all(
+        mine.map(async (it) => {
+          const shareImg = await toShareableImageSrc(it.image);
+          return { ...it, image: shareImg, photos: [shareImg] };
+        })
+      );
+      const res = await syncSellerCatalogRemote({ ownerKey: myKey, items: prepared, viewer: user });
+      if (!silent) {
+        onShowToast(
+          res.ok
+            ? `Synced ${res.count} shop item${res.count === 1 ? '' : 's'} to your live HTTPS link!`
+            : (res.error || 'Could not sync shop items')
+        );
+      }
+      return res.ok;
+    } catch {
+      return false;
+    }
+  };
+
   const publishCatalog = (nextItems, message) => {
     try {
       saveStoredItems(nextItems);
       onUpdateItems(nextItems);
       if (message) onShowToast(message);
+      syncMyCatalogToCloud(nextItems, { silent: true }).catch(() => {});
       return true;
     } catch (error) {
       onShowToast(error.message || 'Could not save the catalog.');
@@ -934,38 +967,61 @@ export function AdminPanelModal({
                         Share your own HTTPS storefront link with your products &amp; prices across social media:
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(shopUrl).catch(() => {});
-                        onShowToast('Copied your HTTPS shop link!');
-                        logActivity({
-                          actorEmail: user?.email,
-                          actorName: user?.name,
-                          actorPhone: user?.phone,
-                          actorRole: user?.role,
-                          eventType: 'shop.shared',
-                          severity: 'info',
-                          summary: `${myShopName} copied HTTPS shop share link (${myShopItems.length} items)`,
-                        });
-                      }}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 5,
-                        padding: '5px 11px',
-                        borderRadius: 999,
-                        border: 'none',
-                        background: '#1c1917',
-                        color: '#f6f3ee',
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <Copy size={12} />
-                      <span>Copy HTTPS Link</span>
-                    </button>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => syncMyCatalogToCloud(items, { silent: false })}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          padding: '5px 10px',
+                          borderRadius: 999,
+                          border: '1px solid rgba(4,120,87,0.3)',
+                          background: '#ecfdf5',
+                          color: '#047857',
+                          fontSize: '0.71rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <RefreshCw size={11} />
+                        <span>Sync {myShopItems.length} Items Live</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          syncMyCatalogToCloud(items, { silent: true }).catch(() => {});
+                          navigator.clipboard?.writeText(shopUrl).catch(() => {});
+                          onShowToast('Synced & copied your HTTPS shop link!');
+                          logActivity({
+                            actorEmail: user?.email,
+                            actorName: user?.name,
+                            actorPhone: user?.phone,
+                            actorRole: user?.role,
+                            eventType: 'shop.shared',
+                            severity: 'info',
+                            summary: `${myShopName} copied HTTPS shop share link (${myShopItems.length} items)`,
+                          });
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          padding: '5px 11px',
+                          borderRadius: 999,
+                          border: 'none',
+                          background: '#1c1917',
+                          color: '#f6f3ee',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Copy size={12} />
+                        <span>Copy HTTPS Link</span>
+                      </button>
+                    </div>
                   </div>
                   <div
                     style={{
@@ -1862,6 +1918,7 @@ export function AdminPanelModal({
                         ];
                         saveStoredItems(nextCatalog);
                         onUpdateItems(nextCatalog);
+                        syncMyCatalogToCloud(nextCatalog, { silent: true }).catch(() => {});
                         setEditingItem(mergedIncoming[0]);
                         dispatchBackendN8NEvent('inventory.bulk_imported', {
                           count: mergedIncoming.length,

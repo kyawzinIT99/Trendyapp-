@@ -14,7 +14,7 @@ import { FloatingCustomerBot } from './components/SupportBotWidget';
 import { useCatalogSearch } from './services/useCatalogSearch';
 import { getStoredItems, saveStoredItems, CATEGORIES } from './services/api';
 import { hydrateCatalog, catalogNeedsRewrite, isUploadedImageRef, catalogPhotoFor } from './services/catalogImages';
-import { dispatchBackendN8NEvent, lookupOrdersTracking, lookupOrderTracking, lookupCourierTracking, bookCourierShipment, reportCourierPickup, reportCourierStep, dispatchOrderSubmitted, registerTelegramUser, requestTelegramInvoice, withTrackingToken, TRACKING_POLL_MS } from './services/n8nService';
+import { dispatchBackendN8NEvent, lookupOrdersTracking, lookupOrderTracking, lookupCourierTracking, bookCourierShipment, reportCourierPickup, reportCourierStep, dispatchOrderSubmitted, registerTelegramUser, requestTelegramInvoice, fetchSellerCatalogRemote, withTrackingToken, TRACKING_POLL_MS } from './services/n8nService';
 import {
   getCurrentUser, saveUser, signOut, getActiveUserId,
   getUserCart, saveUserCart,
@@ -179,6 +179,27 @@ export default function App() {
     if (!activeShopKey) return visibleCatalogItems;
     return visibleCatalogItems.filter((item) => itemBelongsToSellerKey(item, activeShopKey));
   }, [visibleCatalogItems, activeShopKey]);
+
+  // Fetch cloud-synced seller items (so shared ?shop= links & storefront show every seller's live items across devices)
+  useEffect(() => {
+    let active = true;
+    fetchSellerCatalogRemote(activeShopKey || '').then((res) => {
+      if (!active || !res.ok || !res.items?.length) return;
+      setItems((prev) => {
+        const byId = new Map(prev.map((it) => [String(it.id), it]));
+        let changed = false;
+        res.items.forEach((cloudItem) => {
+          const idKey = String(cloudItem.id);
+          if (!byId.has(idKey)) {
+            byId.set(idKey, cloudItem);
+            changed = true;
+          }
+        });
+        return changed ? Array.from(byId.values()) : prev;
+      });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [activeShopKey]);
 
   // Open ?item=<id> deep-link if shared directly, and hydrate seller profile for ?shop=<key>
   useEffect(() => {

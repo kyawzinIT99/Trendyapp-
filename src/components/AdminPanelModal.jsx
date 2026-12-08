@@ -63,7 +63,7 @@ import {
   MAX_BULK_ITEMS,
 } from '../services/bulkImport';
 import { SellerSupportBotPanel } from './SupportBotWidget';
-import { getSellerProfile, syncSaveSellerProfile, sellerKeyFromUser } from '../services/sellerProfiles';
+import { getSellerProfile, syncSaveSellerProfile, sellerKeyFromUser, buyerContactLinks } from '../services/sellerProfiles';
 import { uploadProductMediaToSupabase } from '../services/supabaseClient';
 import { getPaymentSettings, savePaymentSettings } from '../services/paymentSettings';
 import {
@@ -1756,6 +1756,37 @@ export function AdminPanelModal({
                             {s.totalMmk ? ` · ${formatMoney(s.totalMmk, 'AUD')} (${formatMoney(s.totalMmk, 'THB')})` : ''}
                           </div>
                         )}
+                        {(() => {
+                          const links = buyerContactLinks({ phone: s.buyerPhone, contact: s.buyerContact });
+                          if (links.length === 0) return null;
+                          return (
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                              {links.map((c) => (
+                                <button
+                                  key={c.id}
+                                  type="button"
+                                  onClick={() => {
+                                    if (c.display) navigator.clipboard?.writeText(c.display).catch(() => {});
+                                    openExternalUrl(c.url);
+                                  }}
+                                  title={`${c.label}: ${c.display} (opens app & copies)`}
+                                  style={{
+                                    fontSize: '0.68rem',
+                                    fontWeight: 700,
+                                    padding: '3px 9px',
+                                    borderRadius: 999,
+                                    border: 'none',
+                                    background: c.color,
+                                    color: '#ffffff',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  {c.label} ↗
+                                </button>
+                              ))}
+                            </div>
+                          );
+                        })()}
                       </div>
                     )}
                     {(() => {

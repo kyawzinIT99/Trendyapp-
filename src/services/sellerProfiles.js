@@ -186,6 +186,37 @@ export function sellerContactLinks(profile) {
 }
 
 /**
+ * Builds direct deep-links so a Seller in My Dispatch can message or call the Buyer in one tap.
+ */
+export function buyerContactLinks({ phone = '', contact = '' } = {}) {
+  const links = [];
+  const intl = normalizeIntlDigits(phone);
+  if (intl.length >= 7) {
+    links.push({ id: 'whatsapp', label: 'WhatsApp', display: `+${intl}`, url: `https://wa.me/${intl}`, color: '#16a34a' });
+    links.push({ id: 'viber', label: 'Viber', display: `+${intl}`, url: `viber://chat?number=%2B${intl}`, color: '#7c3aed' });
+    links.push({ id: 'call', label: 'Call', display: `+${intl}`, url: `tel:+${intl}`, color: '#1c1917' });
+  }
+  const extra = String(contact || '').trim();
+  if (extra) {
+    if (extra.startsWith('@') || /^telegram\s*:/i.test(extra)) {
+      const handle = extra.replace(/^telegram\s*:/i, '').trim().replace(/^@/, '');
+      if (handle) {
+        links.push({ id: 'telegram', label: 'Telegram', display: `@${handle}`, url: `https://t.me/${encodeURIComponent(handle)}`, color: '#0284c7' });
+      }
+    } else if (/^line\s*:/i.test(extra)) {
+      const handle = extra.replace(/^line\s*:/i, '').trim().replace(/^@/, '');
+      if (handle) {
+        links.push({ id: 'line', label: 'LINE', display: handle, url: `https://line.me/ti/p/~${encodeURIComponent(handle)}`, color: '#059669' });
+      }
+    } else if (!/\d{7,}/.test(extra)) {
+      const handle = extra.replace(/^@/, '');
+      links.push({ id: 'line', label: 'LINE', display: handle, url: `https://line.me/ti/p/~${encodeURIComponent(handle)}`, color: '#059669' });
+    }
+  }
+  return links;
+}
+
+/**
  * Groups cart/order items by owning seller, attaching each seller's subtotal and payout/contact profile.
  */
 export function groupItemsBySeller(items) {

@@ -797,6 +797,7 @@ export async function bookCourierShipment(order) {
     buyerName: String(address.name || '').trim().slice(0, 80),
     buyerPhone: String(address.phone || '').trim().slice(0, 40),
     buyerEmail: String(address.email || '').trim().slice(0, 80),
+    buyerContact: String(address.contact || '').trim().slice(0, 60),
     buyerAddress,
     paymentLabel: String(order?.payment?.label || 'Direct Seller Settlement').slice(0, 60),
     totalMmk: Math.round(Number(order?.total) || 0),

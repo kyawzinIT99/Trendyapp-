@@ -4,6 +4,34 @@ const SUPABASE_URL = String(import.meta.env.VITE_SUPABASE_URL || '').trim();
 const SUPABASE_ANON_KEY = String(import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
 const MEDIA_BUCKET = 'product-media';
 
+// Explicit safe storefront columns matching the column-level SELECT grant
+// (owner_email and owner_phone are intentionally excluded).
+const SAFE_PRODUCT_COLUMNS = [
+  'id',
+  'name',
+  'category_slug',
+  'category_name',
+  'type',
+  'price',
+  'original_price',
+  'stock',
+  'rating',
+  'reviews_count',
+  'badge',
+  'badge_type',
+  'image',
+  'photos',
+  'video',
+  'video_duration_sec',
+  'visible',
+  'featured',
+  'description',
+  'specs',
+  'owner_name',
+  'created_at',
+  'updated_at',
+].join(', ');
+
 let cachedClient = null;
 
 export function isSupabaseConfigured() {
@@ -24,16 +52,32 @@ export function getSupabase() {
   return cachedClient;
 }
 
+function uniqueObjectSuffix() {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID().replaceAll('-', '').slice(0, 12);
+  }
+  return Math.random().toString(36).slice(2, 14);
+}
+
 /**
- * Uploads a product photo or short preview video to Supabase Storage (`product-media`)
- * and returns a global HTTPS CDN URL that loads on every buyer's phone.
- * Returns null if Supabase is not configured yet (caller falls back to local IndexedDB).
+ * Uploads a product photo or short preview video to Supabase Storage (`product-media`).
+ * Requires an active authenticated Supabase session and writes to a unique path under
+ * `photos/<auth.uid()>/...` or `videos/<auth.uid()>/...` with `upsert: false`.
+ * Returns null if Supabase is not configured or no authenticated Supabase session exists
+ * (caller falls back to existing local storage path).
  */
 export async function uploadProductMediaToSupabase(fileOrBlob, { folder = 'photos', itemId = 'item' } = {}) {
   const client = getSupabase();
   if (!client || !fileOrBlob) return null;
 
-  const mime = fileOrBlob.type || (folder === 'videos' ? 'video/mp4' : 'image/jpeg');
+  const { data: sessionData, error: sessionError } = await client.auth.getSession();
+  const uid = sessionData?.session?.user?.id || '';
+  if (sessionError || !uid) {
+    return null;
+  }
+
+  const safeFolder = folder === 'videos' ? 'videos' : 'photos';
+  const mime = fileOrBlob.type || (safeFolder === 'videos' ? 'video/mp4' : 'image/jpeg');
   const ext = mime.includes('png')
     ? 'png'
     : mime.includes('webp')
@@ -42,16 +86,16 @@ export async function uploadProductMediaToSupabase(fileOrBlob, { folder = 'photo
         ? 'webm'
         : mime.includes('quicktime')
           ? 'mov'
-          : folder === 'videos'
+          : safeFolder === 'videos'
             ? 'mp4'
             : 'jpg';
-  const safeId = String(itemId || 'item').replace(/[^a-zA-Z0-9_-]/g, '');
-  const objectPath = `${folder}/${safeId}-${Date.now()}.${ext}`;
+  const safeId = String(itemId || 'item').replace(/[^a-zA-Z0-9_-]/g, '') || 'item';
+  const objectPath = `${safeFolder}/${uid}/${safeId}-${Date.now()}-${uniqueObjectSuffix()}.${ext}`;
 
   const { error } = await client.storage.from(MEDIA_BUCKET).upload(objectPath, fileOrBlob, {
     contentType: mime,
     cacheControl: '31536000',
-    upsert: true,
+    upsert: false,
   });
   if (error) {
     console.warn('Supabase media upload skipped:', error.message);
@@ -62,14 +106,15 @@ export async function uploadProductMediaToSupabase(fileOrBlob, { folder = 'photo
 }
 
 /**
- * Fetches visible products from Supabase Postgres when configured.
+ * Fetches visible products from Supabase Postgres selecting only safe storefront columns
+ * (excludes owner_email and owner_phone).
  */
 export async function fetchCatalogFromSupabase() {
   const client = getSupabase();
   if (!client) return null;
   const { data, error } = await client
     .from('products')
-    .select('*')
+    .select(SAFE_PRODUCT_COLUMNS)
     .eq('visible', true)
     .order('featured', { ascending: false })
     .order('created_at', { ascending: false })
@@ -96,38 +141,6 @@ export async function fetchCatalogFromSupabase() {
     featured: Boolean(row.featured),
     description: row.description || '',
     specs: row.specs || {},
-    ownerEmail: row.owner_email || '',
-    ownerPhone: row.owner_phone || '',
     ownerName: row.owner_name || '',
   }));
-}
-
-/**
- * Fetches deposit-only seller payout & contact profiles via the hardened scoped RPC
- * (`get_seller_profiles_for_checkout`, capped at 10 keys — no full table reads).
- */
-export async function fetchSellerProfilesFromSupabase(ownerKeys) {
-  const client = getSupabase();
-  const keys = Array.isArray(ownerKeys) ? ownerKeys.filter(Boolean).slice(0, 10) : [];
-  if (!client || keys.length === 0) return null;
-  const { data, error } = await client.rpc('get_seller_profiles_for_checkout', {
-    p_owner_keys: keys,
-  });
-  if (error || !Array.isArray(data)) return null;
-  const map = {};
-  data.forEach((row) => {
-    map[row.owner_key] = {
-      shopName: row.shop_name || '',
-      auPayId: row.au_payid || '',
-      auBsbAccount: row.au_bsb_account || '',
-      thPromptPay: row.th_promptpay || '',
-      whatsapp: row.whatsapp || '',
-      lineId: row.line_id || '',
-      viber: row.viber || '',
-      telegram: row.telegram || '',
-      note: row.note || '',
-      updatedAt: row.updated_at || '',
-    };
-  });
-  return map;
 }

@@ -1,20 +1,26 @@
 -- ============================================================================
--- Trendy Marketplace — Hardened Production Supabase Schema
--- (Postgres + Strict RLS + Scoped Payout RPC + Authenticated Storage)
+-- Trendy Marketplace — Hardened Production Supabase Schema (Initial Rollout)
+-- (Postgres + Strict Opt-In Grants + Seller Membership + Scoped Storage RLS)
 -- ============================================================================
 -- Covers all 3 regions: Australia (AUD), Thailand (THB), and Myanmar (MMK).
 --
--- Security Design:
---   • users, orders, shipments, and seller_profiles have ZERO open public table reads.
---   • Payout lookup uses a capped RPC (max 10 owner keys per Checkout call) so
---     attackers cannot dump or scrape the full list of seller PayID/BSB/contacts.
---   • product-media uploads require an authenticated seller JWT (or service_role)
---     — anonymous uploads are blocked.
---   • All staff writes (users, orders, shipments, seller_profiles) run through
---     your authenticated backend (service_role) or verified seller JWTs.
+-- Security Model:
+--   1. Opt-in Data API grants: REVOKE ALL first, then grant minimal explicit rights.
+--   2. users, orders, shipments, and seller_profiles: ZERO browser access
+--      (server-only via backend service_role).
+--   3. get_seller_profiles_for_checkout RPC: server-only (revoked from public,
+--      anon, and authenticated; EXECUTE granted only to service_role).
+--   4. products: anon/authenticated SELECT granted ONLY on safe storefront
+--      columns (owner_email and owner_phone are excluded).
+--   5. product_reviews: public SELECT only; anonymous INSERT removed.
+--   6. seller_memberships: keyed to auth.users(id), provisioned by backend
+--      (service_role) only; authenticated users can SELECT only their own row.
+--   7. product-media Storage: public SELECT; INSERT & DELETE require an active
+--      seller_memberships row AND path photos/<auth.uid()>/... or
+--      videos/<auth.uid()>/... (no upsert/overwrite policy).
 -- ============================================================================
 
--- 1. Users & Seller Accounts (replaces Google Sheet "Users" tab)
+-- 1. Users & Seller Accounts (server-only; replaces Google Sheet "Users" tab)
 create table if not exists public.users (
   id uuid primary key default gen_random_uuid(),
   name text not null,
@@ -30,7 +36,18 @@ create table if not exists public.users (
 create unique index if not exists idx_users_email_lower on public.users (lower(email));
 create index if not exists idx_users_phone on public.users (phone);
 
--- 2. Products Catalog (multi-seller, global across all buyer devices)
+-- 2. Seller Memberships (keyed to auth.users.id, backend-provisioned only)
+create table if not exists public.seller_memberships (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  role text not null default 'Business Owner' check (role in ('Business Owner', 'Shop Keeper')),
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_seller_memberships_active on public.seller_memberships (user_id) where active = true;
+
+-- 3. Products Catalog (multi-seller; safe storefront columns exposed read-only)
 create table if not exists public.products (
   id bigint primary key,
   name text not null,
@@ -63,7 +80,7 @@ create index if not exists idx_products_owner_email on public.products (lower(ow
 create index if not exists idx_products_category on public.products (category_slug);
 create index if not exists idx_products_visible on public.products (visible);
 
--- 3. Per-Seller Deposit-Only Payout & Direct Contact Profiles (NO public table dump)
+-- 4. Per-Seller Deposit-Only Payout & Direct Contact Profiles (server-only)
 create table if not exists public.seller_profiles (
   owner_key text primary key,
   shop_name text default '',
@@ -78,7 +95,7 @@ create table if not exists public.seller_profiles (
   updated_at timestamptz not null default now()
 );
 
--- 4. Unified Orders Table (Australia, Thailand, AND Myanmar — replaces Google Sheets)
+-- 5. Unified Orders Table (Australia, Thailand, and Myanmar — server-only)
 create table if not exists public.orders (
   order_id text primary key,
   tracking_token text not null,
@@ -107,7 +124,7 @@ create index if not exists idx_orders_country on public.orders (country);
 create index if not exists idx_orders_seller_emails on public.orders using gin (seller_emails);
 create index if not exists idx_orders_created_at on public.orders (created_at desc);
 
--- 5. Unified Courier Shipments & Seller Dispatch (Australia, Thailand, AND Myanmar)
+-- 6. Unified Courier Shipments & Seller Dispatch (Australia, Thailand, Myanmar — server-only)
 create table if not exists public.shipments (
   order_id text primary key,
   tracking_token text not null,
@@ -135,7 +152,7 @@ create index if not exists idx_shipments_country on public.shipments (country);
 create index if not exists idx_shipments_seller_emails on public.shipments using gin (seller_emails);
 create index if not exists idx_shipments_updated_at on public.shipments (updated_at desc);
 
--- 6. Product Reviews & Verified Ratings
+-- 7. Product Reviews & Verified Ratings (read-only from browser; server-only writes)
 create table if not exists public.product_reviews (
   id text primary key,
   item_id bigint not null,
@@ -149,42 +166,92 @@ create table if not exists public.product_reviews (
 create index if not exists idx_reviews_item_id on public.product_reviews (item_id, created_at desc);
 
 -- ============================================================================
--- Row-Level Security (RLS) — Default Deny Everything, Explicit Safe Policies
+-- Row-Level Security (RLS) & Explicit Opt-In Data API Table Grants
 -- ============================================================================
 alter table public.users enable row level security;
+alter table public.seller_memberships enable row level security;
 alter table public.products enable row level security;
 alter table public.seller_profiles enable row level security;
 alter table public.orders enable row level security;
 alter table public.shipments enable row level security;
 alter table public.product_reviews enable row level security;
 
--- Lock down sensitive tables completely from anon/authenticated direct SELECT/WRITE
--- (Accessed strictly via authenticated backend service_role or scoped RPC below)
-revoke all on public.users from anon, authenticated;
-revoke all on public.orders from anon, authenticated;
-revoke all on public.shipments from anon, authenticated;
-revoke all on public.seller_profiles from anon, authenticated;
+-- Explicit schema usage for opt-in Data API
+grant usage on schema public to anon, authenticated, service_role;
 
--- Products: public read of visible items only
+-- Default deny: revoke all browser privileges on every table first
+revoke all on public.users from public, anon, authenticated;
+revoke all on public.seller_memberships from public, anon, authenticated;
+revoke all on public.products from public, anon, authenticated;
+revoke all on public.seller_profiles from public, anon, authenticated;
+revoke all on public.orders from public, anon, authenticated;
+revoke all on public.shipments from public, anon, authenticated;
+revoke all on public.product_reviews from public, anon, authenticated;
+
+-- Backend service_role full access across all tables
+grant all on public.users to service_role;
+grant all on public.seller_memberships to service_role;
+grant all on public.products to service_role;
+grant all on public.seller_profiles to service_role;
+grant all on public.orders to service_role;
+grant all on public.shipments to service_role;
+grant all on public.product_reviews to service_role;
+
+-- seller_memberships: authenticated user can SELECT only their own membership
+grant select (user_id, role, active, updated_at) on public.seller_memberships to authenticated;
+
+drop policy if exists "Authenticated user reads own seller membership" on public.seller_memberships;
+create policy "Authenticated user reads own seller membership"
+  on public.seller_memberships for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+-- products: anon/authenticated SELECT only on safe storefront columns
+-- (owner_email and owner_phone are explicitly EXCLUDED)
+grant select (
+  id,
+  name,
+  category_slug,
+  category_name,
+  type,
+  price,
+  original_price,
+  stock,
+  rating,
+  reviews_count,
+  badge,
+  badge_type,
+  image,
+  photos,
+  video,
+  video_duration_sec,
+  visible,
+  featured,
+  description,
+  specs,
+  owner_name,
+  created_at,
+  updated_at
+) on public.products to anon, authenticated;
+
 drop policy if exists "Public can read visible products" on public.products;
 create policy "Public can read visible products"
   on public.products for select
+  to anon, authenticated
   using (visible = true);
 
--- Reviews: public read + validated insert
+-- product_reviews: read-only from browser; anonymous INSERT removed
+grant select (id, item_id, author, rating, comment, verified, created_at)
+  on public.product_reviews to anon, authenticated;
+
+drop policy if exists "Public can insert product reviews" on public.product_reviews;
 drop policy if exists "Public can read product reviews" on public.product_reviews;
 create policy "Public can read product reviews"
   on public.product_reviews for select
+  to anon, authenticated
   using (true);
 
-drop policy if exists "Public can insert product reviews" on public.product_reviews;
-create policy "Public can insert product reviews"
-  on public.product_reviews for insert
-  with check (char_length(comment) between 2 and 280 and rating between 1 and 5);
-
--- Scoped Checkout RPC for seller_profiles:
--- Buyers can ONLY look up up to 10 specific seller keys in their active cart,
--- never dumping the full seller_profiles table.
+-- seller_profiles: no browser policies; server-only RPC
 drop policy if exists "Public can read seller payout profiles" on public.seller_profiles;
 
 create or replace function public.get_seller_profiles_for_checkout(p_owner_keys text[])
@@ -202,8 +269,8 @@ returns table (
   updated_at timestamptz
 )
 language sql
-security definer
-set search_path = public
+security invoker
+set search_path = ''
 as $$
   select
     sp.owner_key,
@@ -219,18 +286,20 @@ as $$
     sp.updated_at
   from public.seller_profiles sp
   where sp.owner_key = any(
-    select lower(trim(k))
-    from unnest(coalesce(p_owner_keys, '{}'::text[])) as k
-    where trim(k) <> ''
+    select pg_catalog.lower(pg_catalog.btrim(k))
+    from pg_catalog.unnest(coalesce(p_owner_keys, '{}'::text[])) as k
+    where pg_catalog.btrim(k) <> ''
     limit 10
   );
 $$;
 
-revoke all on function public.get_seller_profiles_for_checkout(text[]) from public;
-grant execute on function public.get_seller_profiles_for_checkout(text[]) to anon, authenticated;
+-- Revoke all browser execution; keep server-only (service_role)
+revoke all on function public.get_seller_profiles_for_checkout(text[]) from public, anon, authenticated;
+grant execute on function public.get_seller_profiles_for_checkout(text[]) to service_role;
 
 -- ============================================================================
--- Storage Bucket: product-media (Public Read, Seller-Authenticated Upload Only)
+-- Storage Bucket: product-media
+-- Public Read; INSERT & DELETE require active seller_memberships + UID prefix
 -- ============================================================================
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
@@ -245,9 +314,9 @@ on conflict (id) do nothing;
 drop policy if exists "Public read product media" on storage.objects;
 create policy "Public read product media"
   on storage.objects for select
+  to anon, authenticated
   using (bucket_id = 'product-media');
 
--- Restrict uploads strictly to authenticated sellers (no anonymous public uploads!)
 drop policy if exists "Upload product media" on storage.objects;
 drop policy if exists "Authenticated sellers upload product media" on storage.objects;
 create policy "Authenticated sellers upload product media"
@@ -256,6 +325,13 @@ create policy "Authenticated sellers upload product media"
   with check (
     bucket_id = 'product-media'
     and (storage.foldername(name))[1] in ('photos', 'videos')
+    and (storage.foldername(name))[2] = (select auth.uid())::text
+    and exists (
+      select 1
+      from public.seller_memberships sm
+      where sm.user_id = (select auth.uid())
+        and sm.active = true
+    )
   );
 
 drop policy if exists "Authenticated sellers manage own product media" on storage.objects;
@@ -264,5 +340,13 @@ create policy "Authenticated sellers manage own product media"
   to authenticated
   using (
     bucket_id = 'product-media'
-    and auth.uid() = owner
+    and (storage.foldername(name))[1] in ('photos', 'videos')
+    and (storage.foldername(name))[2] = (select auth.uid())::text
+    and owner_id = (select auth.uid())::text
+    and exists (
+      select 1
+      from public.seller_memberships sm
+      where sm.user_id = (select auth.uid())
+        and sm.active = true
+    )
   );

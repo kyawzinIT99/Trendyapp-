@@ -79,6 +79,22 @@ export function sellerKeyFromItem(item) {
   return PRIMARY_OWNER_KEY;
 }
 
+/**
+ * Strict ownership check for shared individual seller profiles (?shop=<key>).
+ * Only returns true when the item explicitly belongs to `shopKey` via ownerEmail or ownerPhone.
+ * Excludes unowned/default catalog items and every other user's uploaded items.
+ */
+export function itemBelongsToSellerKey(item, shopKey) {
+  const key = String(shopKey || '').trim().toLowerCase();
+  if (!item || !key) return false;
+  const itemEmail = String(item.ownerEmail || '').trim().toLowerCase();
+  if (itemEmail && itemEmail === key) return true;
+  const keyDigits = normalizePhoneDigits(key.replace(/^phone:/, '')).replace(/^0+/, '');
+  const itemDigits = normalizePhoneDigits(item.ownerPhone).replace(/^0+/, '');
+  if (keyDigits.length >= 6 && itemDigits.length >= 6 && keyDigits === itemDigits) return true;
+  return false;
+}
+
 export function sellerDisplayNameFromItem(item) {
   const key = sellerKeyFromItem(item);
   const saved = readMap()[key];

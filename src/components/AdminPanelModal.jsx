@@ -70,7 +70,7 @@ import {
   getSellerProfile,
   syncSaveSellerProfile,
   sellerKeyFromUser,
-  sellerKeyFromItem,
+  itemBelongsToSellerKey,
   buyerContactLinks,
   buildShopShareUrl,
   buildSocialShareLinks,
@@ -900,7 +900,7 @@ export function AdminPanelModal({
               const myProf = getSellerProfile(myKey);
               const myShopName = myProf.shopName || user?.name || 'Trendy Shop';
               const myShopItems = (items || []).filter(
-                (it) => it.visible !== false && (isPrimaryOwner ? sellerKeyFromItem(it) === myKey : canManageItem(it))
+                (it) => it.visible !== false && itemBelongsToSellerKey(it, myKey)
               );
               const lowestPrice = myShopItems.length
                 ? Math.min(...myShopItems.map((it) => Number(it.price) || 0))

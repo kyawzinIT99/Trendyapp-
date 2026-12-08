@@ -27,7 +27,7 @@ import { useI18n } from './services/i18n.jsx';
 import { migrateCartToMmk, migrateOrdersToMmk } from './services/currency';
 import { isBusinessOwner, canReviseBackend, isSheetOwner } from './services/roles';
 import {
-  sellerKeyFromItem,
+  itemBelongsToSellerKey,
   getSellerProfile,
   hydrateSellerProfilesForItems,
   sellerContactLinks,
@@ -177,7 +177,7 @@ export default function App() {
 
   const storefrontItems = useMemo(() => {
     if (!activeShopKey) return visibleCatalogItems;
-    return visibleCatalogItems.filter((item) => sellerKeyFromItem(item) === activeShopKey);
+    return visibleCatalogItems.filter((item) => itemBelongsToSellerKey(item, activeShopKey));
   }, [visibleCatalogItems, activeShopKey]);
 
   // Open ?item=<id> deep-link if shared directly, and hydrate seller profile for ?shop=<key>

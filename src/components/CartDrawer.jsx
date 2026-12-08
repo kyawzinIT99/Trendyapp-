@@ -1,7 +1,14 @@
 import React, { useState } from 'react';
-import { X, Trash2, ShoppingBag, ArrowRight, Sparkles, LogIn, LogOut, User } from 'lucide-react';
+import { X, Trash2, ShoppingBag, ArrowRight, Sparkles, LogIn, LogOut, User, Store, Truck } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import { catalogPhotoFor } from '../services/catalogImages';
+
+function sellerGroupName(item) {
+  if (item?.ownerName && String(item?.ownerEmail || '').toLowerCase() !== 'kyawzin.ccna@gmail.com') {
+    return item.ownerName;
+  }
+  return 'Trendy Official Store';
+}
 
 export function BagItemRow({ item, catalog, onUpdateQuantity, onRemoveItem }) {
   const { t, money } = useI18n();
@@ -124,15 +131,55 @@ export function CartDrawer({
           </div>
         ) : (
           <>
+            {/* Lazada-style Free Shipping Voucher Progress Bar */}
+            {(() => {
+              const freeShipMin = 100000;
+              const remaining = Math.max(0, freeShipMin - totalAmount);
+              const pct = Math.min(100, Math.round((totalAmount / freeShipMin) * 100));
+              return (
+                <div style={{ padding: '8px 14px', background: '#f6f3ee', borderBottom: '1px solid rgba(28,25,23,0.08)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', fontWeight: 700, color: remaining === 0 ? '#365314' : '#44403c', marginBottom: 5 }}>
+                    <Truck size={13} />
+                    <span>
+                      {remaining === 0
+                        ? 'Free Courier Delivery unlocked! Use code FREESHIP at checkout.'
+                        : `Add ${money(remaining)} more to unlock FREESHIP voucher`}
+                    </span>
+                  </div>
+                  <div style={{ height: 5, borderRadius: 999, background: 'rgba(28,25,23,0.1)', overflow: 'hidden' }}>
+                    <div style={{ width: `${pct}%`, height: '100%', background: remaining === 0 ? '#65a30d' : '#a9dd35', transition: 'width 0.25s ease' }} />
+                  </div>
+                </div>
+              );
+            })()}
+
             <div className="cart-items-list">
-              {cartItems.map((item) => (
-                <BagItemRow
-                  key={item.id}
-                  item={item}
-                  catalog={catalog}
-                  onUpdateQuantity={onUpdateQuantity}
-                  onRemoveItem={onRemoveItem}
-                />
+              {Object.entries(
+                cartItems.reduce((groups, item) => {
+                  const key = sellerGroupName(item);
+                  if (!groups[key]) groups[key] = [];
+                  groups[key].push(item);
+                  return groups;
+                }, {})
+              ).map(([storeName, groupItems]) => (
+                <div key={storeName} style={{ marginBottom: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', fontWeight: 800, color: '#44403c', padding: '4px 2px 6px', borderBottom: '1px dashed rgba(28,25,23,0.1)', marginBottom: 6 }}>
+                    <Store size={12} />
+                    <span>{storeName}</span>
+                    {storeName === 'Trendy Official Store' && (
+                      <span style={{ fontSize: '0.62rem', padding: '1px 6px', borderRadius: 999, background: '#a9dd35', color: '#171914' }}>Flagship</span>
+                    )}
+                  </div>
+                  {groupItems.map((item) => (
+                    <BagItemRow
+                      key={item.id}
+                      item={item}
+                      catalog={catalog}
+                      onUpdateQuantity={onUpdateQuantity}
+                      onRemoveItem={onRemoveItem}
+                    />
+                  ))}
+                </div>
               ))}
             </div>
 

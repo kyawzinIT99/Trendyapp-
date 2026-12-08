@@ -1,14 +1,14 @@
 import React, { useState, useRef } from 'react';
 import {
-  X, Star, ShoppingBag, Heart, ShieldCheck, Truck, Layers, Zap, Minus, Plus, RotateCcw, Play
+  X, Star, ShoppingBag, Heart, ShieldCheck, Truck, Layers, Zap, Minus, Plus, RotateCcw, Play, Store, MessageSquarePlus
 } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
-
-const VARIANTS = [
-  { name: 'Space Obsidian', color: '#1e293b' },
-  { name: 'Cyber Cyan',     color: '#06b6d4' },
-  { name: 'Pure Titanium',  color: '#94a3b8' },
-];
+import {
+  getReviewsForItem,
+  addReviewForItem,
+  summarizeItemRating,
+  skuVariantsForItem,
+} from '../services/reviews';
 
 export function ItemDetailSheet({
   item,
@@ -18,14 +18,40 @@ export function ItemDetailSheet({
   onToggleFavorite,
 }) {
   const { t, money } = useI18n();
+  const variants = skuVariantsForItem(item);
   const [selectedPhoto, setSelectedPhoto]     = useState(item?.image || '');
-  const [selectedVariant, setSelectedVariant] = useState(VARIANTS[0].name);
+  const [selectedVariant, setSelectedVariant] = useState(variants[0]?.name || 'Standard');
   const [quantity, setQuantity]               = useState(1);
   const [showVideo, setShowVideo]             = useState(false);
   const [previewEnded, setPreviewEnded]       = useState(false);
+  const [reviews, setReviews]                 = useState(() => getReviewsForItem(item?.id));
+  const [reviewOpen, setReviewOpen]           = useState(false);
+  const [reviewRating, setReviewRating]       = useState(5);
+  const [reviewAuthor, setReviewAuthor]       = useState('');
+  const [reviewComment, setReviewComment]     = useState('');
   const videoRef                              = useRef(null);
 
   if (!item) return null;
+
+  const ratingSummary = summarizeItemRating(item, reviews);
+  const sellerLabel = item.ownerName && String(item.ownerEmail || '').toLowerCase() !== 'kyawzin.ccna@gmail.com'
+    ? item.ownerName
+    : 'Trendy Official Store';
+  const isOfficialStore = sellerLabel === 'Trendy Official Store';
+
+  const handleSubmitReview = (e) => {
+    e.preventDefault();
+    if (!reviewComment.trim()) return;
+    const updated = addReviewForItem(item.id, {
+      author: reviewAuthor.trim() || 'Verified Shopper',
+      rating: reviewRating,
+      comment: reviewComment.trim(),
+    });
+    setReviews(updated);
+    setReviewComment('');
+    setReviewAuthor('');
+    setReviewOpen(false);
+  };
 
   const hasVideo = Boolean(item.video);
   const previewSeconds = Math.max(3, Math.min(30, Number(item.videoDurationSec) || 10));
@@ -172,7 +198,7 @@ export function ItemDetailSheet({
             </span>
             <span className="sheet-rating">
               <Star size={12} fill="currentColor" />
-              {item.rating} <span className="sheet-rating-count">({item.reviews_count})</span>
+              {ratingSummary.rating} <span className="sheet-rating-count">({ratingSummary.count})</span>
             </span>
           </div>
 
@@ -196,7 +222,7 @@ export function ItemDetailSheet({
                 <span className="variant-current">{selectedVariant}</span>
               </div>
               <div className="variant-chips-row">
-                {VARIANTS.map((v) => (
+                {variants.map((v) => (
                   <button
                     key={v.name}
                     className={`variant-pill-btn ${selectedVariant === v.name ? 'active' : ''}`}
@@ -211,6 +237,50 @@ export function ItemDetailSheet({
           )}
 
           <p className="sheet-desc">{item.description}</p>
+
+          {/* Lazada-style Seller Store Card */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              padding: '10px 12px',
+              borderRadius: 14,
+              background: '#f6f3ee',
+              border: '1px solid rgba(28,25,23,0.08)',
+              marginBottom: 14,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <div
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  background: isOfficialStore ? '#171914' : '#e8f4cb',
+                  color: isOfficialStore ? '#a9dd35' : '#365314',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Store size={16} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#1c1917', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span>{sellerLabel}</span>
+                  <span style={{ fontSize: '0.64rem', fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: isOfficialStore ? '#a9dd35' : '#e2e8f0', color: '#171914' }}>
+                    {isOfficialStore ? 'Flagship' : 'Verified Seller'}
+                  </span>
+                </div>
+                <div style={{ fontSize: '0.7rem', color: '#57534e' }}>
+                  100% Authentic · Tracked Courier Dispatch
+                </div>
+              </div>
+            </div>
+          </div>
 
           {/* Assurance chips */}
           <div className="sheet-assurance-row">
@@ -262,6 +332,105 @@ export function ItemDetailSheet({
                 <Plus size={14} />
               </button>
             </div>
+          </div>
+
+          {/* Lazada-style Buyer Reviews & Ratings */}
+          <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(28,25,23,0.08)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 700, color: '#1c1917' }}>
+                <Star size={14} fill="#eab308" color="#eab308" />
+                <span>Ratings & Reviews ({ratingSummary.rating} · {ratingSummary.count})</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewOpen((o) => !o)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  padding: '5px 10px',
+                  borderRadius: 999,
+                  background: '#f6f3ee',
+                  color: '#1c1917',
+                  border: '1px solid rgba(28,25,23,0.12)',
+                  cursor: 'pointer',
+                }}
+              >
+                <MessageSquarePlus size={12} />
+                {reviewOpen ? 'Cancel' : 'Write Review'}
+              </button>
+            </div>
+
+            {reviewOpen && (
+              <form
+                onSubmit={handleSubmitReview}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  padding: 10,
+                  borderRadius: 12,
+                  background: '#f6f3ee',
+                  marginBottom: 10,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setReviewRating(star)}
+                      style={{ background: 'none', border: 'none', padding: 2, cursor: 'pointer' }}
+                      aria-label={`${star} stars`}
+                    >
+                      <Star size={16} fill={star <= reviewRating ? '#eab308' : 'none'} color="#eab308" />
+                    </button>
+                  ))}
+                  <span style={{ fontSize: '0.72rem', color: '#57534e', marginLeft: 4 }}>{reviewRating}/5</span>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Your name (optional)"
+                  value={reviewAuthor}
+                  onChange={(e) => setReviewAuthor(e.target.value)}
+                  style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid rgba(28,25,23,0.14)', fontSize: '0.78rem', background: '#fff', color: '#1c1917' }}
+                />
+                <textarea
+                  rows={2}
+                  placeholder="Share product quality, fit, or delivery speed..."
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  required
+                  style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid rgba(28,25,23,0.14)', fontSize: '0.78rem', background: '#fff', color: '#1c1917', resize: 'vertical' }}
+                />
+                <button
+                  type="submit"
+                  style={{ alignSelf: 'flex-end', padding: '6px 14px', borderRadius: 999, background: '#171914', color: '#f6f3ee', fontSize: '0.74rem', fontWeight: 700, border: 'none', cursor: 'pointer' }}
+                >
+                  Post Review
+                </button>
+              </form>
+            )}
+
+            {reviews.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {reviews.slice(0, 4).map((rev) => (
+                  <div key={rev.id} style={{ padding: '8px 10px', borderRadius: 10, background: '#f6f3ee', fontSize: '0.76rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
+                      <strong style={{ color: '#1c1917' }}>{rev.author}</strong>
+                      <span style={{ color: '#ca8a04', fontWeight: 700 }}>{'★'.repeat(rev.rating)}</span>
+                    </div>
+                    <p style={{ margin: 0, color: '#44403c', lineHeight: 1.4 }}>{rev.comment}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p style={{ margin: 0, fontSize: '0.74rem', color: '#78716c' }}>
+                No buyer reviews on this device yet — be the first to rate this item.
+              </p>
+            )}
           </div>
         </div>
 

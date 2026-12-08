@@ -5,6 +5,7 @@ import { COUNTRY_CURRENCY } from '../services/currency';
 import {
   DELIVERY_COUNTRIES, LOCATIONS, couriersFor, feeInMmk, formatCourierPrice,
 } from '../services/courierOptions';
+import { STORE_VOUCHERS, evaluateVoucher } from '../services/vouchers';
 import { getTelegramProfile, isTelegramMiniApp, hapticNotify } from '../services/telegramMiniApp';
 
 const EMPTY_GUEST = {
@@ -102,7 +103,7 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
   const [courierId, setCourierId] = useState('');
   const [invalidField, setInvalidField] = useState('');
   const [promo, setPromo] = useState('');
-  const [promoApplied, setPromoApplied] = useState(false);
+  const [appliedVoucherCode, setAppliedVoucherCode] = useState('');
   const [stepError, setStepError] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -133,18 +134,21 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
 
   const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const deliveryFee = feeInMmk(courier);
-  const discount = promoApplied ? Math.round(subtotal * 0.1) : 0;
-  const total = subtotal + deliveryFee - discount;
+  const voucherEval = appliedVoucherCode ? evaluateVoucher(appliedVoucherCode, subtotal, deliveryFee) : { valid: false, discount: 0, voucher: null };
+  const discount = voucherEval.valid ? voucherEval.discount : 0;
+  const total = Math.max(0, subtotal + deliveryFee - discount);
 
-  const handleApplyPromo = () => {
-    if (promo.trim().toUpperCase() === 'TRENDY10') {
+  const handleApplyPromo = (codeOverride) => {
+    const candidate = String(typeof codeOverride === 'string' ? codeOverride : promo).trim().toUpperCase();
+    const res = evaluateVoucher(candidate, subtotal, deliveryFee);
+    if (res.valid) {
       hapticNotify('success');
-      setPromoApplied(true);
-      setPromo('TRENDY10');
+      setAppliedVoucherCode(candidate);
+      setPromo(candidate);
       setStepError(null);
     } else {
       hapticNotify('error');
-      setStepError(t('err.promo'));
+      setStepError(res.reason || t('err.promo'));
     }
   };
 
@@ -194,6 +198,7 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
       subtotal,
       deliveryFee,
       discount,
+      voucherCode: appliedVoucherCode || '',
       total,
       placedAt,
       trackingMode: courier.tracking,
@@ -339,24 +344,63 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
           <div className="checkout-section-title" style={{ marginTop: 18 }}>
             <Tag size={15} color="#818cf8" /> {t('checkout.promo')}
           </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+            {STORE_VOUCHERS.map((v) => {
+              const active = appliedVoucherCode === v.code;
+              const eligible = subtotal >= v.minSpendMmk;
+              return (
+                <button
+                  key={v.code}
+                  type="button"
+                  onClick={() => {
+                    if (active) {
+                      setAppliedVoucherCode('');
+                      setPromo('');
+                    } else {
+                      handleApplyPromo(v.code);
+                    }
+                  }}
+                  style={{
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    padding: '5px 10px',
+                    borderRadius: 10,
+                    border: active ? '1.5px solid #65a30d' : '1px dashed rgba(28,25,23,0.25)',
+                    background: active ? '#e8f4cb' : (eligible ? '#f6f3ee' : '#f1efea'),
+                    color: eligible ? '#1c1917' : '#78716c',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <div>{v.code} · {v.title}</div>
+                  <div style={{ fontSize: '0.62rem', fontWeight: 600, color: '#57534e' }}>
+                    {active ? 'Applied · Tap to remove' : v.subtitle}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
           <div className="promo-row">
             <input
               className="promo-input"
-              placeholder={t('checkout.promoPh')}
+              placeholder="TRENDY10, FREESHIP, or SAVE20K"
               value={promo}
               onChange={(event) => setPromo(event.target.value.toUpperCase())}
-              disabled={promoApplied}
+              disabled={Boolean(appliedVoucherCode)}
             />
             <button
-              className={`promo-apply-btn ${promoApplied ? 'applied' : ''}`}
-              onClick={handleApplyPromo}
-              disabled={promoApplied}
+              className={`promo-apply-btn ${appliedVoucherCode ? 'applied' : ''}`}
+              onClick={() => (appliedVoucherCode ? (setAppliedVoucherCode(''), setPromo('')) : handleApplyPromo())}
               type="button"
             >
-              {promoApplied ? <Check size={13} /> : t('checkout.apply')}
+              {appliedVoucherCode ? <Check size={13} /> : t('checkout.apply')}
             </button>
           </div>
-          {promoApplied && <div className="promo-success-tag">{t('checkout.promoOk')}</div>}
+          {appliedVoucherCode && voucherEval.valid && (
+            <div className="promo-success-tag">
+              ✓ {appliedVoucherCode} applied — saving {money(discount)}
+            </div>
+          )}
 
           <div className="checkout-section-title" style={{ marginTop: 18 }}>{t('checkout.summary')}</div>
           <div className="review-items-list">

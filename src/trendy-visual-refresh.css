@@ -348,11 +348,13 @@ body {
 .editorial-home .item-image-wrapper {
   aspect-ratio: 1.06 / 1;
   border-radius: 16px;
-  background: #eeede5;
+  background: #f5f4ee;
+  padding: 6px;
 }
 
 .editorial-home .item-image-wrapper img {
-  object-fit: cover;
+  object-fit: contain;
+  border-radius: 12px;
   transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1) !important;
 }
 

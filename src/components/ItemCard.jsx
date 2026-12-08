@@ -12,14 +12,13 @@ export function ItemCard({
   index = 0,   // used for staggered entrance animation
 }) {
   const { t, money } = useI18n();
-  const [imgSrc, setImgSrc] = useState(item.image);
-  const [imgLoaded, setImgLoaded] = useState(() => Boolean(item.image?.startsWith('blob:') || item.image?.startsWith('data:')));
+  const [failedSrc, setFailedSrc] = useState('');
   const [addedFlash, setAddedFlash] = useState(false);
 
-  if (item.image !== imgSrc && imgSrc !== 'images/headset.jpg') {
-    setImgSrc(item.image);
-    setImgLoaded(Boolean(item.image?.startsWith('blob:') || item.image?.startsWith('data:')));
-  }
+  const isPendingIdb = typeof item.image === 'string' && item.image.startsWith('idb:');
+  const resolvedSrc = (!item.image || isPendingIdb || failedSrc === item.image)
+    ? 'images/headset.jpg'
+    : item.image;
 
   const isPhysical = item.type !== 'digital';
   const isLowStock = isPhysical && item.stock && item.stock <= 15;
@@ -52,18 +51,15 @@ export function ItemCard({
     >
       {/* ── Image Area ─────────────────────────────── */}
       <div className="item-image-wrapper">
-        {!imgLoaded && <div className="img-shimmer" />}
+        {isPendingIdb && <div className="img-shimmer" />}
         <img
-          key={imgSrc}
-          src={imgSrc || 'images/headset.jpg'}
+          key={resolvedSrc}
+          src={resolvedSrc}
           alt={item.name}
           loading="lazy"
-          onLoad={() => setImgLoaded(true)}
           onError={() => {
-            if (imgSrc !== 'images/headset.jpg') setImgSrc('images/headset.jpg');
-            setImgLoaded(true);
+            if (item.image && failedSrc !== item.image) setFailedSrc(item.image);
           }}
-          style={{ opacity: imgLoaded ? 1 : 0, transition: 'opacity 0.25s ease' }}
         />
         <div className="card-image-scrim" />
 

@@ -36,6 +36,7 @@ export function SignInScreen({ onSignIn, onContinueAsGuest }) {
   const [otpSentTo, setOtpSentTo] = useState('');
   const [otpPurpose, setOtpPurpose] = useState('signup');
   const [role, setRole] = useState(ROLE_OWNER);
+  const [showOptionalSetup, setShowOptionalSetup] = useState(false);
 
   // Optional initial registration setup: Delivery Address + Seller Payout & Contact Apps
   const [regAddress, setRegAddress] = useState({
@@ -440,118 +441,146 @@ export function SignInScreen({ onSignIn, onContinueAsGuest }) {
             </div>
 
             {authTab === 'register' && (
-              <div style={{ marginTop: 10, marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {/* Saved Delivery Address (auto-fills Checkout so buyers never retype) */}
-                <div style={{ padding: '10px 11px', borderRadius: 12, background: 'rgba(28,25,23,0.04)', border: '1px solid rgba(28,25,23,0.08)' }}>
-                  <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#1c1917', marginBottom: 6 }}>
-                    📦 Default Delivery Address (Optional — Auto-fills Checkout)
-                  </div>
-                  <label className="staff-field">
-                    <span>Country</span>
-                    <select
-                      value={regAddress.country}
-                      onChange={(e) => setRegAddress((a) => ({ ...a, country: e.target.value, regionState: '' }))}
-                      style={{ width: '100%', padding: '9px 10px', borderRadius: 10, border: '1px solid rgba(28,25,23,0.14)', background: '#fff', color: '#1c1917', fontSize: '0.82rem' }}
-                    >
-                      {DELIVERY_COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                  </label>
-                  <label className="staff-field">
-                    <span>Street Address</span>
-                    <input
-                      value={regAddress.street}
-                      onChange={(e) => setRegAddress((a) => ({ ...a, street: e.target.value }))}
-                      placeholder="Unit / Street name"
-                    />
-                  </label>
-                  <label className="staff-field">
-                    <span>Suburb / District / Township</span>
-                    <input
-                      value={regAddress.township}
-                      onChange={(e) => setRegAddress((a) => ({ ...a, township: e.target.value }))}
-                      placeholder="Suburb or city"
-                    />
-                  </label>
-                  <label className="staff-field">
-                    <span>State / Province / Region</span>
-                    <select
-                      value={regAddress.regionState}
-                      onChange={(e) => setRegAddress((a) => ({ ...a, regionState: e.target.value }))}
-                      style={{ width: '100%', padding: '9px 10px', borderRadius: 10, border: '1px solid rgba(28,25,23,0.14)', background: '#fff', color: '#1c1917', fontSize: '0.82rem' }}
-                    >
-                      <option value="">Select state / region</option>
-                      {(LOCATIONS[regAddress.country] || []).map((loc) => (
-                        <option key={loc} value={loc}>{loc}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
+              <div style={{ marginTop: 10, marginBottom: 12 }}>
+                <button
+                  type="button"
+                  onClick={() => setShowOptionalSetup((v) => !v)}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '9px 12px',
+                    borderRadius: 12,
+                    border: '1px dashed rgba(28,25,23,0.2)',
+                    background: 'rgba(28,25,23,0.03)',
+                    color: '#44403c',
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>{showOptionalSetup ? '− Hide optional address & payout setup' : '+ Optional: Add Delivery Address or Payout Info'}</span>
+                  <span style={{ fontSize: '0.68rem', color: '#78716c' }}>Skip anytime</span>
+                </button>
 
-                {/* Seller Payout & Direct Contact Apps (WhatsApp, LINE, Viber, Telegram) */}
-                <div style={{ padding: '10px 11px', borderRadius: 12, background: 'rgba(169,221,53,0.12)', border: '1px solid rgba(101,163,13,0.22)' }}>
-                  <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#1c1917', marginBottom: 4 }}>
-                    💳 Payout Bank & Direct Contact Apps (For Sellers · Optional)
+                {showOptionalSetup && (
+                  <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {/* Saved Delivery Address (auto-fills Checkout so buyers never retype) */}
+                    <div style={{ padding: '10px 11px', borderRadius: 12, background: 'rgba(28,25,23,0.04)', border: '1px solid rgba(28,25,23,0.08)' }}>
+                      <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#1c1917', marginBottom: 6 }}>
+                        📦 Default Delivery Address
+                      </div>
+                      <label className="staff-field">
+                        <span>Country</span>
+                        <select
+                          value={regAddress.country}
+                          onChange={(e) => setRegAddress((a) => ({ ...a, country: e.target.value, regionState: '' }))}
+                          style={{ width: '100%', padding: '9px 10px', borderRadius: 10, border: '1px solid rgba(28,25,23,0.14)', background: '#fff', color: '#1c1917', fontSize: '0.82rem' }}
+                        >
+                          {DELIVERY_COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                        </select>
+                      </label>
+                      <label className="staff-field">
+                        <span>Street Address</span>
+                        <input
+                          value={regAddress.street}
+                          onChange={(e) => setRegAddress((a) => ({ ...a, street: e.target.value }))}
+                          placeholder="Unit / Street name"
+                        />
+                      </label>
+                      <label className="staff-field">
+                        <span>Suburb / District / Township</span>
+                        <input
+                          value={regAddress.township}
+                          onChange={(e) => setRegAddress((a) => ({ ...a, township: e.target.value }))}
+                          placeholder="Suburb or city"
+                        />
+                      </label>
+                      <label className="staff-field">
+                        <span>State / Province / Region</span>
+                        <select
+                          value={regAddress.regionState}
+                          onChange={(e) => setRegAddress((a) => ({ ...a, regionState: e.target.value }))}
+                          style={{ width: '100%', padding: '9px 10px', borderRadius: 10, border: '1px solid rgba(28,25,23,0.14)', background: '#fff', color: '#1c1917', fontSize: '0.82rem' }}
+                        >
+                          <option value="">Select state / region</option>
+                          {(LOCATIONS[regAddress.country] || []).map((loc) => (
+                            <option key={loc} value={loc}>{loc}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+
+                    {/* Seller Payout & Direct Contact Apps (only when registering as Seller/Owner) */}
+                    {role === ROLE_OWNER && (
+                      <div style={{ padding: '10px 11px', borderRadius: 12, background: 'rgba(169,221,53,0.12)', border: '1px solid rgba(101,163,13,0.22)' }}>
+                        <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#1c1917', marginBottom: 4 }}>
+                          💳 Seller Payout & Contact Apps
+                        </div>
+                        <div style={{ fontSize: '0.68rem', color: '#57534e', marginBottom: 6 }}>
+                          🔒 Deposit-only transfer info (never card numbers or passwords). You can also edit this later in Seller Center.
+                        </div>
+                        <label className="staff-field">
+                          <span>🇦🇺 Australia PayID (Phone or Email)</span>
+                          <input
+                            value={regPayout.auPayId}
+                            onChange={(e) => setRegPayout((p) => ({ ...p, auPayId: e.target.value }))}
+                            placeholder="e.g. 0412 345 678 or pay@shop.com.au"
+                          />
+                        </label>
+                        <label className="staff-field">
+                          <span>🇦🇺 Australia BSB & Account #</span>
+                          <input
+                            value={regPayout.auBsbAccount}
+                            onChange={(e) => setRegPayout((p) => ({ ...p, auBsbAccount: e.target.value }))}
+                            placeholder="e.g. BSB 062-000 · Acc 1234 5678"
+                          />
+                        </label>
+                        <label className="staff-field">
+                          <span>🇹🇭 Thailand PromptPay</span>
+                          <input
+                            value={regPayout.thPromptPay}
+                            onChange={(e) => setRegPayout((p) => ({ ...p, thPromptPay: e.target.value }))}
+                            placeholder="e.g. 081-234-5678"
+                          />
+                        </label>
+                        <label className="staff-field">
+                          <span>WhatsApp</span>
+                          <input
+                            value={regPayout.whatsapp}
+                            onChange={(e) => setRegPayout((p) => ({ ...p, whatsapp: e.target.value }))}
+                            placeholder="e.g. +61 412 345 678"
+                          />
+                        </label>
+                        <label className="staff-field">
+                          <span>LINE ID</span>
+                          <input
+                            value={regPayout.lineId}
+                            onChange={(e) => setRegPayout((p) => ({ ...p, lineId: e.target.value }))}
+                            placeholder="e.g. myshop_th"
+                          />
+                        </label>
+                        <label className="staff-field">
+                          <span>Viber</span>
+                          <input
+                            value={regPayout.viber}
+                            onChange={(e) => setRegPayout((p) => ({ ...p, viber: e.target.value }))}
+                            placeholder="e.g. +95 9… or +61…"
+                          />
+                        </label>
+                        <label className="staff-field">
+                          <span>Telegram</span>
+                          <input
+                            value={regPayout.telegram}
+                            onChange={(e) => setRegPayout((p) => ({ ...p, telegram: e.target.value }))}
+                            placeholder="e.g. @myshop_support"
+                          />
+                        </label>
+                      </div>
+                    )}
                   </div>
-                  <div style={{ fontSize: '0.68rem', color: '#57534e', marginBottom: 6 }}>
-                    🔒 Deposit-only transfer info (never card numbers or passwords). Stored on the verified Trendy backend, locked to your account, and shown at Checkout only for your own items.
-                  </div>
-                  <label className="staff-field">
-                    <span>🇦🇺 Australia PayID (Phone or Email)</span>
-                    <input
-                      value={regPayout.auPayId}
-                      onChange={(e) => setRegPayout((p) => ({ ...p, auPayId: e.target.value }))}
-                      placeholder="e.g. 0412 345 678 or pay@shop.com.au"
-                    />
-                  </label>
-                  <label className="staff-field">
-                    <span>🇦🇺 Australia BSB & Account #</span>
-                    <input
-                      value={regPayout.auBsbAccount}
-                      onChange={(e) => setRegPayout((p) => ({ ...p, auBsbAccount: e.target.value }))}
-                      placeholder="e.g. BSB 062-000 · Acc 1234 5678"
-                    />
-                  </label>
-                  <label className="staff-field">
-                    <span>🇹🇭 Thailand PromptPay</span>
-                    <input
-                      value={regPayout.thPromptPay}
-                      onChange={(e) => setRegPayout((p) => ({ ...p, thPromptPay: e.target.value }))}
-                      placeholder="e.g. 081-234-5678"
-                    />
-                  </label>
-                  <label className="staff-field">
-                    <span>WhatsApp (Common in Australia)</span>
-                    <input
-                      value={regPayout.whatsapp}
-                      onChange={(e) => setRegPayout((p) => ({ ...p, whatsapp: e.target.value }))}
-                      placeholder="e.g. +61 412 345 678"
-                    />
-                  </label>
-                  <label className="staff-field">
-                    <span>LINE ID (Common in Thailand)</span>
-                    <input
-                      value={regPayout.lineId}
-                      onChange={(e) => setRegPayout((p) => ({ ...p, lineId: e.target.value }))}
-                      placeholder="e.g. myshop_th"
-                    />
-                  </label>
-                  <label className="staff-field">
-                    <span>Viber Number</span>
-                    <input
-                      value={regPayout.viber}
-                      onChange={(e) => setRegPayout((p) => ({ ...p, viber: e.target.value }))}
-                      placeholder="e.g. +95 9… or +61…"
-                    />
-                  </label>
-                  <label className="staff-field">
-                    <span>Telegram Username</span>
-                    <input
-                      value={regPayout.telegram}
-                      onChange={(e) => setRegPayout((p) => ({ ...p, telegram: e.target.value }))}
-                      placeholder="e.g. @myshop_support"
-                    />
-                  </label>
-                </div>
+                )}
               </div>
             )}
 

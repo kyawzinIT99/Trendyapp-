@@ -49,7 +49,18 @@ export function logActivity({
     detail: String(detail || '').trim().slice(0, 260),
     orderId: String(orderId || '').trim().slice(0, 40),
   };
-  const next = [entry, ...safeRead()].slice(0, MAX_ENTRIES);
+  const existing = safeRead();
+  const latest = existing[0];
+  if (
+    latest &&
+    latest.actorEmail === entry.actorEmail &&
+    latest.eventType === entry.eventType &&
+    latest.summary === entry.summary &&
+    Math.abs(Date.now() - new Date(latest.timestamp).getTime()) < 5000
+  ) {
+    return latest;
+  }
+  const next = [entry, ...existing].slice(0, MAX_ENTRIES);
   safeWrite(next);
   try {
     window.dispatchEvent(new CustomEvent('trendy-activity-log-updated', { detail: entry }));

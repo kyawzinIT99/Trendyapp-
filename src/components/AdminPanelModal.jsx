@@ -188,6 +188,7 @@ export function AdminPanelModal({
   const [activityLogs, setActivityLogs] = useState(() => getActivityLogs());
   const [activityQuery, setActivityQuery] = useState('');
   const [activityFilter, setActivityFilter] = useState('all');
+  const [activityVisibleCount, setActivityVisibleCount] = useState(15);
   const [bulkCsvText, setBulkCsvText] = useState('');
   const [bulkPreview, setBulkPreview] = useState({ items: [], errors: [] });
   const [bulkQueuedPhotos, setBulkQueuedPhotos] = useState([]);
@@ -2616,7 +2617,7 @@ export function AdminPanelModal({
 
         {/* Admin-Only Tab: Individual Activity & Issue Monitor Log (strictly hidden from non-admin users) */}
         {isPrimaryOwner && activeAdminTab === 'monitor' && (
-          <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+          <div className="n8n-console-body" style={{ display: 'flex', flexDirection: 'column', maxHeight: '72vh', overflow: 'hidden' }}>
             <div className="admin-live-banner">
               <strong>Admin-Only Activity &amp; Issue Monitor</strong> (private — never shown to regular users or other sellers). Track individual activity, spot errors or unpaid cancellations, and contact users directly to assist.
             </div>
@@ -2645,7 +2646,10 @@ export function AdminPanelModal({
                       style={{ flex: '1 1 200px' }}
                       placeholder="Filter by name, email, phone, Order ID, or issue..."
                       value={activityQuery}
-                      onChange={(e) => setActivityQuery(e.target.value)}
+                      onChange={(e) => {
+                        setActivityQuery(e.target.value);
+                        setActivityVisibleCount(15);
+                      }}
                     />
                     <button
                       type="button"
@@ -2679,7 +2683,10 @@ export function AdminPanelModal({
                         <button
                           key={f.id}
                           type="button"
-                          onClick={() => setActivityFilter(f.id)}
+                          onClick={() => {
+                            setActivityFilter(f.id);
+                            setActivityVisibleCount(15);
+                          }}
                           style={{
                             fontSize: '0.72rem',
                             fontWeight: 700,
@@ -2697,13 +2704,27 @@ export function AdminPanelModal({
                     })}
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                      marginTop: 10,
+                      flex: 1,
+                      minHeight: 160,
+                      maxHeight: '46vh',
+                      overflowY: 'auto',
+                      WebkitOverflowScrolling: 'touch',
+                      overscrollBehavior: 'contain',
+                      paddingRight: 4,
+                    }}
+                  >
                     {filtered.length === 0 ? (
                       <p style={{ fontSize: '0.78rem', color: '#57534e' }}>
                         No matching activity entries yet. Events will appear here automatically as buyers and sellers sign in, place/cancel orders, update dispatch, or share shops.
                       </p>
                     ) : (
-                      filtered.map((entry) => {
+                      filtered.slice(0, activityVisibleCount).map((entry) => {
                         const sevStyle =
                           entry.severity === 'error'
                             ? { bg: 'rgba(239,68,68,0.08)', border: 'rgba(239,68,68,0.3)', badgeBg: '#fee2e2', badgeColor: '#b91c1c', label: 'Error' }
@@ -2769,6 +2790,31 @@ export function AdminPanelModal({
                           </div>
                         );
                       })
+                    )}
+                    {filtered.length > activityVisibleCount && (
+                      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, padding: '8px 0 4px' }}>
+                        <span style={{ fontSize: '0.7rem', color: '#78716c' }}>
+                          Showing {Math.min(activityVisibleCount, filtered.length)} of {filtered.length}
+                        </span>
+                        <button
+                          type="button"
+                          className="admin-reset-btn"
+                          onClick={() => setActivityVisibleCount((c) => c + 20)}
+                        >
+                          Load 20 More
+                        </button>
+                      </div>
+                    )}
+                    {filtered.length > 15 && activityVisibleCount >= filtered.length && (
+                      <div style={{ display: 'flex', justifyContent: 'center', padding: '6px 0 4px' }}>
+                        <button
+                          type="button"
+                          className="admin-reset-btn"
+                          onClick={() => setActivityVisibleCount(15)}
+                        >
+                          Show Latest 15 Only
+                        </button>
+                      </div>
                     )}
                   </div>
                 </>

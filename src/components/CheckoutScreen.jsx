@@ -93,14 +93,62 @@ function createOrderIdentity() {
   };
 }
 
-export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
+const SAVED_CHECKOUT_PREFIX = 'trendy_saved_checkout_v1:';
+
+function checkoutStorageKey(user) {
+  const email = String(user?.email || '').trim().toLowerCase();
+  if (email) return `${SAVED_CHECKOUT_PREFIX}${email}`;
+  const phone = String(user?.phone || '').replace(/\D/g, '');
+  if (phone) return `${SAVED_CHECKOUT_PREFIX}${phone}`;
+  return `${SAVED_CHECKOUT_PREFIX}guest`;
+}
+
+function loadSavedCheckout(user) {
+  try {
+    const raw = localStorage.getItem(checkoutStorageKey(user));
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveCheckoutProfile(user, payload) {
+  try {
+    localStorage.setItem(checkoutStorageKey(user), JSON.stringify(payload));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
   const { t, money, setCurrency } = useI18n();
+  const initialSaved = loadSavedCheckout(user);
+  const [autoFilled, setAutoFilled] = useState(() => Boolean(initialSaved || user?.name || user?.email || user?.phone));
   const [details, setDetails] = useState(() => {
     const tg = getTelegramProfile();
-    return tg?.name ? { ...EMPTY_GUEST, name: tg.name } : EMPTY_GUEST;
+    const saved = initialSaved?.details || {};
+    return {
+      ...EMPTY_GUEST,
+      name: saved.name || user?.name || tg?.name || '',
+      email: saved.email || user?.email || '',
+      phone: saved.phone || user?.phone || '',
+      street: saved.street || '',
+      township: saved.township || '',
+      regionState: saved.regionState || '',
+      country: saved.country || 'Australia',
+    };
   });
-  const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
-  const [courierId, setCourierId] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState(() => initialSaved?.paymentMethod || 'bank_transfer');
+  const [courierId, setCourierId] = useState(() => {
+    const savedCountry = initialSaved?.details?.country || 'Australia';
+    const savedRegion = initialSaved?.details?.regionState || '';
+    const available = couriersFor(savedCountry, savedRegion);
+    if (initialSaved?.courierId && available.some((c) => c.id === initialSaved.courierId)) {
+      return initialSaved.courierId;
+    }
+    return available[0]?.id || '';
+  });
   const [invalidField, setInvalidField] = useState('');
   const [promo, setPromo] = useState('');
   const [appliedVoucherCode, setAppliedVoucherCode] = useState('');
@@ -165,6 +213,19 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
       return;
     }
     setIsProcessing(true);
+    saveCheckoutProfile(user, {
+      details: {
+        name: details.name.trim(),
+        email: details.email.trim(),
+        phone: details.phone.trim(),
+        street: details.street.trim(),
+        township: details.township.trim(),
+        regionState: details.regionState,
+        country: details.country,
+      },
+      courierId: courier.id,
+      paymentMethod,
+    });
     await new Promise((resolve) => setTimeout(resolve, 600));
     setIsProcessing(false);
     const { orderId, trackingToken, placedAt } = createOrderIdentity();
@@ -253,6 +314,46 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
               </button>
             ))}
           </div>
+
+          {autoFilled && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                padding: '7px 10px',
+                borderRadius: 10,
+                background: '#e8f4cb',
+                color: '#365314',
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                marginBottom: 8,
+              }}
+            >
+              <span>✓ Auto-filled from your saved profile</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAutoFilled(false);
+                  setDetails({ ...EMPTY_GUEST, country: details.country });
+                  setCourierId('');
+                }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#365314',
+                  textDecoration: 'underline',
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  padding: 0,
+                }}
+              >
+                Use different address
+              </button>
+            </div>
+          )}
 
           <div className="address-card">
             {[

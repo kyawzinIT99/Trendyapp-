@@ -620,6 +620,7 @@ export default function App() {
         {checkoutView === 'checkout' && (
           <CheckoutScreen
             cartItems={cartItems}
+            user={user}
             onBack={() => setCheckoutView(null)}
             onConfirmOrder={handleOrderConfirmed}
           />

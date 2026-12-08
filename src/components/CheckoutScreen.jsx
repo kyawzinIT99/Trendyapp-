@@ -99,7 +99,7 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
     const tg = getTelegramProfile();
     return tg?.name ? { ...EMPTY_GUEST, name: tg.name } : EMPTY_GUEST;
   });
-  const [paymentMethod] = useState('direct');
+  const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
   const [courierId, setCourierId] = useState('');
   const [invalidField, setInvalidField] = useState('');
   const [promo, setPromo] = useState('');
@@ -182,7 +182,9 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
         tracking: courier.tracking,
         localPrice: formatCourierPrice(courier),
       },
-      payment: { id: paymentMethod, label: 'Direct Seller Settlement' },
+      payment: paymentMethod === 'cod'
+        ? { id: 'cod', label: 'Cash on Delivery (COD)' }
+        : { id: 'bank_transfer', label: 'Direct Bank / PayID / PromptPay' },
       address: {
         name: details.name.trim(),
         email: details.email.trim(),
@@ -317,6 +319,22 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
           <div className="checkout-section-title" style={{ marginTop: 18 }}>
             <Shield size={15} color="#818cf8" /> {t('checkout.payTitle')}
           </div>
+          <div className="region-switch" role="group" aria-label={t('checkout.payTitle')} style={{ marginBottom: 10 }}>
+            <button
+              type="button"
+              className={paymentMethod === 'bank_transfer' ? 'on' : ''}
+              onClick={() => setPaymentMethod('bank_transfer')}
+            >
+              Bank / PayID / PromptPay
+            </button>
+            <button
+              type="button"
+              className={paymentMethod === 'cod' ? 'on' : ''}
+              onClick={() => setPaymentMethod('cod')}
+            >
+              Cash on Delivery (COD)
+            </button>
+          </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {groupItemsBySeller(cartItems).map((group) => {
               const p = group.profile || {};
@@ -347,16 +365,22 @@ export function CheckoutScreen({ cartItems, onBack, onConfirmOrder }) {
                   <div style={{ fontSize: '0.7rem', color: '#57534e', marginBottom: 6 }}>
                     Items: {group.items.map((it) => `${it.name}${it.quantity > 1 ? ` ×${it.quantity}` : ''}`).join(', ')}
                   </div>
-                  {hasBank ? (
+                  {paymentMethod === 'cod' ? (
+                    <div style={{ padding: '7px 9px', borderRadius: 10, background: '#fff', border: '1px solid rgba(28,25,23,0.08)', marginBottom: 6, fontSize: '0.72rem' }}>
+                      <strong>Cash on Delivery selected:</strong> Pay directly when your parcel arrives{courier ? ` via ${t(courier.labelKey)}` : ''}.
+                    </div>
+                  ) : hasBank ? (
                     <div style={{ padding: '7px 9px', borderRadius: 10, background: '#fff', border: '1px solid rgba(28,25,23,0.08)', marginBottom: 6 }}>
                       {p.auPayId && <div><strong>🇦🇺 Australia PayID:</strong> {p.auPayId}</div>}
                       {p.auBsbAccount && <div><strong>🇦🇺 Australia Bank:</strong> {p.auBsbAccount}</div>}
                       {p.thPromptPay && <div><strong>🇹🇭 Thailand PromptPay:</strong> {p.thPromptPay}</div>}
-                      {p.note && <div style={{ fontSize: '0.69rem', color: '#57534e', marginTop: 3 }}>{p.note}</div>}
+                      <div style={{ fontSize: '0.69rem', color: '#57534e', marginTop: 3 }}>
+                        Your exact Order ID reference will be generated right after you tap Place Order.
+                      </div>
                     </div>
                   ) : (
                     <div style={{ fontSize: '0.72rem', color: '#57534e', marginBottom: 6 }}>
-                      Direct Buyer ↔ Seller Settlement — arrange transfer directly with this seller once your Order ID is generated.
+                      Direct Buyer ↔ Seller Transfer — contact this seller below once your Order ID is generated on the next screen.
                     </div>
                   )}
                   {contacts.length > 0 && (

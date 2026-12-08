@@ -94,13 +94,18 @@ export function OrderConfirmation({ order, onTrackOrder, onContinueShopping }) {
                   <strong style={{ color: '#1c1917' }}>Seller: {group.shopName}</strong>
                   <strong style={{ color: '#1c1917' }}>{money(group.subtotal)}</strong>
                 </div>
-                {hasBank && (
+                {order.payment?.id === 'cod' ? (
+                  <div style={{ padding: '6px 8px', borderRadius: 8, background: '#fff', marginBottom: 6, fontSize: '0.72rem' }}>
+                    <strong>Cash on Delivery (COD):</strong> Pay on arrival · Order Ref: <strong>{order.orderId}</strong>
+                  </div>
+                ) : hasBank && (
                   <div style={{ padding: '6px 8px', borderRadius: 8, background: '#fff', marginBottom: 6 }}>
                     {p.auPayId && <div><strong>🇦🇺 PayID:</strong> {p.auPayId}</div>}
                     {p.auBsbAccount && <div><strong>🇦🇺 Bank:</strong> {p.auBsbAccount}</div>}
                     {p.thPromptPay && <div><strong>🇹🇭 PromptPay:</strong> {p.thPromptPay}</div>}
-                    <div style={{ fontSize: '0.68rem', color: '#57534e', marginTop: 2 }}>
-                      Reference: <strong>{order.orderId}</strong>
+                    {p.note && <div style={{ fontSize: '0.68rem', color: '#57534e', marginTop: 2 }}>{p.note}</div>}
+                    <div style={{ fontSize: '0.68rem', color: '#1c1917', marginTop: 2 }}>
+                      Transfer Reference: <strong>{order.orderId}</strong>
                     </div>
                   </div>
                 )}

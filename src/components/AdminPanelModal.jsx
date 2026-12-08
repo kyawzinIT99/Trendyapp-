@@ -26,7 +26,10 @@ import {
   Truck,
   FileSpreadsheet,
   Download,
-  Bot
+  Bot,
+  Share2,
+  Activity,
+  Copy
 } from 'lucide-react';
 import { saveStoredItems, resetCatalogToDefault, generateUniqueId, CATEGORIES } from '../services/api';
 import {
@@ -63,7 +66,16 @@ import {
   MAX_BULK_ITEMS,
 } from '../services/bulkImport';
 import { SellerSupportBotPanel } from './SupportBotWidget';
-import { getSellerProfile, syncSaveSellerProfile, sellerKeyFromUser, buyerContactLinks } from '../services/sellerProfiles';
+import {
+  getSellerProfile,
+  syncSaveSellerProfile,
+  sellerKeyFromUser,
+  sellerKeyFromItem,
+  buyerContactLinks,
+  buildShopShareUrl,
+  buildSocialShareLinks,
+} from '../services/sellerProfiles';
+import { getActivityLogs, loadMergedActivityLogs, clearActivityLogs, logActivity, isIssueEntry } from '../services/activityLog';
 import { uploadProductMediaToSupabase } from '../services/supabaseClient';
 import { getPaymentSettings, savePaymentSettings } from '../services/paymentSettings';
 import {
@@ -171,6 +183,9 @@ export function AdminPanelModal({
   const [dispatchQuery, setDispatchQuery] = useState('');
   const [dispatchFilter, setDispatchFilter] = useState('all');
   const [cancelConfirmOrderId, setCancelConfirmOrderId] = useState('');
+  const [activityLogs, setActivityLogs] = useState(() => getActivityLogs());
+  const [activityQuery, setActivityQuery] = useState('');
+  const [activityFilter, setActivityFilter] = useState('all');
   const [bulkCsvText, setBulkCsvText] = useState('');
   const [bulkPreview, setBulkPreview] = useState({ items: [], errors: [] });
   const [bulkQueuedPhotos, setBulkQueuedPhotos] = useState([]);
@@ -242,8 +257,29 @@ export function AdminPanelModal({
     if (!res.ok) {
       setShipmentsNote(res.error || 'Could not update shipment.');
       onShowToast(res.error || 'Could not update shipment.');
+      logActivity({
+        actorEmail: user?.email,
+        actorName: user?.name,
+        actorPhone: user?.phone,
+        actorRole: user?.role,
+        eventType: 'dispatch.update_failed',
+        severity: 'error',
+        orderId: cleanId,
+        summary: `Dispatch update failed for ${cleanId}`,
+        detail: res.error || 'Could not update shipment',
+      });
       return;
     }
+    logActivity({
+      actorEmail: user?.email,
+      actorName: user?.name,
+      actorPhone: user?.phone,
+      actorRole: user?.role,
+      eventType: current === 'cancelled' ? 'order.cancelled' : 'dispatch.updated',
+      severity: current === 'cancelled' ? 'warning' : 'success',
+      orderId: cleanId,
+      summary: `Seller updated ${cleanId} → ${current}${trackingNumber ? ` (#${trackingNumber})` : ''}`,
+    });
     if (res.shipment) {
       setShipments((prev) => prev.map((row) => (row.orderId === cleanId ? { ...row, ...res.shipment } : row)));
     }
@@ -266,8 +302,13 @@ export function AdminPanelModal({
 
   useEffect(() => {
     const handleLogAdded = () => setLogs(getBackendLogs());
+    const handleActivityAdded = () => setActivityLogs(getActivityLogs());
     window.addEventListener('trendy-n8n-log-added', handleLogAdded);
-    return () => window.removeEventListener('trendy-n8n-log-added', handleLogAdded);
+    window.addEventListener('trendy-activity-log-updated', handleActivityAdded);
+    return () => {
+      window.removeEventListener('trendy-n8n-log-added', handleLogAdded);
+      window.removeEventListener('trendy-activity-log-updated', handleActivityAdded);
+    };
   }, []);
 
   if (!isOpen) return null;
@@ -822,6 +863,17 @@ export function AdminPanelModal({
           {isPrimaryOwner && (
             <>
               <button
+                className={`admin-tab ${activeAdminTab === 'monitor' ? 'on' : ''}`}
+                onClick={() => {
+                  setActivityLogs(getActivityLogs());
+                  loadMergedActivityLogs().then(setActivityLogs).catch(() => {});
+                  setActiveAdminTab('monitor');
+                }}
+              >
+                <Activity size={15} />
+                <span>Monitor Log</span>
+              </button>
+              <button
                 className={`admin-tab ${activeAdminTab === 'users' ? 'on' : ''}`}
                 onClick={() => setActiveAdminTab('users')}
               >
@@ -842,6 +894,130 @@ export function AdminPanelModal({
         {/* Tab 1: Edit Photos & Front Frame */}
         {activeAdminTab === 'editor' && (
           <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+            {/* Proud Shareable HTTPS Individual Seller Shop Card */}
+            {(() => {
+              const myKey = sellerKeyFromUser(user);
+              const myProf = getSellerProfile(myKey);
+              const myShopName = myProf.shopName || user?.name || 'Trendy Shop';
+              const myShopItems = (items || []).filter(
+                (it) => it.visible !== false && (isPrimaryOwner ? sellerKeyFromItem(it) === myKey : canManageItem(it))
+              );
+              const lowestPrice = myShopItems.length
+                ? Math.min(...myShopItems.map((it) => Number(it.price) || 0))
+                : 0;
+              const shopUrl = buildShopShareUrl(myKey, myShopName);
+              const summary = myShopItems.length
+                ? `${myShopItems.length} product${myShopItems.length === 1 ? '' : 's'} available${lowestPrice > 0 ? ` from ${formatMoney(lowestPrice, 'AUD')} (${formatMoney(lowestPrice, 'MMK')})` : ''}`
+                : 'Explore my verified Trendy Marketplace shop';
+              const socials = buildSocialShareLinks({
+                url: shopUrl,
+                title: `🛍️ ${myShopName} on Trendy Marketplace`,
+                summary,
+              });
+              return (
+                <div
+                  style={{
+                    marginBottom: 12,
+                    padding: '11px 13px',
+                    borderRadius: 14,
+                    background: '#f6f3ee',
+                    border: '1px solid rgba(28,25,23,0.1)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', fontWeight: 800, color: '#1c1917' }}>
+                        <Share2 size={14} color="#047857" />
+                        <span>Share My Shop Profile ({myShopName})</span>
+                      </div>
+                      <div style={{ fontSize: '0.71rem', color: '#57534e', marginTop: 2 }}>
+                        Share your own HTTPS storefront link with your products &amp; prices across social media:
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(shopUrl).catch(() => {});
+                        onShowToast('Copied your HTTPS shop link!');
+                        logActivity({
+                          actorEmail: user?.email,
+                          actorName: user?.name,
+                          actorPhone: user?.phone,
+                          actorRole: user?.role,
+                          eventType: 'shop.shared',
+                          severity: 'info',
+                          summary: `${myShopName} copied HTTPS shop share link (${myShopItems.length} items)`,
+                        });
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        padding: '5px 11px',
+                        borderRadius: 999,
+                        border: 'none',
+                        background: '#1c1917',
+                        color: '#f6f3ee',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Copy size={12} />
+                      <span>Copy HTTPS Link</span>
+                    </button>
+                  </div>
+                  <div
+                    style={{
+                      marginTop: 7,
+                      padding: '5px 8px',
+                      borderRadius: 8,
+                      background: '#ffffff',
+                      border: '1px solid rgba(28,25,23,0.08)',
+                      fontSize: '0.68rem',
+                      color: '#0c4a6e',
+                      wordBreak: 'break-all',
+                      fontFamily: 'var(--font-mono)',
+                    }}
+                  >
+                    {shopUrl}
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                    {socials.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(shopUrl).catch(() => {});
+                          openExternalUrl(s.url);
+                          logActivity({
+                            actorEmail: user?.email,
+                            actorName: user?.name,
+                            actorPhone: user?.phone,
+                            actorRole: user?.role,
+                            eventType: 'shop.shared',
+                            severity: 'info',
+                            summary: `${myShopName} shared shop on ${s.label}`,
+                          });
+                        }}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: 999,
+                          border: 'none',
+                          background: s.color,
+                          color: '#ffffff',
+                          fontSize: '0.7rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Share to {s.label} ↗
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
             <div className="admin-live-banner">
               Photo, hide, featured, and order apply to the phone frame immediately. Name, price, and copy apply on Save.
             </div>
@@ -2378,6 +2554,169 @@ export function AdminPanelModal({
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {/* Admin-Only Tab: Individual Activity & Issue Monitor Log (strictly hidden from non-admin users) */}
+        {isPrimaryOwner && activeAdminTab === 'monitor' && (
+          <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+            <div className="admin-live-banner">
+              <strong>Admin-Only Activity &amp; Issue Monitor</strong> (private — never shown to regular users or other sellers). Track individual activity, spot errors or unpaid cancellations, and contact users directly to assist.
+            </div>
+
+            {(() => {
+              const issueCount = activityLogs.filter(isIssueEntry).length;
+              const orderCount = activityLogs.filter((e) => String(e.eventType || '').startsWith('order.') || String(e.eventType || '').startsWith('dispatch.')).length;
+              const filters = [
+                { id: 'all', label: `All (${activityLogs.length})` },
+                { id: 'issues', label: `Issues / Needs Help (${issueCount})` },
+                { id: 'orders', label: `Orders & Dispatch (${orderCount})` },
+              ];
+              const q = activityQuery.trim().toLowerCase();
+              const filtered = activityLogs.filter((entry) => {
+                if (activityFilter === 'issues' && !isIssueEntry(entry)) return false;
+                if (activityFilter === 'orders' && !String(entry.eventType || '').startsWith('order.') && !String(entry.eventType || '').startsWith('dispatch.')) return false;
+                if (!q) return true;
+                return [entry.actorName, entry.actorEmail, entry.actorPhone, entry.orderId, entry.eventType, entry.summary, entry.detail]
+                  .some((v) => String(v || '').toLowerCase().includes(q));
+              });
+              return (
+                <>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
+                    <input
+                      className="input-n8n"
+                      style={{ flex: '1 1 200px' }}
+                      placeholder="Filter by name, email, phone, Order ID, or issue..."
+                      value={activityQuery}
+                      onChange={(e) => setActivityQuery(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="admin-reset-btn"
+                      onClick={() => {
+                        setActivityLogs(getActivityLogs());
+                        loadMergedActivityLogs().then(setActivityLogs).catch(() => {});
+                      }}
+                    >
+                      <RefreshCw size={12} /> Refresh
+                    </button>
+                    {activityLogs.length > 0 && (
+                      <button
+                        type="button"
+                        className="admin-reset-btn"
+                        onClick={() => {
+                          clearActivityLogs();
+                          setActivityLogs([]);
+                          onShowToast('Cleared monitor log');
+                        }}
+                      >
+                        <Trash2 size={12} /> Clear
+                      </button>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                    {filters.map((f) => {
+                      const active = activityFilter === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setActivityFilter(f.id)}
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            padding: '5px 10px',
+                            borderRadius: 999,
+                            border: '1px solid rgba(28,25,23,0.12)',
+                            background: active ? '#1c1917' : '#f6f3ee',
+                            color: active ? '#f6f3ee' : '#44403c',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {f.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+                    {filtered.length === 0 ? (
+                      <p style={{ fontSize: '0.78rem', color: '#57534e' }}>
+                        No matching activity entries yet. Events will appear here automatically as buyers and sellers sign in, place/cancel orders, update dispatch, or share shops.
+                      </p>
+                    ) : (
+                      filtered.map((entry) => {
+                        const sevStyle =
+                          entry.severity === 'error'
+                            ? { bg: 'rgba(239,68,68,0.08)', border: 'rgba(239,68,68,0.3)', badgeBg: '#fee2e2', badgeColor: '#b91c1c', label: 'Error' }
+                            : entry.severity === 'warning'
+                              ? { bg: 'rgba(245,158,11,0.08)', border: 'rgba(245,158,11,0.32)', badgeBg: '#fef3c7', badgeColor: '#92400e', label: 'Attention' }
+                              : entry.severity === 'success'
+                                ? { bg: 'rgba(16,185,129,0.06)', border: 'rgba(16,185,129,0.22)', badgeBg: '#d1fae5', badgeColor: '#047857', label: 'OK' }
+                                : { bg: '#f6f3ee', border: 'rgba(28,25,23,0.08)', badgeBg: '#e7e5e4', badgeColor: '#44403c', label: 'Info' };
+                        const helpLinks = buyerContactLinks({ phone: entry.actorPhone });
+                        return (
+                          <div
+                            key={entry.id}
+                            style={{
+                              padding: '9px 11px',
+                              borderRadius: 12,
+                              background: sevStyle.bg,
+                              border: `1px solid ${sevStyle.border}`,
+                              fontSize: '0.75rem',
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: '0.66rem', fontWeight: 800, padding: '2px 7px', borderRadius: 999, background: sevStyle.badgeBg, color: sevStyle.badgeColor }}>
+                                  {sevStyle.label}
+                                </span>
+                                <strong style={{ color: '#1c1917' }}>{entry.summary || entry.eventType}</strong>
+                              </div>
+                              <span style={{ fontSize: '0.67rem', color: '#78716c' }}>
+                                {new Date(entry.timestamp).toLocaleString()}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: '0.7rem', color: '#57534e', marginTop: 3 }}>
+                              {[entry.actorName, entry.actorEmail, entry.actorPhone, entry.actorRole, entry.orderId && `Order ${entry.orderId}`].filter(Boolean).join(' · ')}
+                            </div>
+                            {entry.detail && (
+                              <div style={{ fontSize: '0.7rem', color: '#44403c', marginTop: 3 }}>
+                                {entry.detail}
+                              </div>
+                            )}
+                            {helpLinks.length > 0 && (
+                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                                {helpLinks.map((c) => (
+                                  <button
+                                    key={c.id}
+                                    type="button"
+                                    onClick={() => openExternalUrl(c.url)}
+                                    style={{
+                                      fontSize: '0.66rem',
+                                      fontWeight: 700,
+                                      padding: '3px 8px',
+                                      borderRadius: 999,
+                                      border: 'none',
+                                      background: c.color,
+                                      color: '#ffffff',
+                                      cursor: 'pointer',
+                                    }}
+                                  >
+                                    Assist via {c.label} ↗
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </>
+              );
+            })()}
           </div>
         )}
 

@@ -21,11 +21,20 @@ import {
   getUserOrders, saveUserOrders,
   getUserFavorites, saveUserFavorites,
 } from './services/authService';
-import { Heart, PackageCheck, CheckCircle, TrendingUp, SearchX } from 'lucide-react';
+import { Heart, PackageCheck, CheckCircle, TrendingUp, SearchX, Store, Share2 } from 'lucide-react';
 import { PromoHeroBanner } from './components/PromoHeroBanner';
 import { useI18n } from './services/i18n.jsx';
 import { migrateCartToMmk, migrateOrdersToMmk } from './services/currency';
 import { isBusinessOwner, canReviseBackend, isSheetOwner } from './services/roles';
+import {
+  sellerKeyFromItem,
+  getSellerProfile,
+  hydrateSellerProfilesForItems,
+  sellerContactLinks,
+  buildShopShareUrl,
+  readStorefrontDeepLink,
+} from './services/sellerProfiles';
+import { logActivity } from './services/activityLog';
 import {
   getTelegramProfile,
   hapticImpact,
@@ -37,6 +46,7 @@ import {
   saveTelegramCloudCart,
   saveTelegramCloudFavorites,
   openTelegramInvoice,
+  openExternalUrl,
 } from './services/telegramMiniApp';
 
 export default function App() {
@@ -49,6 +59,9 @@ export default function App() {
   // Device & Layout State
   const [deviceMode, setDeviceMode] = useState('ios');
   const [activeTab, setActiveTab] = useState('home');
+  const [activeShopKey, setActiveShopKey] = useState(() => readStorefrontDeepLink().shopKey);
+  const [activeShopLabel, setActiveShopLabel] = useState(() => readStorefrontDeepLink().shopName);
+  const [, setShopProfileTick] = useState(0);
 
   // Catalog State (Dynamic, editable from Admin Panel)
   const [items, setItems] = useState(() => getStoredItems().map((item) => (
@@ -157,10 +170,33 @@ export default function App() {
     return () => window.removeEventListener('trendy-catalog-updated', handleCatalogUpdate);
   }, []);
 
-  const storefrontItems = useMemo(
+  const visibleCatalogItems = useMemo(
     () => items.filter((item) => item.visible !== false),
     [items]
   );
+
+  const storefrontItems = useMemo(() => {
+    if (!activeShopKey) return visibleCatalogItems;
+    const matched = visibleCatalogItems.filter((item) => sellerKeyFromItem(item) === activeShopKey);
+    return matched.length > 0 ? matched : visibleCatalogItems;
+  }, [visibleCatalogItems, activeShopKey]);
+
+  // Open ?item=<id> deep-link if shared directly, and hydrate seller profile for ?shop=<key>
+  useEffect(() => {
+    const { itemId, shopKey } = readStorefrontDeepLink();
+    if (itemId && visibleCatalogItems.length) {
+      const found = visibleCatalogItems.find((it) => String(it.id) === itemId);
+      if (found) setSelectedItem(found);
+    }
+    if (shopKey) {
+      const shopItems = visibleCatalogItems.filter((it) => sellerKeyFromItem(it) === shopKey);
+      if (shopItems.length) {
+        hydrateSellerProfilesForItems(shopItems).then((res) => {
+          if (res && Object.keys(res).length) setShopProfileTick((n) => n + 1);
+        }).catch(() => {});
+      }
+    }
+  }, [visibleCatalogItems]);
 
   useEffect(() => {
     if (!items.length) return;
@@ -512,6 +548,15 @@ export default function App() {
     setUser(signedInUser);
     setShowSignIn(false);
     showToast(t('toast.welcome', { name: signedInUser.name }));
+    logActivity({
+      actorEmail: signedInUser.email,
+      actorName: signedInUser.name,
+      actorPhone: signedInUser.phone,
+      actorRole: signedInUser.role,
+      eventType: 'user.sign_in',
+      severity: 'info',
+      summary: `${signedInUser.name || signedInUser.email || 'User'} signed in (${signedInUser.role || 'Shopper'})`,
+    });
     if (isSheetOwner(signedInUser)) {
       dispatchBackendN8NEvent('user.account_saved', {
         name: signedInUser.name,
@@ -663,6 +708,16 @@ export default function App() {
                 paymentLabel: matched?.payment?.label || '',
               }).catch(() => {});
               showToast('Marked as Payment Sent (Verifying) — send your receipt to the seller to speed up delivery!');
+              logActivity({
+                actorEmail: matched?.address?.email || user?.email || '',
+                actorName: matched?.address?.name || user?.name || '',
+                actorPhone: matched?.address?.phone || user?.phone || '',
+                actorRole: user?.role || 'Buyer',
+                eventType: 'order.payment_marked_sent',
+                severity: 'info',
+                orderId,
+                summary: `Buyer marked Order ${orderId} as Paid (Verifying)`,
+              });
             }}
           />
         )}
@@ -673,7 +728,117 @@ export default function App() {
 
         {activeTab === 'home' && (
           <div className="editorial-home">
-            {showSpotlight && (
+            {activeShopKey && (() => {
+              const prof = getSellerProfile(activeShopKey);
+              const shopItems = visibleCatalogItems.filter((it) => sellerKeyFromItem(it) === activeShopKey);
+              const shopTitle = prof.shopName || activeShopLabel || shopItems[0]?.ownerName || activeShopKey;
+              const minPrice = shopItems.length ? Math.min(...shopItems.map((it) => Number(it.price) || 0)) : 0;
+              const contacts = sellerContactLinks(prof);
+              const shareUrl = buildShopShareUrl(activeShopKey, shopTitle);
+              return (
+                <div
+                  style={{
+                    margin: '10px 14px 12px',
+                    padding: '12px 14px',
+                    borderRadius: 16,
+                    background: '#ffffff',
+                    border: '1.5px solid rgba(28,25,23,0.1)',
+                    boxShadow: '0 6px 20px rgba(28,25,23,0.06)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
+                    <div>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.68rem', fontWeight: 800, color: '#047857', background: '#ecfdf5', padding: '2px 8px', borderRadius: 999, marginBottom: 4 }}>
+                        <Store size={12} />
+                        <span>Verified Seller Storefront</span>
+                      </div>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#1c1917' }}>{shopTitle}</div>
+                      <div style={{ fontSize: '0.74rem', color: '#57534e', marginTop: 2 }}>
+                        {shopItems.length} product{shopItems.length === 1 ? '' : 's'}
+                        {minPrice > 0 ? ` · Starting from ${money(minPrice)}` : ''}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(shareUrl).catch(() => {});
+                          showToast(`Copied ${shopTitle} HTTPS shop link!`);
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          padding: '6px 10px',
+                          borderRadius: 999,
+                          border: 'none',
+                          background: '#1c1917',
+                          color: '#f6f3ee',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Share2 size={12} />
+                        <span>Share Shop</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveShopKey('');
+                          setActiveShopLabel('');
+                          try {
+                            const clean = new URL(window.location.href);
+                            clean.searchParams.delete('shop');
+                            clean.searchParams.delete('name');
+                            window.history.replaceState({}, '', clean.toString());
+                          } catch { /* ignore */ }
+                        }}
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: 999,
+                          border: '1px solid rgba(28,25,23,0.16)',
+                          background: '#f6f3ee',
+                          color: '#44403c',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        All Stores
+                      </button>
+                    </div>
+                  </div>
+                  {contacts.length > 0 && (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                      {contacts.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            if (c.display) navigator.clipboard?.writeText(c.display).catch(() => {});
+                            openExternalUrl(c.url);
+                          }}
+                          style={{
+                            fontSize: '0.69rem',
+                            fontWeight: 700,
+                            padding: '4px 10px',
+                            borderRadius: 999,
+                            border: 'none',
+                            background: c.color,
+                            color: '#ffffff',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {c.label} ↗
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+            {showSpotlight && !activeShopKey && (
               <PromoHeroBanner
                 items={storefrontItems}
                 onSelectItem={handleSelectItem}
@@ -863,6 +1028,17 @@ export default function App() {
                     reason: 'Cancelled by buyer before payment',
                   }).catch(() => {});
                   showToast(`Order ${order.orderId} cancelled.`);
+                  logActivity({
+                    actorEmail: order?.address?.email || user?.email || '',
+                    actorName: order?.address?.name || user?.name || '',
+                    actorPhone: order?.address?.phone || user?.phone || '',
+                    actorRole: user?.role || 'Buyer',
+                    eventType: 'order.cancelled',
+                    severity: 'warning',
+                    orderId: order.orderId,
+                    summary: `Buyer cancelled unpaid Order ${order.orderId}`,
+                    detail: 'Cancelled before payment/delivery',
+                  });
                 }}
                 onChooseHandoff={(order, handoff) => {
                   const statusNote = handoff === 'dropoff'

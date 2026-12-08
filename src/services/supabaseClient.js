@@ -144,3 +144,67 @@ export async function fetchCatalogFromSupabase() {
     ownerName: row.owner_name || '',
   }));
 }
+
+/**
+ * Writes an individual activity/issue event to Supabase `activity_logs` (write-only for non-admins).
+ * Fails silently if Supabase is not configured or the table has not been applied yet.
+ */
+export async function insertActivityLogToSupabase(entry) {
+  const client = getSupabase();
+  if (!client || !entry) return false;
+  try {
+    const { error } = await client
+      .from('activity_logs')
+      .insert(
+        {
+          client_id: String(entry.id || '').slice(0, 64),
+          actor_email: String(entry.actorEmail || '').slice(0, 120),
+          actor_name: String(entry.actorName || '').slice(0, 80),
+          actor_phone: String(entry.actorPhone || '').slice(0, 40),
+          actor_role: String(entry.actorRole || '').slice(0, 40),
+          event_type: String(entry.eventType || 'activity').slice(0, 64),
+          severity: ['info', 'success', 'warning', 'error'].includes(entry.severity) ? entry.severity : 'info',
+          summary: String(entry.summary || '').slice(0, 220),
+          detail: String(entry.detail || '').slice(0, 320),
+          order_id: String(entry.orderId || '').slice(0, 48),
+        },
+        { returning: 'minimal' }
+      );
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Reads recent activity & issue logs from Supabase `activity_logs`.
+ * Enforced by RLS: only an authenticated primary_owner session can read rows.
+ */
+export async function fetchActivityLogsFromSupabase(limit = 100) {
+  const client = getSupabase();
+  if (!client) return [];
+  try {
+    const { data, error } = await client
+      .from('activity_logs')
+      .select('id, client_id, actor_email, actor_name, actor_phone, actor_role, event_type, severity, summary, detail, order_id, created_at')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (error || !Array.isArray(data)) return [];
+    return data.map((row) => ({
+      id: row.client_id || `sb-${row.id}`,
+      timestamp: row.created_at,
+      actorEmail: row.actor_email || '',
+      actorName: row.actor_name || '',
+      actorPhone: row.actor_phone || '',
+      actorRole: row.actor_role || '',
+      eventType: row.event_type || 'activity',
+      severity: row.severity || 'info',
+      summary: row.summary || '',
+      detail: row.detail || '',
+      orderId: row.order_id || '',
+      source: 'supabase',
+    }));
+  } catch {
+    return [];
+  }
+}

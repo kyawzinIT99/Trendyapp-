@@ -298,6 +298,61 @@ revoke all on function public.get_seller_profiles_for_checkout(text[]) from publ
 grant execute on function public.get_seller_profiles_for_checkout(text[]) to service_role;
 
 -- ============================================================================
+-- 7. ACTIVITY & ISSUE MONITOR LOGS (Write-only from app, Primary Admin Read-only)
+-- ============================================================================
+create table if not exists public.activity_logs (
+  id bigserial primary key,
+  client_id text not null default '',
+  actor_email text not null default '',
+  actor_name text not null default '',
+  actor_phone text not null default '',
+  actor_role text not null default '',
+  event_type text not null check (char_length(event_type) between 1 and 64),
+  severity text not null default 'info' check (severity in ('info', 'success', 'warning', 'error')),
+  summary text not null default '' check (char_length(summary) <= 220),
+  detail text not null default '' check (char_length(detail) <= 320),
+  order_id text not null default '' check (char_length(order_id) <= 48),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_activity_logs_created on public.activity_logs(created_at desc);
+create index if not exists idx_activity_logs_severity on public.activity_logs(severity, created_at desc);
+create index if not exists idx_activity_logs_actor on public.activity_logs(actor_email);
+
+alter table public.activity_logs enable row level security;
+
+revoke all on table public.activity_logs from public, anon, authenticated;
+grant insert (
+  client_id, actor_email, actor_name, actor_phone, actor_role,
+  event_type, severity, summary, detail, order_id
+) on public.activity_logs to anon, authenticated;
+grant usage, select on sequence public.activity_logs_id_seq to anon, authenticated;
+grant select on public.activity_logs to authenticated;
+
+drop policy if exists "App can write activity logs" on public.activity_logs;
+create policy "App can write activity logs"
+  on public.activity_logs for insert
+  to anon, authenticated
+  with check (
+    char_length(event_type) between 1 and 64
+    and severity in ('info', 'success', 'warning', 'error')
+  );
+
+drop policy if exists "Primary owner can read activity logs" on public.activity_logs;
+create policy "Primary owner can read activity logs"
+  on public.activity_logs for select
+  to authenticated
+  using (
+    exists (
+      select 1
+      from public.seller_memberships sm
+      where sm.user_id = (select auth.uid())
+        and sm.active = true
+        and sm.role = 'primary_owner'
+    )
+  );
+
+-- ============================================================================
 -- Storage Bucket: product-media
 -- Public Read; INSERT & DELETE require active seller_memberships + UID prefix
 -- ============================================================================

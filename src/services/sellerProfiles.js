@@ -241,3 +241,67 @@ export function groupItemsBySeller(items) {
   });
   return Array.from(groups.values());
 }
+
+const PUBLIC_STOREFRONT_HTTPS = 'https://kyawzinit99.github.io/Trendyapp-/';
+
+export function publicStorefrontBaseUrl() {
+  if (typeof window !== 'undefined' && /^https:/i.test(window.location.protocol)) {
+    const cleanPath = window.location.pathname.endsWith('/')
+      ? window.location.pathname
+      : `${window.location.pathname}/`;
+    return `${window.location.origin}${cleanPath}`;
+  }
+  return PUBLIC_STOREFRONT_HTTPS;
+}
+
+/**
+ * Builds a clean shareable HTTPS shop link for an individual seller.
+ */
+export function buildShopShareUrl(ownerKey, shopName = '') {
+  const key = String(ownerKey || '').trim().toLowerCase();
+  const base = publicStorefrontBaseUrl();
+  if (!key) return base;
+  const params = new URLSearchParams();
+  params.set('shop', key);
+  if (shopName) params.set('name', String(shopName).trim().slice(0, 60));
+  return `${base}?${params.toString()}`;
+}
+
+/**
+ * Builds a shareable HTTPS link for a single product.
+ */
+export function buildItemShareUrl(itemId) {
+  const base = publicStorefrontBaseUrl();
+  if (itemId == null || itemId === '') return base;
+  return `${base}?item=${encodeURIComponent(String(itemId))}`;
+}
+
+/**
+ * Reads ?shop=... and ?item=... deep-link parameters from the current URL.
+ */
+export function readStorefrontDeepLink() {
+  if (typeof window === 'undefined') return { shopKey: '', shopName: '', itemId: '' };
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return {
+      shopKey: String(params.get('shop') || '').trim().toLowerCase(),
+      shopName: String(params.get('name') || '').trim().slice(0, 60),
+      itemId: String(params.get('item') || '').trim(),
+    };
+  } catch {
+    return { shopKey: '', shopName: '', itemId: '' };
+  }
+}
+
+/**
+ * Builds 1-tap social share URLs (WhatsApp, Telegram, Facebook, Viber) for a seller's HTTPS shop link.
+ */
+export function buildSocialShareLinks({ url, title, summary }) {
+  const text = [title, summary, url].filter(Boolean).join('\n');
+  return [
+    { id: 'whatsapp', label: 'WhatsApp', color: '#16a34a', url: `https://wa.me/?text=${encodeURIComponent(text)}` },
+    { id: 'telegram', label: 'Telegram', color: '#0284c7', url: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent([title, summary].filter(Boolean).join(' — '))}` },
+    { id: 'facebook', label: 'Facebook', color: '#1877f2', url: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}` },
+    { id: 'viber', label: 'Viber', color: '#7c3aed', url: `viber://forward?text=${encodeURIComponent(text)}` },
+  ];
+}

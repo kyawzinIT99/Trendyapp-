@@ -172,6 +172,7 @@ export function AdminPanelModal({
   const [dispatchFilter, setDispatchFilter] = useState('all');
   const [bulkCsvText, setBulkCsvText] = useState('');
   const [bulkPreview, setBulkPreview] = useState({ items: [], errors: [] });
+  const [bulkQueuedPhotos, setBulkQueuedPhotos] = useState([]);
   const [bulkUploadingPhotos, setBulkUploadingPhotos] = useState(false);
   const [manualDispatch, setManualDispatch] = useState({ orderId: '', current: 'transit', trackingNumber: '' });
   const [newAccount, setNewAccount] = useState({
@@ -405,14 +406,20 @@ export function AdminPanelModal({
     }
   };
 
-  const handleBulkBatchPhotos = async (fileList) => {
+  const handleBulkBatchPhotos = async (fileList, targetPreview = null) => {
     const files = Array.from(fileList || []).filter((f) => f && f.type.startsWith('image/'));
     if (!files.length) return;
+    const previewSource = targetPreview || bulkPreview;
+    if (!previewSource?.items?.length) {
+      setBulkQueuedPhotos(files);
+      onShowToast(`${files.length} photo${files.length === 1 ? '' : 's'} selected — now choose or paste your .csv file to auto-match.`);
+      return;
+    }
     setBulkUploadingPhotos(true);
     try {
       const stripExt = (name) => String(name || '').toLowerCase().replace(/\.[^.]+$/, '').trim();
       const lowerName = (name) => String(name || '').toLowerCase().trim();
-      const pendingItems = bulkPreview.items.filter((it) => it.needsPhoto || it.brokenPhoto || !it.image);
+      const pendingItems = previewSource.items.filter((it) => it.needsPhoto || it.brokenPhoto || !it.image);
       const assignedIds = new Set();
       const assignments = [];
       const unmatchedFiles = [];
@@ -458,10 +465,14 @@ export function AdminPanelModal({
         });
       }
 
-      setBulkPreview((prev) => ({
-        ...prev,
-        items: prev.items.map((it) => (updates.has(it.id) ? { ...it, ...updates.get(it.id) } : it)),
-      }));
+      setBulkPreview((prev) => {
+        const base = targetPreview || prev;
+        return {
+          ...base,
+          items: base.items.map((it) => (updates.has(it.id) ? { ...it, ...updates.get(it.id) } : it)),
+        };
+      });
+      setBulkQueuedPhotos([]);
 
       const total = updates.size;
       onShowToast(
@@ -1456,7 +1467,7 @@ export function AdminPanelModal({
                 }}
               >
                 <Upload size={13} />
-                <span>Choose .csv File</span>
+                <span>1. Choose .csv File</span>
                 <input
                   type="file"
                   accept=".csv,.tsv,.txt,text/csv"
@@ -1466,7 +1477,77 @@ export function AdminPanelModal({
                     if (!file) return;
                     const text = await file.text();
                     setBulkCsvText(text);
-                    setBulkPreview(parseBulkCatalogCsv(text, user));
+                    const parsed = parseBulkCatalogCsv(text, user);
+                    setBulkPreview(parsed);
+                    if (bulkQueuedPhotos.length > 0 && parsed.items.length > 0) {
+                      handleBulkBatchPhotos(bulkQueuedPhotos, parsed);
+                    }
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 12px',
+                  borderRadius: 999,
+                  background: '#0284c7',
+                  color: '#ffffff',
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  cursor: bulkUploadingPhotos ? 'wait' : 'pointer',
+                  opacity: bulkUploadingPhotos ? 0.65 : 1,
+                }}
+              >
+                <ImageIcon size={13} />
+                <span>
+                  {bulkUploadingPhotos
+                    ? 'Matching Photos…'
+                    : bulkQueuedPhotos.length > 0
+                      ? `2. Photo Folder (${bulkQueuedPhotos.length} ready)`
+                      : '2. Choose Photo Folder'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  webkitdirectory=""
+                  directory=""
+                  disabled={bulkUploadingPhotos}
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    handleBulkBatchPhotos(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 12px',
+                  borderRadius: 999,
+                  background: '#ffffff',
+                  color: '#0c4a6e',
+                  border: '1px solid rgba(2,132,199,0.35)',
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  cursor: bulkUploadingPhotos ? 'wait' : 'pointer',
+                }}
+              >
+                <Upload size={13} />
+                <span>Select Photos (Phone/PC)</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={bulkUploadingPhotos}
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    handleBulkBatchPhotos(e.target.files);
                     e.target.value = '';
                   }}
                 />
@@ -1485,7 +1566,11 @@ export function AdminPanelModal({
                 onChange={(e) => {
                   const val = e.target.value;
                   setBulkCsvText(val);
-                  setBulkPreview(val.trim() ? parseBulkCatalogCsv(val, user) : { items: [], errors: [] });
+                  const parsed = val.trim() ? parseBulkCatalogCsv(val, user) : { items: [], errors: [] };
+                  setBulkPreview(parsed);
+                  if (bulkQueuedPhotos.length > 0 && parsed.items.length > 0) {
+                    handleBulkBatchPhotos(bulkQueuedPhotos, parsed);
+                  }
                 }}
               />
             </div>
@@ -1579,18 +1664,43 @@ export function AdminPanelModal({
                         const cleanedItems = bulkPreview.items.map(
                           ({ needsPhoto: _np, brokenPhoto: _bp, expectedPhotoFile: _ef, photoNote: _pn, ...clean }) => clean
                         );
-                        const nextCatalog = [...cleanedItems, ...items];
+                        const normKey = (it) => `${String(it.ownerEmail || '').trim().toLowerCase()}::${String(it.name || '').trim().toLowerCase()}`;
+                        const existingByKey = new Map(items.map((it) => [normKey(it), it]));
+                        const updatedIds = new Set();
+                        let updatedCount = 0;
+                        let addedCount = 0;
+                        const mergedIncoming = cleanedItems.map((incoming) => {
+                          const existing = existingByKey.get(normKey(incoming));
+                          if (existing) {
+                            updatedIds.add(existing.id);
+                            updatedCount += 1;
+                            return { ...existing, ...incoming, id: existing.id };
+                          }
+                          addedCount += 1;
+                          return incoming;
+                        });
+                        const nextCatalog = [
+                          ...mergedIncoming,
+                          ...items.filter((it) => !updatedIds.has(it.id)),
+                        ];
                         saveStoredItems(nextCatalog);
                         onUpdateItems(nextCatalog);
-                        setEditingItem(cleanedItems[0]);
+                        setEditingItem(mergedIncoming[0]);
                         dispatchBackendN8NEvent('inventory.bulk_imported', {
-                          count: cleanedItems.length,
+                          count: mergedIncoming.length,
+                          addedCount,
+                          updatedCount,
                           sellerEmail: user?.email || '',
                           sellerName: user?.name || '',
-                          sampleNames: cleanedItems.slice(0, 5).map((it) => it.name),
+                          sampleNames: mergedIncoming.slice(0, 5).map((it) => it.name),
                         }).catch(() => {});
-                        onShowToast(`Published ${cleanedItems.length} items with photos to storefront!`);
+                        onShowToast(
+                          updatedCount > 0
+                            ? `Saved ${mergedIncoming.length} items (${addedCount} new, ${updatedCount} updated) to storefront!`
+                            : `Published ${mergedIncoming.length} items with photos to storefront!`
+                        );
                         setBulkCsvText('');
+                        setBulkQueuedPhotos([]);
                         setBulkPreview({ items: [], errors: [] });
                         setActiveAdminTab('editor');
                       }}

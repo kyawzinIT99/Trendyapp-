@@ -4165,12 +4165,17 @@ html[lang="my"] .ucb-chip {
 .order-payment-copy { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .payment-status-pill {
   display: inline-flex; align-items: center; padding: 3px 7px; border-radius: 999px;
-  font-size: 0.62rem; font-weight: 800; white-space: nowrap;
+  font-size: 0.62rem; font-weight: 800; line-height: 1.25; max-width: 100%;
 }
 .payment-status-pill.pending { color: #92400e; background: #fef3c7; }
+.payment-status-pill.cod { color: #0369a1; background: #e0f2fe; }
 .payment-status-pill.verifying { color: #3730a3; background: #e0e7ff; }
 .payment-status-pill.paid { color: #047857; background: #d1fae5; }
 .payment-status-pill.failed { color: #b91c1c; background: #fee2e2; }
+.confirm-status-pair {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 6px; margin: 4px 0 14px;
+}
 
 /* Admin catalog live controls */
 .admin-live-banner {

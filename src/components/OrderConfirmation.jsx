@@ -1,15 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import {
-  CheckCircle2, Package, ArrowRight, Copy, Star, ShoppingBag, Clock3
+  CheckCircle2, Package, ArrowRight, Copy, Star, ShoppingBag, Truck, CreditCard
 } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import { groupItemsBySeller, sellerContactLinks } from '../services/sellerProfiles';
 import { openExternalUrl } from '../services/telegramMiniApp';
+import { resolveDeliveryState, resolvePaymentState } from '../services/orderStatus';
 
 export function OrderConfirmation({ order, onTrackOrder, onContinueShopping }) {
   const { t, money } = useI18n();
   const [copied, setCopied] = useState(false);
   const [showContent, setShowContent] = useState(false);
+  const deliveryState = resolveDeliveryState(order, t);
+  const paymentState = resolvePaymentState(order, t);
+  const deliveryPrefix = t('status.deliveryPrefix');
+  const paymentPrefix = t('status.paymentPrefix');
 
   useEffect(() => {
     const t = setTimeout(() => setShowContent(true), 300);
@@ -40,9 +45,15 @@ export function OrderConfirmation({ order, onTrackOrder, onContinueShopping }) {
           {t('confirm.sub')}
         </p>
 
-        <div className="confirm-pending-note">
-          <Clock3 size={13} />
-          <span>{t('confirm.pending')}</span>
+        <div className="confirm-status-pair" role="group" aria-label={`${deliveryPrefix}: ${deliveryState.label}, ${paymentPrefix}: ${paymentState.label}`}>
+          <span className={`order-status-badge ${deliveryState.stepId}`}>
+            <Truck size={12} aria-hidden="true" />
+            <span>{deliveryPrefix}: {deliveryState.label}</span>
+          </span>
+          <span className={`payment-status-pill ${paymentState.className}`}>
+            <CreditCard size={11} aria-hidden="true" style={{ marginRight: 4 }} />
+            <span>{paymentPrefix}: {paymentState.label}</span>
+          </span>
         </div>
 
         <div className="confirm-order-id-row">

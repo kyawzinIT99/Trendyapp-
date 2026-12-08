@@ -3,11 +3,12 @@ import {
   CheckCircle2, MapPin, ChevronDown, ChevronUp, Home,
   ShoppingBag, RefreshCw, Wifi, WifiOff, CreditCard, AlertCircle, StickyNote, Package, Cog
 } from 'lucide-react';
-import { normalizeSheetStatus, getSheetStatuses } from '../services/n8nService';
+import { getSheetStatuses } from '../services/n8nService';
 import { useI18n, translateSheetStatus } from '../services/i18n.jsx';
 import { catalogPhotoFor } from '../services/catalogImages';
 import { courierTrailUrl } from '../services/courierOptions';
 import { openExternalUrl } from '../services/telegramMiniApp';
+import { resolveDeliveryState, resolvePaymentState } from '../services/orderStatus';
 
 const SHEET_STATUS_STEPS = [
   { id: 'placed',     label: 'Order Placed',            icon: ShoppingBag,  descKey: 'track.placedDesc' },
@@ -25,24 +26,6 @@ const COURIER_STATUS_STEPS = [
   { id: 'delivered', icon: Home,        descKey: 'trail.deliveredDesc', labelKey: 'trail.delivered' },
 ];
 
-const PAYMENT_META = {
-  Pending:   { label: 'Pending',   className: 'pending' },
-  Verifying: { label: 'Verifying', className: 'verifying' },
-  Paid:      { label: 'Paid',      className: 'paid' },
-  Failed:    { label: 'Failed',    className: 'failed' },
-};
-
-function sheetStatusIndex(order) {
-  const status = normalizeSheetStatus(order.deliveryStatus) || 'Order Placed';
-  const index = SHEET_STATUS_STEPS.findIndex((step) => step.label === status);
-  return index >= 0 ? index : 0;
-}
-
-function courierStatusIndex(order) {
-  const index = COURIER_STATUS_STEPS.findIndex((step) => step.id === (order.courierStep || 'booked'));
-  return index >= 0 ? index : 1;
-}
-
 function orderUsesApi(list) {
   return list.length > 0 && list.every((order) => order.trackingMode === 'api');
 }
@@ -59,16 +42,18 @@ function formatStatusTime(value) {
 function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber, onChooseHandoff, onMarkHandoff, canManageShipping = false }) {
   const { t, money } = useI18n();
   const [trackingDraft, setTrackingDraft] = useState(order.trackingNumber || '');
-  const hired = order.trackingMode === 'api';
+  const deliveryState = resolveDeliveryState(order, t);
+  const paymentState = resolvePaymentState(order, t);
+  const hired = deliveryState.mode === 'api';
   const steps = hired ? COURIER_STATUS_STEPS : SHEET_STATUS_STEPS;
-  const statusIndex = hired ? courierStatusIndex(order) : sheetStatusIndex(order);
+  const resolvedIndex = steps.findIndex((step) => step.id === deliveryState.stepId);
+  const statusIndex = resolvedIndex >= 0 ? resolvedIndex : 0;
   const currentStatus = steps[statusIndex];
   const StatusIcon = currentStatus.icon;
-  const paymentMeta = PAYMENT_META[order.paymentStatus] || PAYMENT_META.Pending;
   const statusTime = formatStatusTime(order.statusUpdatedAt);
   const isLegacy = !order.trackingToken;
   const courierLabel = order.courierName || order.delivery?.label || '';
-  const stepId = order.courierStep || 'booked';
+  const stepId = deliveryState.stepId;
   const waitingForHandoff = hired && !order.trackingNumber && stepId === 'booked';
   const waitingForNumber = hired && !order.trackingNumber && stepId === 'pickup';
   const handoffHint = order.handoff === 'dropoff'
@@ -77,21 +62,21 @@ function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber,
       ? t('handoff.pickupHint', { courier: courierLabel })
       : t('handoff.choose');
   const trailUrl = courierTrailUrl(order.courierId || order.delivery?.id, order.trackingNumber);
-  const statusLabel = hired
-    ? t(currentStatus.labelKey, { courier: courierLabel })
-    : translateSheetStatus(t, currentStatus.label);
-  const payLabel = t(`payStatus.${order.paymentStatus || 'Pending'}`);
+  const deliveryPrefix = t('status.deliveryPrefix');
+  const paymentPrefix = t('status.paymentPrefix');
 
   return (
-    <div className={`order-card ${isExpanded ? 'expanded' : ''} status-${currentStatus.id}`}>
+    <div className={`order-card ${isExpanded ? 'expanded' : ''} status-${deliveryState.stepId}`}>
       <button className="order-card-header" onClick={onToggle}>
         <div className="order-card-left">
-          <div className="order-header-pills">
-            <span className={`order-status-badge ${currentStatus.id}`}>
-              <StatusIcon size={12} />
-              <span>{statusLabel}</span>
+          <div className="order-header-pills" role="group" aria-label={`${deliveryPrefix}: ${deliveryState.label}, ${paymentPrefix}: ${paymentState.label}`}>
+            <span className={`order-status-badge ${deliveryState.stepId}`}>
+              <StatusIcon size={12} aria-hidden="true" />
+              <span>{deliveryPrefix}: {deliveryState.label}</span>
             </span>
-            <span className={`payment-status-pill ${paymentMeta.className}`}>{payLabel}</span>
+            <span className={`payment-status-pill ${paymentState.className}`}>
+              {paymentPrefix}: {paymentState.label}
+            </span>
           </div>
           <div className="order-card-id">{order.orderId}</div>
           <div className="order-card-meta">
@@ -249,7 +234,7 @@ function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber,
                 <div className="sheet-field-label" style={{ margin: 0 }}>{t('orders.payStatus')}</div>
                 <span className="order-payment-label">{order.payment?.label || t('checkout.payment')}</span>
               </div>
-              <span className={`payment-status-pill ${paymentMeta.className}`}>{payLabel}</span>
+              <span className={`payment-status-pill ${paymentState.className}`}>{paymentState.label}</span>
             </div>
           </div>
 

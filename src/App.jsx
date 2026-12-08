@@ -168,7 +168,15 @@ export default function App() {
     setCartItems((prev) => prev.map((cartItem) => {
       const catalog = items.find((item) => item.id === cartItem.id);
       return catalog
-        ? { ...cartItem, image: catalog.image, name: catalog.name, price: catalog.price }
+        ? {
+            ...cartItem,
+            image: catalog.image,
+            name: catalog.name,
+            price: catalog.price,
+            ownerEmail: catalog.ownerEmail || '',
+            ownerPhone: catalog.ownerPhone || '',
+            ownerName: catalog.ownerName || '',
+          }
         : cartItem;
     }));
     setSelectedItem((prev) => {
@@ -266,6 +274,9 @@ export default function App() {
         name: item.name,
         price: item.price,
         image: item.image,
+        ownerEmail: item.ownerEmail || '',
+        ownerPhone: item.ownerPhone || '',
+        ownerName: item.ownerName || '',
         quantity
       }];
     });

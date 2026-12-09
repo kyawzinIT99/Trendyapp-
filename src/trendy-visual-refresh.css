@@ -1456,7 +1456,7 @@ html[data-telegram-mini-app="true"] .screen-scroll-view {
 
 .trendy-brand-orb {
   background: linear-gradient(145deg, #c4f05b, #93ca2e);
-  color: #171914;
+  color: #6366f1;
   box-shadow: 0 6px 18px rgba(169, 221, 53, 0.34);
   border: 1px solid rgba(147, 202, 46, 0.45);
   display: inline-flex;
@@ -1466,7 +1466,7 @@ html[data-telegram-mini-app="true"] .screen-scroll-view {
 }
 
 .trendy-brand-orb svg {
-  color: #171914;
+  color: #6366f1;
 }
 
 .signin-card {

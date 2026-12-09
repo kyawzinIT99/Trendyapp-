@@ -35,12 +35,71 @@ const EMPTY_PROFILE = {
   auPayId: '',
   auBsbAccount: '',
   thPromptPay: '',
+  qrPayLabel: '',
+  paymentQr: '',
   whatsapp: '',
   lineId: '',
   viber: '',
   telegram: '',
   note: 'Please include your Order ID (TRN-...) as the transfer reference.',
 };
+
+export function sanitizePaymentQr(value) {
+  const s = String(value || '').trim();
+  if (!s) return '';
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(s) && s.length <= 95000) return s;
+  if (/^https:\/\/[^\s<>"']+$/i.test(s) && s.length <= 500) return s;
+  return '';
+}
+
+export async function compressQrImageFile(file) {
+  if (!file || !String(file.type || '').startsWith('image/')) {
+    throw new Error('Please choose a PNG, JPG, or WebP payment QR photo.');
+  }
+  if (/svg/i.test(file.type || '') || /\.svg$/i.test(file.name || '')) {
+    throw new Error('SVG files are not allowed — upload a PNG or JPG screenshot of your payment QR.');
+  }
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not read the selected image file.'));
+    reader.readAsDataURL(file);
+  });
+  const img = await new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('Could not decode the QR image.'));
+    image.src = dataUrl;
+  });
+
+  const renderAttempt = (maxSide, mime, quality) => {
+    const ratio = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+    const width = Math.max(1, Math.round((img.width || maxSide) * ratio));
+    const height = Math.max(1, Math.round((img.height || maxSide) * ratio));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas unavailable in this browser.');
+    // Fill solid white so transparent PNG QR codes stay cleanly scannable
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+    return canvas.toDataURL(mime, quality);
+  };
+
+  let out = renderAttempt(420, 'image/webp', 0.88);
+  if (!/^data:image\/webp/i.test(out) || out.length > 88000) {
+    out = renderAttempt(420, 'image/jpeg', 0.88);
+  }
+  if (out.length > 88000) {
+    out = renderAttempt(320, 'image/jpeg', 0.78);
+  }
+  if (out.length > 94000) {
+    throw new Error('QR image is too large — please crop closer around the QR code and try again.');
+  }
+  return out;
+}
 
 function readMap() {
   try {
@@ -118,6 +177,8 @@ export function saveSellerProfile(ownerKey, profile) {
     auPayId: String(profile?.auPayId || '').trim().slice(0, 80),
     auBsbAccount: String(profile?.auBsbAccount || '').trim().slice(0, 80),
     thPromptPay: String(profile?.thPromptPay || '').trim().slice(0, 60),
+    qrPayLabel: String(profile?.qrPayLabel || '').trim().slice(0, 60),
+    paymentQr: sanitizePaymentQr(profile?.paymentQr),
     whatsapp: String(profile?.whatsapp || '').trim().slice(0, 40),
     lineId: String(profile?.lineId || '').trim().slice(0, 50),
     viber: String(profile?.viber || '').trim().slice(0, 40),
@@ -133,7 +194,13 @@ export function saveSellerProfile(ownerKey, profile) {
  * blocks payment card numbers), and caches locally for instant UI display.
  */
 export async function syncSaveSellerProfile(ownerKey, profile, viewer) {
-  const sensitive = [profile?.auPayId, profile?.auBsbAccount, profile?.thPromptPay, profile?.note].some(looksLikeCardNumber);
+  const sensitive = [
+    profile?.auPayId,
+    profile?.auBsbAccount,
+    profile?.thPromptPay,
+    profile?.qrPayLabel,
+    profile?.note,
+  ].some(looksLikeCardNumber);
   if (sensitive) {
     return {
       ok: false,

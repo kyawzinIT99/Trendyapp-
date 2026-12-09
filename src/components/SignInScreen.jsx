@@ -6,7 +6,7 @@ import {
   GOOGLE_CLIENT_ID,
 } from '../services/authService';
 import { ROLE_KEEPER, ROLE_OWNER, isSheetOwner, userFromSheetRow } from '../services/roles';
-import { syncSaveSellerProfile, sellerKeyFromUser, looksLikeCardNumber } from '../services/sellerProfiles';
+import { syncSaveSellerProfile, sellerKeyFromUser, looksLikeCardNumber, compressQrImageFile } from '../services/sellerProfiles';
 import { DELIVERY_COUNTRIES, LOCATIONS } from '../services/courierOptions';
 import {
   joinOrdersSheet,
@@ -45,6 +45,8 @@ export function SignInScreen({ onSignIn, onContinueAsGuest, initialTab = 'login'
   const [primarySocialValue, setPrimarySocialValue] = useState('');
   const [primaryPayoutType, setPrimaryPayoutType] = useState('auPayId');
   const [primaryPayoutValue, setPrimaryPayoutValue] = useState('');
+  const [regPaymentQr, setRegPaymentQr] = useState('');
+  const [regQrError, setRegQrError] = useState('');
 
   // Optional extra registration setup: Delivery Address + Additional Payout & Contact Apps
   const [regAddress, setRegAddress] = useState({
@@ -118,10 +120,23 @@ export function SignInScreen({ onSignIn, onContinueAsGuest, initialTab = 'login'
     const payoutPatch = {};
     if (primaryPayoutType === 'codOnly') {
       noteText = 'Cash on Delivery (COD) accepted — contact seller for any transfer details.';
+    } else if (primaryPayoutType === 'qrPay') {
+      payoutPatch.qrPayLabel = payoutClean || 'LINE Pay · Viber Pay · QR Pay';
     } else if (primaryPayoutType === 'localBank' && payoutClean) {
       noteText = `Bank Transfer: ${payoutClean} · Include Order ID (TRN-...) as reference.`;
     } else if (payoutClean) {
       payoutPatch[primaryPayoutType] = payoutClean;
+    }
+
+    if (regPaymentQr) {
+      payoutPatch.paymentQr = regPaymentQr;
+      if (!payoutPatch.qrPayLabel) {
+        payoutPatch.qrPayLabel = primaryPayoutType === 'thPromptPay'
+          ? 'Thailand PromptPay QR'
+          : primaryPayoutType === 'auPayId' || primaryPayoutType === 'auBsbAccount'
+            ? 'Australia Bank / PayID QR'
+            : 'QR Pay (LINE / Viber / Bank QR)';
+      }
     }
 
     const mergedPayout = {
@@ -317,13 +332,14 @@ export function SignInScreen({ onSignIn, onContinueAsGuest, initialTab = 'login'
         const hasPayout =
           primaryPayoutType === 'codOnly' ||
           Boolean(
+            regPaymentQr ||
             primaryPayoutValue.trim() ||
             regPayout.auPayId.trim() ||
             regPayout.auBsbAccount.trim() ||
             regPayout.thPromptPay.trim()
           );
         if (!hasPayout) {
-          setError('Add a deposit-only bank / PayID / PromptPay detail (or choose Cash on Delivery Only) so buyers can pay you.');
+          setError('Add a deposit-only bank / PayID / PromptPay detail, upload a QR Pay screenshot, or choose Cash on Delivery Only.');
           return;
         }
       }
@@ -590,25 +606,87 @@ export function SignInScreen({ onSignIn, onContinueAsGuest, initialTab = 'login'
                         <option value="auPayId">🇦🇺 Australia PayID (Phone or Email)</option>
                         <option value="auBsbAccount">🇦🇺 Australia BSB &amp; Account #</option>
                         <option value="thPromptPay">🇹🇭 Thailand PromptPay</option>
+                        <option value="qrPay">📱 QR Pay (LINE Pay / Viber Pay / PromptPay / KBZPay)</option>
                         <option value="localBank">🏦 Myanmar / Local Bank Account</option>
                         <option value="codOnly">💵 Cash on Delivery (COD) Only</option>
                       </select>
                       {primaryPayoutType !== 'codOnly' && (
-                        <input
-                          aria-label="Deposit-only payout detail"
-                          value={primaryPayoutValue}
-                          onChange={(e) => setPrimaryPayoutValue(e.target.value)}
-                          placeholder={
-                            primaryPayoutType === 'auPayId'
-                              ? 'e.g. 0412 345 678 or pay@shop.com.au'
-                              : primaryPayoutType === 'auBsbAccount'
-                                ? 'e.g. BSB 062-000 · Acc 1234 5678'
-                                : primaryPayoutType === 'thPromptPay'
-                                  ? 'e.g. 081-234-5678'
-                                  : 'e.g. KBZ / CB Bank · Acc name & #'
-                          }
-                          style={{ width: '100%', padding: '9px 10px', borderRadius: 10, border: '1px solid rgba(28,25,23,0.14)', background: '#fff', color: '#1c1917', fontSize: '0.82rem', marginBottom: 4 }}
-                        />
+                        <>
+                          <input
+                            aria-label="Deposit-only payout detail"
+                            value={primaryPayoutValue}
+                            onChange={(e) => setPrimaryPayoutValue(e.target.value)}
+                            placeholder={
+                              primaryPayoutType === 'auPayId'
+                                ? 'e.g. 0412 345 678 or pay@shop.com.au'
+                                : primaryPayoutType === 'auBsbAccount'
+                                  ? 'e.g. BSB 062-000 · Acc 1234 5678'
+                                  : primaryPayoutType === 'thPromptPay'
+                                    ? 'e.g. 081-234-5678'
+                                    : primaryPayoutType === 'qrPay'
+                                      ? 'e.g. LINE Pay · Viber Pay · PromptPay (optional label)'
+                                      : 'e.g. KBZ / CB Bank · Acc name & #'
+                            }
+                            style={{ width: '100%', padding: '9px 10px', borderRadius: 10, border: '1px solid rgba(28,25,23,0.14)', background: '#fff', color: '#1c1917', fontSize: '0.82rem', marginBottom: 6 }}
+                          />
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
+                            <label
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                padding: '7px 11px',
+                                borderRadius: 10,
+                                border: '1px dashed rgba(28,25,23,0.28)',
+                                background: '#fff',
+                                color: '#1c1917',
+                                fontSize: '0.73rem',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <span>📷 {regPaymentQr ? 'Change Payment QR' : (primaryPayoutType === 'qrPay' ? 'Upload Payment QR Photo *' : 'Add Payment QR Photo (LINE / Viber / Bank)')}</span>
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                style={{ display: 'none' }}
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  e.target.value = '';
+                                  if (!file) return;
+                                  setRegQrError('');
+                                  try {
+                                    const compressed = await compressQrImageFile(file);
+                                    setRegPaymentQr(compressed);
+                                  } catch (err) {
+                                    setRegQrError(err.message || 'Could not load QR image.');
+                                  }
+                                }}
+                              />
+                            </label>
+                            {regPaymentQr && (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <img
+                                  src={regPaymentQr}
+                                  alt="Payment QR preview"
+                                  style={{ width: 54, height: 54, objectFit: 'contain', borderRadius: 8, background: '#fff', border: '1px solid rgba(28,25,23,0.14)', padding: 3 }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setRegPaymentQr('')}
+                                  style={{ fontSize: '0.69rem', fontWeight: 700, color: '#dc2626', background: 'none', border: 'none', cursor: 'pointer' }}
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                          {regQrError && (
+                            <div style={{ fontSize: '0.7rem', color: '#dc2626', fontWeight: 700, marginBottom: 4 }}>
+                              {regQrError}
+                            </div>
+                          )}
+                        </>
                       )}
                       <div style={{ fontSize: '0.67rem', color: '#44403c', lineHeight: 1.4 }}>
                         🔒 Deposit-only info (never card numbers or PINs) so buyers can pay and verify delivery.

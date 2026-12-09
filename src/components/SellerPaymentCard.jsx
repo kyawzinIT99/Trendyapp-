@@ -1,14 +1,162 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Copy, MessageCircle, ShieldCheck, Clock, AlertTriangle } from 'lucide-react';
+import { CheckCircle2, Copy, MessageCircle, ShieldCheck, Clock, AlertTriangle, QrCode, Download, X } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import { COUNTRY_CURRENCY, formatMoney } from '../services/currency';
 import {
   groupItemsBySeller,
   hydrateSellerProfilesForItems,
   sellerContactLinks,
+  sanitizePaymentQr,
 } from '../services/sellerProfiles';
 import { isCodOrder } from '../services/orderStatus';
 import { openExternalUrl } from '../services/telegramMiniApp';
+
+export function PaymentQrBox({ paymentQr, qrPayLabel, shopName = 'Seller', size = 148 }) {
+  const { t } = useI18n();
+  const [zoomOpen, setZoomOpen] = useState(false);
+  const safeQr = sanitizePaymentQr(paymentQr);
+  if (!safeQr && !qrPayLabel) return null;
+
+  return (
+    <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed rgba(28,25,23,0.12)' }}>
+      {qrPayLabel && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.72rem', color: '#1c1917', marginBottom: safeQr ? 6 : 0 }}>
+          <QrCode size={13} color="#4d563c" />
+          <strong>{t('checkout.qrPay')}</strong>
+          <span>{qrPayLabel}</span>
+        </div>
+      )}
+      {safeQr && (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center' }}>
+          <button
+            type="button"
+            onClick={() => setZoomOpen(true)}
+            aria-label={t('checkout.zoomQr')}
+            style={{
+              padding: 8,
+              borderRadius: 12,
+              background: '#ffffff',
+              border: '1px solid rgba(28,25,23,0.16)',
+              boxShadow: '0 2px 8px rgba(23,25,20,0.06)',
+              cursor: 'zoom-in',
+            }}
+          >
+            <img
+              src={safeQr}
+              alt={`${shopName} Payment QR`}
+              style={{ width: size, height: size, objectFit: 'contain', display: 'block', borderRadius: 6 }}
+            />
+          </button>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setZoomOpen(true)}
+              style={{
+                padding: '3px 9px',
+                borderRadius: 999,
+                border: '1px solid rgba(28,25,23,0.16)',
+                background: '#f6f3ee',
+                color: '#1c1917',
+                fontSize: '0.67rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              🔍 {t('checkout.zoomQr')}
+            </button>
+            <a
+              href={safeQr}
+              download={`TrendyShop-QR-${String(shopName || 'seller').replace(/[^a-zA-Z0-9_-]/g, '')}.jpg`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                padding: '3px 9px',
+                borderRadius: 999,
+                border: '1px solid rgba(28,25,23,0.16)',
+                background: '#171914',
+                color: '#f6f3ee',
+                fontSize: '0.67rem',
+                fontWeight: 700,
+                textDecoration: 'none',
+              }}
+            >
+              <Download size={11} />
+              <span>{t('checkout.saveQr')}</span>
+            </a>
+          </div>
+          <div style={{ fontSize: '0.66rem', color: '#57534e', lineHeight: 1.35 }}>
+            {t('checkout.scanOrSaveQr')}
+          </div>
+        </div>
+      )}
+      {zoomOpen && safeQr && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setZoomOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1400,
+            background: 'rgba(17,19,16,0.88)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+            gap: 12,
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setZoomOpen(false)}
+            aria-label="Close QR zoom"
+            style={{
+              position: 'fixed',
+              top: 16,
+              right: 16,
+              width: 38,
+              height: 38,
+              borderRadius: '50%',
+              border: 'none',
+              background: '#ffffff',
+              color: '#171914',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            <X size={18} />
+          </button>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#ffffff',
+              padding: 16,
+              borderRadius: 18,
+              maxWidth: 'min(360px, 90vw)',
+              textAlign: 'center',
+            }}
+          >
+            <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#171914', marginBottom: 8 }}>
+              {shopName}{qrPayLabel ? ` · ${qrPayLabel}` : ''}
+            </div>
+            <img
+              src={safeQr}
+              alt={`${shopName} Payment QR full view`}
+              style={{ width: 'min(290px, 76vw)', height: 'auto', objectFit: 'contain', display: 'block', margin: '0 auto' }}
+            />
+            <div style={{ fontSize: '0.72rem', color: '#57534e', marginTop: 8 }}>
+              {t('checkout.scanOrSaveQr')}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function SellerPaymentCard({ order, onMarkPaymentSent }) {
   const { t, lang, currency } = useI18n();
@@ -112,7 +260,7 @@ export function SellerPaymentCard({ order, onMarkPaymentSent }) {
         const amount = money(singleSellerTotal ? order.total : group.subtotal);
         const receiptMsg = `Hi ${group.shopName}, I placed Order ${order.orderId} (${amount}). Sending my payment receipt to confirm delivery.`;
         const contacts = sellerContactLinks(p, receiptMsg);
-        const hasBank = Boolean(p.auPayId || p.auBsbAccount || p.thPromptPay);
+        const hasBank = Boolean(p.auPayId || p.auBsbAccount || p.thPromptPay || p.qrPayLabel || p.paymentQr);
         return (
           <div
             key={group.ownerKey}
@@ -140,7 +288,8 @@ export function SellerPaymentCard({ order, onMarkPaymentSent }) {
                     {p.auPayId && <div><strong>{t('checkout.auPayId')}</strong> {p.auPayId}</div>}
                     {p.auBsbAccount && <div><strong>{t('checkout.auBank')}</strong> {p.auBsbAccount}</div>}
                     {p.thPromptPay && <div><strong>{t('checkout.thPromptPay')}</strong> {p.thPromptPay}</div>}
-                    {p.note && <div style={{ fontSize: '0.68rem', color: '#57534e', marginTop: 2 }}>{p.note}</div>}
+                    <PaymentQrBox paymentQr={p.paymentQr} qrPayLabel={p.qrPayLabel} shopName={group.shopName} size={156} />
+                    {p.note && <div style={{ fontSize: '0.68rem', color: '#57534e', marginTop: 4 }}>{p.note}</div>}
                   </>
                 ) : (
                   <div style={{ fontSize: '0.7rem', color: '#57534e' }}>

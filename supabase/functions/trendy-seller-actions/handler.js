@@ -6,12 +6,21 @@ const payoutFields = {
   auPayId: 80,
   auBsbAccount: 80,
   thPromptPay: 60,
+  qrPayLabel: 60,
   whatsapp: 40,
   lineId: 50,
   viber: 40,
   telegram: 50,
   note: 180,
 };
+
+function safeQrValue(value) {
+  const s = typeof value === 'string' ? value.trim() : '';
+  if (!s) return '';
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(s) && s.length <= 95000) return s;
+  if (/^https:\/\/[^\s<>"']+$/i.test(s) && s.length <= 500) return s;
+  return '';
+}
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -82,7 +91,8 @@ function buildCourierData(eventType, input, email) {
   }
   if (eventType === 'seller.profile_save') {
     const fields = Object.fromEntries(Object.entries(payoutFields).map(([key, limit]) => [key, text(input[key], limit)]));
-    return { ...fields, ...identity, ownerKey: email };
+    const paymentQr = safeQrValue(input.paymentQr);
+    return { ...fields, paymentQr, ...identity, ownerKey: email };
   }
 
   if (!Array.isArray(input.items) || !input.items.every(objectLike)) {

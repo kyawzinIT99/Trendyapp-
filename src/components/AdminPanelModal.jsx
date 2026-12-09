@@ -76,6 +76,7 @@ import {
   buyerContactLinks,
   buildShopShareUrl,
   buildSocialShareLinks,
+  compressQrImageFile,
 } from '../services/sellerProfiles';
 import { getActivityLogs, clearActivityLogs, logActivity, isIssueEntry } from '../services/activityLog';
 import { uploadProductMediaToSupabase } from '../services/supabaseClient';
@@ -2247,6 +2248,7 @@ export function AdminPanelModal({
                 { key: 'auPayId',      label: '🇦🇺 Australia PayID (Phone/Email)', placeholder: 'e.g. pay@myshop.com.au or 0412 345 678' },
                 { key: 'auBsbAccount', label: '🇦🇺 Australia BSB & Account #',     placeholder: 'e.g. BSB 062-000 · Acc 1234 5678 (Name)' },
                 { key: 'thPromptPay',  label: '🇹🇭 Thailand PromptPay',            placeholder: 'e.g. 081-234-5678 (Account Name)' },
+                { key: 'qrPayLabel',   label: '📱 QR Pay / Wallet Name (LINE Pay, Viber Pay, PromptPay, KBZPay)', placeholder: 'e.g. LINE Pay · Viber Pay · PromptPay QR' },
                 { key: 'whatsapp',     label: 'WhatsApp (Common in Australia)',   placeholder: 'e.g. +61 412 345 678' },
                 { key: 'lineId',       label: 'LINE ID (Common in Thailand)',     placeholder: 'e.g. myshop_th' },
                 { key: 'viber',        label: 'Viber Number',                     placeholder: 'e.g. +95 9 504 3252 or +61...' },
@@ -2262,6 +2264,84 @@ export function AdminPanelModal({
                   />
                 </div>
               ))}
+              <div className="admin-settings-field" style={{ marginTop: 10 }}>
+                <label>📱 Payment QR Code Image (LINE Pay / Viber Pay / PromptPay / KBZPay / Bank QR)</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 4 }}>
+                  {sellerProfile.paymentQr && (
+                    <img
+                      src={sellerProfile.paymentQr}
+                      alt="Seller payment QR"
+                      style={{
+                        width: 132,
+                        height: 132,
+                        objectFit: 'contain',
+                        borderRadius: 12,
+                        background: '#ffffff',
+                        border: '1px solid rgba(28,25,23,0.16)',
+                        padding: 6,
+                      }}
+                    />
+                  )}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <label
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '8px 12px',
+                        borderRadius: 10,
+                        border: '1px dashed rgba(28,25,23,0.28)',
+                        background: '#f8f7f2',
+                        color: '#1c1917',
+                        fontSize: '0.76rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span>📷 {sellerProfile.paymentQr ? 'Change QR Image' : 'Upload Payment QR Screenshot'}</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        style={{ display: 'none' }}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          try {
+                            const compressed = await compressQrImageFile(file);
+                            setSellerProfile((prev) => ({ ...prev, paymentQr: compressed }));
+                            onShowToast('QR image ready — tap "Save My Payout & Contact Details" to publish!');
+                          } catch (err) {
+                            onShowToast(err.message || 'Could not load QR image.');
+                          }
+                        }}
+                      />
+                    </label>
+                    {sellerProfile.paymentQr && (
+                      <button
+                        type="button"
+                        onClick={() => setSellerProfile((prev) => ({ ...prev, paymentQr: '' }))}
+                        style={{
+                          alignSelf: 'flex-start',
+                          padding: '4px 10px',
+                          borderRadius: 8,
+                          border: '1px solid rgba(220,38,38,0.28)',
+                          background: '#fef2f2',
+                          color: '#dc2626',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Remove QR
+                      </button>
+                    )}
+                    <span style={{ fontSize: '0.68rem', color: '#78716c' }}>
+                      Buyers see this scannable QR at Checkout &amp; Orders for instant transfers.
+                    </span>
+                  </div>
+                </div>
+              </div>
               <button
                 type="button"
                 className="admin-save-btn"

@@ -8,6 +8,7 @@ import {
 } from '../services/courierOptions';
 import { STORE_VOUCHERS, evaluateVoucher } from '../services/vouchers';
 import { groupItemsBySeller, sellerContactLinks, hydrateSellerProfilesForItems } from '../services/sellerProfiles';
+import { PaymentQrBox } from './SellerPaymentCard';
 import { getTelegramProfile, hapticNotify, openExternalUrl } from '../services/telegramMiniApp';
 
 const EMPTY_GUEST = {
@@ -484,7 +485,7 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
             {groupItemsBySeller(cartItems).map((group) => {
               const p = group.profile || {};
               const contacts = sellerContactLinks(p);
-              const hasBank = Boolean(p.auPayId || p.auBsbAccount || p.thPromptPay);
+              const hasBank = Boolean(p.auPayId || p.auBsbAccount || p.thPromptPay || p.qrPayLabel || p.paymentQr);
               return (
                 <div
                   key={group.ownerKey}
@@ -519,7 +520,8 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
                       {p.auPayId && <div><strong>{t('checkout.auPayId')}</strong> {p.auPayId}</div>}
                       {p.auBsbAccount && <div><strong>{t('checkout.auBank')}</strong> {p.auBsbAccount}</div>}
                       {p.thPromptPay && <div><strong>{t('checkout.thPromptPay')}</strong> {p.thPromptPay}</div>}
-                      <div style={{ fontSize: '0.69rem', color: '#57534e', marginTop: 3 }}>
+                      <PaymentQrBox paymentQr={p.paymentQr} qrPayLabel={p.qrPayLabel} shopName={group.shopName} size={144} />
+                      <div style={{ fontSize: '0.69rem', color: '#57534e', marginTop: 4 }}>
                         {t('checkout.transferReference')}
                       </div>
                     </div>

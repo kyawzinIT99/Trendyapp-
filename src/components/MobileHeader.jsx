@@ -47,7 +47,7 @@ export function MobileHeader({
   return (
     <>
       <header className="app-header editorial-header">
-        <div className="header-user" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div className="header-user" style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
           <button
             type="button"
             className="icon-btn-round"
@@ -63,7 +63,28 @@ export function MobileHeader({
           >
             <Menu size={17} />
           </button>
-          <div className="user-name">{t('header.hello', { name: displayName })}</div>
+          <button
+            type="button"
+            onClick={() => onSelectTab?.('home')}
+            aria-label="Trendy Home"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 7,
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
+              minWidth: 0,
+            }}
+          >
+            <span className="trendy-brand-orb" style={{ width: 28, height: 28, borderRadius: 9 }}>
+              <Sparkles size={15} color="#171914" />
+            </span>
+            <span className="user-name" style={{ fontWeight: 900, letterSpacing: '-0.02em', color: '#1c1917' }}>
+              {user ? t('header.hello', { name: displayName }) : 'Trendy'}
+            </span>
+          </button>
         </div>
 
         <div className="header-actions">
@@ -142,11 +163,11 @@ export function MobileHeader({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12, borderBottom: '1px solid rgba(28,25,23,0.08)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <div style={{ width: 32, height: 32, borderRadius: 10, background: '#171914', color: '#a9dd35', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Sparkles size={16} />
+                <div className="trendy-brand-orb" style={{ width: 34, height: 34, borderRadius: 11 }}>
+                  <Sparkles size={17} color="#171914" />
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#171914' }}>Trendy</div>
+                  <div style={{ fontSize: '0.98rem', fontWeight: 900, letterSpacing: '-0.03em', color: '#1c1917' }}>Trendy</div>
                   <div style={{ fontSize: '0.68rem', color: '#57534e' }}>
                     {user ? `${user.name} · ${user.role || 'Shopper'}` : 'Guest Shopper'}
                   </div>

@@ -47,7 +47,15 @@ export function ItemCard({
   return (
     <div
       className="item-card"
+      role="button"
+      tabIndex={0}
       onClick={() => onSelect(item)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(item);
+        }
+      }}
       style={{ '--enter-delay': `${Math.min(index, 8) * 45}ms` }}
     >
       {/* ── Image Area ─────────────────────────────── */}

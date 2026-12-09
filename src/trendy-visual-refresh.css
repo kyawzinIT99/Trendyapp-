@@ -1169,9 +1169,21 @@ a:focus-visible {
 .trendy-app-surface > .screen-scroll-view {
   flex: 1 0 auto;
   overflow-y: visible;
-  overflow-x: hidden;
+  overflow-x: clip;
   min-height: 100dvh;
   padding-bottom: calc(88px + env(safe-area-inset-bottom));
+}
+
+/* Global visible keyboard focus ring for Tab navigation on Mac & desktop */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible,
+.item-card:focus-visible {
+  outline: 2.5px solid #84cc16 !important;
+  outline-offset: 2px;
 }
 
 .owner-floating-admin-btn {
@@ -1342,7 +1354,7 @@ html[data-telegram-mini-app="true"] .screen-scroll-view {
   html:not([data-telegram-mini-app="true"]) #root {
     height: auto;
     min-height: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     background: #f8f7f2 !important;

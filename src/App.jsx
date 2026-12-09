@@ -682,6 +682,76 @@ export default function App() {
 
   const totalCartSubtotal = cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
 
+  // Keyboard navigation & scrolling on Mac/desktop (ArrowUp/ArrowDown/PageUp/PageDown/Home/End/Escape)
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target;
+      const tag = target?.tagName;
+      const isTyping =
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        Boolean(target?.isContentEditable);
+
+      if (e.key === 'Escape') {
+        if (selectedItem) { setSelectedItem(null); return; }
+        if (isCartOpen) { setIsCartOpen(false); return; }
+        if (isAdminOpen) { setIsAdminOpen(false); return; }
+        if (showSignIn) { setShowSignIn(false); return; }
+        return;
+      }
+
+      if (isTyping) return;
+
+      const stepMap = {
+        ArrowDown: 120,
+        ArrowUp: -120,
+        PageDown: Math.round(window.innerHeight * 0.8),
+        PageUp: -Math.round(window.innerHeight * 0.8),
+      };
+      const isHome = e.key === 'Home';
+      const isEnd = e.key === 'End';
+      const isSpace = e.key === ' ' && tag !== 'BUTTON' && tag !== 'A' && target?.getAttribute?.('role') !== 'button';
+      if (!(e.key in stepMap) && !isHome && !isEnd && !isSpace) return;
+
+      const delta = isSpace
+        ? (e.shiftKey ? -Math.round(window.innerHeight * 0.8) : Math.round(window.innerHeight * 0.8))
+        : (stepMap[e.key] || 0);
+
+      // Prefer active open overlay's scroll container, or Telegram Mini App scroll container
+      const candidates = [
+        '.admin-panel .n8n-console-body',
+        '.bottom-sheet .sheet-scroll-body',
+        '.cart-drawer .cart-items-body',
+        '.checkout-screen .checkout-body',
+        '.order-confirm-screen',
+        'html[data-telegram-mini-app="true"] .screen-scroll-view',
+      ];
+      let scrollEl = null;
+      for (const selector of candidates) {
+        const el = document.querySelector(selector);
+        if (el && el.scrollHeight > el.clientHeight + 4) {
+          scrollEl = el;
+          break;
+        }
+      }
+
+      e.preventDefault();
+      if (scrollEl) {
+        if (isHome) scrollEl.scrollTo({ top: 0, behavior: 'smooth' });
+        else if (isEnd) scrollEl.scrollTo({ top: scrollEl.scrollHeight, behavior: 'smooth' });
+        else scrollEl.scrollBy({ top: delta, behavior: 'smooth' });
+      } else {
+        if (isHome) window.scrollTo({ top: 0, behavior: 'smooth' });
+        else if (isEnd) window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+        else window.scrollBy({ top: delta, behavior: 'smooth' });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedItem, isCartOpen, isAdminOpen, showSignIn]);
+
   // Native Telegram BackButton — closes overlays or returns to Home smoothly
   useEffect(() => {
     const hasOverlay = Boolean(isAdminOpen || showSignIn || checkoutView || isCartOpen || selectedItem || activeTab !== 'home');

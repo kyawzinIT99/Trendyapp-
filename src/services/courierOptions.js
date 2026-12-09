@@ -194,6 +194,32 @@ const AUSTRALIA = [
   },
 ];
 
+export const LOCAL_COLLECT_OPTION = {
+  id: 'local-collect',
+  labelKey: 'courier.localCollect',
+  etaKey: 'courier.etaCollect',
+  noteKey: 'courier.collectNote',
+  price: 0,
+  priceMmk: 0,
+  currency: 'MMK',
+  tracking: 'api',
+  places: '*',
+  isLocalCollect: true,
+};
+
+export const DIGITAL_DELIVERY_OPTION = {
+  id: 'digital-instant',
+  labelKey: 'courier.digitalInstant',
+  etaKey: 'courier.etaInstant',
+  noteKey: 'courier.digitalNote',
+  price: 0,
+  priceMmk: 0,
+  currency: 'MMK',
+  tracking: 'api',
+  places: '*',
+  isDigital: true,
+};
+
 export function couriersFor(country, location) {
   if (!location) return [];
   if (country === 'Australia') {
@@ -213,6 +239,7 @@ export function feeInMmk(courier) {
 
 export function formatCourierPrice(courier) {
   if (!courier) return '';
+  if (Number(courier.price) === 0) return 'Free';
   if (courier.currency === 'THB') return `฿${courier.price}`;
   if (courier.currency === 'AUD') return `A$${courier.price}`;
   return '';

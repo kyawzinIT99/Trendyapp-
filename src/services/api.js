@@ -315,7 +315,8 @@ export const CATEGORIES = [
   { id: "health", name: "Health & Wellness", icon: "Pill" },
   { id: "auto", name: "Auto & Travel", icon: "Car" },
   { id: "digital", name: "Digital & Vouchers", icon: "Key" },
-  { id: "collectibles", name: "Collectibles", icon: "Cpu" }
+  { id: "collectibles", name: "Collectibles", icon: "Cpu" },
+  { id: "secondhand", name: "Secondhand", icon: "Repeat" }
 ];
 
 const DEVICE_IDS = new Set([11, 12, 13, 14, 15, 16, 17]);

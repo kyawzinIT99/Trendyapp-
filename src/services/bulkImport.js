@@ -337,6 +337,10 @@ const HEADER_ALIASES = {
   badge: ['badge', 'tag', 'label'],
   image_url: ['image_url', 'image', 'photo', 'photo_url', 'picture'],
   description: ['description', 'desc', 'details'],
+  condition: ['condition', 'item_condition', 'state'],
+  type: ['type', 'listing_type'],
+  local_collect: ['local_collect', 'collect', 'pickup', 'local_pickup'],
+  pickup_area: ['pickup_area', 'pickup_location', 'location', 'suburb'],
 };
 
 function mapHeaderIndex(headerRow) {
@@ -460,6 +464,17 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
     }
 
     const badge = get('badge').trim().slice(0, 32) || 'In Stock';
+    const rawType = get('type').trim().toLowerCase();
+    const itemType = rawType === 'digital' || cat.id === 'digital' ? 'digital' : 'physical';
+    const rawCond = get('condition').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const condition = itemType === 'digital'
+      ? 'new'
+      : (['like_new', 'good', 'fair'].includes(rawCond)
+        ? rawCond
+        : (cat.id === 'secondhand' ? 'good' : 'new'));
+    const rawCollect = get('local_collect').trim().toLowerCase();
+    const localCollect = itemType !== 'digital' && ['yes', 'true', '1', 'collect', 'pickup', 'y'].includes(rawCollect);
+    const pickupArea = itemType !== 'digital' ? get('pickup_area').trim().slice(0, 60) : '';
 
     const needsPhoto = imageCheck.status !== 'ok';
     const image = imageCheck.url || '';
@@ -469,7 +484,10 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
       name,
       category_slug: cat.id,
       category_name: cat.name,
-      type: 'physical',
+      type: itemType,
+      condition,
+      localCollect,
+      pickupArea,
       price: priceMmk,
       original_price: originalPriceMmk,
       sourceCurrency: parsedPrice.currency,

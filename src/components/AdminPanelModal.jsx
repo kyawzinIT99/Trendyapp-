@@ -125,6 +125,9 @@ const emptyNewItem = () => ({
   category_slug: 'hardware',
   category_name: 'Audio Tech',
   type: 'physical',
+  condition: 'new',
+  localCollect: false,
+  pickupArea: '',
   price: 350000,
   original_price: '',
   stock: 20,
@@ -1369,7 +1372,75 @@ export function AdminPanelModal({
                         ))}
                       </select>
                     </div>
+
+                    <div className="form-group-n8n">
+                      <label className="form-label-n8n">Listing Type</label>
+                      <select
+                        className="input-n8n"
+                        value={editingItem.type || 'physical'}
+                        onChange={(e) => {
+                          const nextType = e.target.value;
+                          applyItemPatch(
+                            nextType === 'digital'
+                              ? { type: 'digital', condition: 'new', localCollect: false }
+                              : { type: 'physical' },
+                            nextType === 'digital' ? 'Set as Digital / Voucher' : 'Set as Physical Item'
+                          );
+                        }}
+                      >
+                        <option value="physical">Physical Item</option>
+                        <option value="digital">Digital / Voucher (Instant)</option>
+                      </select>
+                    </div>
+
+                    {editingItem.type !== 'digital' && (
+                      <div className="form-group-n8n">
+                        <label className="form-label-n8n">Condition</label>
+                        <select
+                          className="input-n8n"
+                          value={editingItem.condition || 'new'}
+                          onChange={(e) => setEditingItem({ ...editingItem, condition: e.target.value })}
+                        >
+                          <option value="new">Brand New</option>
+                          <option value="like_new">Secondhand · Like New</option>
+                          <option value="good">Secondhand · Good</option>
+                          <option value="fair">Secondhand · Fair</option>
+                        </select>
+                      </div>
+                    )}
                   </div>
+
+                  {editingItem.type !== 'digital' && (
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'auto minmax(0, 1fr)',
+                        gap: 10,
+                        alignItems: 'center',
+                        padding: '10px 12px',
+                        borderRadius: 12,
+                        background: '#f6f3ee',
+                        border: '1px solid rgba(28,25,23,0.08)',
+                        marginBottom: 12,
+                      }}
+                    >
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '0.78rem', fontWeight: 700, color: '#1c1917', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(editingItem.localCollect)}
+                          onChange={(e) => setEditingItem({ ...editingItem, localCollect: e.target.checked })}
+                        />
+                        <span>Allow Local Collect / Meet-Up (Free)</span>
+                      </label>
+                      <input
+                        type="text"
+                        className="input-n8n"
+                        value={editingItem.pickupArea || ''}
+                        onChange={(e) => setEditingItem({ ...editingItem, pickupArea: e.target.value })}
+                        placeholder="Pickup area / suburb (e.g. Sydney CBD, Asok, Hledan)"
+                      />
+                    </div>
+                  )}
 
                   <div className="form-group-n8n">
                     <label className="form-label-n8n">Item Description</label>
@@ -1586,7 +1657,74 @@ export function AdminPanelModal({
                   onChange={(e) => setNewItem({ ...newItem, badge: e.target.value })}
                 />
               </div>
+
+              <div className="form-group-n8n">
+                <label className="form-label-n8n">Listing Type</label>
+                <select
+                  className="input-n8n"
+                  value={newItem.type || 'physical'}
+                  onChange={(e) => {
+                    const nextType = e.target.value;
+                    setNewItem(
+                      nextType === 'digital'
+                        ? { ...newItem, type: 'digital', condition: 'new', localCollect: false }
+                        : { ...newItem, type: 'physical' }
+                    );
+                  }}
+                >
+                  <option value="physical">Physical Item</option>
+                  <option value="digital">Digital / Voucher (Instant)</option>
+                </select>
+              </div>
+
+              {newItem.type !== 'digital' && (
+                <div className="form-group-n8n">
+                  <label className="form-label-n8n">Condition</label>
+                  <select
+                    className="input-n8n"
+                    value={newItem.condition || 'new'}
+                    onChange={(e) => setNewItem({ ...newItem, condition: e.target.value })}
+                  >
+                    <option value="new">Brand New</option>
+                    <option value="like_new">Secondhand · Like New</option>
+                    <option value="good">Secondhand · Good</option>
+                    <option value="fair">Secondhand · Fair</option>
+                  </select>
+                </div>
+              )}
             </div>
+
+            {newItem.type !== 'digital' && (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'auto minmax(0, 1fr)',
+                  gap: 10,
+                  alignItems: 'center',
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  background: '#f6f3ee',
+                  border: '1px solid rgba(28,25,23,0.08)',
+                  marginBottom: 12,
+                }}
+              >
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '0.78rem', fontWeight: 700, color: '#1c1917', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(newItem.localCollect)}
+                    onChange={(e) => setNewItem({ ...newItem, localCollect: e.target.checked })}
+                  />
+                  <span>Allow Local Collect / Meet-Up (Free)</span>
+                </label>
+                <input
+                  type="text"
+                  className="input-n8n"
+                  value={newItem.pickupArea || ''}
+                  onChange={(e) => setNewItem({ ...newItem, pickupArea: e.target.value })}
+                  placeholder="Pickup area / suburb (e.g. Sydney CBD, Asok, Hledan)"
+                />
+              </div>
+            )}
 
             <div className="admin-front-toggles" style={{ margin: '4px 0 12px' }}>
               <button

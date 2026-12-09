@@ -4,6 +4,7 @@ import { useI18n } from '../services/i18n.jsx';
 import { COUNTRY_CURRENCY, formatMoney } from '../services/currency';
 import {
   DELIVERY_COUNTRIES, LOCATIONS, couriersFor, feeInMmk, formatCourierPrice,
+  LOCAL_COLLECT_OPTION, DIGITAL_DELIVERY_OPTION,
 } from '../services/courierOptions';
 import { STORE_VOUCHERS, evaluateVoucher } from '../services/vouchers';
 import { groupItemsBySeller, sellerContactLinks, hydrateSellerProfilesForItems } from '../services/sellerProfiles';
@@ -63,7 +64,7 @@ function metaForCountry(country) {
   return COUNTRY_META[country] || COUNTRY_META.Australia;
 }
 
-function guestFieldError(details, t) {
+function guestFieldError(details, t, { skipAddress = false } = {}) {
   const meta = metaForCountry(details.country);
   if (!details.name.trim()) return { field: 'name', message: t('err.name') };
   if (!details.email.trim()) return { field: 'email', message: t('err.email') };
@@ -75,9 +76,11 @@ function guestFieldError(details, t) {
   if (!meta.phonePattern.test(phoneDigits)) {
     return { field: 'phone', message: t(meta.phoneErrKey) };
   }
-  if (!details.street.trim()) return { field: 'street', message: t('err.street') };
-  if (!details.township.trim()) return { field: 'township', message: t('err.township') };
-  if (!details.regionState) return { field: 'regionState', message: t('err.region') };
+  if (!skipAddress) {
+    if (!details.street.trim()) return { field: 'street', message: t('err.street') };
+    if (!details.township.trim()) return { field: 'township', message: t('err.township') };
+    if (!details.regionState) return { field: 'regionState', message: t('err.region') };
+  }
   return null;
 }
 
@@ -173,8 +176,13 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
   const paymentLabel = t(paymentMethod === 'cod' ? 'checkout.payCod' : 'checkout.payTransfer');
   const countryMeta = metaForCountry(details.country);
   const locations = LOCATIONS[details.country] || [];
-  const couriers = couriersFor(details.country, details.regionState);
-  const courier = couriers.find((item) => item.id === courierId) || null;
+  const isDigitalOnly = cartItems.length > 0 && cartItems.every((it) => it.type === 'digital' || it.category_slug === 'digital');
+  const pickupAreas = Array.from(new Set(cartItems.map((it) => String(it.pickupArea || '').trim()).filter(Boolean)));
+  const couriers = isDigitalOnly
+    ? [DIGITAL_DELIVERY_OPTION]
+    : [...couriersFor(details.country, details.regionState), LOCAL_COLLECT_OPTION];
+  const courier = couriers.find((item) => item.id === courierId) || (isDigitalOnly ? DIGITAL_DELIVERY_OPTION : null);
+  const skipAddress = Boolean(isDigitalOnly || courier?.id === 'local-collect');
 
   const setField = (key, value) => {
     setInvalidField('');
@@ -216,7 +224,7 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
   };
 
   const handlePlaceOrder = async () => {
-    const problem = guestFieldError(details, t);
+    const problem = guestFieldError(details, t, { skipAddress });
     if (problem) {
       hapticNotify('error');
       setInvalidField(problem.field);
@@ -437,7 +445,11 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
                   <div className="delivery-option-icon"><Truck size={18} /></div>
                   <div className="delivery-option-info">
                     <div className="delivery-option-name">{t(option.labelKey)}</div>
-                    <div className="delivery-option-eta">{t(option.etaKey)}</div>
+                    <div className="delivery-option-eta">
+                      {option.isLocalCollect && pickupAreas.length > 0
+                        ? `Pickup area: ${pickupAreas.join(', ')}`
+                        : t(option.etaKey)}
+                    </div>
                     <div className="delivery-option-note">{t(option.noteKey)}</div>
                   </div>
                   <div className="delivery-option-price">{localPrice || `+${money(option.price)}`}</div>

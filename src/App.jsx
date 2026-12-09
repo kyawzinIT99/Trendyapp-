@@ -81,6 +81,7 @@ export default function App() {
       : item
   )));
   const [activeCategory, setActiveCategory] = useState('all');
+  const [marketFilter, setMarketFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('featured');
 
@@ -290,8 +291,16 @@ export default function App() {
 
   const query = searchQuery.trim();
   const categoryItems = useMemo(
-    () => storefrontItems.filter((item) => activeCategory === 'all' || item.category_slug === activeCategory),
-    [storefrontItems, activeCategory]
+    () => storefrontItems.filter((item) => {
+      if (activeCategory !== 'all' && item.category_slug !== activeCategory) return false;
+      if (marketFilter === 'secondhand') {
+        return item.category_slug === 'secondhand' || ['like_new', 'good', 'fair'].includes(item.condition);
+      }
+      if (marketFilter === 'collect') return Boolean(item.localCollect);
+      if (marketFilter === 'digital') return item.type === 'digital' || item.category_slug === 'digital';
+      return true;
+    }),
+    [storefrontItems, activeCategory, marketFilter]
   );
   const keywordItems = useMemo(() => {
     if (!query) return categoryItems;
@@ -1017,14 +1026,55 @@ export default function App() {
               );
             })()}
             {!activeShopKey && (
-              <UnifiedControlBar
-                categories={CATEGORIES}
-                activeCategory={activeCategory}
-                onSelectCategory={setActiveCategory}
-                sortBy={sortBy}
-                setSortBy={setSortBy}
-                counts={categoryCounts}
-              />
+              <>
+                <UnifiedControlBar
+                  categories={CATEGORIES}
+                  activeCategory={activeCategory}
+                  onSelectCategory={setActiveCategory}
+                  sortBy={sortBy}
+                  setSortBy={setSortBy}
+                  counts={categoryCounts}
+                />
+                <div
+                  role="group"
+                  aria-label="Marketplace filters"
+                  style={{
+                    display: 'flex',
+                    gap: 6,
+                    flexWrap: 'wrap',
+                    padding: '4px 16px 8px',
+                  }}
+                >
+                  {[
+                    { id: 'all', label: t('mkt.all') },
+                    { id: 'secondhand', label: `♻️ ${t('mkt.secondhand')}` },
+                    { id: 'collect', label: `📍 ${t('mkt.collect')}` },
+                    { id: 'digital', label: `⚡ ${t('mkt.digital')}` },
+                  ].map((f) => {
+                    const active = marketFilter === f.id;
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setMarketFilter(f.id)}
+                        style={{
+                          padding: '5px 11px',
+                          borderRadius: 999,
+                          border: active ? '1px solid #1c1917' : '1px solid rgba(28,25,23,0.12)',
+                          background: active ? '#1c1917' : '#ffffff',
+                          color: active ? '#f6f3ee' : '#44403c',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {f.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
             )}
 
             <div className="section-headline">

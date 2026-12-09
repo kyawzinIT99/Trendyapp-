@@ -110,6 +110,35 @@ export function ItemCard({
         <div className="item-category-label">{t(`cat.${item.category_slug}`) || item.category_name}</div>
         <h3 className="item-name" title={item.name}>{item.name}</h3>
 
+        {(() => {
+          const isSecondhand = ['like_new', 'good', 'fair'].includes(item.condition) || item.category_slug === 'secondhand';
+          const condKey = ['like_new', 'good', 'fair'].includes(item.condition)
+            ? `cond.${item.condition}`
+            : (item.category_slug === 'secondhand' ? 'cond.good' : '');
+          const isDigitalCard = !isPhysical || item.category_slug === 'digital';
+          const hasCollect = Boolean(item.localCollect) && isPhysical;
+          if (!isSecondhand && !hasCollect && !isDigitalCard) return null;
+          return (
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', margin: '3px 0 4px' }}>
+              {isSecondhand && (
+                <span style={{ fontSize: '0.6rem', fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: '#fef3c7', color: '#92400e' }}>
+                  {t(condKey)}
+                </span>
+              )}
+              {hasCollect && (
+                <span style={{ fontSize: '0.6rem', fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: '#d1fae5', color: '#065f46' }}>
+                  📍 {item.pickupArea || 'Collect'}
+                </span>
+              )}
+              {isDigitalCard && (
+                <span style={{ fontSize: '0.6rem', fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: '#e0e7ff', color: '#3730a3' }}>
+                  ⚡ {t('mkt.digital')}
+                </span>
+              )}
+            </div>
+          );
+        })()}
+
         <div className="item-rating-row">
           <Star size={11} fill="#f59e0b" color="#f59e0b" />
           <span className="rating-value">{item.rating}</span>

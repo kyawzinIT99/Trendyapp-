@@ -363,6 +363,35 @@ export function ItemDetailSheet({
 
           <h2 className="sheet-title">{item.name}</h2>
 
+          {(() => {
+            const isSecondhand = ['like_new', 'good', 'fair'].includes(item.condition) || item.category_slug === 'secondhand';
+            const condKey = ['like_new', 'good', 'fair'].includes(item.condition)
+              ? `cond.${item.condition}`
+              : (item.category_slug === 'secondhand' ? 'cond.good' : 'cond.new');
+            const isDigitalItem = isDigital || item.category_slug === 'digital';
+            const hasCollect = Boolean(item.localCollect) && !isDigital;
+            if (!isSecondhand && !hasCollect && !isDigitalItem) return null;
+            return (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                {isSecondhand && (
+                  <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a' }}>
+                    {t(condKey)}
+                  </span>
+                )}
+                {hasCollect && (
+                  <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: '#d1fae5', color: '#065f46', border: '1px solid #a7f3d0' }}>
+                    📍 {t('mkt.collect')}{item.pickupArea ? ` · ${item.pickupArea}` : ''}
+                  </span>
+                )}
+                {isDigitalItem && (
+                  <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: '#e0e7ff', color: '#3730a3', border: '1px solid #c7d2fe' }}>
+                    ⚡ {t('courier.digitalInstant')}
+                  </span>
+                )}
+              </div>
+            );
+          })()}
+
           <div className="sheet-price-row">
             <span className="sheet-price">{money(item.price)}</span>
             {item.original_price && (

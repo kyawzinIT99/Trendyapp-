@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogIn, LogOut, User, Tag
+  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogIn, LogOut, User, Tag, Store
 } from 'lucide-react';
 import { LANGS, useI18n } from '../services/i18n.jsx';
 import { DISPLAY_CURRENCIES } from '../services/currency';
@@ -16,6 +16,7 @@ export function MobileHeader({
   onSelectTab,
   canOpenAdmin = false,
   onOpenAdminPanel,
+  onStartSelling,
   user,
   onSignIn,
   onSignOut,
@@ -219,6 +220,29 @@ export function MobileHeader({
                 >
                   <Settings size={15} />
                   <span>Seller Center / Admin</span>
+                </button>
+              )}
+
+              {!canOpenAdmin && typeof onStartSelling === 'function' && (
+                <button
+                  type="button"
+                  onClick={() => { setMenuOpen(false); onStartSelling(); }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                    border: 'none',
+                    background: '#a9dd35',
+                    color: '#171914',
+                    fontSize: '0.82rem',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Store size={15} />
+                  <span>Sell on Trendy (Free)</span>
                 </button>
               )}
 

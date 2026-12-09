@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import {
-  X, Star, ShoppingBag, Heart, ShieldCheck, Truck, Layers, Zap, Minus, Plus, RotateCcw, RotateCw, Maximize2, Play, Store, MessageSquarePlus
+  X, Star, ShoppingBag, Heart, ShieldCheck, Truck, Layers, Zap, Minus, Plus, RotateCcw, RotateCw, Maximize2, Play, Store, MessageSquarePlus, Share2, Copy
 } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import {
@@ -9,6 +9,8 @@ import {
   summarizeItemRating,
   skuVariantsForItem,
 } from '../services/reviews';
+import { buildItemShareUrl, buildSocialShareLinks } from '../services/sellerProfiles';
+import { openExternalUrl } from '../services/telegramMiniApp';
 
 export function ItemDetailSheet({
   item,
@@ -16,6 +18,7 @@ export function ItemDetailSheet({
   onAddToCart,
   isFavorite,
   onToggleFavorite,
+  onShowToast,
 }) {
   const { t, money } = useI18n();
   const variants = skuVariantsForItem(item);
@@ -32,6 +35,8 @@ export function ItemDetailSheet({
   const [reviewRating, setReviewRating]       = useState(5);
   const [reviewAuthor, setReviewAuthor]       = useState('');
   const [reviewComment, setReviewComment]     = useState('');
+  const [shareOpen, setShareOpen]             = useState(false);
+  const [copiedShare, setCopiedShare]         = useState(false);
   const videoRef                              = useRef(null);
 
   if (!item) return null;
@@ -352,7 +357,105 @@ export function ItemDetailSheet({
             {item.badge && (
               <span className={`item-badge-pill badge-${item.badge_type} sheet-badge`}>{item.badge}</span>
             )}
+            <button
+              type="button"
+              onClick={() => setShareOpen((prev) => !prev)}
+              aria-expanded={shareOpen}
+              style={{
+                marginLeft: 'auto',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '5px 10px',
+                borderRadius: 999,
+                border: '1px solid rgba(28,25,23,0.14)',
+                background: shareOpen ? '#1c1917' : '#f6f3ee',
+                color: shareOpen ? '#f6f3ee' : '#1c1917',
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <Share2 size={12} />
+              <span>Share Product</span>
+            </button>
           </div>
+
+          {shareOpen && (() => {
+            const itemUrl = buildItemShareUrl(item.id);
+            const socials = buildSocialShareLinks({
+              url: itemUrl,
+              title: item.name,
+              summary: `${money(item.price)} · Available on Trendy`,
+            });
+            return (
+              <div
+                style={{
+                  marginBottom: 12,
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  background: '#f6f3ee',
+                  border: '1px solid rgba(28,25,23,0.1)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#44403c', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {itemUrl}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(itemUrl).catch(() => {});
+                      setCopiedShare(true);
+                      setTimeout(() => setCopiedShare(false), 1800);
+                      onShowToast?.('Copied product link!');
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      border: 'none',
+                      background: '#1c1917',
+                      color: '#f6f3ee',
+                      fontSize: '0.69rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Copy size={11} />
+                    <span>{copiedShare ? 'Copied' : 'Copy Link'}</span>
+                  </button>
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {socials.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(itemUrl).catch(() => {});
+                        openExternalUrl(s.url);
+                      }}
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        border: 'none',
+                        background: s.color,
+                        color: '#ffffff',
+                        fontSize: '0.69rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {s.label} ↗
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Variants — physical items only */}
           {!isDigital && (

@@ -58,6 +58,7 @@ export default function App() {
   // ── Auth ────────────────────────────────────────────────────────────────────
   const [user, setUser]               = useState(() => getCurrentUser() || getTelegramProfile());
   const [showSignIn, setShowSignIn]   = useState(false);
+  const [signInInitialTab, setSignInInitialTab] = useState('login');
   const activeUserId                  = getActiveUserId(user);
 
   // Device & Layout State
@@ -812,14 +813,16 @@ export default function App() {
           onSelectTab={(tab) => { hapticSelection(); setShowSignIn(false); setCheckoutView(null); setActiveTab(tab); }}
           canOpenAdmin={isBusinessOwner(user)}
           onOpenAdminPanel={openAdminPanel}
+          onStartSelling={() => { setSignInInitialTab('register'); setShowSignIn(true); }}
           user={user}
-          onSignIn={() => setShowSignIn(true)}
+          onSignIn={() => { setSignInInitialTab('login'); setShowSignIn(true); }}
           onSignOut={handleSignOut}
         />
 
         {/* ── Sign-In overlay (inside phone screen) ── */}
         {showSignIn && (
           <SignInScreen
+            initialTab={signInInitialTab}
             onSignIn={handleSignIn}
             onContinueAsGuest={handleContinueAsGuest}
           />
@@ -1323,7 +1326,7 @@ export default function App() {
         onGoToCheckout={handleGoToCheckout}
         user={user}
         catalog={items}
-        onSignIn={() => setShowSignIn(true)}
+        onSignIn={() => { setSignInInitialTab('login'); setShowSignIn(true); }}
         onSignOut={handleSignOut}
       />
 

@@ -264,6 +264,10 @@ export function groupItemsBySeller(items) {
 const PUBLIC_STOREFRONT_HTTPS = 'https://kyawzinit99.github.io/Trendyapp-/';
 
 export function publicStorefrontBaseUrl() {
+  const configured = String(import.meta.env.VITE_PUBLIC_APP_URL || '').trim();
+  if (/^https?:\/\//i.test(configured)) {
+    return configured.endsWith('/') ? configured : `${configured}/`;
+  }
   if (typeof window !== 'undefined' && /^https:/i.test(window.location.protocol)) {
     const cleanPath = window.location.pathname.endsWith('/')
       ? window.location.pathname

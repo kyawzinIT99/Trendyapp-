@@ -16,9 +16,11 @@ import {
 } from '../services/n8nService';
 import { useI18n } from '../services/i18n.jsx';
 
-export function SignInScreen({ onSignIn, onContinueAsGuest }) {
+export function SignInScreen({ onSignIn, onContinueAsGuest, initialTab = 'login' }) {
   const { t } = useI18n();
-  const [authTab, setAuthTab] = useState('login'); // 'login' | 'register' | 'forgot'
+  const [authTab, setAuthTab] = useState(
+    initialTab === 'register' || initialTab === 'forgot' ? initialTab : 'login'
+  ); // 'login' | 'register' | 'forgot'
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [infoNote, setInfoNote] = useState('');

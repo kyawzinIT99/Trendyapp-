@@ -2,12 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { ArrowUpRight, Image, Tag, Zap } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import { CATEGORIES } from '../services/api';
-import { normalizePromotion, promotionListings } from '../campaign/promotion.js';
+import { lowStockQuantity, normalizePromotion, promotionListings, selectFlashIds } from '../campaign/promotion.js';
+import { ProductFlashBadge } from './ProductFlashBadge';
 import './PromotionArea.css';
 
 const pageSize = 24;
 
-function PromotionProduct({ item, onSelect }) {
+function PromotionProduct({ item, onSelect, flashPick }) {
   const { money, t } = useI18n();
   const [failedPhoto, setFailedPhoto] = useState('');
   const image = typeof item.image === 'string' && !/^(idb:|blob:)/i.test(item.image) ? item.image : '';
@@ -21,7 +22,10 @@ function PromotionProduct({ item, onSelect }) {
       <span className="promotion-product-info">
         <strong>{item.name}</strong>
         <span>
-          <b>{money(item.price)}</b>
+          <span className="product-price-line">
+            <b>{money(item.price)}</b>
+            <ProductFlashBadge featured={flashPick} quantity={lowStockQuantity(item)} />
+          </span>
           <small>{t('promotions.viewItem')} <ArrowUpRight size={12} aria-hidden="true" /></small>
         </span>
       </span>
@@ -29,7 +33,7 @@ function PromotionProduct({ item, onSelect }) {
   );
 }
 
-export function PromotionArea({ campaign, feed, onSelectItem }) {
+export function PromotionArea({ campaign, feed, onSelectItem, flashSeed }) {
   const { t, lang } = useI18n();
   const [category, setCategory] = useState('all');
   const [limit, setLimit] = useState(pageSize);
@@ -47,6 +51,8 @@ export function PromotionArea({ campaign, feed, onSelectItem }) {
   const categoryOptions = CATEGORIES.filter((entry) => entry.id !== 'all' && availableCategories.has(entry.id));
   const activeCategory = categoryOptions.some((entry) => entry.id === category) ? category : 'all';
   const listings = eligible.filter((item) => activeCategory === 'all' || item.category_slug === activeCategory);
+  const visibleListings = listings.slice(0, limit);
+  const flashIds = selectFlashIds(visibleListings.map(({ id }) => id), flashSeed);
 
   let flash = false;
   if (campaign?.style === 'flash') {
@@ -79,8 +85,8 @@ export function PromotionArea({ campaign, feed, onSelectItem }) {
             </select>
           </label>
           <div className="promotion-grid">
-            {listings.slice(0, limit).map((item) => (
-              <PromotionProduct key={item.id} item={item} onSelect={onSelectItem} />
+            {visibleListings.map((item) => (
+              <PromotionProduct key={item.id} item={item} onSelect={onSelectItem} flashPick={flashIds.has(String(item.id))} />
             ))}
           </div>
           {listings.length > limit && (
@@ -95,16 +101,5 @@ export function PromotionArea({ campaign, feed, onSelectItem }) {
         </p>
       )}
     </section>
-  );
-}
-
-export function PromotionEntry({ onOpen }) {
-  const { t } = useI18n();
-  return (
-    <button className="promotion-entry" type="button" onClick={onOpen}>
-      <Tag size={17} aria-hidden="true" />
-      {t('nav.promotions')}
-      <ArrowUpRight size={16} aria-hidden="true" />
-    </button>
   );
 }

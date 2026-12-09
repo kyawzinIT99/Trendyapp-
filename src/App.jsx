@@ -3,8 +3,8 @@ import { DeviceFrame } from './components/DeviceFrame';
 import { MobileHeader } from './components/MobileHeader';
 import { UnifiedControlBar } from './components/UnifiedControlBar';
 import { ItemCard } from './components/ItemCard';
-import { PromotionArea, PromotionEntry } from './components/PromotionArea';
-import { readPromotionLink } from './campaign/promotion.js';
+import { PromotionArea } from './components/PromotionArea';
+import { lowStockQuantity, promotionListings, readPromotionLink, selectFlashIds } from './campaign/promotion.js';
 import { ItemDetailSheet } from './components/ItemDetailSheet';
 import { BagItemRow, CartDrawer } from './components/CartDrawer';
 import { AdminPanelModal } from './components/AdminPanelModal';
@@ -24,7 +24,6 @@ import {
   getUserFavorites, saveUserFavorites,
 } from './services/authService';
 import { Heart, PackageCheck, CheckCircle, TrendingUp, SearchX, Store, Share2 } from 'lucide-react';
-import { PromoHeroBanner } from './components/PromoHeroBanner';
 import { useI18n } from './services/i18n.jsx';
 import { migrateCartToMmk, migrateOrdersToMmk } from './services/currency';
 import { isBusinessOwner, canReviseBackend, isSheetOwner } from './services/roles';
@@ -52,6 +51,8 @@ import {
   openExternalUrl,
 } from './services/telegramMiniApp';
 
+const emptyPromotionFeed = { state: 'loading', items: [] };
+
 export default function App() {
   const { t, money, currency } = useI18n();
   // ── Auth ────────────────────────────────────────────────────────────────────
@@ -65,7 +66,9 @@ export default function App() {
     typeof window === 'undefined' ? null : readPromotionLink(window.location.search)
   ));
   const [activeTab, setActiveTab] = useState(() => promotion ? 'promotions' : 'home');
-  const [promotionFeed, setPromotionFeed] = useState({ state: 'loading', items: [] });
+  const [publishedFeed, setPublishedFeed] = useState(null);
+  const [promotionFeed, setPromotionFeed] = useState(emptyPromotionFeed);
+  const [flashSeed] = useState(() => Math.floor(Math.random() * 0x100000000));
   const [activeShopKey, setActiveShopKey] = useState(() => readStorefrontDeepLink().shopKey);
   const [activeShopLabel, setActiveShopLabel] = useState(() => readStorefrontDeepLink().shopName);
   const [, setShopProfileTick] = useState(0);
@@ -187,15 +190,26 @@ export default function App() {
     return visibleCatalogItems.filter((item) => itemBelongsToSellerKey(item, activeShopKey));
   }, [visibleCatalogItems, activeShopKey]);
 
-  // Fetch cloud-synced seller items (so shared ?shop= links & storefront show every seller's live items across devices)
+  const viewingPromotions = activeTab === 'promotions';
+
+  // Keep stock badges tied to the published seller feed.
   useEffect(() => {
     let active = true;
-    fetchSellerCatalogRemote(activeShopKey || '').then((res) => {
-      if (!active || !res.ok || !res.items?.length) return;
+    let requestNumber = 0;
+    const refresh = async () => {
+      const request = ++requestNumber;
+      const result = await fetchSellerCatalogRemote(activeShopKey || '').catch(() => ({ ok: false }));
+      if (!active || request !== requestNumber) return;
+      setPublishedFeed({
+        shopKey: activeShopKey,
+        state: result.ok ? 'ready' : 'error',
+        items: result.ok ? result.items : [],
+      });
+      if (!result.ok || !result.items.length) return;
       setItems((prev) => {
         const byId = new Map(prev.map((it) => [String(it.id), it]));
         let changed = false;
-        res.items.forEach((cloudItem) => {
+        result.items.forEach((cloudItem) => {
           const idKey = String(cloudItem.id);
           if (!byId.has(idKey)) {
             byId.set(idKey, cloudItem);
@@ -204,13 +218,19 @@ export default function App() {
         });
         return changed ? Array.from(byId.values()) : prev;
       });
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [activeShopKey]);
+    };
+    refresh();
+    window.addEventListener('trendy-seller-catalog-synced', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      active = false;
+      window.removeEventListener('trendy-seller-catalog-synced', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [activeShopKey, viewingPromotions]);
 
-  const viewingPromotions = activeTab === 'promotions';
   useEffect(() => {
-    if (!viewingPromotions) return;
+    if (!viewingPromotions || !activeShopKey) return;
     let active = true;
     let requestNumber = 0;
     const refresh = async () => {
@@ -227,7 +247,7 @@ export default function App() {
       window.removeEventListener('trendy-seller-catalog-synced', refresh);
       window.removeEventListener('focus', refresh);
     };
-  }, [viewingPromotions]);
+  }, [activeShopKey, viewingPromotions]);
 
   // Open ?item=<id> deep-link if shared directly, and hydrate seller profile for ?shop=<key>
   useEffect(() => {
@@ -311,8 +331,21 @@ export default function App() {
     );
   }, [storefrontItems]);
 
-  const isSearching   = searchQuery.trim() !== '';
-  const showSpotlight = !isSearching && activeCategory === 'all' && sortBy === 'featured';
+  const isSearching = searchQuery.trim() !== '';
+  const currentPublishedFeed = publishedFeed?.shopKey === activeShopKey ? publishedFeed : emptyPromotionFeed;
+  const publishedById = useMemo(
+    () => new Map(promotionListings(currentPublishedFeed.items).map((item) => [String(item.id), item])),
+    [currentPublishedFeed.items]
+  );
+  const gridItems = activeTab === 'trending' ? trendingItems : activeTab === 'saved' ? favoriteItems : filteredItems;
+  const flashIds = useMemo(
+    () => selectFlashIds(gridItems.map(({ id }) => String(id)).filter((id) => publishedById.has(id)), flashSeed),
+    [gridItems, publishedById, flashSeed]
+  );
+  const productPromotion = (item) => ({
+    flashPick: flashIds.has(String(item.id)),
+    lowStock: lowStockQuantity(publishedById.get(String(item.id))),
+  });
 
   const totalCartCount = cartItems.reduce((sum, i) => sum + i.quantity, 0);
 
@@ -909,18 +942,6 @@ export default function App() {
                 </div>
               );
             })()}
-            {showSpotlight && !activeShopKey && (
-              <PromoHeroBanner
-                items={storefrontItems}
-                onSelectItem={handleSelectItem}
-                onQuickAdd={(i) => handleAddToCart(i, 1)}
-              />
-            )}
-
-            {showSpotlight && !activeShopKey && (
-              <PromotionEntry onOpen={() => setActiveTab('promotions')} />
-            )}
-
             {!activeShopKey && (
               <UnifiedControlBar
                 categories={CATEGORIES}
@@ -978,6 +999,7 @@ export default function App() {
                     key={item.id}
                     item={item}
                     index={idx}
+                    {...productPromotion(item)}
                     onSelect={handleSelectItem}
                     onQuickAdd={(i) => handleAddToCart(i, 1)}
                     isFavorite={favorites.has(item.id)}
@@ -990,7 +1012,12 @@ export default function App() {
         )}
 
         {viewingPromotions && (
-          <PromotionArea campaign={promotion} feed={promotionFeed} onSelectItem={handleSelectItem} />
+          <PromotionArea
+            campaign={promotion}
+            feed={activeShopKey ? promotionFeed : currentPublishedFeed}
+            onSelectItem={handleSelectItem}
+            flashSeed={flashSeed}
+          />
         )}
 
         {/* Tab 2: Explore View */}
@@ -1031,6 +1058,7 @@ export default function App() {
                   item={item}
                   index={idx}
                   rank={idx + 1}
+                  {...productPromotion(item)}
                   onSelect={handleSelectItem}
                   onQuickAdd={(i) => handleAddToCart(i, 1)}
                   isFavorite={favorites.has(item.id)}
@@ -1060,6 +1088,7 @@ export default function App() {
                   <ItemCard
                     key={item.id}
                     item={item}
+                    {...productPromotion(item)}
                     onSelect={handleSelectItem}
                     onQuickAdd={(i) => handleAddToCart(i, 1)}
                     isFavorite={true}

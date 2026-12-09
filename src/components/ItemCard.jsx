@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Star, Plus, Heart, Zap, Check } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
+import { ProductFlashBadge } from './ProductFlashBadge';
 
 export function ItemCard({
   item,
@@ -10,6 +11,8 @@ export function ItemCard({
   onToggleFavorite,
   rank,        // optional: shows a #N ribbon (Explore / Trending view)
   index = 0,   // used for staggered entrance animation
+  flashPick = false,
+  lowStock = null,
 }) {
   const { t, money } = useI18n();
   const [failedSrc, setFailedSrc] = useState('');
@@ -21,8 +24,6 @@ export function ItemCard({
     : item.image;
 
   const isPhysical = item.type !== 'digital';
-  const isLowStock = isPhysical && item.stock && item.stock <= 15;
-  const isCritical = isPhysical && item.stock && item.stock <= 6;
 
   const discount = item.original_price
     ? Math.round(((item.original_price - item.price) / item.original_price) * 100)
@@ -89,11 +90,9 @@ export function ItemCard({
         </button>
 
         {/* Bottom-left: contextual signal over the image */}
-        {isCritical ? (
-          <span className="card-signal signal-hot">{t('card.onlyLeft', { n: item.stock })}</span>
-        ) : !isPhysical ? (
+        {!isPhysical && (
           <span className="card-signal signal-instant"><Zap size={9} /> {t('card.instant')}</span>
-        ) : null}
+        )}
 
         <div className="card-image-overlay" />
       </div>
@@ -109,21 +108,12 @@ export function ItemCard({
           <span className="reviews-muted">({item.reviews_count})</span>
         </div>
 
-        {isLowStock && !isCritical && (
-          <div className="stock-meter-row">
-            <div className="stock-progress-track">
-              <div
-                className="stock-progress-fill"
-                style={{ width: `${Math.min(100, (item.stock / 20) * 100)}%` }}
-              />
-            </div>
-            <span className="stock-count-label">{t('card.left', { n: item.stock })}</span>
-          </div>
-        )}
-
         <div className="item-footer-row">
           <div className="price-box">
-            <span className="price-main">{money(item.price)}</span>
+            <span className="product-price-line">
+              <span className="price-main">{money(item.price)}</span>
+              {(flashPick || lowStock != null) && <ProductFlashBadge featured={flashPick} quantity={lowStock} />}
+            </span>
             {item.original_price && (
               <span className="price-strike">{money(item.original_price)}</span>
             )}

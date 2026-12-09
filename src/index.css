@@ -900,34 +900,31 @@ html[lang="my"] .ucb-chip {
   color: #030712;
 }
 
-/* Stock Gauge Meter Bar */
-.stock-meter-row {
-  margin-top: 3px;
-  margin-bottom: 3px;
-  display: flex;
+.product-price-line {
+  display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 3px 6px;
+  min-width: 0;
 }
 
-.stock-progress-track {
-  flex: 1;
-  height: 3px;
-  background: rgba(255, 255, 255, 0.1);
+.product-flash-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   border-radius: 999px;
-  overflow: hidden;
-}
-
-.stock-progress-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #6366f1, #818cf8);
-}
-
-.stock-count-label {
-  font-size: 0.62rem;
-  color: #94a3b8;
-  font-weight: 600;
+  padding: 2px 6px;
+  background: #eaf0dc;
+  color: #36482a;
+  font-size: .65rem;
+  font-weight: 700;
+  line-height: 1.25;
   white-space: nowrap;
+}
+
+.product-flash-badge--low-stock {
+  background: #faeadb;
+  color: #753b18;
 }
 
 .fav-quick-btn {
@@ -3958,16 +3955,13 @@ html[lang="my"] .ucb-chip {
   padding: 3px 8px; border-radius: 999px; font-size: 0.6rem; font-weight: 800; letter-spacing: 0.01em;
   backdrop-filter: blur(10px); z-index: 2;
 }
-.card-signal.signal-hot     { color: #fecaca; background: rgba(239,68,68,0.28); border: 1px solid rgba(239,68,68,0.5); animation: signalPulse 1.8s ease-in-out infinite; }
 .card-signal.signal-instant { color: #fde68a; background: rgba(245,158,11,0.2);  border: 1px solid rgba(245,158,11,0.45); }
-@keyframes signalPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.35); } 50% { box-shadow: 0 0 0 5px rgba(239,68,68,0); } }
 .card-rank-ribbon {
   position: absolute; top: 0; left: 10px; padding: 6px 8px 5px; z-index: 2;
   font-size: 0.7rem; font-weight: 900; color: #fff; letter-spacing: -0.02em;
   background: linear-gradient(180deg, #6366f1, #4f46e5); border-radius: 0 0 8px 8px;
   box-shadow: 0 4px 12px rgba(99,102,241,0.45);
 }
-.stock-progress-fill { background: linear-gradient(90deg, #f59e0b, #fbbf24) !important; }
 
 /* Quick add → morphs into "Added" pill */
 .quick-add-btn { transition: width 0.25s ease, background 0.2s, border-color 0.2s, color 0.2s, transform 0.15s; display: inline-flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden; }
@@ -4461,8 +4455,7 @@ html[lang="my"] .ucb-chip {
 .editorial-home .card-signal,
 .editorial-home .quick-add-btn,
 .editorial-home .item-rating-row,
-.editorial-home .item-category-label,
-.editorial-home .stock-meter-row { display: none !important; }
+.editorial-home .item-category-label { display: none !important; }
 .editorial-home .item-content { padding: 10px 2px 2px; }
 .editorial-home .item-name {
   font-size: 0.8rem;

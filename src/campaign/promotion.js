@@ -45,3 +45,22 @@ export function promotionListings(rows) {
     return item.type === 'digital' || (Number.isFinite(Number(item.stock)) && Number(item.stock) > 0);
   });
 }
+
+export function lowStockQuantity(item) {
+  if (!item || item.type === 'digital') return null;
+  const stock = item.stock;
+  if (typeof stock !== 'number' && typeof stock !== 'string') return null;
+  const quantity = Number(stock);
+  return Number.isInteger(quantity) && quantity >= 1 && quantity <= 4 ? quantity : null;
+}
+
+export function selectFlashIds(ids, seed) {
+  const score = (id) => {
+    let hash = seed | 0;
+    for (const character of id) hash = Math.imul(hash ^ character.codePointAt(0), 16777619);
+    return hash >>> 0;
+  };
+  const candidates = [...new Set(ids.map(String))].map((id) => ({ id, score: score(id) }));
+  candidates.sort((a, b) => a.score - b.score || a.id.localeCompare(b.id));
+  return new Set(candidates.slice(0, 3).map(({ id }) => id));
+}

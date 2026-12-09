@@ -1,21 +1,3 @@
-.promotion-entry {
-  width: calc(100% - 24px);
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 12px 4px;
-  padding: 8px 12px;
-  border: 1px solid #49523b;
-  border-radius: 12px;
-  background: #292f25;
-  color: #e5f4c0;
-  font: inherit;
-  font-weight: 750;
-  text-align: left;
-  cursor: pointer;
-}
-.promotion-entry svg:last-child { margin-left: auto; }
 .promotion-area { padding: 6px 12px 24px; }
 .promotion-intro {
   display: grid;

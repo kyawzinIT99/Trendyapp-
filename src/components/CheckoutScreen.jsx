@@ -666,6 +666,21 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
               <span>{courier ? money(total) : '—'}</span>
             </div>
           </div>
+
+          <div
+            style={{
+              marginTop: 12,
+              padding: '10px 12px',
+              borderRadius: 12,
+              background: '#fffbeb',
+              border: '1px solid #fcd34d',
+              fontSize: '0.72rem',
+              color: '#78350f',
+              lineHeight: 1.45,
+            }}
+          >
+            <strong>{t('disclaimer.title')}:</strong> {t('disclaimer.body')}
+          </div>
         </div>
       </div>
 

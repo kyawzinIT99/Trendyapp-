@@ -981,6 +981,73 @@ export async function lookupCourierTracking(orders, { signal } = {}) {
   };
 }
 
+function salesBotWebhookUrl() {
+  const config = getBackendN8NConfig();
+  if (!config.webhookUrl) return '';
+  try {
+    const url = new URL(config.webhookUrl);
+    url.pathname = '/webhook/trendy-sales-bot';
+    url.search = '';
+    url.hash = '';
+    return url.toString();
+  } catch {
+    return '';
+  }
+}
+
+export async function askTrendyBotRemote({
+  message,
+  mode = 'customer',
+  userName = '',
+  sessionId = '',
+  sellerContext = '',
+  signal,
+} = {}) {
+  const config = getBackendN8NConfig();
+  const target = salesBotWebhookUrl();
+  if (!config.enabled || !target || !String(message || '').trim()) {
+    return { ok: false, error: 'Assistant unavailable' };
+  }
+  const controller = new AbortController();
+  const relayAbort = () => controller.abort();
+  signal?.addEventListener('abort', relayAbort, { once: true });
+  const timeoutId = setTimeout(() => controller.abort(), 18000);
+  try {
+    const response = await fetch(target, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Trendy-Backend-Secret': ENV_N8N_WEBHOOK_TOKEN || config.secretToken || '',
+      },
+      body: JSON.stringify({
+        message: String(message || '').trim().slice(0, 300),
+        mode: mode === 'seller' ? 'seller' : 'customer',
+        userName: String(userName || '').trim().slice(0, 60),
+        sessionId: String(sessionId || '').trim().slice(0, 48),
+        sellerContext: String(sellerContext || '').trim().slice(0, 300),
+      }),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      return { ok: false, error: `HTTP ${response.status}` };
+    }
+    const payload = await response.json();
+    if (!payload?.ok || !payload?.reply) {
+      return { ok: false, error: payload?.message || 'Empty assistant reply' };
+    }
+    return {
+      ok: true,
+      reply: String(payload.reply),
+      isFeedback: Boolean(payload.isFeedback),
+    };
+  } catch (error) {
+    return { ok: false, error: error.name === 'AbortError' ? 'Timed out' : 'Network error' };
+  } finally {
+    clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', relayAbort);
+  }
+}
+
 export async function dispatchOrderSubmitted(order, { attempts = 4 } = {}) {
   const cloudOrder = orderWithoutPhotos(order);
   let last = { success: false };

@@ -5,7 +5,9 @@ import {
   CUSTOMER_QUICK_QUESTIONS,
   SELLER_QUICK_QUESTIONS,
   replyToBotMessage,
+  validateBotInput,
 } from '../services/supportBot';
+import { askTrendyBotRemote } from '../services/n8nService';
 
 function initialMessages(mode, userName) {
   const hi = userName ? `Hi ${userName}! ` : '';
@@ -16,8 +18,8 @@ function initialMessages(mode, userName) {
       rejected: false,
       text:
         mode === 'seller'
-          ? `${hi}Welcome to Trendy Seller Assistant. Ask me about your listed items, Bulk CSV columns & reminders, multi-currency pricing (AUD/THB/USD/MMK), My Dispatch tracking, or product photos/videos.`
-          : `${hi}Welcome to Trendy Customer Support. Facing a challenge on our website? Ask about our products, orders, courier tracking, vouchers, checkout, or your account.`,
+          ? `${hi}Welcome to Trendy Seller Manager. Ask about listings, Bulk CSV, My Dispatch, or ?shop= links. Note: Trendy Shop does not hold funds or provide financial support — connect directly with buyers and verify payment before shipping.`
+          : `${hi}Welcome to Trendy Sales & Support. Ask in English or Burmese about products, orders, selling free, or feedback. Note: Trendy Shop does not hold funds or provide financial support — buyers and sellers pay and connect directly.`,
     },
   ];
 }
@@ -26,6 +28,8 @@ function SupportBotBody({ mode = 'customer', compact = false, userName = '', sel
   const [messages, setMessages] = useState(() => initialMessages(mode, userName));
   const [input, setInput] = useState('');
   const [guardNotice, setGuardNotice] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sessionId] = useState(() => 'web_' + Math.random().toString(36).slice(2, 10));
   const endRef = useRef(null);
 
   const quickQuestions = mode === 'seller' ? SELLER_QUICK_QUESTIONS : CUSTOMER_QUICK_QUESTIONS;
@@ -33,19 +37,61 @@ function SupportBotBody({ mode = 'customer', compact = false, userName = '', sel
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, sending]);
 
-  const sendQuestion = (questionText) => {
+  const sendQuestion = async (questionText) => {
     const clean = String(questionText ?? input).trim();
-    if (!clean) return;
+    if (!clean || sending) return;
     setGuardNotice('');
-    const reply = replyToBotMessage(clean, mode, botContext);
-    setMessages((prev) => [
-      ...prev,
-      { id: `u_${Date.now()}`, role: 'user', text: clean },
-      { id: `b_${Date.now() + 1}`, role: 'bot', text: reply.text, rejected: reply.rejected },
-    ]);
+
+    const check = validateBotInput(clean);
+    if (!check.ok) {
+      setMessages((prev) => [
+        ...prev,
+        { id: `u_${Date.now()}`, role: 'user', text: clean },
+        { id: `b_${Date.now() + 1}`, role: 'bot', text: check.reason, rejected: true },
+      ]);
+      setInput('');
+      return;
+    }
+
+    setMessages((prev) => [...prev, { id: `u_${Date.now()}`, role: 'user', text: clean }]);
     setInput('');
+    setSending(true);
+
+    const sellerContext = mode === 'seller' && Array.isArray(sellerItems)
+      ? `${sellerItems.length} listed items: ${sellerItems.slice(0, 6).map((it) => it.name).join(', ')}`.slice(0, 280)
+      : '';
+
+    try {
+      const remote = await askTrendyBotRemote({
+        message: clean,
+        mode,
+        userName,
+        sessionId,
+        sellerContext,
+      });
+      if (remote.ok && remote.reply) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `b_${Date.now() + 1}`,
+            role: 'bot',
+            text: remote.reply,
+            rejected: false,
+            feedbackLogged: Boolean(remote.isFeedback),
+          },
+        ]);
+        return;
+      }
+      const fallback = replyToBotMessage(clean, mode, botContext);
+      setMessages((prev) => [
+        ...prev,
+        { id: `b_${Date.now() + 1}`, role: 'bot', text: fallback.text, rejected: fallback.rejected },
+      ]);
+    } finally {
+      setSending(false);
+    }
   };
 
   const handlePaste = (e) => {
@@ -152,8 +198,29 @@ function SupportBotBody({ mode = 'customer', compact = false, userName = '', sel
             }}
           >
             {m.text}
+            {m.feedbackLogged && (
+              <div style={{ marginTop: 4, fontSize: '0.66rem', fontWeight: 700, color: '#15803d' }}>
+                ✓ Feedback sent to Trendy team
+              </div>
+            )}
           </div>
         ))}
+        {sending && (
+          <div
+            style={{
+              alignSelf: 'flex-start',
+              padding: '8px 12px',
+              borderRadius: '14px 14px 14px 4px',
+              background: '#f6f3ee',
+              border: '1px solid rgba(28,25,23,0.07)',
+              color: '#57534e',
+              fontSize: '0.75rem',
+              fontStyle: 'italic',
+            }}
+          >
+            Thinking...
+          </div>
+        )}
         <div ref={endRef} />
       </div>
 
@@ -200,6 +267,7 @@ function SupportBotBody({ mode = 'customer', compact = false, userName = '', sel
           />
           <button
             type="submit"
+            disabled={sending}
             style={{
               padding: '0 14px',
               borderRadius: 10,
@@ -211,11 +279,12 @@ function SupportBotBody({ mode = 'customer', compact = false, userName = '', sel
               display: 'inline-flex',
               alignItems: 'center',
               gap: 5,
-              cursor: 'pointer',
+              cursor: sending ? 'wait' : 'pointer',
+              opacity: sending ? 0.65 : 1,
             }}
           >
             <Send size={13} />
-            <span>Ask</span>
+            <span>{sending ? '...' : 'Ask'}</span>
           </button>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.66rem', color: '#78716c', padding: '0 2px' }}>
@@ -275,17 +344,35 @@ export function FloatingCustomerBot({ userName = '', catalogItems = [] }) {
               <Bot size={16} color="#a9dd35" />
               <div>
                 <div style={{ fontSize: '0.82rem', fontWeight: 800 }}>Trendy Support Bot</div>
-                <div style={{ fontSize: '0.66rem', color: '#a8a29e' }}>Website Help & Live Order Guide</div>
+                <div style={{ fontSize: '0.66rem', color: '#a8a29e' }}>AI Sales &amp; Feedback · EN / မြန်မာ</div>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close support bot"
-              style={{ background: 'none', border: 'none', color: '#f6f3ee', cursor: 'pointer', padding: 4 }}
-            >
-              <X size={16} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <a
+                href="https://t.me/TrendyAppShop_bot"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  color: '#a9dd35',
+                  textDecoration: 'none',
+                  padding: '3px 8px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(169,221,53,0.35)',
+                }}
+              >
+                Telegram ↗
+              </a>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close support bot"
+                style={{ background: 'none', border: 'none', color: '#f6f3ee', cursor: 'pointer', padding: 4 }}
+              >
+                <X size={16} />
+              </button>
+            </div>
           </div>
           <div style={{ padding: 12 }}>
             <SupportBotBody mode="customer" compact userName={userName} catalogItems={catalogItems} />

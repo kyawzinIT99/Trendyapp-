@@ -1379,6 +1379,19 @@ export default function App() {
             )}
           </>
         )}
+
+        <footer
+          style={{
+            marginTop: 24,
+            padding: '16px 14px 86px',
+            borderTop: '1px solid rgba(28,25,23,0.08)',
+            fontSize: '0.7rem',
+            color: '#78716c',
+            lineHeight: 1.5,
+          }}
+        >
+          <strong style={{ color: '#44403c' }}>{t('disclaimer.title')}:</strong> {t('disclaimer.body')}
+        </footer>
       </div>
 
       {/* Item Detail Sheet with Multi-Photo Gallery & Variants */}

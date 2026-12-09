@@ -41,7 +41,7 @@ export const CUSTOMER_QUICK_QUESTIONS = [
   'How do I track my Australia or Thailand order?',
   'Which voucher codes can I use at checkout?',
   'How do I sign in, register, or reset password?',
-  'How do returns and product reviews work?',
+  'Share feedback or report an issue',
 ];
 
 export const SELLER_QUICK_QUESTIONS = [

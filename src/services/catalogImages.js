@@ -226,13 +226,17 @@ export async function rekeyCatalogVideo(fromId, toId) {
 
 export function persistableCatalog(items) {
   return items.map((item) => {
+    const rawImg = typeof item.image === 'string' ? item.image : '';
+    const isCompactDataImg = /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(rawImg) && rawImg.length <= 95000;
     const image = isUploadedImageRef(item.imageKey)
       ? item.imageKey
-      : isUploadedImageRef(item.image)
-        ? item.image
-        : (item.image?.startsWith('blob:') || item.image?.startsWith('data:'))
-          ? (item.imageKey || 'images/headset.jpg')
-          : item.image;
+      : isUploadedImageRef(rawImg)
+        ? rawImg
+        : isCompactDataImg
+          ? rawImg
+          : (rawImg.startsWith('blob:') || rawImg.startsWith('data:'))
+            ? (item.imageKey || 'images/headset.jpg')
+            : rawImg;
     const video = isUploadedVideoRef(item.videoKey)
       ? item.videoKey
       : isUploadedVideoRef(item.video)
@@ -272,38 +276,83 @@ export function catalogNeedsRewrite(items) {
   );
 }
 
-/**
- * Converts a local blob: photo URL into a compact JPEG data URL (<85KB) so phone-uploaded
- * product photos display across every buyer's device when synced to the cloud catalog.
- * Passes https:// and images/... paths through untouched.
- */
-export async function toShareableImageSrc(src) {
-  const clean = String(src || '').trim();
-  if (!clean) return 'images/headset.jpg';
-  if (/^https?:\/\//i.test(clean) || /^images\//.test(clean)) return clean;
-  if (/^data:image\//i.test(clean) && clean.length <= 90000) return clean;
-  if (!clean.startsWith('blob:') && !clean.startsWith('data:image/')) return 'images/headset.jpg';
-  try {
-    const img = await new Promise((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = reject;
-      el.src = clean;
-    });
-    const maxDim = 560;
-    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-    const w = Math.max(1, Math.round((img.naturalWidth || 400) * scale));
-    const h = Math.max(1, Math.round((img.naturalHeight || 400) * scale));
+async function encodeSourceToShareableDataUrl(sourceUrl, maxBytes = 88000) {
+  const img = await new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = reject;
+    el.src = sourceUrl;
+  });
+  const natW = img.naturalWidth || 400;
+  const natH = img.naturalHeight || 400;
+  const attempts = [
+    [600, 0.8],
+    [500, 0.72],
+    [420, 0.65],
+    [340, 0.58],
+    [260, 0.5],
+    [200, 0.45],
+  ];
+  for (const [maxDim, quality] of attempts) {
+    const scale = Math.min(1, maxDim / Math.max(natW, natH));
+    const w = Math.max(1, Math.round(natW * scale));
+    const h = Math.max(1, Math.round(natH * scale));
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return 'images/headset.jpg';
+    if (!ctx) return '';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
     ctx.drawImage(img, 0, 0, w, h);
-    let dataUrl = canvas.toDataURL('image/jpeg', 0.72);
-    if (dataUrl.length > 90000) dataUrl = canvas.toDataURL('image/jpeg', 0.5);
-    return dataUrl.length <= 90000 ? dataUrl : 'images/headset.jpg';
-  } catch {
-    return 'images/headset.jpg';
+    const webp = canvas.toDataURL('image/webp', quality);
+    if (/^data:image\/webp/i.test(webp) && webp.length <= maxBytes) return webp;
+    const jpeg = canvas.toDataURL('image/jpeg', quality);
+    if (/^data:image\/jpeg/i.test(jpeg) && jpeg.length <= maxBytes) return jpeg;
   }
+  return '';
+}
+
+export async function blobToShareableDataUrl(blob, maxBytes = 88000) {
+  if (!blob) return '';
+  const objUrl = URL.createObjectURL(blob);
+  try {
+    return await encodeSourceToShareableDataUrl(objUrl, maxBytes);
+  } catch {
+    return '';
+  } finally {
+    URL.revokeObjectURL(objUrl);
+  }
+}
+
+/**
+ * Converts a local blob:, data:, or idb: photo into a compact (<88KB) data URL so seller-uploaded
+ * photos and logos display across every buyer's device without falling back to the placeholder.
+ * Passes https:// and custom images/... paths through untouched.
+ */
+export async function toShareableImageSrc(src, imageKey = '') {
+  const clean = String(src || '').trim();
+  const key = String(imageKey || '').trim();
+  if (clean && /^https?:\/\//i.test(clean)) return clean;
+  if (clean && /^images\//.test(clean) && !(clean === 'images/headset.jpg' && isUploadedImageRef(key))) {
+    return clean;
+  }
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(clean) && clean.length <= 88000) {
+    return clean;
+  }
+  try {
+    if (isUploadedImageRef(clean) || isUploadedImageRef(key)) {
+      const id = (isUploadedImageRef(clean) ? clean : key).slice(4);
+      const blob = await getCatalogImageBlob(id);
+      const encoded = await blobToShareableDataUrl(blob);
+      if (encoded) return encoded;
+    }
+    if (clean.startsWith('blob:') || clean.startsWith('data:image/')) {
+      const encoded = await encodeSourceToShareableDataUrl(clean);
+      if (encoded) return encoded;
+    }
+  } catch {
+    // Fall back only when encoding fails completely.
+  }
+  return 'images/headset.jpg';
 }

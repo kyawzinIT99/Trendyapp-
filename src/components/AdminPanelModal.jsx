@@ -34,6 +34,7 @@ import {
 import { saveStoredItems, resetCatalogToDefault, generateUniqueId, CATEGORIES } from '../services/api';
 import {
   compressImageFile,
+  blobToShareableDataUrl,
   saveCatalogImage,
   rekeyCatalogImage,
   isUploadedImageRef,
@@ -422,7 +423,7 @@ export function AdminPanelModal({
     try {
       const prepared = await Promise.all(
         mine.map(async (it) => {
-          const shareImg = await toShareableImageSrc(it.image);
+          const shareImg = await toShareableImageSrc(it.image, it.imageKey);
           const pricing = getItemNativePricing(it);
           const loc = resolveItemLocation(it);
           const rawSpecs = (it.specs && typeof it.specs === 'object' && !Array.isArray(it.specs)) ? it.specs : {};
@@ -536,28 +537,34 @@ export function AdminPanelModal({
       const blob = await compressImageFile(file);
       if (target === 'edit') {
         if (!editingItem) return;
-        const cloudUrl = await uploadProductMediaToSupabase(blob, { folder: 'photos', itemId: editingItem.id });
+        const targetId = editingItem.id;
+        const cloudUrl = await uploadProductMediaToSupabase(blob, { folder: 'photos', itemId: targetId });
         if (cloudUrl) {
           const nextItem = { ...editingItem, image: cloudUrl, photos: [cloudUrl], imageKey: undefined };
-          setEditingItem(nextItem);
-          const updated = items.map((item) => item.id === nextItem.id ? nextItem : item);
+          setEditingItem((prev) => (prev && prev.id === targetId ? { ...prev, image: cloudUrl, photos: [cloudUrl], imageKey: undefined } : prev));
+          const updated = items.map((item) => item.id === targetId ? { ...item, image: cloudUrl, photos: [cloudUrl], imageKey: undefined } : item);
           publishCatalog(updated, `Photo uploaded to Cloud Storage for "${nextItem.name}"`);
         } else {
-          const saved = await saveCatalogImage(editingItem.id, blob);
-          const nextItem = { ...editingItem, image: saved.url, photos: [saved.url], imageKey: saved.key };
-          setEditingItem(nextItem);
-          const updated = items.map((item) => item.id === nextItem.id ? nextItem : item);
-          publishCatalog(updated, `Photo is live on the storefront for "${nextItem.name}"`);
+          const shareableUrl = await blobToShareableDataUrl(blob);
+          const media = shareableUrl
+            ? { image: shareableUrl, photos: [shareableUrl], imageKey: undefined }
+            : await saveCatalogImage(targetId, blob).then((saved) => ({ image: saved.url, photos: [saved.url], imageKey: saved.key }));
+          setEditingItem((prev) => (prev && prev.id === targetId ? { ...prev, ...media } : prev));
+          const updated = items.map((item) => item.id === targetId ? { ...item, ...media } : item);
+          publishCatalog(updated, `Photo is live on the storefront for "${editingItem.name}"`);
         }
       } else {
         const draftId = newItem.draftId || `draft-${Date.now()}`;
         const cloudUrl = await uploadProductMediaToSupabase(blob, { folder: 'photos', itemId: draftId });
         if (cloudUrl) {
-          setNewItem({ ...newItem, draftId, image: cloudUrl, photos: [cloudUrl], imageKey: null });
+          setNewItem((prev) => ({ ...prev, draftId, image: cloudUrl, photos: [cloudUrl], imageKey: null }));
           onShowToast('Photo uploaded to Cloud Storage. Publish to put it live!');
         } else {
-          const saved = await saveCatalogImage(draftId, blob);
-          setNewItem({ ...newItem, draftId, image: saved.url, photos: [saved.url], imageKey: saved.key });
+          const shareableUrl = await blobToShareableDataUrl(blob);
+          const media = shareableUrl
+            ? { image: shareableUrl, photos: [shareableUrl], imageKey: null }
+            : await saveCatalogImage(draftId, blob).then((saved) => ({ image: saved.url, photos: [saved.url], imageKey: saved.key }));
+          setNewItem((prev) => ({ ...prev, draftId, ...media }));
           onShowToast('Photo attached. Publish to put it on the storefront.');
         }
       }
@@ -573,6 +580,10 @@ export function AdminPanelModal({
     const cloudUrl = await uploadProductMediaToSupabase(blob, { folder: 'photos', itemId });
     if (cloudUrl) {
       return { image: cloudUrl, photos: [cloudUrl], imageKey: undefined };
+    }
+    const shareableUrl = await blobToShareableDataUrl(blob);
+    if (shareableUrl) {
+      return { image: shareableUrl, photos: [shareableUrl], imageKey: undefined };
     }
     const saved = await saveCatalogImage(itemId, blob);
     return { image: saved.url, photos: [saved.url], imageKey: saved.key };

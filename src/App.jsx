@@ -1105,80 +1105,90 @@ export default function App() {
                 />
                 <div
                   role="group"
-                  aria-label="Country filters"
+                  aria-label="Storefront filters"
                   style={{
                     display: 'flex',
-                    gap: 6,
-                    flexWrap: 'wrap',
-                    padding: '4px 16px 2px',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '2px 16px 8px',
                   }}
                 >
-                  {LOCATION_FILTER_OPTIONS.map((opt) => {
-                    const active = countryFilter === opt.id;
-                    const count = opt.id === 'all'
-                      ? storefrontItems.length
-                      : storefrontItems.filter((it) => itemMatchesCountryFilter(it, opt.id)).length;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setCountryFilter(opt.id)}
-                        style={{
-                          padding: '5px 10px',
-                          borderRadius: 999,
-                          border: active ? '1px solid #4d563c' : '1px solid rgba(28,25,23,0.12)',
-                          background: active ? '#4d563c' : '#f6f3ee',
-                          color: active ? '#ffffff' : '#1c1917',
-                          fontSize: '0.71rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {opt.flag} {t(opt.labelKey)} ({count})
-                      </button>
-                    );
-                  })}
-                </div>
-                <div
-                  role="group"
-                  aria-label="Marketplace filters"
-                  style={{
-                    display: 'flex',
-                    gap: 6,
-                    flexWrap: 'wrap',
-                    padding: '4px 16px 8px',
-                  }}
-                >
-                  {[
-                    { id: 'all', label: t('mkt.all') },
-                    { id: 'secondhand', label: `♻️ ${t('mkt.secondhand')}` },
-                    { id: 'collect', label: `📍 ${t('mkt.collect')}` },
-                    { id: 'digital', label: `⚡ ${t('mkt.digital')}` },
-                    { id: 'services', label: `💼 ${t('mkt.services')}` },
-                  ].map((f) => {
-                    const active = marketFilter === f.id;
-                    return (
-                      <button
-                        key={f.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setMarketFilter(f.id)}
-                        style={{
-                          padding: '5px 11px',
-                          borderRadius: 999,
-                          border: active ? '1px solid #1c1917' : '1px solid rgba(28,25,23,0.12)',
-                          background: active ? '#1c1917' : '#ffffff',
-                          color: active ? '#f6f3ee' : '#44403c',
-                          fontSize: '0.72rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {f.label}
-                      </button>
-                    );
-                  })}
+                  <select
+                    aria-label="Filter by country"
+                    value={countryFilter}
+                    onChange={(e) => setCountryFilter(e.target.value)}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      maxWidth: 210,
+                      padding: '7px 10px',
+                      borderRadius: 999,
+                      border: countryFilter !== 'all' ? '1.5px solid #4d563c' : '1px solid rgba(28,25,23,0.14)',
+                      background: countryFilter !== 'all' ? '#f6f3ee' : '#ffffff',
+                      color: '#1c1917',
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {LOCATION_FILTER_OPTIONS.map((opt) => {
+                      const count = opt.id === 'all'
+                        ? storefrontItems.length
+                        : storefrontItems.filter((it) => itemMatchesCountryFilter(it, opt.id)).length;
+                      return (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.flag} {t(opt.labelKey)} ({count})
+                        </option>
+                      );
+                    })}
+                  </select>
+
+                  <select
+                    aria-label="Filter by listing type"
+                    value={marketFilter}
+                    onChange={(e) => setMarketFilter(e.target.value)}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      maxWidth: 210,
+                      padding: '7px 10px',
+                      borderRadius: 999,
+                      border: marketFilter !== 'all' ? '1.5px solid #1c1917' : '1px solid rgba(28,25,23,0.14)',
+                      background: marketFilter !== 'all' ? '#f6f3ee' : '#ffffff',
+                      color: '#1c1917',
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <option value="all">{t('mkt.all')}</option>
+                    <option value="secondhand">♻️ {t('mkt.secondhand')}</option>
+                    <option value="collect">📍 {t('mkt.collect')}</option>
+                    <option value="digital">⚡ {t('mkt.digital')}</option>
+                    <option value="services">💼 {t('mkt.services')}</option>
+                  </select>
+
+                  {(countryFilter !== 'all' || marketFilter !== 'all') && (
+                    <button
+                      type="button"
+                      onClick={() => { setCountryFilter('all'); setMarketFilter('all'); }}
+                      aria-label={t('home.clearSearch')}
+                      title={t('home.clearSearch')}
+                      style={{
+                        flexShrink: 0,
+                        padding: '6px 10px',
+                        borderRadius: 999,
+                        border: '1px solid rgba(28,25,23,0.14)',
+                        background: '#1c1917',
+                        color: '#f6f3ee',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ✕
+                    </button>
+                  )}
                 </div>
               </>
             )}

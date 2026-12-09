@@ -18,8 +18,8 @@ function initialMessages(mode, userName) {
       rejected: false,
       text:
         mode === 'seller'
-          ? `${hi}Welcome to Trendy Seller Manager. Ask about listings, Bulk CSV, My Dispatch, or ?shop= links. Note: Trendy Shop does not hold funds or provide financial support — connect directly with buyers and verify payment before shipping.`
-          : `${hi}Welcome to Trendy Sales & Support. Ask in English or Burmese about products, orders, selling free, or feedback. Note: Trendy Shop does not hold funds or provide financial support — buyers and sellers pay and connect directly.`,
+          ? `${hi}Welcome to Trendy Seller Center 😊 How can I help with your shop, Bulk CSV, or dispatch today?`
+          : `${hi}Welcome to Trendy Shop 😊 Looking for something special, want to sell for free, or share feedback? Just say hi!`,
     },
   ];
 }
@@ -135,7 +135,7 @@ function SupportBotBody({ mode = 'customer', compact = false, userName = '', sel
         }}
       >
         <ShieldAlert size={13} color="#4d563c" style={{ flexShrink: 0 }} />
-        <span>Trendy Website Help Only · Short text (max {BOT_MAX_CHARS} chars) · No URLs, large text, or PNG uploads</span>
+        <span>Direct buyer↔seller trade (no app-held funds) · EN / မြန်မာ · Max {BOT_MAX_CHARS} chars, no links/files</span>
       </div>
 
       {/* Quick-Tap Topic Chips */}

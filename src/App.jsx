@@ -1305,11 +1305,31 @@ export default function App() {
       {/* Item Detail Sheet with Multi-Photo Gallery & Variants */}
       {selectedItem && (
         <ItemDetailSheet
+          key={selectedItem.id}
           item={selectedItem}
           onClose={() => setSelectedItem(null)}
           onAddToCart={handleAddToCart}
           isFavorite={favorites.has(selectedItem.id)}
           onToggleFavorite={handleToggleFavorite}
+          onVisitSellerShop={(clickedItem) => {
+            const emailKey = String(clickedItem?.ownerEmail || '').trim().toLowerCase();
+            const phoneDigits = String(clickedItem?.ownerPhone || '').replace(/\D/g, '');
+            const ownerKey = emailKey || (phoneDigits ? `phone:${phoneDigits}` : '');
+            if (!ownerKey) return;
+            setSelectedItem(null);
+            setShowSignIn(false);
+            setCheckoutView(null);
+            setActiveTab('home');
+            setActiveShopKey(ownerKey);
+            setActiveShopLabel(clickedItem?.ownerName || '');
+            try {
+              const nextUrl = new URL(window.location.href);
+              nextUrl.searchParams.delete('item');
+              nextUrl.searchParams.set('shop', ownerKey);
+              if (clickedItem?.ownerName) nextUrl.searchParams.set('name', String(clickedItem.ownerName).slice(0, 60));
+              window.history.replaceState({}, '', nextUrl.toString());
+            } catch { /* ignore */ }
+          }}
           onShowToast={showToast}
         />
       )}

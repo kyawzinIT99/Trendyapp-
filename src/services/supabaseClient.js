@@ -144,3 +144,32 @@ export async function fetchCatalogFromSupabase() {
     ownerName: row.owner_name || '',
   }));
 }
+
+/**
+ * Reads public product reviews from Supabase `product_reviews` for an item ID.
+ * Returns an empty array cleanly when unconfigured or if no rows exist.
+ */
+export async function fetchReviewsFromSupabase(itemId) {
+  const client = getSupabase();
+  const id = String(itemId ?? '').trim();
+  if (!client || !id) return [];
+  try {
+    const { data, error } = await client
+      .from('product_reviews')
+      .select('id, item_id, author, rating, comment, verified, created_at')
+      .eq('item_id', id)
+      .order('created_at', { ascending: false })
+      .limit(30);
+    if (error || !Array.isArray(data)) return [];
+    return data.map((row) => ({
+      id: `sb_${row.id}`,
+      author: row.author || 'Verified Shopper',
+      rating: Math.max(1, Math.min(5, Number(row.rating) || 5)),
+      comment: row.comment || '',
+      createdAt: row.created_at || new Date().toISOString(),
+      verified: row.verified !== false,
+    }));
+  } catch {
+    return [];
+  }
+}

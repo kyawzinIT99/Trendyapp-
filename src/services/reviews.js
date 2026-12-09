@@ -1,7 +1,10 @@
 /**
- * Lightweight Lazada-style product reviews & ratings store.
- * Persists buyer reviews per item ID in localStorage and computes live aggregate ratings.
+ * Cross-device Lazada-style product reviews & ratings store.
+ * Persists buyer reviews locally for instant UX and syncs with cloud reviews (n8n + Supabase).
  */
+
+import { fetchReviewsRemote, submitReviewRemote } from './n8nService';
+import { fetchReviewsFromSupabase } from './supabaseClient';
 
 const REVIEWS_KEY = 'trendy_product_reviews_v1';
 
@@ -52,6 +55,61 @@ export function addReviewForItem(itemId, { author = 'Verified Shopper', rating =
   map[key] = next;
   writeAll(map);
   return next;
+}
+
+function mergeReviewsList(...lists) {
+  const byId = new Set();
+  const byContent = new Set();
+  const merged = [];
+  for (const list of lists) {
+    for (const r of (Array.isArray(list) ? list : [])) {
+      if (!r || !String(r.comment || '').trim()) continue;
+      const contentKey = `${String(r.author || '').trim().toLowerCase()}::${String(r.comment || '').trim().toLowerCase()}`;
+      if ((r.id && byId.has(r.id)) || byContent.has(contentKey)) continue;
+      if (r.id) byId.add(r.id);
+      byContent.add(contentKey);
+      merged.push(r);
+    }
+  }
+  merged.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+  return merged.slice(0, 40);
+}
+
+/**
+ * Hydrates and caches cloud reviews for an item (merging n8n cloud + Supabase + local reviews).
+ */
+export async function hydrateReviewsForItem(itemId) {
+  const key = String(itemId ?? '').trim();
+  if (!key) return [];
+  const local = getReviewsForItem(key);
+  const [n8nRes, sbRows] = await Promise.all([
+    fetchReviewsRemote(key).catch(() => ({ ok: false, reviews: [] })),
+    fetchReviewsFromSupabase(key).catch(() => []),
+  ]);
+  const merged = mergeReviewsList(n8nRes.reviews || [], sbRows || [], local);
+  if (merged.length > 0) {
+    const map = readAll();
+    map[key] = merged;
+    writeAll(map);
+  }
+  return merged;
+}
+
+/**
+ * Saves a buyer review locally for instant display and syncs it to the cloud backend.
+ */
+export async function submitAndSyncReviewForItem(itemId, { author = 'Verified Shopper', rating = 5, comment = '' } = {}) {
+  const key = String(itemId ?? '').trim();
+  const immediate = addReviewForItem(key, { author, rating, comment });
+  const remote = await submitReviewRemote(key, { author, rating, comment }).catch(() => ({ ok: false, reviews: [] }));
+  if (remote.ok && remote.reviews?.length) {
+    const merged = mergeReviewsList(remote.reviews, immediate);
+    const map = readAll();
+    map[key] = merged;
+    writeAll(map);
+    return { reviews: merged, error: '' };
+  }
+  return { reviews: immediate, error: remote.error || '' };
 }
 
 export function summarizeItemRating(item, reviews) {

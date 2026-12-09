@@ -930,6 +930,29 @@ export async function fetchSellerCatalogRemote(ownerKey = '') {
   return { ok: true, items: posted.payload.items };
 }
 
+export async function submitReviewRemote(itemId, { author = 'Verified Shopper', rating = 5, comment = '' } = {}) {
+  const posted = await postCourierEvent('review.submit', {
+    itemId: String(itemId ?? '').trim().slice(0, 48),
+    author,
+    rating,
+    comment,
+  });
+  if (!posted.ok || !posted.payload?.success) {
+    return { ok: false, error: posted.error || posted.payload?.message || 'Could not post review', reviews: [] };
+  }
+  return { ok: true, reviews: Array.isArray(posted.payload.reviews) ? posted.payload.reviews : [] };
+}
+
+export async function fetchReviewsRemote(itemId) {
+  const id = String(itemId ?? '').trim().slice(0, 48);
+  if (!id) return { ok: true, reviews: [] };
+  const posted = await postCourierEvent('review.list', { itemId: id });
+  if (!posted.ok || !posted.payload?.success || !Array.isArray(posted.payload?.reviews)) {
+    return { ok: false, reviews: [] };
+  }
+  return { ok: true, reviews: posted.payload.reviews };
+}
+
 export async function lookupCourierTracking(orders, { signal } = {}) {
   const trackable = (orders || []).filter((order) => order?.orderId && order?.trackingToken);
   if (trackable.length === 0) return { success: true, updates: [] };

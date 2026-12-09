@@ -1,11 +1,12 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   X, Star, ShoppingBag, Heart, ShieldCheck, Truck, Layers, Zap, Minus, Plus, RotateCcw, RotateCw, Maximize2, Play, Store, MessageSquarePlus, Share2, Copy
 } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import {
   getReviewsForItem,
-  addReviewForItem,
+  hydrateReviewsForItem,
+  submitAndSyncReviewForItem,
   summarizeItemRating,
   skuVariantsForItem,
 } from '../services/reviews';
@@ -18,6 +19,7 @@ export function ItemDetailSheet({
   onAddToCart,
   isFavorite,
   onToggleFavorite,
+  onVisitSellerShop,
   onShowToast,
 }) {
   const { t, money } = useI18n();
@@ -39,6 +41,15 @@ export function ItemDetailSheet({
   const [copiedShare, setCopiedShare]         = useState(false);
   const videoRef                              = useRef(null);
 
+  useEffect(() => {
+    let active = true;
+    if (!item?.id) return undefined;
+    hydrateReviewsForItem(item.id).then((merged) => {
+      if (active && Array.isArray(merged)) setReviews(merged);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [item?.id]);
+
   if (!item) return null;
 
   const ratingSummary = summarizeItemRating(item, reviews);
@@ -46,19 +57,22 @@ export function ItemDetailSheet({
     ? item.ownerName
     : 'Trendy Official Store';
   const isOfficialStore = sellerLabel === 'Trendy Official Store';
+  const hasVisitSeller = Boolean(typeof onVisitSellerShop === 'function' && (item.ownerEmail || item.ownerPhone));
 
-  const handleSubmitReview = (e) => {
+  const handleSubmitReview = async (e) => {
     e.preventDefault();
     if (!reviewComment.trim()) return;
-    const updated = addReviewForItem(item.id, {
+    const payload = {
       author: reviewAuthor.trim() || 'Verified Shopper',
       rating: reviewRating,
       comment: reviewComment.trim(),
-    });
-    setReviews(updated);
+    };
     setReviewComment('');
     setReviewAuthor('');
     setReviewOpen(false);
+    const { reviews: updated, error } = await submitAndSyncReviewForItem(item.id, payload);
+    setReviews(updated);
+    onShowToast?.(error ? 'Saved review on this device.' : 'Review posted!');
   };
 
   const hasVideo = Boolean(item.video);
@@ -523,6 +537,26 @@ export function ItemDetailSheet({
                 </div>
               </div>
             </div>
+            {hasVisitSeller && (
+              <button
+                type="button"
+                onClick={() => onVisitSellerShop(item)}
+                style={{
+                  padding: '6px 11px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(28,25,23,0.16)',
+                  background: '#ffffff',
+                  color: '#1c1917',
+                  fontSize: '0.71rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                Visit Shop →
+              </button>
+            )}
           </div>
 
           {/* Assurance chips */}
@@ -671,7 +705,7 @@ export function ItemDetailSheet({
               </div>
             ) : (
               <p style={{ margin: 0, fontSize: '0.74rem', color: '#78716c' }}>
-                No buyer reviews on this device yet — be the first to rate this item.
+                No buyer reviews yet — be the first to rate this item.
               </p>
             )}
           </div>

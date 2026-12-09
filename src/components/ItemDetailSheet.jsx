@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import { formatItemOriginalPrice, formatItemPrice } from '../services/currency';
+import { resolveItemLocation } from '../services/locations';
 import {
   getReviewsForItem,
   hydrateReviewsForItem,
@@ -366,15 +367,18 @@ export function ItemDetailSheet({
           <h2 className="sheet-title">{item.name}</h2>
 
           {(() => {
+            const loc = resolveItemLocation(item);
             const isSecondhand = !isService && (['like_new', 'good', 'fair'].includes(item.condition) || item.category_slug === 'secondhand');
             const condKey = ['like_new', 'good', 'fair'].includes(item.condition)
               ? `cond.${item.condition}`
               : (item.category_slug === 'secondhand' ? 'cond.good' : 'cond.new');
             const isDigitalItem = isDigital || (!isService && item.category_slug === 'digital');
             const hasCollect = Boolean(item.localCollect) && !isDigital;
-            if (!isSecondhand && !hasCollect && !isDigitalItem && !isService) return null;
             return (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: '#f5f5f4', color: '#1c1917', border: '1px solid rgba(28,25,23,0.12)' }}>
+                  {loc.fullLabel}
+                </span>
                 {isService && (
                   <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: '#ede9fe', color: '#5b21b6', border: '1px solid #ddd6fe' }}>
                     💼 {t('courier.remoteService')}{item.pickupArea ? ` · ${item.pickupArea}` : ''}

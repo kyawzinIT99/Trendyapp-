@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
+import { resolveItemLocation } from './locations';
 
 function searchableText(item) {
-  const specs = Object.entries(item.specs || {}).map(([label, value]) => `${label}: ${value}`);
-  return [item.name, item.category_name, item.description, ...specs]
+  const loc = resolveItemLocation(item);
+  const specs = Object.entries(item.specs || {})
+    .filter(([label]) => !String(label).startsWith('_'))
+    .map(([label, value]) => `${label}: ${value}`);
+  return [item.name, item.category_name, loc.fullLabel, item.description, ...specs]
     .filter(Boolean)
     .join('\n')
     .slice(0, 900);

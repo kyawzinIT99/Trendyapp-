@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Star, Plus, Heart, Zap, Check, Briefcase } from 'lucide-react';
+import { Star, Plus, Heart, Zap, Check, Briefcase, MapPin } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import { formatItemOriginalPrice, formatItemPrice, getItemNativePricing } from '../services/currency';
+import { resolveItemLocation } from '../services/locations';
 import { ProductFlashBadge } from './ProductFlashBadge';
 
 export function ItemCard({
@@ -26,6 +27,7 @@ export function ItemCard({
 
   const isService = item.type === 'service' || item.category_slug === 'services';
   const isDigital = !isService && item.type === 'digital';
+  const loc = resolveItemLocation(item);
   const nativePricing = getItemNativePricing(item);
   const originalPriceText = formatItemOriginalPrice(item, lang);
 
@@ -110,6 +112,16 @@ export function ItemCard({
           <span className="card-signal signal-instant"><Zap size={9} /> {t('card.instant')}</span>
         )}
 
+        <div className="card-location-hover" aria-hidden="true">
+          <div className="card-loc-hover-title">
+            <MapPin size={11} />
+            <span>{loc.fullLabel}</span>
+          </div>
+          <div className="card-loc-hover-sub">
+            {loc.fulfillmentNote}{item.ownerName ? ` · ${item.ownerName}` : ''}
+          </div>
+        </div>
+
         <div className="card-image-overlay" />
       </div>
 
@@ -125,9 +137,12 @@ export function ItemCard({
             : (item.category_slug === 'secondhand' ? 'cond.good' : '');
           const isDigitalCard = isDigital || (!isService && item.category_slug === 'digital');
           const hasCollect = Boolean(item.localCollect) && !isDigitalCard;
-          if (!isSecondhand && !hasCollect && !isDigitalCard && !isService) return null;
+          const collectTag = item.pickupArea && item.pickupArea !== loc.city ? item.pickupArea : t('mkt.collect');
           return (
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', margin: '3px 0 4px' }}>
+              <span style={{ fontSize: '0.6rem', fontWeight: 700, padding: '2px 6px', borderRadius: 999, background: '#f5f5f4', color: '#44403c', border: '1px solid rgba(28,25,23,0.08)' }}>
+                {loc.shortLabel}
+              </span>
               {isService && (
                 <span style={{ fontSize: '0.6rem', fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: '#ede9fe', color: '#5b21b6' }}>
                   💼 {t('mkt.services')}
@@ -140,7 +155,7 @@ export function ItemCard({
               )}
               {hasCollect && (
                 <span style={{ fontSize: '0.6rem', fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: '#d1fae5', color: '#065f46' }}>
-                  📍 {item.pickupArea || 'Collect'}
+                  📍 {collectTag}
                 </span>
               )}
               {isDigitalCard && (

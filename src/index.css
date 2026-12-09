@@ -4729,3 +4729,55 @@ html[lang="my"] .editorial-cats .editorial-cat-label { font-size: 0.58rem; max-w
   border-radius: 10px;
   font-weight: 700;
 }
+
+/* Pointer-hover destination preview over product cards */
+.card-location-hover {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 4;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(23, 25, 20, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f6f3ee;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.18s ease, transform 0.2s ease;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+.card-loc-hover-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #f6f3ee;
+}
+
+.card-loc-hover-sub {
+  font-size: 0.62rem;
+  font-weight: 500;
+  color: #d6d3d1;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (hover: hover) {
+  .item-card:hover .card-location-hover {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.item-card:focus-visible .card-location-hover {
+  opacity: 1;
+  transform: translateY(0);
+}

@@ -105,6 +105,7 @@ import {
   THB_TO_MMK,
   USD_TO_MMK,
 } from '../services/currency';
+import { SELLER_LOCATION_COUNTRIES, resolveItemLocation } from '../services/locations';
 
 const ADMIN_CURRENCY_RATES = {
   AUD: { rate: AUD_TO_MMK, label: 'AUD (A$)', step: 'any' },
@@ -177,6 +178,8 @@ const emptyNewItem = () => ({
   condition: 'new',
   localCollect: false,
   pickupArea: '',
+  locationCountry: 'Australia',
+  locationCity: '',
   price: 0,
   sourceCurrency: 'AUD',
   sourcePrice: '',
@@ -421,6 +424,7 @@ export function AdminPanelModal({
         mine.map(async (it) => {
           const shareImg = await toShareableImageSrc(it.image);
           const pricing = getItemNativePricing(it);
+          const loc = resolveItemLocation(it);
           const rawSpecs = (it.specs && typeof it.specs === 'object' && !Array.isArray(it.specs)) ? it.specs : {};
           return {
             ...it,
@@ -429,12 +433,18 @@ export function AdminPanelModal({
             sourceCurrency: pricing.currency,
             sourcePrice: pricing.amount,
             sourceOriginalPrice: pricing.originalAmount,
+            locationCountry: loc.country,
+            locationCity: loc.city,
             specs: {
               ...rawSpecs,
               _pricing: {
                 currency: pricing.currency,
                 price: pricing.amount,
                 ...(pricing.originalAmount != null ? { originalPrice: pricing.originalAmount } : {}),
+              },
+              _location: {
+                country: loc.country,
+                ...(loc.city ? { city: loc.city } : {}),
               },
             },
           };
@@ -749,6 +759,8 @@ export function AdminPanelModal({
       sourceCurrency: cur,
       sourcePrice: resolvedSourcePrice,
       sourceOriginalPrice: resolvedSourceOrig,
+      locationCountry: resolveItemLocation({ ...newItem, sourceCurrency: cur }).country,
+      locationCity: String(newItem.locationCity || newItem.pickupArea || '').trim().slice(0, 60),
       price: inputCurrencyToMmk(resolvedSourcePrice, cur),
       original_price: resolvedSourceOrig ? inputCurrencyToMmk(resolvedSourceOrig, cur) : null,
       rating: 5.0,
@@ -1613,7 +1625,7 @@ export function AdminPanelModal({
                           const nextType = e.target.value;
                           if (nextType === 'digital') {
                             applyItemPatch(
-                              { type: 'digital', condition: 'new', localCollect: false },
+                              { type: 'digital', condition: 'new', localCollect: false, locationCountry: editingItem.locationCountry || 'Remote' },
                               'Set as Digital / Voucher'
                             );
                           } else if (nextType === 'service') {
@@ -1624,6 +1636,7 @@ export function AdminPanelModal({
                                 category_name: categoryNameFor('services'),
                                 badge: editingItem.badge && editingItem.badge !== 'Trending Now' ? editingItem.badge : 'Remote Service',
                                 condition: 'new',
+                                locationCountry: 'Remote',
                               },
                               'Set as Remote Service / Job'
                             );
@@ -1654,6 +1667,36 @@ export function AdminPanelModal({
                       </div>
                     )}
                   </div>
+
+                  {(() => {
+                    const editLoc = resolveItemLocation(editingItem);
+                    return (
+                      <div className="admin-form-grid" style={{ marginBottom: 10 }}>
+                        <div className="form-group-n8n">
+                          <label className="form-label-n8n">Country / Destination</label>
+                          <select
+                            className="input-n8n"
+                            value={editLoc.country}
+                            onChange={(e) => setEditingItem({ ...editingItem, locationCountry: e.target.value })}
+                          >
+                            {SELLER_LOCATION_COUNTRIES.map((opt) => (
+                              <option key={opt.id} value={opt.id}>{opt.label}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="form-group-n8n">
+                          <label className="form-label-n8n">City / Suburb (Optional)</label>
+                          <input
+                            type="text"
+                            className="input-n8n"
+                            value={editingItem.locationCity ?? editLoc.city ?? ''}
+                            onChange={(e) => setEditingItem({ ...editingItem, locationCity: e.target.value })}
+                            placeholder={editLoc.country === 'Remote' ? 'e.g. Worldwide · Zoom / AU / MM' : 'e.g. Sydney, Yangon, Bangkok'}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   <RemoteServicePresetBar
                     item={editingItem}
@@ -1972,7 +2015,7 @@ export function AdminPanelModal({
                   onChange={(e) => {
                     const nextType = e.target.value;
                     if (nextType === 'digital') {
-                      setNewItem({ ...newItem, type: 'digital', condition: 'new', localCollect: false });
+                      setNewItem({ ...newItem, type: 'digital', condition: 'new', localCollect: false, locationCountry: 'Remote' });
                     } else if (nextType === 'service') {
                       setNewItem({
                         ...newItem,
@@ -1981,6 +2024,7 @@ export function AdminPanelModal({
                         category_name: categoryNameFor('services'),
                         badge: newItem.badge === 'Trending Now' ? 'Remote Service' : newItem.badge,
                         condition: 'new',
+                        locationCountry: 'Remote',
                       });
                     } else {
                       setNewItem({ ...newItem, type: 'physical' });
@@ -2008,6 +2052,31 @@ export function AdminPanelModal({
                   </select>
                 </div>
               )}
+            </div>
+
+            <div className="admin-form-grid" style={{ marginBottom: 10 }}>
+              <div className="form-group-n8n">
+                <label className="form-label-n8n">Country / Destination</label>
+                <select
+                  className="input-n8n"
+                  value={newItem.locationCountry || 'Australia'}
+                  onChange={(e) => setNewItem({ ...newItem, locationCountry: e.target.value })}
+                >
+                  {SELLER_LOCATION_COUNTRIES.map((opt) => (
+                    <option key={opt.id} value={opt.id}>{opt.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group-n8n">
+                <label className="form-label-n8n">City / Suburb (Optional)</label>
+                <input
+                  type="text"
+                  className="input-n8n"
+                  value={newItem.locationCity || ''}
+                  onChange={(e) => setNewItem({ ...newItem, locationCity: e.target.value })}
+                  placeholder={newItem.locationCountry === 'Remote' ? 'e.g. Worldwide · Zoom' : 'e.g. Sydney, Yangon, Bangkok'}
+                />
+              </div>
             </div>
 
             <RemoteServicePresetBar

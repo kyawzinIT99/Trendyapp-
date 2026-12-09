@@ -1,5 +1,6 @@
 import { CATEGORIES, generateUniqueId } from './api';
 import { AUD_TO_MMK, THB_TO_MMK, USD_TO_MMK } from './currency';
+import { normalizeItemCountry } from './locations';
 
 const STORE_CATEGORIES = CATEGORIES.filter((c) => c.id !== 'all');
 
@@ -27,7 +28,7 @@ export const REQUIRED_CSV_COLUMNS = [
   'description',
 ];
 
-export const OPTIONAL_CSV_COLUMNS = ['currency', 'original_price', 'badge', 'image_url'];
+export const OPTIONAL_CSV_COLUMNS = ['currency', 'original_price', 'badge', 'image_url', 'country', 'city'];
 
 const CSV_HEADERS = [
   'name',
@@ -479,6 +480,12 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
     const rawCollect = get('local_collect').trim().toLowerCase();
     const localCollect = itemType !== 'digital' && ['yes', 'true', '1', 'collect', 'pickup', 'y'].includes(rawCollect);
     const pickupArea = itemType !== 'digital' ? get('pickup_area').trim().slice(0, 60) : '';
+    const rawCity = get('city').trim().slice(0, 60) || pickupArea;
+    const explicitCountry = normalizeItemCountry(get('country') || get('location'));
+    const locationCountry = explicitCountry
+      || ((itemType === 'service' || itemType === 'digital') ? 'Remote' : '')
+      || normalizeItemCountry(rawCity)
+      || (parsedPrice.currency === 'AUD' ? 'Australia' : parsedPrice.currency === 'THB' ? 'Thailand' : 'Myanmar');
 
     const needsPhoto = imageCheck.status !== 'ok';
     const image = imageCheck.url || '';
@@ -492,6 +499,8 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
       condition,
       localCollect,
       pickupArea,
+      locationCountry,
+      locationCity: rawCity,
       price: priceMmk,
       original_price: originalPriceMmk,
       sourceCurrency: parsedPrice.currency,

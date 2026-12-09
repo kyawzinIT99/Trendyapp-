@@ -138,6 +138,7 @@ export async function fetchCatalogFromSupabase() {
       ? row.specs
       : {};
     const pricing = rawSpecs._pricing && typeof rawSpecs._pricing === 'object' ? rawSpecs._pricing : null;
+    const locationMeta = rawSpecs._location && typeof rawSpecs._location === 'object' ? rawSpecs._location : null;
     const cleanSpecs = Object.fromEntries(
       Object.entries(rawSpecs).filter(([key]) => !String(key).startsWith('_'))
     );
@@ -145,6 +146,10 @@ export async function fetchCatalogFromSupabase() {
       && ['AUD', 'THB', 'USD', 'MMK'].includes(String(pricing.currency || '').trim().toUpperCase())
       && pricing.price != null
       && Number.isFinite(Number(pricing.price));
+    const locCountry = ['Australia', 'Myanmar', 'Thailand', 'Remote'].includes(String(locationMeta?.country || '').trim())
+      ? String(locationMeta.country).trim()
+      : '';
+    const locCity = String(locationMeta?.city || '').trim().slice(0, 60);
     return {
       id: row.id,
       name: row.name,
@@ -154,6 +159,8 @@ export async function fetchCatalogFromSupabase() {
       condition: row.condition || 'new',
       localCollect: Boolean(row.local_collect),
       pickupArea: row.pickup_area || '',
+      ...(locCountry ? { locationCountry: locCountry } : {}),
+      ...(locCity ? { locationCity: locCity } : {}),
       price: Number(row.price) || 0,
       original_price: row.original_price != null ? Number(row.original_price) : null,
       ...(hasValidPricing ? {

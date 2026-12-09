@@ -33,6 +33,11 @@ import {
   migrateOrdersToMmk,
   summarizeNativeTotals,
 } from './services/currency';
+import {
+  LOCATION_FILTER_OPTIONS,
+  itemMatchesCountryFilter,
+  resolveItemLocation,
+} from './services/locations';
 import { isBusinessOwner, canReviseBackend, isSheetOwner } from './services/roles';
 import {
   itemBelongsToSellerKey,
@@ -103,6 +108,7 @@ export default function App() {
   )));
   const [activeCategory, setActiveCategory] = useState('all');
   const [marketFilter, setMarketFilter] = useState('all');
+  const [countryFilter, setCountryFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('featured');
 
@@ -331,6 +337,7 @@ export default function App() {
   const categoryItems = useMemo(
     () => storefrontItems.filter((item) => {
       if (activeCategory !== 'all' && item.category_slug !== activeCategory) return false;
+      if (!itemMatchesCountryFilter(item, countryFilter)) return false;
       if (marketFilter === 'secondhand') {
         return item.category_slug === 'secondhand' || ['like_new', 'good', 'fair'].includes(item.condition);
       }
@@ -339,13 +346,25 @@ export default function App() {
       if (marketFilter === 'services') return item.type === 'service' || item.category_slug === 'services';
       return true;
     }),
-    [storefrontItems, activeCategory, marketFilter]
+    [storefrontItems, activeCategory, countryFilter, marketFilter]
   );
   const keywordItems = useMemo(() => {
     if (!query) return categoryItems;
-    const keyword = query.toLowerCase();
-    return categoryItems.filter((item) => [item.name, item.category_name, item.description]
-      .some((field) => typeof field === 'string' && field.toLowerCase().includes(keyword)));
+    const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return categoryItems.filter((item) => {
+      const haystack = [
+        item.name,
+        item.category_name,
+        item.description,
+        item.badge,
+        item.ownerName,
+        resolveItemLocation(item).searchText,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return terms.every((term) => haystack.includes(term));
+    });
   }, [categoryItems, query]);
   const semantic = useCatalogSearch(
     query, categoryItems, keywordItems.length === 0 && activeTab === 'home' && !checkoutView
@@ -1086,6 +1105,43 @@ export default function App() {
                 />
                 <div
                   role="group"
+                  aria-label="Country filters"
+                  style={{
+                    display: 'flex',
+                    gap: 6,
+                    flexWrap: 'wrap',
+                    padding: '4px 16px 2px',
+                  }}
+                >
+                  {LOCATION_FILTER_OPTIONS.map((opt) => {
+                    const active = countryFilter === opt.id;
+                    const count = opt.id === 'all'
+                      ? storefrontItems.length
+                      : storefrontItems.filter((it) => itemMatchesCountryFilter(it, opt.id)).length;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setCountryFilter(opt.id)}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: 999,
+                          border: active ? '1px solid #4d563c' : '1px solid rgba(28,25,23,0.12)',
+                          background: active ? '#4d563c' : '#f6f3ee',
+                          color: active ? '#ffffff' : '#1c1917',
+                          fontSize: '0.71rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {opt.flag} {t(opt.labelKey)} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+                <div
+                  role="group"
                   aria-label="Marketplace filters"
                   style={{
                     display: 'flex',
@@ -1162,7 +1218,7 @@ export default function App() {
                     </button>
                   ))}
                 </div>
-                <button className="search-empty-reset" onClick={() => { setSearchQuery(''); setActiveCategory('all'); }}>
+                <button className="search-empty-reset" onClick={() => { setSearchQuery(''); setActiveCategory('all'); setMarketFilter('all'); setCountryFilter('all'); }}>
                   {t('home.clearSearch')}
                 </button>
               </div>

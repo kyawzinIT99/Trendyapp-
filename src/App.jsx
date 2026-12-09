@@ -16,6 +16,7 @@ import { FloatingCustomerBot } from './components/SupportBotWidget';
 import { useCatalogSearch } from './services/useCatalogSearch';
 import { getStoredItems, saveStoredItems, CATEGORIES } from './services/api';
 import { hydrateCatalog, catalogNeedsRewrite, isUploadedImageRef, catalogPhotoFor } from './services/catalogImages';
+import { fetchCatalogFromSupabase } from './services/supabaseClient';
 import { dispatchBackendN8NEvent, lookupOrdersTracking, lookupOrderTracking, lookupCourierTracking, bookCourierShipment, reportCourierPickup, reportCourierStep, dispatchOrderSubmitted, registerTelegramUser, requestTelegramInvoice, fetchSellerCatalogRemote, withTrackingToken, TRACKING_POLL_MS } from './services/n8nService';
 import {
   getCurrentUser, saveUser, signOut, getActiveUserId,
@@ -52,6 +53,20 @@ import {
 } from './services/telegramMiniApp';
 
 const emptyPromotionFeed = { state: 'loading', items: [] };
+
+function mergeCloudCatalogLists(primaryList = [], secondaryList = []) {
+  const byId = new Map();
+  (Array.isArray(secondaryList) ? secondaryList : []).forEach((item) => {
+    if (item?.id != null) byId.set(String(item.id), item);
+  });
+  (Array.isArray(primaryList) ? primaryList : []).forEach((item) => {
+    if (item?.id == null) return;
+    const key = String(item.id);
+    const prev = byId.get(key) || {};
+    byId.set(key, { ...prev, ...item });
+  });
+  return Array.from(byId.values());
+}
 
 export default function App() {
   const { t, money, currency } = useI18n();
@@ -194,24 +209,31 @@ export default function App() {
 
   const viewingPromotions = activeTab === 'promotions';
 
-  // Keep stock badges tied to the published seller feed.
+  // Keep stock badges tied to the published seller feed (n8n + Supabase Postgres).
   useEffect(() => {
     let active = true;
     let requestNumber = 0;
     const refresh = async () => {
       const request = ++requestNumber;
-      const result = await fetchSellerCatalogRemote(activeShopKey || '').catch(() => ({ ok: false }));
+      const [n8nResult, sbItems] = await Promise.all([
+        fetchSellerCatalogRemote(activeShopKey || '').catch(() => ({ ok: false, items: [] })),
+        activeShopKey ? Promise.resolve(null) : fetchCatalogFromSupabase().catch(() => null),
+      ]);
       if (!active || request !== requestNumber) return;
+      const sbList = Array.isArray(sbItems) ? sbItems : [];
+      const n8nList = n8nResult.ok && Array.isArray(n8nResult.items) ? n8nResult.items : [];
+      const mergedCloud = activeShopKey ? n8nList : mergeCloudCatalogLists(n8nList, sbList);
+      const anyOk = Boolean(n8nResult.ok || (!activeShopKey && sbList.length > 0));
       setPublishedFeed({
         shopKey: activeShopKey,
-        state: result.ok ? 'ready' : 'error',
-        items: result.ok ? result.items : [],
+        state: anyOk ? 'ready' : 'error',
+        items: anyOk ? mergedCloud : [],
       });
-      if (!result.ok || !result.items.length) return;
+      if (!anyOk || !mergedCloud.length) return;
       setItems((prev) => {
         const byId = new Map(prev.map((it) => [String(it.id), it]));
         let changed = false;
-        result.items.forEach((cloudItem) => {
+        mergedCloud.forEach((cloudItem) => {
           const idKey = String(cloudItem.id);
           if (!byId.has(idKey)) {
             byId.set(idKey, cloudItem);
@@ -237,9 +259,16 @@ export default function App() {
     let requestNumber = 0;
     const refresh = async () => {
       const request = ++requestNumber;
-      const result = await fetchSellerCatalogRemote('').catch(() => ({ ok: false }));
+      const [n8nResult, sbItems] = await Promise.all([
+        fetchSellerCatalogRemote('').catch(() => ({ ok: false, items: [] })),
+        fetchCatalogFromSupabase().catch(() => null),
+      ]);
       if (!active || request !== requestNumber) return;
-      setPromotionFeed(result.ok ? { state: 'ready', items: result.items } : { state: 'error', items: [] });
+      const sbList = Array.isArray(sbItems) ? sbItems : [];
+      const n8nList = n8nResult.ok && Array.isArray(n8nResult.items) ? n8nResult.items : [];
+      const merged = mergeCloudCatalogLists(n8nList, sbList);
+      const anyOk = Boolean(n8nResult.ok || sbList.length > 0);
+      setPromotionFeed(anyOk ? { state: 'ready', items: merged } : { state: 'error', items: [] });
     };
     refresh();
     window.addEventListener('trendy-seller-catalog-synced', refresh);

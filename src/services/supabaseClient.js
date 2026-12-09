@@ -6,7 +6,7 @@ const MEDIA_BUCKET = 'product-media';
 
 // Explicit safe storefront columns matching the column-level SELECT grant
 // (owner_email and owner_phone are intentionally excluded).
-const SAFE_PRODUCT_COLUMNS = [
+const BASE_SAFE_PRODUCT_COLUMNS = [
   'id',
   'name',
   'category_slug',
@@ -30,6 +30,13 @@ const SAFE_PRODUCT_COLUMNS = [
   'owner_name',
   'created_at',
   'updated_at',
+].join(', ');
+
+const SAFE_PRODUCT_COLUMNS = [
+  BASE_SAFE_PRODUCT_COLUMNS,
+  'condition',
+  'local_collect',
+  'pickup_area',
 ].join(', ');
 
 let cachedClient = null;
@@ -112,13 +119,19 @@ export async function uploadProductMediaToSupabase(fileOrBlob, { folder = 'photo
 export async function fetchCatalogFromSupabase() {
   const client = getSupabase();
   if (!client) return null;
-  const { data, error } = await client
+
+  const queryProducts = (columns) => client
     .from('products')
-    .select(SAFE_PRODUCT_COLUMNS)
+    .select(columns)
     .eq('visible', true)
     .order('featured', { ascending: false })
     .order('created_at', { ascending: false })
     .limit(200);
+
+  let { data, error } = await queryProducts(SAFE_PRODUCT_COLUMNS);
+  if (error && (error.code === '42703' || /column .* does not exist/i.test(error.message || ''))) {
+    ({ data, error } = await queryProducts(BASE_SAFE_PRODUCT_COLUMNS));
+  }
   if (error || !Array.isArray(data) || data.length === 0) return null;
   return data.map((row) => ({
     id: row.id,
@@ -126,6 +139,9 @@ export async function fetchCatalogFromSupabase() {
     category_slug: row.category_slug,
     category_name: row.category_name,
     type: row.type || 'physical',
+    condition: row.condition || 'new',
+    localCollect: Boolean(row.local_collect),
+    pickupArea: row.pickup_area || '',
     price: Number(row.price) || 0,
     original_price: row.original_price != null ? Number(row.original_price) : null,
     stock: Number(row.stock) || 0,

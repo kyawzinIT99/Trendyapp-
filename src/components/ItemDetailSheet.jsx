@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import {
-  X, Star, ShoppingBag, Heart, ShieldCheck, Truck, Layers, Zap, Minus, Plus, RotateCcw, RotateCw, Play, Store, MessageSquarePlus
+  X, Star, ShoppingBag, Heart, ShieldCheck, Truck, Layers, Zap, Minus, Plus, RotateCcw, RotateCw, Maximize2, Play, Store, MessageSquarePlus
 } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import {
@@ -22,6 +22,7 @@ export function ItemDetailSheet({
   const [selectedPhoto]                        = useState(item?.image || '');
   const [rotationDeg, setRotationDeg]         = useState(0);
   const [tilt, setTilt]                       = useState({ x: 0, y: 0, active: false });
+  const [fullScreenPhoto, setFullScreenPhoto] = useState(false);
   const [selectedVariant, setSelectedVariant] = useState(variants[0]?.name || 'Standard');
   const [quantity, setQuantity]               = useState(1);
   const [showVideo, setShowVideo]             = useState(false);
@@ -107,7 +108,18 @@ export function ItemDetailSheet({
 
         <div className="sheet-scroll-body">
           {/* Media */}
-          <div className="sheet-media-header">
+          <div
+            className="sheet-media-header"
+            style={{
+              aspectRatio: showVideo && hasVideo ? '16 / 10' : 'auto',
+              minHeight: 260,
+              maxHeight: '52vh',
+              background: '#f6f3ee',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
             {showVideo && hasVideo ? (
               <>
                 <video
@@ -159,15 +171,19 @@ export function ItemDetailSheet({
                 onPointerUp={resetTilt}
                 onPointerLeave={resetTilt}
                 onPointerCancel={resetTilt}
+                onClick={() => setFullScreenPhoto(true)}
+                title="Click to view full photo"
                 style={{
                   width: '100%',
-                  height: '100%',
+                  minHeight: 260,
+                  maxHeight: '52vh',
+                  padding: '10px 10px 44px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   overflow: 'hidden',
                   perspective: '900px',
-                  cursor: tilt.active ? 'grabbing' : 'grab',
+                  cursor: 'zoom-in',
                   touchAction: 'pan-y',
                   background: '#f6f3ee',
                 }}
@@ -177,10 +193,13 @@ export function ItemDetailSheet({
                   alt={item.name}
                   draggable={false}
                   style={{
-                    width: '100%',
-                    height: '100%',
+                    width: 'auto',
+                    height: 'auto',
+                    maxWidth: '100%',
+                    maxHeight: '46vh',
                     objectFit: 'contain',
-                    transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) rotate(${rotationDeg}deg) scale(${tilt.active ? 1.04 : 1})`,
+                    borderRadius: 10,
+                    transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) rotate(${rotationDeg}deg) scale(${tilt.active ? 1.03 : 1})`,
                     transition: tilt.active ? 'transform 80ms ease-out' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
                     willChange: 'transform',
                     userSelect: 'none',
@@ -197,12 +216,36 @@ export function ItemDetailSheet({
                 style={{
                   position: 'absolute',
                   right: 12,
-                  bottom: 12,
+                  bottom: 10,
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 6,
                 }}
               >
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFullScreenPhoto(true);
+                  }}
+                  aria-label="View full photo"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    padding: '5px 10px',
+                    borderRadius: 999,
+                    border: '1px solid rgba(255,255,255,0.28)',
+                    background: 'rgba(23,25,20,0.78)',
+                    color: '#ffffff',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Maximize2 size={11} />
+                  <span>Full View</span>
+                </button>
                 {rotationDeg !== 0 && (
                   <button
                     type="button"
@@ -548,6 +591,134 @@ export function ItemDetailSheet({
           </button>
         </div>
       </div>
+
+      {fullScreenPhoto && (
+        <div
+          onClick={(e) => {
+            e.stopPropagation();
+            setFullScreenPhoto(false);
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            background: 'rgba(15, 17, 14, 0.92)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: 'relative',
+              width: '100%',
+              height: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+            }}
+          >
+            <img
+              src={mainPhoto}
+              alt={item.name}
+              style={{
+                maxWidth: rotationDeg % 180 === 0 ? '92vw' : '78vh',
+                maxHeight: rotationDeg % 180 === 0 ? '82vh' : '88vw',
+                width: 'auto',
+                height: 'auto',
+                objectFit: 'contain',
+                borderRadius: 12,
+                transform: `rotate(${rotationDeg}deg)`,
+                transition: 'transform 220ms ease',
+                boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+              }}
+            />
+          </div>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: 'fixed',
+              bottom: 24,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '8px 14px',
+              borderRadius: 999,
+              background: 'rgba(28, 25, 23, 0.92)',
+              border: '1px solid rgba(255,255,255,0.18)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setRotationDeg((deg) => (deg + 90) % 360)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 12px',
+                borderRadius: 999,
+                border: 'none',
+                background: '#a9dd35',
+                color: '#1c1917',
+                fontSize: '0.76rem',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              <RotateCw size={14} />
+              <span>Rotate 90°</span>
+            </button>
+            {rotationDeg !== 0 && (
+              <button
+                type="button"
+                onClick={() => setRotationDeg(0)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  padding: '6px 12px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(255,255,255,0.24)',
+                  background: 'transparent',
+                  color: '#ffffff',
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <RotateCcw size={13} />
+                <span>Reset</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setFullScreenPhoto(false)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '6px 12px',
+                borderRadius: 999,
+                border: '1px solid rgba(255,255,255,0.24)',
+                background: 'rgba(255,255,255,0.12)',
+                color: '#ffffff',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <X size={14} />
+              <span>Close</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

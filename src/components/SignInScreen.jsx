@@ -336,6 +336,8 @@ export function SignInScreen({ onSignIn, onContinueAsGuest, initialTab = 'login'
         setError(t('signin.otpWrong'));
         return;
       }
+      const socialTrimmed = primarySocialValue.trim();
+      const formattedSocialContact = socialTrimmed ? `${primarySocialApp}:${socialTrimmed}` : '';
       const verified = await verifyOwnerOtp({
         name,
         phone,
@@ -344,6 +346,7 @@ export function SignInScreen({ onSignIn, onContinueAsGuest, initialTab = 'login'
         purpose: otpPurpose,
         password: newPassword,
         role,
+        socialContact: formattedSocialContact,
       });
       setLoading(false);
       if (!verified.connected || !verified.verified) {

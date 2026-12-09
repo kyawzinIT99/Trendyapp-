@@ -390,8 +390,9 @@ export async function requestOwnerOtp({ name, phone, email, purpose } = {}) {
   return postStaffEvent('user.otp_request', { name, phone, email, purpose });
 }
 
-export async function verifyOwnerOtp({ name, phone, email, code, purpose, password, role } = {}) {
+export async function verifyOwnerOtp({ name, phone, email, code, purpose, password, role, socialContact } = {}) {
   const passwordDigest = password ? await hashPasswordClient(password) : '';
+  const cleanSocial = socialContact ? String(socialContact).trim().slice(0, 80) : '';
   const payload = await postStaffEvent('user.otp_verify', {
     name,
     phone,
@@ -399,6 +400,7 @@ export async function verifyOwnerOtp({ name, phone, email, code, purpose, passwo
     code,
     purpose,
     role,
+    ...(cleanSocial ? { socialContact: cleanSocial } : {}),
     ...(passwordDigest ? { passwordDigest } : {}),
   });
   if (!payload.connected) return payload;

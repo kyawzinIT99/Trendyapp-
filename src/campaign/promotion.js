@@ -1,4 +1,4 @@
-export const marketplaceUrl = 'https://kyawzinit99.github.io/Trendyapp-/';
+export const marketplaceUrl = 'https://trendyshop.app/';
 
 export const promotionSchema = {
   type: 'object',

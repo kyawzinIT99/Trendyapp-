@@ -261,7 +261,7 @@ export function groupItemsBySeller(items) {
   return Array.from(groups.values());
 }
 
-const PUBLIC_STOREFRONT_HTTPS = 'https://kyawzinit99.github.io/Trendyapp-/';
+const PUBLIC_STOREFRONT_HTTPS = 'https://trendyshop.app/';
 
 export function publicStorefrontBaseUrl() {
   const configured = String(import.meta.env.VITE_PUBLIC_APP_URL || '').trim();

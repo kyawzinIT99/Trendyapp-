@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import {
-  X, Star, ShoppingBag, Heart, ShieldCheck, Truck, Layers, Zap, Minus, Plus, RotateCcw, Play, Store, MessageSquarePlus
+  X, Star, ShoppingBag, Heart, ShieldCheck, Truck, Layers, Zap, Minus, Plus, RotateCcw, RotateCw, Play, Store, MessageSquarePlus
 } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import {
@@ -19,7 +19,9 @@ export function ItemDetailSheet({
 }) {
   const { t, money } = useI18n();
   const variants = skuVariantsForItem(item);
-  const [selectedPhoto, setSelectedPhoto]     = useState(item?.image || '');
+  const [selectedPhoto]                        = useState(item?.image || '');
+  const [rotationDeg, setRotationDeg]         = useState(0);
+  const [tilt, setTilt]                       = useState({ x: 0, y: 0, active: false });
   const [selectedVariant, setSelectedVariant] = useState(variants[0]?.name || 'Standard');
   const [quantity, setQuantity]               = useState(1);
   const [showVideo, setShowVideo]             = useState(false);
@@ -67,9 +69,21 @@ export function ItemDetailSheet({
   const isDigital = item.type === 'digital';
   const maxQty    = isDigital ? 10 : Math.max(1, Math.min(10, item.stock || 10));
 
-  const photos = (Array.isArray(item.photos) && item.photos.length ? item.photos : [item.image])
-    .filter((v, i, a) => v && a.indexOf(v) === i)
-    .slice(0, 3);
+  const mainPhoto = selectedPhoto || (Array.isArray(item.photos) && item.photos[0]) || item.image;
+
+  const handlePhotoPointerMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = ((e.clientX - rect.left) / rect.width) - 0.5;
+    const ny = ((e.clientY - rect.top) / rect.height) - 0.5;
+    setTilt({
+      x: Math.max(-16, Math.min(16, -ny * 26)),
+      y: Math.max(-22, Math.min(22, nx * 34)),
+      active: true,
+    });
+  };
+
+  const resetTilt = () => setTilt({ x: 0, y: 0, active: false });
 
   const discount = item.original_price
     ? Math.round(((item.original_price - item.price) / item.original_price) * 100)
@@ -139,12 +153,110 @@ export function ItemDetailSheet({
                 )}
               </>
             ) : (
-              <img src={selectedPhoto || item.image} alt={item.name} />
+              <div
+                onPointerMove={handlePhotoPointerMove}
+                onPointerDown={handlePhotoPointerMove}
+                onPointerUp={resetTilt}
+                onPointerLeave={resetTilt}
+                onPointerCancel={resetTilt}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                  perspective: '900px',
+                  cursor: tilt.active ? 'grabbing' : 'grab',
+                  touchAction: 'pan-y',
+                  background: '#f6f3ee',
+                }}
+              >
+                <img
+                  src={mainPhoto}
+                  alt={item.name}
+                  draggable={false}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'contain',
+                    transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) rotate(${rotationDeg}deg) scale(${tilt.active ? 1.04 : 1})`,
+                    transition: tilt.active ? 'transform 80ms ease-out' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    willChange: 'transform',
+                    userSelect: 'none',
+                  }}
+                />
+              </div>
             )}
             <button className="sheet-close-btn" onClick={onClose} aria-label={t('sheet.close')}>
               <X size={16} />
             </button>
             {discount > 0 && <span className="sheet-discount-pill">−{discount}%</span>}
+            {!showVideo && (
+              <div
+                style={{
+                  position: 'absolute',
+                  right: 12,
+                  bottom: 12,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                {rotationDeg !== 0 && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setRotationDeg(0);
+                      resetTilt();
+                    }}
+                    aria-label="Reset photo rotation"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      padding: '5px 10px',
+                      borderRadius: 999,
+                      border: '1px solid rgba(255,255,255,0.28)',
+                      background: 'rgba(23,25,20,0.78)',
+                      color: '#ffffff',
+                      fontSize: '0.7rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <RotateCcw size={12} />
+                    <span>Reset</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setRotationDeg((deg) => (deg + 90) % 360);
+                  }}
+                  aria-label="Rotate photo 90 degrees"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: '5px 11px',
+                    borderRadius: 999,
+                    border: '1px solid rgba(255,255,255,0.28)',
+                    background: 'rgba(23,25,20,0.82)',
+                    color: '#ffffff',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+                  }}
+                >
+                  <RotateCw size={12} />
+                  <span>Rotate</span>
+                </button>
+              </div>
+            )}
             {hasVideo && (
               <button
                 type="button"
@@ -175,21 +287,6 @@ export function ItemDetailSheet({
               </button>
             )}
           </div>
-
-          {photos.length > 1 && (
-            <div className="photo-thumbnails-row">
-              {photos.map((p, idx) => (
-                <button
-                  key={idx}
-                  className={`photo-thumb-btn ${(selectedPhoto === p || (!selectedPhoto && idx === 0)) ? 'active' : ''}`}
-                  onClick={() => setSelectedPhoto(p)}
-                  aria-label={`Photo ${idx + 1}`}
-                >
-                  <img src={p} alt="" />
-                </button>
-              ))}
-            </div>
-          )}
 
           {/* Eyebrow + rating */}
           <div className="sheet-eyebrow-row">

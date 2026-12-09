@@ -1,0 +1,59 @@
+{
+  "name": "Trendyapp Campaign Studio",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "bearerAuth",
+        "path": "trendyapp-campaign-studio"
+      },
+      "id": "a718d08c-781c-42a7-8643-c909425815c4",
+      "name": "Campaign MCP",
+      "type": "@n8n/n8n-nodes-langchain.mcpTrigger",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "24541ee0-907d-4c60-9f1c-c80fdc02d968"
+    },
+    {
+      "parameters": {
+        "name": "build_trendyapp_campaign",
+        "description": "Create one Trendyapp campaign preview for the whole marketplace. The storefront automatically renders promotion cards from eligible seller-published listings and their recorded prices and stock. The tool accepts only campaign style and an optional confirmed deadline. Use catalog for regular promotions. For flash, ask for the approved end time and time zone. Do not invent merchandise, discounts, stock or dates.",
+        "language": "javaScript",
+        "jsCode": "function normalizePromotion(input, now = Date.now()) {\n  if (input?.style === 'catalog') return { style: 'catalog' };\n  if (input?.style !== 'flash') throw new Error('Use the catalog or flash campaign style.');\n  const deadline = input.endsAt;\n  if (typeof deadline !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(deadline)) {\n    throw new Error('Supply a flash deadline with an explicit time zone.');\n  }\n  const utcDay = new Date(deadline.slice(0, 10) + 'T00:00:00Z');\n  const end = Date.parse(deadline);\n  if (!Number.isFinite(end) || !Number.isFinite(+utcDay) || utcDay.toISOString().slice(0, 10) !== deadline.slice(0, 10)) {\n    throw new Error('Supply a valid flash deadline.');\n  }\n  if (end <= now) throw new Error('The flash deadline has passed.');\n  return { style: 'flash', endsAt: new Date(end).toISOString().replace('.000Z', 'Z') };\n}\n\ntry {\n  const campaign = normalizePromotion(query);\n  const url = \"https://kyawzinit99.github.io/Trendyapp-/?promotions=\" + campaign.style;\n  const previewUrl = campaign.endsAt ? url + \"&ends=\" + encodeURIComponent(campaign.endsAt) : url;\n  return JSON.stringify({ success: true, previewUrl, style: campaign.style, endsAt: campaign.endsAt, catalog: \"published storefront\", status: \"preview\" });\n} catch (error) {\n  return JSON.stringify({ success: false, message: error.message });\n}",
+        "specifyInputSchema": true,
+        "schemaType": "manual",
+        "inputSchema": "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"style\"],\"properties\":{\"style\":{\"type\":\"string\",\"enum\":[\"catalog\",\"flash\"],\"description\":\"Use catalog for general promotions or flash for a merchant-approved event with an end time.\"},\"endsAt\":{\"type\":\"string\",\"description\":\"Required for flash. ISO date and time with Z or an explicit timezone offset, using the merchant’s confirmed deadline.\"}}}"
+      },
+      "id": "93c5fffa-8ddb-4303-88d6-2fd81df40955",
+      "name": "build_trendyapp_campaign",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        215
+      ]
+    }
+  ],
+  "connections": {
+    "build_trendyapp_campaign": {
+      "ai_tool": [
+        [
+          {
+            "node": "Campaign MCP",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  }
+}

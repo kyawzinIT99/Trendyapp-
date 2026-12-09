@@ -3,6 +3,8 @@ import { DeviceFrame } from './components/DeviceFrame';
 import { MobileHeader } from './components/MobileHeader';
 import { UnifiedControlBar } from './components/UnifiedControlBar';
 import { ItemCard } from './components/ItemCard';
+import { PromotionArea, PromotionEntry } from './components/PromotionArea';
+import { readPromotionLink } from './campaign/promotion.js';
 import { ItemDetailSheet } from './components/ItemDetailSheet';
 import { BagItemRow, CartDrawer } from './components/CartDrawer';
 import { AdminPanelModal } from './components/AdminPanelModal';
@@ -59,7 +61,11 @@ export default function App() {
 
   // Device & Layout State
   const [deviceMode, setDeviceMode] = useState('ios');
-  const [activeTab, setActiveTab] = useState('home');
+  const [promotion] = useState(() => (
+    typeof window === 'undefined' ? null : readPromotionLink(window.location.search)
+  ));
+  const [activeTab, setActiveTab] = useState(() => promotion ? 'promotions' : 'home');
+  const [promotionFeed, setPromotionFeed] = useState({ state: 'loading', items: [] });
   const [activeShopKey, setActiveShopKey] = useState(() => readStorefrontDeepLink().shopKey);
   const [activeShopLabel, setActiveShopLabel] = useState(() => readStorefrontDeepLink().shopName);
   const [, setShopProfileTick] = useState(0);
@@ -201,6 +207,27 @@ export default function App() {
     }).catch(() => {});
     return () => { active = false; };
   }, [activeShopKey]);
+
+  const viewingPromotions = activeTab === 'promotions';
+  useEffect(() => {
+    if (!viewingPromotions) return;
+    let active = true;
+    let requestNumber = 0;
+    const refresh = async () => {
+      const request = ++requestNumber;
+      const result = await fetchSellerCatalogRemote('').catch(() => ({ ok: false }));
+      if (!active || request !== requestNumber) return;
+      setPromotionFeed(result.ok ? { state: 'ready', items: result.items } : { state: 'error', items: [] });
+    };
+    refresh();
+    window.addEventListener('trendy-seller-catalog-synced', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      active = false;
+      window.removeEventListener('trendy-seller-catalog-synced', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [viewingPromotions]);
 
   // Open ?item=<id> deep-link if shared directly, and hydrate seller profile for ?shop=<key>
   useEffect(() => {
@@ -890,6 +917,10 @@ export default function App() {
               />
             )}
 
+            {showSpotlight && !activeShopKey && (
+              <PromotionEntry onOpen={() => setActiveTab('promotions')} />
+            )}
+
             {!activeShopKey && (
               <UnifiedControlBar
                 categories={CATEGORIES}
@@ -956,6 +987,10 @@ export default function App() {
               </div>
             )}
           </div>
+        )}
+
+        {viewingPromotions && (
+          <PromotionArea campaign={promotion} feed={promotionFeed} onSelectItem={handleSelectItem} />
         )}
 
         {/* Tab 2: Explore View */}

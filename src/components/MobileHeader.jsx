@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogIn, LogOut, User
+  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogIn, LogOut, User, Tag
 } from 'lucide-react';
 import { LANGS, useI18n } from '../services/i18n.jsx';
 import { DISPLAY_CURRENCIES } from '../services/currency';
@@ -28,6 +28,7 @@ export function MobileHeader({
   const navItems = [
     { id: 'home',     label: t('nav.home'),    Icon: Home,        badge: null },
     { id: 'trending', label: t('nav.trendy'),  Icon: Sparkles,    badge: null },
+    { id: 'promotions', label: t('nav.promotions'), Icon: Tag,     badge: null },
     { id: 'orders',   label: t('nav.orders'),  Icon: Package,     badge: ordersCount > 0 ? ordersCount : null },
     { id: 'saved',    label: t('nav.saved'),   Icon: Heart,       badge: favoritesCount > 0 ? favoritesCount : null },
     { id: 'bag',      label: t('nav.bag'),     Icon: ShoppingBag, badge: cartCount > 0 ? cartCount : null },

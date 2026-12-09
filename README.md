@@ -17,7 +17,7 @@ The local preview uses `http://127.0.0.1:5174/` by default. Copy `.env.example` 
 - Trigger.dev is installed for future server-side tasks. `trigger.config.ts` points to the linked development project. Run `npm run trigger:dev` after authenticating the CLI. The included `trendy-development-check` task has no external effects.
 - Keep secret API keys out of `VITE_` variables and browser code. See `TRIGGER_SETUP.md` before adding Trigger.dev workflows.
 
-No production deployment is configured by this repository.
+GitHub Actions deploys the storefront to GitHub Pages on pushes to `main`.
 
 ### Semantic product search
 
@@ -32,3 +32,30 @@ Workers AI credentials.
 Vite serves the same-origin `/api/catalog-search` route locally. A static
 deployment needs a server-side route for semantic search. The built storefront
 can still perform keyword search on a static host.
+
+### Marketplace promotions
+
+The Promotions entry opens a single catalog-wide view. It reads the existing
+published seller feed. The page uses listing prices, photos and availability at
+view time, including products uploaded after a campaign link was created.
+Hidden listings and unavailable physical stock are excluded. Sample storefront
+data is outside the promotion feed.
+
+The Antigravity workspace and Git repository share the same source. The main
+files are `src/components/PromotionArea.jsx`, `src/campaign/promotion.js`,
+and `n8n/trendy-campaign-studio.json`. Regenerate and verify the n8n import with:
+
+```bash
+node n8n/build-campaign-workflow.mjs
+node n8n/build-campaign-workflow.mjs --check
+```
+
+Import the workflow as **Trendyapp Campaign Studio** in the existing n8n instance.
+Attach a dedicated bearer credential to the Campaign MCP trigger and publish the
+workflow. In Infinall Connectors, add the trigger's HTTPS Production URL as a
+custom connector and store that credential in its Access token field.
+The workflow exposes only `build_trendyapp_campaign`, which returns a read-only
+marketplace link. A flash link shows a preview until its specified deadline and
+then opens the ordinary promotions view. The tool never changes a product price
+or publishes an ad. Opening the catalog promotion view does not require
+Infinall credits.

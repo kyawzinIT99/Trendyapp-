@@ -335,6 +335,7 @@ export function AdminPanelModal({
         })
       );
       const res = await syncSellerCatalogRemote({ ownerKey: myKey, items: prepared, viewer: user });
+      if (res.ok) window.dispatchEvent(new Event('trendy-seller-catalog-synced'));
       if (!silent) {
         onShowToast(
           res.ok

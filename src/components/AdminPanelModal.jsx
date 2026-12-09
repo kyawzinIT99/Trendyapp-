@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   X,
   Settings,
@@ -167,6 +167,7 @@ export function AdminPanelModal({
 }) {
   const [activeAdminTab, setActiveAdminTab] = useState('editor'); // 'editor' | 'add' | 'payment' | 'users' | 'n8n'
   const [editingItem, setEditingItem] = useState(null);
+  const [catalogScope, setCatalogScope] = useState('mine'); // 'mine' | 'others' (primary owner only)
   const [n8nConfig, setN8nConfig] = useState(getBackendN8NConfig());
   const [logs, setLogs] = useState(getBackendLogs());
   const [selectedLog, setSelectedLog] = useState(null);
@@ -207,6 +208,37 @@ export function AdminPanelModal({
     role: ROLE_KEEPER,
     active: 'Yes',
   });
+
+  const isPrimaryOwner = isSheetOwner(user);
+  const myOwnerKey = sellerKeyFromUser(user);
+
+  const belongsToCurrentAccount = useCallback((item) => {
+    if (!item) return false;
+    if (itemBelongsToSellerKey(item, myOwnerKey)) return true;
+    if (isPrimaryOwner) {
+      const ownerNameClean = String(item.ownerName || '').trim().toLowerCase();
+      const userNameClean = String(user?.name || '').trim().toLowerCase();
+      const noExplicitOwner = !item.ownerEmail && !item.ownerPhone;
+      const officialName = !ownerNameClean || ownerNameClean === 'trendy official store' || (userNameClean && ownerNameClean === userNameClean);
+      if (noExplicitOwner && officialName) return true;
+    }
+    return false;
+  }, [isPrimaryOwner, myOwnerKey, user?.name]);
+
+  const myOwnItems = useMemo(
+    () => (items || []).filter(belongsToCurrentAccount),
+    [items, belongsToCurrentAccount]
+  );
+
+  const otherSellerItems = useMemo(
+    () => (isPrimaryOwner ? (items || []).filter((it) => !belongsToCurrentAccount(it)) : []),
+    [items, isPrimaryOwner, belongsToCurrentAccount]
+  );
+
+  const displayedCatalogItems = useMemo(
+    () => (isPrimaryOwner && catalogScope === 'others' ? otherSellerItems : myOwnItems),
+    [isPrimaryOwner, catalogScope, myOwnItems, otherSellerItems]
+  );
 
   const loadSheetUsers = async () => {
     setUsersLoading(true);
@@ -307,12 +339,15 @@ export function AdminPanelModal({
   };
 
   useEffect(() => {
-    if (!items?.length) return;
+    if (!displayedCatalogItems.length) {
+      setEditingItem(null);
+      return;
+    }
     setEditingItem((prev) => {
-      if (!prev || !items.some((item) => item.id === prev.id)) return items[0];
+      if (!prev || !displayedCatalogItems.some((item) => item.id === prev.id)) return displayedCatalogItems[0];
       return prev;
     });
-  }, [items]);
+  }, [displayedCatalogItems]);
 
   useEffect(() => {
     const handleLogAdded = () => setLogs(getBackendLogs());
@@ -365,8 +400,6 @@ export function AdminPanelModal({
       return false;
     }
   };
-
-  const isPrimaryOwner = isSheetOwner(user);
 
   const canManageItem = (item) => {
     if (!item) return false;
@@ -671,7 +704,8 @@ export function AdminPanelModal({
     }
     const updated = items.filter((item) => item.id !== id);
     if (publishCatalog(updated, 'Item removed from the storefront')) {
-      setEditingItem(updated[0]);
+      const nextOwn = updated.filter(belongsToCurrentAccount);
+      setEditingItem(nextOwn[0] || updated[0] || null);
     }
   };
 
@@ -1098,40 +1132,104 @@ export function AdminPanelModal({
             <div className="admin-editor-layout" style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: 20 }}>
               {/* Item Selector List */}
               <div style={{ borderRight: '1px solid rgba(28,25,23,0.08)', paddingRight: 14 }}>
-                <div style={{ fontSize: '0.74rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', marginBottom: 10 }}>
-                  Storefront catalog ({items.length})
+                <div style={{ fontSize: '0.74rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
+                  {catalogScope === 'others' && isPrimaryOwner
+                    ? `Other Sellers' Items (${otherSellerItems.length})`
+                    : `My Posted Items (${myOwnItems.length})`}
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {items.map((it, index) => (
-                    <div
-                      key={it.id}
-                      className={`admin-catalog-row ${editingItem?.id === it.id ? 'active' : ''} ${it.visible === false ? 'hidden' : ''}`}
-                      onClick={() => setEditingItem(it)}
+                {isPrimaryOwner && otherSellerItems.length > 0 && (
+                  <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                    <button
+                      type="button"
+                      onClick={() => setCatalogScope('mine')}
+                      style={{
+                        flex: 1,
+                        padding: '5px 8px',
+                        borderRadius: 999,
+                        border: catalogScope === 'mine' ? '1px solid #171914' : '1px solid rgba(28,25,23,0.14)',
+                        background: catalogScope === 'mine' ? '#171914' : '#f6f3ee',
+                        color: catalogScope === 'mine' ? '#f6f3ee' : '#1c1917',
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
                     >
-                      <img src={it.image} alt={it.name} />
-                      <div className="admin-catalog-row-copy">
-                        <div className="admin-catalog-row-name">{it.name}</div>
-                        <div className="admin-catalog-row-meta">
-                          {formatMmk(it.price)}
-                          {it.featured ? ' · Spotlight' : ''}
-                          {it.visible === false ? ' · Hidden' : ''}
+                      My Items ({myOwnItems.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCatalogScope('others')}
+                      style={{
+                        flex: 1,
+                        padding: '5px 8px',
+                        borderRadius: 999,
+                        border: catalogScope === 'others' ? '1px solid #171914' : '1px solid rgba(28,25,23,0.14)',
+                        background: catalogScope === 'others' ? '#171914' : '#f6f3ee',
+                        color: catalogScope === 'others' ? '#f6f3ee' : '#1c1917',
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Other Sellers ({otherSellerItems.length})
+                    </button>
+                  </div>
+                )}
+                {displayedCatalogItems.length === 0 ? (
+                  <div style={{ padding: '14px 10px', borderRadius: 12, background: '#f6f3ee', fontSize: '0.74rem', color: '#57534e', textAlign: 'center' }}>
+                    <div>No posted items in this account yet.</div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveAdminTab('add')}
+                      style={{
+                        marginTop: 8,
+                        padding: '6px 12px',
+                        borderRadius: 999,
+                        border: 'none',
+                        background: '#171914',
+                        color: '#f6f3ee',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      + Add New Item
+                    </button>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {displayedCatalogItems.map((it, index) => (
+                      <div
+                        key={it.id}
+                        className={`admin-catalog-row ${editingItem?.id === it.id ? 'active' : ''} ${it.visible === false ? 'hidden' : ''}`}
+                        onClick={() => setEditingItem(it)}
+                      >
+                        <img src={it.image} alt={it.name} />
+                        <div className="admin-catalog-row-copy">
+                          <div className="admin-catalog-row-name">{it.name}</div>
+                          <div className="admin-catalog-row-meta">
+                            {formatMmk(it.price)}
+                            {catalogScope === 'others' && (it.ownerName || it.ownerEmail) ? ` · Seller: ${it.ownerName || it.ownerEmail}` : ''}
+                            {it.featured ? ' · Spotlight' : ''}
+                            {it.visible === false ? ' · Hidden' : ''}
+                          </div>
+                        </div>
+                        <div className="admin-catalog-row-move">
+                          <button type="button" disabled={index === 0} onClick={(e) => { e.stopPropagation(); moveItem(it.id, -1); }} aria-label="Move up">
+                            <ChevronUp size={13} />
+                          </button>
+                          <button type="button" disabled={index === displayedCatalogItems.length - 1} onClick={(e) => { e.stopPropagation(); moveItem(it.id, 1); }} aria-label="Move down">
+                            <ChevronDown size={13} />
+                          </button>
                         </div>
                       </div>
-                      <div className="admin-catalog-row-move">
-                        <button type="button" disabled={index === 0} onClick={(e) => { e.stopPropagation(); moveItem(it.id, -1); }} aria-label="Move up">
-                          <ChevronUp size={13} />
-                        </button>
-                        <button type="button" disabled={index === items.length - 1} onClick={(e) => { e.stopPropagation(); moveItem(it.id, 1); }} aria-label="Move down">
-                          <ChevronDown size={13} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Edit Detail View */}
-              {editingItem && (
+              {editingItem && displayedCatalogItems.some((it) => it.id === editingItem.id) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <div className="admin-front-toggles">
                     <button
@@ -1829,9 +1927,7 @@ export function AdminPanelModal({
                 type="button"
                 className="admin-reset-btn"
                 onClick={() => {
-                  const mine = isPrimaryOwner
-                    ? items
-                    : items.filter((it) => !it.ownerEmail || it.ownerEmail === String(user?.email || '').trim().toLowerCase());
+                  const mine = myOwnItems;
                   downloadCsvFile('trendy-catalog-export.csv', exportItemsToCsv(mine));
                   onShowToast(`Exported ${mine.length} items to CSV`);
                 }}

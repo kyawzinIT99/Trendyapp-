@@ -121,6 +121,52 @@ function inputCurrencyToMmk(val, ccy) {
 const STORE_CATEGORIES = CATEGORIES.filter((c) => c.id !== 'all');
 const categoryNameFor = (slug) => STORE_CATEGORIES.find((c) => c.id === slug)?.name || 'Audio Tech';
 
+const REMOTE_SERVICE_PRESETS = [
+  { id: 'it', label: '💻 IT & Software Job / Tech Support', title: 'Remote IT & Software Support', badge: 'Remote IT' },
+  { id: 'lawyer', label: '⚖️ Lawyer / Legal & Visa Advice', title: 'Online Legal & Visa Consultation', badge: 'Legal Advice' },
+  { id: 'accounting', label: '📊 Accounting & Tax Help', title: 'Remote Bookkeeping & Tax Help', badge: 'Accounting' },
+  { id: 'design', label: '🎨 Graphic Design & Video', title: 'Remote Design & Video Editing', badge: 'Design' },
+  { id: 'tutor', label: '📚 Online Tutoring & Languages', title: '1-on-1 Online Tutoring Session', badge: 'Tutoring' },
+  { id: 'translate', label: '🌐 Translation & Documents', title: 'Document & Certified Translation', badge: 'Translation' },
+  { id: 'wellness', label: '🩺 Wellness & Coaching', title: 'Online Personal Coaching Session', badge: 'Coaching' },
+  { id: 'custom', label: '✨ Custom Remote Service', title: '', badge: 'Remote Service' },
+];
+
+function RemoteServicePresetBar({ item, onPickPreset }) {
+  if (item?.type !== 'service') return null;
+  return (
+    <div style={{ padding: '10px 12px', borderRadius: 12, background: '#f5f3ff', border: '1px solid #ddd6fe', marginBottom: 12 }}>
+      <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#4c1d95', marginBottom: 6 }}>
+        💼 Specialty Quick Suggestions (Tap to fill — or customize any title below)
+      </div>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {REMOTE_SERVICE_PRESETS.map((preset) => {
+          const active = item.badge === preset.badge;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => onPickPreset(preset)}
+              style={{
+                padding: '5px 10px',
+                borderRadius: 999,
+                border: active ? '1px solid #5b21b6' : '1px solid rgba(91,33,182,0.2)',
+                background: active ? '#5b21b6' : '#ffffff',
+                color: active ? '#ffffff' : '#4c1d95',
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {preset.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 const emptyNewItem = () => ({
   name: '',
   category_slug: 'hardware',
@@ -1479,20 +1525,34 @@ export function AdminPanelModal({
                         value={editingItem.type || 'physical'}
                         onChange={(e) => {
                           const nextType = e.target.value;
-                          applyItemPatch(
-                            nextType === 'digital'
-                              ? { type: 'digital', condition: 'new', localCollect: false }
-                              : { type: 'physical' },
-                            nextType === 'digital' ? 'Set as Digital / Voucher' : 'Set as Physical Item'
-                          );
+                          if (nextType === 'digital') {
+                            applyItemPatch(
+                              { type: 'digital', condition: 'new', localCollect: false },
+                              'Set as Digital / Voucher'
+                            );
+                          } else if (nextType === 'service') {
+                            applyItemPatch(
+                              {
+                                type: 'service',
+                                category_slug: 'services',
+                                category_name: categoryNameFor('services'),
+                                badge: editingItem.badge && editingItem.badge !== 'Trending Now' ? editingItem.badge : 'Remote Service',
+                                condition: 'new',
+                              },
+                              'Set as Remote Service / Job'
+                            );
+                          } else {
+                            applyItemPatch({ type: 'physical' }, 'Set as Physical Item');
+                          }
                         }}
                       >
                         <option value="physical">Physical Item</option>
                         <option value="digital">Digital / Voucher (Instant)</option>
+                        <option value="service">💼 Remote Service / Job (IT, Lawyer, Consulting…)</option>
                       </select>
                     </div>
 
-                    {editingItem.type !== 'digital' && (
+                    {editingItem.type !== 'digital' && editingItem.type !== 'service' && (
                       <div className="form-group-n8n">
                         <label className="form-label-n8n">Condition</label>
                         <select
@@ -1508,6 +1568,19 @@ export function AdminPanelModal({
                       </div>
                     )}
                   </div>
+
+                  <RemoteServicePresetBar
+                    item={editingItem}
+                    onPickPreset={(preset) => {
+                      const patch = {
+                        badge: preset.badge,
+                        category_slug: 'services',
+                        category_name: categoryNameFor('services'),
+                        ...((!editingItem.name || editingItem.name === 'New Item') && preset.title ? { name: preset.title } : {}),
+                      };
+                      applyItemPatch(patch, `Preset applied: ${preset.badge}`);
+                    }}
+                  />
 
                   {editingItem.type !== 'digital' && (
                     <div
@@ -1529,14 +1602,22 @@ export function AdminPanelModal({
                           checked={Boolean(editingItem.localCollect)}
                           onChange={(e) => setEditingItem({ ...editingItem, localCollect: e.target.checked })}
                         />
-                        <span>Allow Local Collect / Meet-Up (Free)</span>
+                        <span>
+                          {editingItem.type === 'service'
+                            ? 'Also offer in-person consultation (optional)'
+                            : 'Allow Local Collect / Meet-Up (Free)'}
+                        </span>
                       </label>
                       <input
                         type="text"
                         className="input-n8n"
                         value={editingItem.pickupArea || ''}
                         onChange={(e) => setEditingItem({ ...editingItem, pickupArea: e.target.value })}
-                        placeholder="Pickup area / suburb (e.g. Sydney CBD, Asok, Hledan)"
+                        placeholder={
+                          editingItem.type === 'service'
+                            ? 'Online channel / timezone (e.g. Zoom · Viber · Sydney/BKK/YGN)'
+                            : 'Pickup area / suburb (e.g. Sydney CBD, Asok, Hledan)'
+                        }
                       />
                     </div>
                   )}
@@ -1764,19 +1845,29 @@ export function AdminPanelModal({
                   value={newItem.type || 'physical'}
                   onChange={(e) => {
                     const nextType = e.target.value;
-                    setNewItem(
-                      nextType === 'digital'
-                        ? { ...newItem, type: 'digital', condition: 'new', localCollect: false }
-                        : { ...newItem, type: 'physical' }
-                    );
+                    if (nextType === 'digital') {
+                      setNewItem({ ...newItem, type: 'digital', condition: 'new', localCollect: false });
+                    } else if (nextType === 'service') {
+                      setNewItem({
+                        ...newItem,
+                        type: 'service',
+                        category_slug: 'services',
+                        category_name: categoryNameFor('services'),
+                        badge: newItem.badge === 'Trending Now' ? 'Remote Service' : newItem.badge,
+                        condition: 'new',
+                      });
+                    } else {
+                      setNewItem({ ...newItem, type: 'physical' });
+                    }
                   }}
                 >
                   <option value="physical">Physical Item</option>
                   <option value="digital">Digital / Voucher (Instant)</option>
+                  <option value="service">💼 Remote Service / Job (IT, Lawyer, Consulting…)</option>
                 </select>
               </div>
 
-              {newItem.type !== 'digital' && (
+              {newItem.type !== 'digital' && newItem.type !== 'service' && (
                 <div className="form-group-n8n">
                   <label className="form-label-n8n">Condition</label>
                   <select
@@ -1792,6 +1883,21 @@ export function AdminPanelModal({
                 </div>
               )}
             </div>
+
+            <RemoteServicePresetBar
+              item={newItem}
+              onPickPreset={(preset) => {
+                setNewItem((prev) => ({
+                  ...prev,
+                  badge: preset.badge,
+                  category_slug: 'services',
+                  category_name: categoryNameFor('services'),
+                  name: (!prev.name.trim() || REMOTE_SERVICE_PRESETS.some((p) => p.title === prev.name.trim())) && preset.title
+                    ? preset.title
+                    : prev.name,
+                }));
+              }}
+            />
 
             {newItem.type !== 'digital' && (
               <div
@@ -1813,14 +1919,22 @@ export function AdminPanelModal({
                     checked={Boolean(newItem.localCollect)}
                     onChange={(e) => setNewItem({ ...newItem, localCollect: e.target.checked })}
                   />
-                  <span>Allow Local Collect / Meet-Up (Free)</span>
+                  <span>
+                    {newItem.type === 'service'
+                      ? 'Also offer in-person consultation (optional)'
+                      : 'Allow Local Collect / Meet-Up (Free)'}
+                  </span>
                 </label>
                 <input
                   type="text"
                   className="input-n8n"
                   value={newItem.pickupArea || ''}
                   onChange={(e) => setNewItem({ ...newItem, pickupArea: e.target.value })}
-                  placeholder="Pickup area / suburb (e.g. Sydney CBD, Asok, Hledan)"
+                  placeholder={
+                    newItem.type === 'service'
+                      ? 'Online channel / timezone (e.g. Zoom · Viber · Sydney/BKK/YGN)'
+                      : 'Pickup area / suburb (e.g. Sydney CBD, Asok, Hledan)'
+                  }
                 />
               </div>
             )}

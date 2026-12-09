@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  X, Star, ShoppingBag, Heart, ShieldCheck, Truck, Layers, Zap, Minus, Plus, RotateCcw, RotateCw, Maximize2, Play, Store, MessageSquarePlus, Share2, Copy
+  X, Star, ShoppingBag, Heart, ShieldCheck, Truck, Layers, Zap, Minus, Plus, RotateCcw, RotateCw, Maximize2, Play, Store, MessageSquarePlus, Share2, Copy, Briefcase
 } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import {
@@ -86,8 +86,9 @@ export function ItemDetailSheet({
     }
   };
 
-  const isDigital = item.type === 'digital';
-  const maxQty    = isDigital ? 10 : Math.max(1, Math.min(10, item.stock || 10));
+  const isService = item.type === 'service' || item.category_slug === 'services';
+  const isDigital = !isService && item.type === 'digital';
+  const maxQty    = (isDigital || isService) ? 10 : Math.max(1, Math.min(10, item.stock || 10));
 
   const mainPhoto = selectedPhoto || (Array.isArray(item.photos) && item.photos[0]) || item.image;
 
@@ -112,7 +113,7 @@ export function ItemDetailSheet({
   const handleAdd = () => {
     onAddToCart({
       ...item,
-      name: isDigital ? item.name : `${item.name} (${selectedVariant})`,
+      name: (isDigital || isService) ? item.name : `${item.name} (${selectedVariant})`,
       image: selectedPhoto || item.image,
     }, quantity);
     onClose();
@@ -353,7 +354,7 @@ export function ItemDetailSheet({
           {/* Eyebrow + rating */}
           <div className="sheet-eyebrow-row">
             <span className="sheet-eyebrow">
-              {t(`cat.${item.category_slug}`) || item.category_name} · {isDigital ? t('sheet.digital') : t('sheet.physical')}
+              {t(`cat.${item.category_slug}`) || item.category_name} · {isService ? t('sheet.remoteService') : isDigital ? t('sheet.digital') : t('sheet.physical')}
             </span>
             <span className="sheet-rating">
               <Star size={12} fill="currentColor" />
@@ -364,15 +365,20 @@ export function ItemDetailSheet({
           <h2 className="sheet-title">{item.name}</h2>
 
           {(() => {
-            const isSecondhand = ['like_new', 'good', 'fair'].includes(item.condition) || item.category_slug === 'secondhand';
+            const isSecondhand = !isService && (['like_new', 'good', 'fair'].includes(item.condition) || item.category_slug === 'secondhand');
             const condKey = ['like_new', 'good', 'fair'].includes(item.condition)
               ? `cond.${item.condition}`
               : (item.category_slug === 'secondhand' ? 'cond.good' : 'cond.new');
-            const isDigitalItem = isDigital || item.category_slug === 'digital';
+            const isDigitalItem = isDigital || (!isService && item.category_slug === 'digital');
             const hasCollect = Boolean(item.localCollect) && !isDigital;
-            if (!isSecondhand && !hasCollect && !isDigitalItem) return null;
+            if (!isSecondhand && !hasCollect && !isDigitalItem && !isService) return null;
             return (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                {isService && (
+                  <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: '#ede9fe', color: '#5b21b6', border: '1px solid #ddd6fe' }}>
+                    💼 {t('courier.remoteService')}{item.pickupArea ? ` · ${item.pickupArea}` : ''}
+                  </span>
+                )}
                 {isSecondhand && (
                   <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a' }}>
                     {t(condKey)}
@@ -380,7 +386,7 @@ export function ItemDetailSheet({
                 )}
                 {hasCollect && (
                   <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: '#d1fae5', color: '#065f46', border: '1px solid #a7f3d0' }}>
-                    📍 {t('mkt.collect')}{item.pickupArea ? ` · ${item.pickupArea}` : ''}
+                    📍 {isService ? `In-person option${item.pickupArea ? ` · ${item.pickupArea}` : ''}` : `${t('mkt.collect')}${item.pickupArea ? ` · ${item.pickupArea}` : ''}`}
                   </span>
                 )}
                 {isDigitalItem && (
@@ -501,7 +507,7 @@ export function ItemDetailSheet({
           })()}
 
           {/* Variants — physical items only */}
-          {!isDigital && (
+          {!isDigital && !isService && (
             <div className="variant-selector-box">
               <div className="variant-title-row">
                 <span>{t('sheet.finish')}</span>
@@ -591,8 +597,8 @@ export function ItemDetailSheet({
           {/* Assurance chips */}
           <div className="sheet-assurance-row">
             <div className="sheet-assurance">
-              {isDigital ? <Zap size={15} color="#f59e0b" /> : <Truck size={15} color="#10b981" />}
-              <span>{isDigital ? t('sheet.instantAcct') : t('sheet.shipFree')}</span>
+              {isService ? <Briefcase size={15} color="#6366f1" /> : isDigital ? <Zap size={15} color="#f59e0b" /> : <Truck size={15} color="#10b981" />}
+              <span>{isService ? t('courier.remoteService') : isDigital ? t('sheet.instantAcct') : t('sheet.shipFree')}</span>
             </div>
             <div className="sheet-assurance">
               <ShieldCheck size={15} color="#818cf8" />
@@ -625,7 +631,7 @@ export function ItemDetailSheet({
           <div className="sheet-qty-row">
             <div>
               <div className="sheet-qty-label">{t('sheet.qty')}</div>
-              {!isDigital && item.stock <= 15 && (
+              {!isDigital && !isService && item.stock <= 15 && (
                 <div className="sheet-qty-hint">{t('sheet.stock', { n: item.stock })}</div>
               )}
             </div>

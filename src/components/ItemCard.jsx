@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Star, Plus, Heart, Zap, Check } from 'lucide-react';
+import { Star, Plus, Heart, Zap, Check, Briefcase } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import { ProductFlashBadge } from './ProductFlashBadge';
 
@@ -23,7 +23,8 @@ export function ItemCard({
     ? 'images/headset.jpg'
     : item.image;
 
-  const isPhysical = item.type !== 'digital';
+  const isService = item.type === 'service' || item.category_slug === 'services';
+  const isDigital = !isService && item.type === 'digital';
 
   const discount = item.original_price
     ? Math.round(((item.original_price - item.price) / item.original_price) * 100)
@@ -81,8 +82,12 @@ export function ItemCard({
           <span className="card-top-label label-badge">{shortBadge}</span>
         ) : null)}
 
-        {/* Digital tag — top right */}
-        {!isPhysical && (
+        {/* Service / Digital tag — top right */}
+        {isService ? (
+          <span className="card-digital-tag">
+            <Briefcase size={9} /> {t('card.remoteService')}
+          </span>
+        ) : isDigital && (
           <span className="card-digital-tag">
             <Zap size={9} /> {t('card.digital')}
           </span>

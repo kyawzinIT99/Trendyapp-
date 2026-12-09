@@ -4,7 +4,7 @@ import { useI18n } from '../services/i18n.jsx';
 import { COUNTRY_CURRENCY, formatMoney } from '../services/currency';
 import {
   DELIVERY_COUNTRIES, LOCATIONS, couriersFor, feeInMmk, formatCourierPrice,
-  LOCAL_COLLECT_OPTION, DIGITAL_DELIVERY_OPTION,
+  LOCAL_COLLECT_OPTION, DIGITAL_DELIVERY_OPTION, REMOTE_SERVICE_OPTION,
 } from '../services/courierOptions';
 import { STORE_VOUCHERS, evaluateVoucher } from '../services/vouchers';
 import { groupItemsBySeller, sellerContactLinks, hydrateSellerProfilesForItems } from '../services/sellerProfiles';
@@ -177,13 +177,23 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
   const paymentLabel = t(paymentMethod === 'cod' ? 'checkout.payCod' : 'checkout.payTransfer');
   const countryMeta = metaForCountry(details.country);
   const locations = LOCATIONS[details.country] || [];
+  const isServiceOnly = cartItems.length > 0 && cartItems.every((it) => it.type === 'service' || it.category_slug === 'services');
   const isDigitalOnly = cartItems.length > 0 && cartItems.every((it) => it.type === 'digital' || it.category_slug === 'digital');
+  const isNoShipOnly = cartItems.length > 0 && cartItems.every((it) => (
+    it.type === 'digital' || it.category_slug === 'digital' || it.type === 'service' || it.category_slug === 'services'
+  ));
   const pickupAreas = Array.from(new Set(cartItems.map((it) => String(it.pickupArea || '').trim()).filter(Boolean)));
-  const couriers = isDigitalOnly
-    ? [DIGITAL_DELIVERY_OPTION]
-    : [...couriersFor(details.country, details.regionState), LOCAL_COLLECT_OPTION];
-  const courier = couriers.find((item) => item.id === courierId) || (isDigitalOnly ? DIGITAL_DELIVERY_OPTION : null);
-  const skipAddress = Boolean(isDigitalOnly || courier?.id === 'local-collect');
+  const anyLocalCollect = cartItems.some((it) => Boolean(it.localCollect));
+  const couriers = isServiceOnly
+    ? (anyLocalCollect ? [REMOTE_SERVICE_OPTION, LOCAL_COLLECT_OPTION] : [REMOTE_SERVICE_OPTION])
+    : isDigitalOnly
+      ? [DIGITAL_DELIVERY_OPTION]
+      : isNoShipOnly
+        ? [REMOTE_SERVICE_OPTION, DIGITAL_DELIVERY_OPTION]
+        : [...couriersFor(details.country, details.regionState), LOCAL_COLLECT_OPTION];
+  const courier = couriers.find((item) => item.id === courierId)
+    || (isServiceOnly ? REMOTE_SERVICE_OPTION : isDigitalOnly ? DIGITAL_DELIVERY_OPTION : isNoShipOnly ? REMOTE_SERVICE_OPTION : null);
+  const skipAddress = Boolean(isNoShipOnly || courier?.id === 'local-collect' || courier?.id === 'remote-service');
 
   const setField = (key, value) => {
     setInvalidField('');

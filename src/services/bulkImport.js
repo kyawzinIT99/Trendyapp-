@@ -463,11 +463,13 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
       continue;
     }
 
-    const badge = get('badge').trim().slice(0, 32) || 'In Stock';
+    const badge = get('badge').trim().slice(0, 32) || (cat.id === 'services' ? 'Remote Service' : 'In Stock');
     const rawType = get('type').trim().toLowerCase();
-    const itemType = rawType === 'digital' || cat.id === 'digital' ? 'digital' : 'physical';
+    const itemType = (['service', 'remote', 'remote_service', 'consulting'].includes(rawType) || cat.id === 'services')
+      ? 'service'
+      : (rawType === 'digital' || cat.id === 'digital' ? 'digital' : 'physical');
     const rawCond = get('condition').trim().toLowerCase().replace(/[\s-]+/g, '_');
-    const condition = itemType === 'digital'
+    const condition = (itemType === 'digital' || itemType === 'service')
       ? 'new'
       : (['like_new', 'good', 'fair'].includes(rawCond)
         ? rawCond

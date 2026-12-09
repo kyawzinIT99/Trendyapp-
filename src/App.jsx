@@ -327,6 +327,7 @@ export default function App() {
       }
       if (marketFilter === 'collect') return Boolean(item.localCollect);
       if (marketFilter === 'digital') return item.type === 'digital' || item.category_slug === 'digital';
+      if (marketFilter === 'services') return item.type === 'service' || item.category_slug === 'services';
       return true;
     }),
     [storefrontItems, activeCategory, marketFilter]
@@ -1079,6 +1080,7 @@ export default function App() {
                     { id: 'secondhand', label: `♻️ ${t('mkt.secondhand')}` },
                     { id: 'collect', label: `📍 ${t('mkt.collect')}` },
                     { id: 'digital', label: `⚡ ${t('mkt.digital')}` },
+                    { id: 'services', label: `💼 ${t('mkt.services')}` },
                   ].map((f) => {
                     const active = marketFilter === f.id;
                     return (

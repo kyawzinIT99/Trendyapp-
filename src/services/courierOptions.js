@@ -220,6 +220,19 @@ export const DIGITAL_DELIVERY_OPTION = {
   isDigital: true,
 };
 
+export const REMOTE_SERVICE_OPTION = {
+  id: 'remote-service',
+  labelKey: 'courier.remoteService',
+  etaKey: 'courier.remoteServiceEta',
+  noteKey: 'courier.remoteServiceNote',
+  price: 0,
+  priceMmk: 0,
+  currency: 'AUD',
+  tracking: 'api',
+  places: '*',
+  isService: true,
+};
+
 export function couriersFor(country, location) {
   if (!location) return [];
   if (country === 'Australia') {

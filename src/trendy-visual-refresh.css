@@ -1318,8 +1318,7 @@ textarea:focus-visible,
   .checkout-screen .checkout-body,
   .checkout-screen .checkout-header,
   .checkout-screen .checkout-footer,
-  .order-confirm-screen,
-  .signin-screen {
+  .order-confirm-screen {
     max-width: 720px;
     width: 100%;
     margin-inline: auto;
@@ -1422,13 +1421,19 @@ html[data-telegram-mini-app="true"] .screen-scroll-view {
 
 /* Scrollable & refined Sign In / Register screen */
 .signin-screen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  z-index: 220 !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   justify-content: flex-start !important;
   align-items: center !important;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
-  padding: calc(22px + env(safe-area-inset-top, 0px)) 16px calc(42px + env(safe-area-inset-bottom, 0px)) !important;
+  padding: calc(22px + env(safe-area-inset-top, 0px)) 16px calc(56px + env(safe-area-inset-bottom, 0px)) !important;
   background:
     radial-gradient(ellipse at 50% -10%, rgba(196, 240, 91, 0.22), transparent 28rem),
     #f8f7f2 !important;

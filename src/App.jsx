@@ -722,6 +722,7 @@ export default function App() {
       // Prefer active open overlay's scroll container, or Telegram Mini App scroll container
       const candidates = [
         '.admin-panel .n8n-console-body',
+        '.signin-screen',
         '.bottom-sheet .sheet-scroll-body',
         '.cart-drawer .cart-items-body',
         '.checkout-screen .checkout-body',

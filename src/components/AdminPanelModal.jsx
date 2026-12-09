@@ -1293,7 +1293,7 @@ export function AdminPanelModal({
                         <div className="admin-catalog-row-copy">
                           <div className="admin-catalog-row-name">{it.name}</div>
                           <div className="admin-catalog-row-meta">
-                            {formatMmk(it.price)}
+                            {formatItemPrice(it)}
                             {catalogScope === 'others' && (it.ownerName || it.ownerEmail) ? ` · Seller: ${it.ownerName || it.ownerEmail}` : ''}
                             {it.featured ? ' · Spotlight' : ''}
                             {it.visible === false ? ' · Hidden' : ''}

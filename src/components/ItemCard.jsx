@@ -100,13 +100,13 @@ export function ItemCard({
           className={`fav-quick-btn ${isFavorite ? 'active' : ''}`}
           onClick={(e) => { e.stopPropagation(); onToggleFavorite(item.id); }}
           aria-label={isFavorite ? t('card.favRemove') : t('card.favAdd')}
-          style={!isPhysical ? { top: 34 } : {}}
+          style={(isService || isDigital) ? { top: 34 } : {}}
         >
           <Heart size={12} fill={isFavorite ? 'currentColor' : 'none'} />
         </button>
 
         {/* Bottom-left: contextual signal over the image */}
-        {!isPhysical && (
+        {isDigital && (
           <span className="card-signal signal-instant"><Zap size={9} /> {t('card.instant')}</span>
         )}
 

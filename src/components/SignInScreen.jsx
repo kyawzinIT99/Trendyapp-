@@ -6,7 +6,7 @@ import {
   GOOGLE_CLIENT_ID,
 } from '../services/authService';
 import { ROLE_KEEPER, ROLE_OWNER, isSheetOwner, userFromSheetRow } from '../services/roles';
-import { syncSaveSellerProfile, sellerKeyFromUser } from '../services/sellerProfiles';
+import { syncSaveSellerProfile, sellerKeyFromUser, looksLikeCardNumber } from '../services/sellerProfiles';
 import { DELIVERY_COUNTRIES, LOCATIONS } from '../services/courierOptions';
 import {
   joinOrdersSheet,
@@ -40,7 +40,13 @@ export function SignInScreen({ onSignIn, onContinueAsGuest, initialTab = 'login'
   const [role, setRole] = useState(ROLE_OWNER);
   const [showOptionalSetup, setShowOptionalSetup] = useState(false);
 
-  // Optional initial registration setup: Delivery Address + Seller Payout & Contact Apps
+  // Essential trading contact & primary seller payout setup
+  const [primarySocialApp, setPrimarySocialApp] = useState('viber');
+  const [primarySocialValue, setPrimarySocialValue] = useState('');
+  const [primaryPayoutType, setPrimaryPayoutType] = useState('auPayId');
+  const [primaryPayoutValue, setPrimaryPayoutValue] = useState('');
+
+  // Optional extra registration setup: Delivery Address + Additional Payout & Contact Apps
   const [regAddress, setRegAddress] = useState({
     country: 'Australia',
     street: '',
@@ -100,39 +106,72 @@ export function SignInScreen({ onSignIn, onContinueAsGuest, initialTab = 'login'
 
   const persistRegistrationExtras = (sheetUser) => {
     if (authTab !== 'register' || !sheetUser) return;
-    const hasPayoutOrContact = Object.values(regPayout).some((v) => String(v || '').trim());
-    if (hasPayoutOrContact) {
+    const socialClean = primarySocialValue.trim();
+    const payoutClean = primaryPayoutValue.trim();
+    const socialPatch = {};
+    if (socialClean) {
+      if (primarySocialApp === 'line') socialPatch.lineId = socialClean;
+      else socialPatch[primarySocialApp] = socialClean;
+    }
+
+    let noteText = 'Please include your Order ID (TRN-...) as the transfer reference.';
+    const payoutPatch = {};
+    if (primaryPayoutType === 'codOnly') {
+      noteText = 'Cash on Delivery (COD) accepted — contact seller for any transfer details.';
+    } else if (primaryPayoutType === 'localBank' && payoutClean) {
+      noteText = `Bank Transfer: ${payoutClean} · Include Order ID (TRN-...) as reference.`;
+    } else if (payoutClean) {
+      payoutPatch[primaryPayoutType] = payoutClean;
+    }
+
+    const mergedPayout = {
+      ...regPayout,
+      ...socialPatch,
+      ...payoutPatch,
+      note: noteText,
+    };
+
+    const hasPayoutOrContact =
+      sheetUser.role === ROLE_OWNER ||
+      Object.entries(mergedPayout).some(([k, v]) => k !== 'note' && String(v || '').trim());
+    if (sheetUser.role === ROLE_OWNER && hasPayoutOrContact) {
       syncSaveSellerProfile(
         sellerKeyFromUser(sheetUser),
         {
           shopName: sheetUser.name || '',
-          ...regPayout,
-          note: 'Please include your Order ID (TRN-...) as the transfer reference.',
+          ...mergedPayout,
         },
         sheetUser
       ).catch(() => {});
     }
-    const hasAddress = Boolean(regAddress.street.trim() || regAddress.township.trim() || regAddress.regionState);
-    if (hasAddress) {
-      try {
-        const keyEmail = String(sheetUser.email || '').trim().toLowerCase();
-        const keyPhone = String(sheetUser.phone || '').replace(/\D/g, '');
-        const key = `trendy_saved_checkout_v1:${keyEmail || keyPhone || 'guest'}`;
-        localStorage.setItem(key, JSON.stringify({
-          details: {
-            name: sheetUser.name || '',
-            email: sheetUser.email || '',
-            phone: sheetUser.phone || '',
-            street: regAddress.street.trim(),
-            township: regAddress.township.trim(),
-            regionState: regAddress.regionState,
-            country: regAddress.country || 'Australia',
-          },
-          paymentMethod: 'bank_transfer',
-        }));
-      } catch {
-        // ignore storage errors
-      }
+
+    const formattedContact = socialClean
+      ? (primarySocialApp === 'telegram'
+        ? `@${socialClean.replace(/^@/, '')}`
+        : primarySocialApp === 'line'
+          ? `LINE:${socialClean}`
+          : socialClean)
+      : '';
+
+    try {
+      const keyEmail = String(sheetUser.email || '').trim().toLowerCase();
+      const keyPhone = String(sheetUser.phone || '').replace(/\D/g, '');
+      const key = `trendy_saved_checkout_v1:${keyEmail || keyPhone || 'guest'}`;
+      localStorage.setItem(key, JSON.stringify({
+        details: {
+          name: sheetUser.name || '',
+          email: sheetUser.email || '',
+          phone: sheetUser.phone || '',
+          contact: formattedContact,
+          street: regAddress.street.trim(),
+          township: regAddress.township.trim(),
+          regionState: regAddress.regionState,
+          country: regAddress.country || 'Australia',
+        },
+        paymentMethod: 'bank_transfer',
+      }));
+    } catch {
+      // ignore storage errors
     }
   };
 
@@ -250,6 +289,44 @@ export function SignInScreen({ onSignIn, onContinueAsGuest, initialTab = 'login'
     if (!newPassword || newPassword.length < 6) {
       setError('Create a password of at least 6 characters for future sign-ins.');
       return;
+    }
+
+    if (authTab === 'register') {
+      const hasSocial = Boolean(
+        primarySocialValue.trim() ||
+        regPayout.whatsapp.trim() ||
+        regPayout.viber.trim() ||
+        regPayout.telegram.trim() ||
+        regPayout.lineId.trim()
+      );
+      if (!hasSocial) {
+        setError('Add at least one messaging app (Viber, WhatsApp, Telegram, or LINE) so buyers and sellers can connect.');
+        return;
+      }
+      if (role === ROLE_OWNER) {
+        const sensitiveCard = [
+          primaryPayoutValue,
+          regPayout.auPayId,
+          regPayout.auBsbAccount,
+          regPayout.thPromptPay,
+        ].some(looksLikeCardNumber);
+        if (sensitiveCard) {
+          setError('Never enter a debit/credit card number — use deposit-only PayID, BSB/Account, PromptPay, or bank account details.');
+          return;
+        }
+        const hasPayout =
+          primaryPayoutType === 'codOnly' ||
+          Boolean(
+            primaryPayoutValue.trim() ||
+            regPayout.auPayId.trim() ||
+            regPayout.auBsbAccount.trim() ||
+            regPayout.thPromptPay.trim()
+          );
+        if (!hasPayout) {
+          setError('Add a deposit-only bank / PayID / PromptPay detail (or choose Cash on Delivery Only) so buyers can pay you.');
+          return;
+        }
+      }
     }
 
     setLoading(true);
@@ -389,7 +466,7 @@ export function SignInScreen({ onSignIn, onContinueAsGuest, initialTab = 'login'
               <input value={name} onChange={(e) => { setName(e.target.value); setOtpSentTo(''); }} autoComplete="name" />
             </label>
             <label className="staff-field">
-              <span>{t('signin.phone')}</span>
+              <span>{t('signin.phone')} *</span>
               <input value={phone} onChange={(e) => { setPhone(e.target.value); setOtpSentTo(''); }} inputMode="tel" autoComplete="tel" placeholder="04…, 08…, 09… or +61…" />
             </label>
             <label className="staff-field">
@@ -443,7 +520,100 @@ export function SignInScreen({ onSignIn, onContinueAsGuest, initialTab = 'login'
             </div>
 
             {authTab === 'register' && (
-              <div style={{ marginTop: 10, marginBottom: 12 }}>
+              <div style={{ marginTop: 10, marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {/* Always-visible Primary Trading Setup (Social App + Seller Payout/Bank Info) */}
+                <div style={{ padding: '11px 12px', borderRadius: 14, background: 'rgba(169,221,53,0.12)', border: '1px solid rgba(101,163,13,0.24)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+                    <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#1c1917' }}>
+                      💬 Messaging App for Trading *
+                    </div>
+                    {(primarySocialApp === 'viber' || primarySocialApp === 'whatsapp') && phone.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => setPrimarySocialValue(phone.trim())}
+                        style={{
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          border: '1px solid rgba(28,25,23,0.18)',
+                          background: '#ffffff',
+                          color: '#1c1917',
+                          fontSize: '0.67rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Same as phone
+                      </button>
+                    )}
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '122px minmax(0, 1fr)', gap: 8 }}>
+                    <select
+                      aria-label="Primary messaging app"
+                      value={primarySocialApp}
+                      onChange={(e) => setPrimarySocialApp(e.target.value)}
+                      style={{ width: '100%', padding: '9px 8px', borderRadius: 10, border: '1px solid rgba(28,25,23,0.14)', background: '#fff', color: '#1c1917', fontSize: '0.8rem', fontWeight: 700 }}
+                    >
+                      <option value="viber">Viber</option>
+                      <option value="whatsapp">WhatsApp</option>
+                      <option value="telegram">Telegram</option>
+                      <option value="line">LINE</option>
+                    </select>
+                    <input
+                      aria-label="Messaging number or handle"
+                      value={primarySocialValue}
+                      onChange={(e) => setPrimarySocialValue(e.target.value)}
+                      placeholder={
+                        primarySocialApp === 'telegram'
+                          ? '@username'
+                          : primarySocialApp === 'line'
+                            ? 'LINE ID'
+                            : 'e.g. +95 9… or +61 4…'
+                      }
+                      style={{ width: '100%', padding: '9px 10px', borderRadius: 10, border: '1px solid rgba(28,25,23,0.14)', background: '#fff', color: '#1c1917', fontSize: '0.82rem' }}
+                    />
+                  </div>
+
+                  {role === ROLE_OWNER && (
+                    <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed rgba(28,25,23,0.15)' }}>
+                      <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#1c1917', marginBottom: 4 }}>
+                        💳 Seller Bank / Payout Method *
+                      </div>
+                      <select
+                        aria-label="Seller payout method"
+                        value={primaryPayoutType}
+                        onChange={(e) => setPrimaryPayoutType(e.target.value)}
+                        style={{ width: '100%', padding: '9px 10px', borderRadius: 10, border: '1px solid rgba(28,25,23,0.14)', background: '#fff', color: '#1c1917', fontSize: '0.8rem', fontWeight: 700, marginBottom: primaryPayoutType === 'codOnly' ? 4 : 7 }}
+                      >
+                        <option value="auPayId">🇦🇺 Australia PayID (Phone or Email)</option>
+                        <option value="auBsbAccount">🇦🇺 Australia BSB &amp; Account #</option>
+                        <option value="thPromptPay">🇹🇭 Thailand PromptPay</option>
+                        <option value="localBank">🏦 Myanmar / Local Bank Account</option>
+                        <option value="codOnly">💵 Cash on Delivery (COD) Only</option>
+                      </select>
+                      {primaryPayoutType !== 'codOnly' && (
+                        <input
+                          aria-label="Deposit-only payout detail"
+                          value={primaryPayoutValue}
+                          onChange={(e) => setPrimaryPayoutValue(e.target.value)}
+                          placeholder={
+                            primaryPayoutType === 'auPayId'
+                              ? 'e.g. 0412 345 678 or pay@shop.com.au'
+                              : primaryPayoutType === 'auBsbAccount'
+                                ? 'e.g. BSB 062-000 · Acc 1234 5678'
+                                : primaryPayoutType === 'thPromptPay'
+                                  ? 'e.g. 081-234-5678'
+                                  : 'e.g. KBZ / CB Bank · Acc name & #'
+                          }
+                          style={{ width: '100%', padding: '9px 10px', borderRadius: 10, border: '1px solid rgba(28,25,23,0.14)', background: '#fff', color: '#1c1917', fontSize: '0.82rem', marginBottom: 4 }}
+                        />
+                      )}
+                      <div style={{ fontSize: '0.67rem', color: '#44403c', lineHeight: 1.4 }}>
+                        🔒 Deposit-only info (never card numbers or PINs) so buyers can pay and verify delivery.
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => setShowOptionalSetup((v) => !v)}
@@ -457,13 +627,13 @@ export function SignInScreen({ onSignIn, onContinueAsGuest, initialTab = 'login'
                     border: '1px dashed rgba(28,25,23,0.2)',
                     background: 'rgba(28,25,23,0.03)',
                     color: '#44403c',
-                    fontSize: '0.74rem',
+                    fontSize: '0.73rem',
                     fontWeight: 700,
                     cursor: 'pointer',
                   }}
                 >
-                  <span>{showOptionalSetup ? '− Hide optional address & payout setup' : '+ Optional: Add Delivery Address or Payout Info'}</span>
-                  <span style={{ fontSize: '0.68rem', color: '#78716c' }}>Skip anytime</span>
+                  <span>{showOptionalSetup ? '− Hide optional address & extra apps' : '+ Optional: Add Delivery Address or Extra Payout / Social Apps'}</span>
+                  <span style={{ fontSize: '0.67rem', color: '#78716c' }}>Optional</span>
                 </button>
 
                 {showOptionalSetup && (

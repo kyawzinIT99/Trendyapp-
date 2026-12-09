@@ -26,7 +26,13 @@ import {
 } from './services/authService';
 import { Heart, PackageCheck, CheckCircle, TrendingUp, SearchX, Store, Share2 } from 'lucide-react';
 import { useI18n } from './services/i18n.jsx';
-import { migrateCartToMmk, migrateOrdersToMmk } from './services/currency';
+import {
+  formatItemPrice,
+  getItemNativePricing,
+  migrateCartToMmk,
+  migrateOrdersToMmk,
+  summarizeNativeTotals,
+} from './services/currency';
 import { isBusinessOwner, canReviseBackend, isSheetOwner } from './services/roles';
 import {
   itemBelongsToSellerKey,
@@ -69,7 +75,7 @@ function mergeCloudCatalogLists(primaryList = [], secondaryList = []) {
 }
 
 export default function App() {
-  const { t, money, currency } = useI18n();
+  const { t, lang, currency } = useI18n();
   // ── Auth ────────────────────────────────────────────────────────────────────
   const [user, setUser]               = useState(() => getCurrentUser() || getTelegramProfile());
   const [showSignIn, setShowSignIn]   = useState(false);
@@ -304,6 +310,9 @@ export default function App() {
             image: catalog.image,
             name: catalog.name,
             price: catalog.price,
+            sourceCurrency: catalog.sourceCurrency,
+            sourcePrice: catalog.sourcePrice,
+            sourceOriginalPrice: catalog.sourceOriginalPrice,
             ownerEmail: catalog.ownerEmail || '',
             ownerPhone: catalog.ownerPhone || '',
             ownerName: catalog.ownerName || '',
@@ -720,7 +729,10 @@ export default function App() {
     setActiveTab('home');
   };
 
-  const totalCartSubtotal = cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  const totalCartNativeDisplay = useMemo(
+    () => summarizeNativeTotals(cartItems, [], lang).formatted,
+    [cartItems, lang]
+  );
 
   // Keyboard navigation & scrolling on Mac/desktop (ArrowUp/ArrowDown/PageUp/PageDown/Home/End/Escape)
   useEffect(() => {
@@ -814,7 +826,7 @@ export default function App() {
     if (selectedItem) {
       return syncTelegramMainButton({
         visible: true,
-        text: `${t('item.addBag')} · ${money(selectedItem.price)}`,
+        text: `${t('item.addBag')} · ${formatItemPrice(selectedItem, lang)}`,
         onClick: () => {
           handleAddToCart(selectedItem, 1);
           setSelectedItem(null);
@@ -824,12 +836,12 @@ export default function App() {
     if (totalCartCount > 0 && (activeTab === 'home' || activeTab === 'saved')) {
       return syncTelegramMainButton({
         visible: true,
-        text: `${t('nav.bag')} (${totalCartCount}) · ${money(totalCartSubtotal)}`,
+        text: `${t('nav.bag')} (${totalCartCount}) · ${totalCartNativeDisplay}`,
         onClick: () => setIsCartOpen(true),
       });
     }
     return syncTelegramMainButton({ visible: false });
-  }, [isAdminOpen, showSignIn, checkoutView, isCartOpen, selectedItem, totalCartCount, totalCartSubtotal, activeTab, t, money]);
+  }, [isAdminOpen, showSignIn, checkoutView, isCartOpen, selectedItem, totalCartCount, totalCartNativeDisplay, activeTab, t, lang]);
 
   return (
     <DeviceFrame
@@ -924,7 +936,12 @@ export default function App() {
               const prof = getSellerProfile(activeShopKey);
               const shopItems = storefrontItems;
               const shopTitle = prof.shopName || activeShopLabel || shopItems[0]?.ownerName || activeShopKey;
-              const minPrice = shopItems.length ? Math.min(...shopItems.map((it) => Number(it.price) || 0)) : 0;
+              const shopCurrencies = new Set(shopItems.map((it) => getItemNativePricing(it).currency));
+              const cheapestShopItem = shopCurrencies.size === 1 && shopItems.length
+                ? shopItems.reduce((min, it) => (
+                    getItemNativePricing(it).amount < getItemNativePricing(min).amount ? it : min
+                  ), shopItems[0])
+                : null;
               const contacts = sellerContactLinks(prof);
               const shareUrl = buildShopShareUrl(activeShopKey, shopTitle);
               const initial = String(shopTitle || 'S').trim().charAt(0).toUpperCase();
@@ -966,7 +983,9 @@ export default function App() {
                         <div style={{ fontSize: '1.12rem', fontWeight: 800, color: '#1c1917', lineHeight: 1.2 }}>{shopTitle}</div>
                         <div style={{ fontSize: '0.74rem', color: '#57534e', marginTop: 3 }}>
                           {shopItems.length} product{shopItems.length === 1 ? '' : 's'}
-                          {minPrice > 0 ? ` · Starting from ${money(minPrice)}` : ''}
+                          {cheapestShopItem && getItemNativePricing(cheapestShopItem).amount > 0
+                            ? ` · Starting from ${formatItemPrice(cheapestShopItem, lang)}`
+                            : ''}
                         </div>
                       </div>
                     </div>
@@ -1373,7 +1392,7 @@ export default function App() {
                       />
                     ))}
                     <button className="checkout-n8n-btn" style={{ marginTop: 14 }} onClick={handleGoToCheckout}>
-                      <span>{t('bag.checkout', { total: money(cartItems.reduce((a, b) => a + b.price * b.quantity, 0)) })}</span>
+                      <span>{t('bag.checkout', { total: totalCartNativeDisplay })}</span>
                     </button>
                   </div>
                 )}

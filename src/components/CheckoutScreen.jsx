@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Truck, Tag, Shield, Check, MapPin } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
-import { COUNTRY_CURRENCY, formatMoney } from '../services/currency';
+import { COUNTRY_CURRENCY, formatItemPrice, formatNativeMoney, summarizeNativeTotals } from '../services/currency';
 import {
   DELIVERY_COUNTRIES, LOCATIONS, couriersFor, feeInMmk, formatCourierPrice,
   LOCAL_COLLECT_OPTION, DIGITAL_DELIVERY_OPTION, REMOTE_SERVICE_OPTION,
@@ -127,7 +127,7 @@ function saveCheckoutProfile(user, payload) {
 }
 
 export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
-  const { t, lang, setCurrency } = useI18n();
+  const { t, lang } = useI18n();
   const initialSaved = loadSavedCheckout(user);
   const [autoFilled, setAutoFilled] = useState(() => Boolean(initialSaved || user?.name || user?.email || user?.phone));
   const [details, setDetails] = useState(() => {
@@ -173,7 +173,6 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
   }, [cartItems]);
 
   const checkoutCurrency = COUNTRY_CURRENCY[details.country] || 'AUD';
-  const money = (amount) => formatMoney(amount, checkoutCurrency, lang);
   const paymentLabel = t(paymentMethod === 'cod' ? 'checkout.payCod' : 'checkout.payTransfer');
   const countryMeta = metaForCountry(details.country);
   const locations = LOCATIONS[details.country] || [];
@@ -210,7 +209,6 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
     setInvalidField('');
     setStepError(null);
     setCourierId('');
-    if (COUNTRY_CURRENCY[country]) setCurrency(COUNTRY_CURRENCY[country]);
     setDetails((current) => ({ ...current, country, regionState: '', phone: '' }));
   };
 
@@ -219,6 +217,30 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
   const voucherEval = appliedVoucherCode ? evaluateVoucher(appliedVoucherCode, subtotal, deliveryFee) : { valid: false, discount: 0, voucher: null };
   const discount = voucherEval.valid ? voucherEval.discount : 0;
   const total = Math.max(0, subtotal + deliveryFee - discount);
+
+  const subtotalSummary = summarizeNativeTotals(cartItems, [], lang);
+  const courierFeeNative = (courier && Number(courier.price) > 0)
+    ? { currency: courier.currency || checkoutCurrency, amount: Number(courier.price) }
+    : null;
+  const effectiveCourierFee = (voucherEval.valid && voucherEval.voucher?.type === 'freeship')
+    ? null
+    : courierFeeNative;
+  const discountOpts = voucherEval.valid
+    ? (voucherEval.voucher?.type === 'percent'
+      ? { percentDiscount: voucherEval.voucher.value }
+      : (voucherEval.voucher?.type === 'flat' ? { flatMmkDiscount: voucherEval.voucher.value } : {}))
+    : {};
+  const totalSummary = summarizeNativeTotals(
+    cartItems,
+    effectiveCourierFee ? [effectiveCourierFee] : [],
+    lang,
+    discountOpts
+  );
+  const discountDisplay = voucherEval.valid
+    ? (voucherEval.voucher?.type === 'freeship' && courierFeeNative
+      ? formatNativeMoney(courierFeeNative.amount, courierFeeNative.currency, lang)
+      : totalSummary.discountFormatted)
+    : '';
 
   const handleApplyPromo = (codeOverride) => {
     const candidate = String(typeof codeOverride === 'string' ? codeOverride : promo).trim().toUpperCase();
@@ -265,7 +287,6 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
     await new Promise((resolve) => setTimeout(resolve, 600));
     setIsProcessing(false);
     const { orderId, trackingToken, placedAt } = createOrderIdentity();
-    setCurrency(checkoutCurrency);
     onConfirmOrder({
       orderId,
       trackingToken,
@@ -298,6 +319,10 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
       discount,
       voucherCode: appliedVoucherCode || '',
       total,
+      nativeTotalDisplay: totalSummary.formatted,
+      nativeSubtotalDisplay: subtotalSummary.formatted,
+      deliveryNative: effectiveCourierFee,
+      currencyTotals: totalSummary.byCurrency,
       placedAt,
       trackingMode: courier.tracking,
       courierId: courier.id,
@@ -463,7 +488,11 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
                     </div>
                     <div className="delivery-option-note">{t(option.noteKey)}</div>
                   </div>
-                  <div className="delivery-option-price">{localPrice || `+${money(option.price)}`}</div>
+                  <div className="delivery-option-price">
+                    {Number(option.price) === 0
+                      ? t('checkout.free')
+                      : (localPrice || `+${formatNativeMoney(option.price, option.currency || checkoutCurrency, lang)}`)}
+                  </div>
                   <div className={`delivery-radio ${selected ? 'on' : ''}`}>{selected && <Check size={10} />}</div>
                 </button>
               );
@@ -516,7 +545,7 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
                         <span style={{ marginLeft: 6, fontSize: '0.62rem', padding: '1px 6px', borderRadius: 999, background: '#a9dd35', color: '#171914' }}>{t('checkout.flagship')}</span>
                       )}
                     </strong>
-                    <strong style={{ color: '#1c1917' }}>{t('checkout.sellerSubtotal', { total: money(group.subtotal) })}</strong>
+                    <strong style={{ color: '#1c1917' }}>{t('checkout.sellerSubtotal', { total: summarizeNativeTotals(group.items, [], lang).formatted })}</strong>
                   </div>
                   <div style={{ fontSize: '0.7rem', color: '#57534e', marginBottom: 6 }}>
                     {t('checkout.sellerItems')} {group.items.map((it) => `${it.name}${it.quantity > 1 ? ` ×${it.quantity}` : ''}`).join(', ')}
@@ -628,9 +657,9 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
               {appliedVoucherCode ? <Check size={13} /> : t('checkout.apply')}
             </button>
           </div>
-          {appliedVoucherCode && voucherEval.valid && (
+          {appliedVoucherCode && voucherEval.valid && discountDisplay && (
             <div className="promo-success-tag">
-              {t('checkout.voucherSaved', { code: appliedVoucherCode, total: money(discount) })}
+              {t('checkout.voucherSaved', { code: appliedVoucherCode, total: discountDisplay })}
             </div>
           )}
 
@@ -643,7 +672,7 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
                   <div className="review-item-name">{item.name}</div>
                   <div className="review-item-qty">{t('checkout.qty', { n: item.quantity })}</div>
                 </div>
-                <div className="review-item-price">{money(item.price * item.quantity)}</div>
+                <div className="review-item-price">{formatItemPrice(item, lang, item.quantity)}</div>
               </div>
             ))}
           </div>
@@ -664,18 +693,25 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
           </div>
 
           <div className="checkout-totals">
-            <div className="total-row"><span>{t('checkout.subtotal')}</span><span>{money(subtotal)}</span></div>
+            <div className="total-row"><span>{t('checkout.subtotal')}</span><span>{subtotalSummary.formatted}</span></div>
             <div className="total-row">
               <span>{t('checkout.deliveryRow', { label: courier ? t(courier.labelKey) : t('checkout.delivTitle') })}</span>
-              <span>{courier ? '+' + money(deliveryFee) : '—'}</span>
+              <span>
+                {courier
+                  ? (effectiveCourierFee ? `+${formatNativeMoney(effectiveCourierFee.amount, effectiveCourierFee.currency, lang)}` : t('checkout.free'))
+                  : '—'}
+              </span>
             </div>
-            {discount > 0 && (
-              <div className="total-row discount"><span>{t('checkout.discountRow')}</span><span>−{money(discount)}</span></div>
+            {discountDisplay && (
+              <div className="total-row discount"><span>{t('checkout.discountRow')}</span><span>−{discountDisplay}</span></div>
             )}
             <div className="total-row"><span>{t('checkout.payTitle')}</span><span>{paymentLabel}</span></div>
             <div className="total-row grand">
-              <span>{t('checkout.totalCurrency', { currency: checkoutCurrency })}</span>
-              <span>{courier ? money(total) : '—'}</span>
+              <span>{t('checkout.total')}</span>
+              <span>{courier ? totalSummary.formatted : '—'}</span>
+            </div>
+            <div style={{ fontSize: '0.67rem', color: '#57534e', marginTop: 6 }}>
+              {t('checkout.noFxNote')}
             </div>
           </div>
 
@@ -708,7 +744,7 @@ export function CheckoutScreen({ cartItems, user, onBack, onConfirmOrder }) {
         >
           {isProcessing
             ? <><span className="checkout-spinner" /> {t('checkout.processing')}</>
-            : <><Shield size={14} /> {courier ? t('checkout.place', { total: money(total) }) : t('checkout.placeWithoutTotal')}</>
+            : <><Shield size={14} /> {courier ? t('checkout.place', { total: totalSummary.formatted }) : t('checkout.placeWithoutTotal')}</>
           }
         </button>
       </div>

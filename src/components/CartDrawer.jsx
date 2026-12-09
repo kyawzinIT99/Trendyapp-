@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Trash2, ShoppingBag, ArrowRight, Sparkles, LogIn, LogOut, User, Store, Truck } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
+import { formatItemPrice, formatNativeMoney, summarizeNativeTotals } from '../services/currency';
 import { catalogPhotoFor } from '../services/catalogImages';
 
 function sellerGroupName(item) {
@@ -11,7 +12,7 @@ function sellerGroupName(item) {
 }
 
 export function BagItemRow({ item, catalog, onUpdateQuantity, onRemoveItem }) {
-  const { t, money } = useI18n();
+  const { t, lang } = useI18n();
   const [editing, setEditing] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
 
@@ -26,7 +27,7 @@ export function BagItemRow({ item, catalog, onUpdateQuantity, onRemoveItem }) {
         <img src={catalogPhotoFor(item, catalog)} alt={item.name} className="cart-item-thumb" />
         <div className="cart-item-info">
           <div className="cart-item-name">{item.name}</div>
-          <div className="cart-item-price">{money(item.price)}</div>
+          <div className="cart-item-price">{formatItemPrice(item, lang)}</div>
         </div>
         <div className="cart-item-controls">
           <span className="cart-qty-value">{t('bag.qty', { n: item.quantity })}</span>
@@ -76,11 +77,15 @@ export function CartDrawer({
   onSignOut,
   catalog,
 }) {
-  const { t, money } = useI18n();
+  const { t, lang } = useI18n();
   if (!isOpen) return null;
 
-  const totalAmount = cartItems.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+  const totalAmount = cartItems.reduce((acc, item) => acc + ((Number(item.price) || 0) * item.quantity), 0);
   const totalCount  = cartItems.reduce((acc, item) => acc + item.quantity, 0);
+  const bagSummary  = summarizeNativeTotals(cartItems, [], lang);
+  const isNoShipOnly = cartItems.length > 0 && cartItems.every((it) => (
+    it.type === 'digital' || it.category_slug === 'digital' || it.type === 'service' || it.category_slug === 'services'
+  ));
 
   return (
     <div className="cart-drawer-sheet" onClick={onClose}>
@@ -132,7 +137,7 @@ export function CartDrawer({
         ) : (
           <>
             {/* Lazada-style Free Shipping Voucher Progress Bar */}
-            {(() => {
+            {!isNoShipOnly && (() => {
               const freeShipMin = 100000;
               const remaining = Math.max(0, freeShipMin - totalAmount);
               const pct = Math.min(100, Math.round((totalAmount / freeShipMin) * 100));
@@ -143,7 +148,7 @@ export function CartDrawer({
                     <span>
                       {remaining === 0
                         ? 'Free Courier Delivery unlocked! Use code FREESHIP at checkout.'
-                        : `Add ${money(remaining)} more to unlock FREESHIP voucher`}
+                        : `Add ${formatNativeMoney(remaining, 'MMK', lang)} more to unlock FREESHIP voucher`}
                     </span>
                   </div>
                   <div style={{ height: 5, borderRadius: 999, background: 'rgba(28,25,23,0.1)', overflow: 'hidden' }}>
@@ -186,7 +191,7 @@ export function CartDrawer({
             <div className="cart-footer">
               <div className="cart-total-row">
                 <span>{t('cart.subtotal')}</span>
-                <span className="cart-total-amount">{money(totalAmount)}</span>
+                <span className="cart-total-amount">{bagSummary.formatted}</span>
               </div>
               <button className="checkout-n8n-btn" onClick={onGoToCheckout}>
                 <Sparkles size={15} />

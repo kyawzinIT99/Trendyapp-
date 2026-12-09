@@ -429,11 +429,13 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
 
     const origRaw = get('original_price').trim();
     let originalPriceMmk = null;
+    let sourceOriginalPrice = null;
     if (origRaw) {
       const parsedOrig = detectCurrencyAndAmount(origRaw, parsedPrice.currency);
       if (!Number.isFinite(parsedOrig.amount) || (Number.isFinite(parsedPrice.amount) && parsedOrig.amount <= parsedPrice.amount)) {
         rowIssues.push('original_price must be higher than price (or leave blank)');
       } else {
+        sourceOriginalPrice = parsedOrig.amount;
         originalPriceMmk = Math.round(parsedOrig.amount * CURRENCY_RATES_TO_MMK[parsedOrig.currency]);
       }
     }
@@ -494,6 +496,7 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
       original_price: originalPriceMmk,
       sourceCurrency: parsedPrice.currency,
       sourcePrice: parsedPrice.amount,
+      sourceOriginalPrice,
       stock,
       rating: 4.8,
       reviews_count: 0,

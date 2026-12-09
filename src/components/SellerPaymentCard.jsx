@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Copy, MessageCircle, ShieldCheck, Clock, AlertTriangle, QrCode, Download, X } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
-import { COUNTRY_CURRENCY, formatMoney } from '../services/currency';
+import { COUNTRY_CURRENCY, formatMoney, summarizeNativeTotals } from '../services/currency';
 import {
   groupItemsBySeller,
   hydrateSellerProfilesForItems,
@@ -256,8 +256,14 @@ export function SellerPaymentCard({ order, onMarkPaymentSent }) {
 
       {groups.map((group) => {
         const p = group.profile || {};
-        const singleSellerTotal = groups.length === 1 && order.total != null;
-        const amount = money(singleSellerTotal ? order.total : group.subtotal);
+        const singleSellerTotal = groups.length === 1;
+        const deliveryFeeList = singleSellerTotal && order.deliveryNative?.amount > 0 ? [order.deliveryNative] : [];
+        const nativeAmount = (singleSellerTotal && order.nativeTotalDisplay)
+          ? order.nativeTotalDisplay
+          : (group.items.length > 0
+            ? summarizeNativeTotals(group.items, deliveryFeeList, lang).formatted
+            : money(singleSellerTotal && order.total != null ? order.total : group.subtotal));
+        const amount = nativeAmount;
         const receiptMsg = `Hi ${group.shopName}, I placed Order ${order.orderId} (${amount}). Sending my payment receipt to confirm delivery.`;
         const contacts = sellerContactLinks(p, receiptMsg);
         const hasBank = Boolean(p.auPayId || p.auBsbAccount || p.thPromptPay || p.qrPayLabel || p.paymentQr);

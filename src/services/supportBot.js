@@ -11,7 +11,7 @@
  * 5. Blocks PNG / image / file uploads or data-URI payloads.
  */
 
-import { formatMoney } from './currency.js';
+import { formatItemPrice } from './currency.js';
 
 export const BOT_MAX_CHARS = 300;
 
@@ -97,7 +97,7 @@ function summarizeItemsForUser(context, mode) {
     const lowStock = list.filter((it) => Number(it.stock || 0) <= 5);
     const preview = list
       .slice(0, 5)
-      .map((it) => `• ${it.name} — ${formatMoney(it.price, 'AUD')} (${formatMoney(it.price, 'THB')}) · Stock: ${it.stock ?? 0}`)
+      .map((it) => `• ${it.name} — ${formatItemPrice(it, 'en')} · Stock: ${it.stock ?? 0}`)
       .join('\n');
     return [
       `Account: ${name}`,
@@ -112,7 +112,7 @@ function summarizeItemsForUser(context, mode) {
   }
   const sample = list
     .slice(0, 5)
-    .map((it) => `• ${it.name} (${it.category_name}) — ${formatMoney(it.price, 'AUD')} / ${formatMoney(it.price, 'THB')}`)
+    .map((it) => `• ${it.name} (${it.category_name}) — ${formatItemPrice(it, 'en')}`)
     .join('\n');
   return [
     `Hi ${name}! Trendy currently has ${list.length} active products across 13 departments, including:`,
@@ -139,7 +139,7 @@ function searchCatalogAnswer(query, context) {
 
   const lines = matches
     .slice(0, 4)
-    .map((it) => `• ${it.name} — ${formatMoney(it.price, 'AUD')} (${formatMoney(it.price, 'THB')}) · ${it.stock > 0 ? `In Stock (${it.stock})` : 'Out of Stock'}`);
+    .map((it) => `• ${it.name} — ${formatItemPrice(it, 'en')} · ${it.stock > 0 ? `In Stock (${it.stock})` : 'Out of Stock'}`);
   return [
     `Found ${matches.length} matching item${matches.length === 1 ? '' : 's'} on Trendy:`,
     ...lines,

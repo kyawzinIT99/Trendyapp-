@@ -3,6 +3,7 @@ import {
   X, Star, ShoppingBag, Heart, ShieldCheck, Truck, Layers, Zap, Minus, Plus, RotateCcw, RotateCw, Maximize2, Play, Store, MessageSquarePlus, Share2, Copy, Briefcase
 } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
+import { formatItemOriginalPrice, formatItemPrice } from '../services/currency';
 import {
   getReviewsForItem,
   hydrateReviewsForItem,
@@ -22,7 +23,7 @@ export function ItemDetailSheet({
   onVisitSellerShop,
   onShowToast,
 }) {
-  const { t, money } = useI18n();
+  const { t, lang } = useI18n();
   const variants = skuVariantsForItem(item);
   const [selectedPhoto]                        = useState(item?.image || '');
   const [rotationDeg, setRotationDeg]         = useState(0);
@@ -399,9 +400,9 @@ export function ItemDetailSheet({
           })()}
 
           <div className="sheet-price-row">
-            <span className="sheet-price">{money(item.price)}</span>
-            {item.original_price && (
-              <span className="sheet-price-strike">{money(item.original_price)}</span>
+            <span className="sheet-price">{formatItemPrice(item, lang)}</span>
+            {formatItemOriginalPrice(item, lang) && (
+              <span className="sheet-price-strike">{formatItemOriginalPrice(item, lang)}</span>
             )}
             {item.badge && (
               <span className={`item-badge-pill badge-${item.badge_type} sheet-badge`}>{item.badge}</span>
@@ -435,7 +436,7 @@ export function ItemDetailSheet({
             const socials = buildSocialShareLinks({
               url: itemUrl,
               title: item.name,
-              summary: `${money(item.price)} · Available on Trendy`,
+              summary: `${formatItemPrice(item, lang)} · Available on Trendy`,
             });
             return (
               <div
@@ -610,14 +611,16 @@ export function ItemDetailSheet({
             </div>
           </div>
 
-          {item.specs && Object.keys(item.specs).length > 0 && (
+          {item.specs && Object.entries(item.specs).filter(([k]) => !String(k).startsWith('_')).length > 0 && (
             <div className="specs-matrix-box">
               <div className="specs-header">
                 <Layers size={14} />
                 <span>{t('sheet.specs')}</span>
               </div>
               <div className="specs-grid">
-                {Object.entries(item.specs).map(([key, value]) => (
+                {Object.entries(item.specs)
+                  .filter(([k]) => !String(k).startsWith('_'))
+                  .map(([key, value]) => (
                   <div key={key} className="spec-row">
                     <span className="spec-key">{key}</span>
                     <span className="spec-val">{String(value)}</span>
@@ -759,7 +762,7 @@ export function ItemDetailSheet({
           <button className="sheet-buy-btn" onClick={handleAdd}>
             <ShoppingBag size={16} />
             <span>{t('sheet.add')}</span>
-            <span className="sheet-buy-total">{money(item.price * quantity)}</span>
+            <span className="sheet-buy-total">{formatItemPrice(item, lang, quantity)}</span>
           </button>
         </div>
       </div>

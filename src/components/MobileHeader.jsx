@@ -3,7 +3,6 @@ import {
   Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogIn, LogOut, User, Tag, Store
 } from 'lucide-react';
 import { LANGS, useI18n } from '../services/i18n.jsx';
-import { DISPLAY_CURRENCIES } from '../services/currency';
 
 export function MobileHeader({
   searchQuery,
@@ -21,7 +20,7 @@ export function MobileHeader({
   onSignIn,
   onSignOut,
 }) {
-  const { lang, setLang, currency, setCurrency, t } = useI18n();
+  const { lang, setLang, t } = useI18n();
   const [isFocused, setIsFocused] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const displayName = (user?.name || 'Trendy').trim().split(/\s+/)[0];
@@ -89,21 +88,6 @@ export function MobileHeader({
         </div>
 
         <div className="header-actions">
-          <div className="lang-switch" role="group" aria-label="Currency">
-            {DISPLAY_CURRENCIES.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                className={`lang-switch-btn ${currency === option.id ? 'on' : ''}`}
-                onClick={() => setCurrency(option.id)}
-                aria-pressed={currency === option.id}
-                title={option.label}
-              >
-                {option.short}
-              </button>
-            ))}
-          </div>
-
           <div className="lang-switch" role="group" aria-label={t('lang.switch')}>
             {LANGS.map((option) => (
               <button

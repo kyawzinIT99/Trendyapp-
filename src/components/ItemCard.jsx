@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Star, Plus, Heart, Zap, Check, Briefcase } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
+import { formatItemOriginalPrice, formatItemPrice, getItemNativePricing } from '../services/currency';
 import { ProductFlashBadge } from './ProductFlashBadge';
 
 export function ItemCard({
@@ -14,7 +15,7 @@ export function ItemCard({
   flashPick = false,
   lowStock = null,
 }) {
-  const { t, money } = useI18n();
+  const { t, lang } = useI18n();
   const [failedSrc, setFailedSrc] = useState('');
   const [addedFlash, setAddedFlash] = useState(false);
 
@@ -25,9 +26,11 @@ export function ItemCard({
 
   const isService = item.type === 'service' || item.category_slug === 'services';
   const isDigital = !isService && item.type === 'digital';
+  const nativePricing = getItemNativePricing(item);
+  const originalPriceText = formatItemOriginalPrice(item, lang);
 
-  const discount = item.original_price
-    ? Math.round(((item.original_price - item.price) / item.original_price) * 100)
+  const discount = nativePricing.originalAmount && nativePricing.originalAmount > nativePricing.amount
+    ? Math.round(((nativePricing.originalAmount - nativePricing.amount) / nativePricing.originalAmount) * 100)
     : null;
   const showDiscount = discount !== null && discount >= 5;
 
@@ -120,11 +123,16 @@ export function ItemCard({
           const condKey = ['like_new', 'good', 'fair'].includes(item.condition)
             ? `cond.${item.condition}`
             : (item.category_slug === 'secondhand' ? 'cond.good' : '');
-          const isDigitalCard = !isPhysical || item.category_slug === 'digital';
-          const hasCollect = Boolean(item.localCollect) && isPhysical;
-          if (!isSecondhand && !hasCollect && !isDigitalCard) return null;
+          const isDigitalCard = isDigital || (!isService && item.category_slug === 'digital');
+          const hasCollect = Boolean(item.localCollect) && !isDigitalCard;
+          if (!isSecondhand && !hasCollect && !isDigitalCard && !isService) return null;
           return (
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', margin: '3px 0 4px' }}>
+              {isService && (
+                <span style={{ fontSize: '0.6rem', fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: '#ede9fe', color: '#5b21b6' }}>
+                  💼 {t('mkt.services')}
+                </span>
+              )}
               {isSecondhand && (
                 <span style={{ fontSize: '0.6rem', fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: '#fef3c7', color: '#92400e' }}>
                   {t(condKey)}
@@ -153,11 +161,11 @@ export function ItemCard({
         <div className="item-footer-row">
           <div className="price-box">
             <span className="product-price-line">
-              <span className="price-main">{money(item.price)}</span>
+              <span className="price-main">{formatItemPrice(item, lang)}</span>
               {(flashPick || lowStock != null) && <ProductFlashBadge featured={flashPick} quantity={lowStock} />}
             </span>
-            {item.original_price && (
-              <span className="price-strike">{money(item.original_price)}</span>
+            {originalPriceText && (
+              <span className="price-strike">{originalPriceText}</span>
             )}
           </div>
 

@@ -133,32 +133,52 @@ export async function fetchCatalogFromSupabase() {
     ({ data, error } = await queryProducts(BASE_SAFE_PRODUCT_COLUMNS));
   }
   if (error || !Array.isArray(data) || data.length === 0) return null;
-  return data.map((row) => ({
-    id: row.id,
-    name: row.name,
-    category_slug: row.category_slug,
-    category_name: row.category_name,
-    type: row.type || 'physical',
-    condition: row.condition || 'new',
-    localCollect: Boolean(row.local_collect),
-    pickupArea: row.pickup_area || '',
-    price: Number(row.price) || 0,
-    original_price: row.original_price != null ? Number(row.original_price) : null,
-    stock: Number(row.stock) || 0,
-    rating: Number(row.rating) || 4.8,
-    reviews_count: Number(row.reviews_count) || 0,
-    badge: row.badge || '',
-    badge_type: row.badge_type || 'success',
-    image: row.image,
-    photos: Array.isArray(row.photos) && row.photos.length ? row.photos : [row.image],
-    video: row.video || '',
-    videoDurationSec: Number(row.video_duration_sec) || 10,
-    visible: row.visible !== false,
-    featured: Boolean(row.featured),
-    description: row.description || '',
-    specs: row.specs || {},
-    ownerName: row.owner_name || '',
-  }));
+  return data.map((row) => {
+    const rawSpecs = (row.specs && typeof row.specs === 'object' && !Array.isArray(row.specs))
+      ? row.specs
+      : {};
+    const pricing = rawSpecs._pricing && typeof rawSpecs._pricing === 'object' ? rawSpecs._pricing : null;
+    const cleanSpecs = Object.fromEntries(
+      Object.entries(rawSpecs).filter(([key]) => !String(key).startsWith('_'))
+    );
+    const hasValidPricing = pricing
+      && ['AUD', 'THB', 'USD', 'MMK'].includes(String(pricing.currency || '').trim().toUpperCase())
+      && pricing.price != null
+      && Number.isFinite(Number(pricing.price));
+    return {
+      id: row.id,
+      name: row.name,
+      category_slug: row.category_slug,
+      category_name: row.category_name,
+      type: row.type || 'physical',
+      condition: row.condition || 'new',
+      localCollect: Boolean(row.local_collect),
+      pickupArea: row.pickup_area || '',
+      price: Number(row.price) || 0,
+      original_price: row.original_price != null ? Number(row.original_price) : null,
+      ...(hasValidPricing ? {
+        sourceCurrency: String(pricing.currency).trim().toUpperCase(),
+        sourcePrice: Math.max(0, Number(pricing.price)),
+        sourceOriginalPrice: (pricing.originalPrice != null && Number.isFinite(Number(pricing.originalPrice)) && Number(pricing.originalPrice) > 0)
+          ? Number(pricing.originalPrice)
+          : null,
+      } : {}),
+      stock: Number(row.stock) || 0,
+      rating: Number(row.rating) || 4.8,
+      reviews_count: Number(row.reviews_count) || 0,
+      badge: row.badge || '',
+      badge_type: row.badge_type || 'success',
+      image: row.image,
+      photos: Array.isArray(row.photos) && row.photos.length ? row.photos : [row.image],
+      video: row.video || '',
+      videoDurationSec: Number(row.video_duration_sec) || 10,
+      visible: row.visible !== false,
+      featured: Boolean(row.featured),
+      description: row.description || '',
+      specs: cleanSpecs,
+      ownerName: row.owner_name || '',
+    };
+  });
 }
 
 /**

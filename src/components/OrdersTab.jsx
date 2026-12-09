@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { getSheetStatuses } from '../services/n8nService';
 import { useI18n, translateSheetStatus } from '../services/i18n.jsx';
+import { summarizeNativeTotals } from '../services/currency';
 import { catalogPhotoFor } from '../services/catalogImages';
 import { courierTrailUrl } from '../services/courierOptions';
 import { openExternalUrl } from '../services/telegramMiniApp';
@@ -41,7 +42,7 @@ function formatStatusTime(value) {
 }
 
 function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber, onChooseHandoff, onMarkHandoff, onMarkPaymentSent, onCancelOrder, canManageShipping = false }) {
-  const { t, money } = useI18n();
+  const { t, lang, money } = useI18n();
   const [trackingDraft, setTrackingDraft] = useState(order.trackingNumber || '');
   const [confirmCancel, setConfirmCancel] = useState(false);
   const deliveryState = resolveDeliveryState(order, t);
@@ -82,7 +83,7 @@ function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber,
           </div>
           <div className="order-card-id">{order.orderId}</div>
           <div className="order-card-meta">
-            {order.items.length > 1 ? t('orders.itemsMany', { n: order.items.length }) : t('orders.items', { n: order.items.length })} · {money(order.total)}
+            {order.items.length > 1 ? t('orders.itemsMany', { n: order.items.length }) : t('orders.items', { n: order.items.length })} · {order.nativeTotalDisplay || (Array.isArray(order.items) && order.items.length > 0 ? summarizeNativeTotals(order.items, order.deliveryNative?.amount > 0 ? [order.deliveryNative] : [], lang).formatted : money(order.total))}
           </div>
         </div>
         <div className="order-card-right">

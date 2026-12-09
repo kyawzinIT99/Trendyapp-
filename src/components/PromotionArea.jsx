@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowUpRight, Image, Tag, Zap } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
+import { formatItemPrice } from '../services/currency';
 import { CATEGORIES } from '../services/api';
 import { lowStockQuantity, normalizePromotion, promotionListings, selectFlashIds } from '../campaign/promotion.js';
 import { ProductFlashBadge } from './ProductFlashBadge';
@@ -9,7 +10,7 @@ import './PromotionArea.css';
 const pageSize = 24;
 
 function PromotionProduct({ item, onSelect, flashPick }) {
-  const { money, t } = useI18n();
+  const { lang, t } = useI18n();
   const [failedPhoto, setFailedPhoto] = useState('');
   const image = typeof item.image === 'string' && !/^(idb:|blob:)/i.test(item.image) ? item.image : '';
   return (
@@ -23,7 +24,7 @@ function PromotionProduct({ item, onSelect, flashPick }) {
         <strong>{item.name}</strong>
         <span>
           <span className="product-price-line">
-            <b>{money(item.price)}</b>
+            <b>{formatItemPrice(item, lang)}</b>
             <ProductFlashBadge featured={flashPick} quantity={lowStockQuantity(item)} />
           </span>
           <small>{t('promotions.viewItem')} <ArrowUpRight size={12} aria-hidden="true" /></small>

@@ -3,13 +3,17 @@ import {
   CheckCircle2, Package, ArrowRight, Copy, Star, ShoppingBag, Truck, CreditCard
 } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
-import { COUNTRY_CURRENCY, formatMoney } from '../services/currency';
+import { COUNTRY_CURRENCY, formatMoney, summarizeNativeTotals } from '../services/currency';
 import { resolveDeliveryState, resolvePaymentState } from '../services/orderStatus';
 import { SellerPaymentCard } from './SellerPaymentCard';
 
 export function OrderConfirmation({ order, onTrackOrder, onContinueShopping, onMarkPaymentSent }) {
   const { t, currency, lang } = useI18n();
-  const total = formatMoney(order.total, COUNTRY_CURRENCY[order.address?.country] || currency, lang);
+  const extraFees = order.deliveryNative?.amount > 0 ? [order.deliveryNative] : [];
+  const total = order.nativeTotalDisplay
+    || (Array.isArray(order.items) && order.items.length > 0
+      ? summarizeNativeTotals(order.items, extraFees, lang).formatted
+      : formatMoney(order.total, COUNTRY_CURRENCY[order.address?.country] || currency, lang));
   const [copied, setCopied] = useState(false);
   const [showContent, setShowContent] = useState(false);
   const deliveryState = resolveDeliveryState(order, t);

@@ -126,13 +126,17 @@ function searchCatalogAnswer(query, context) {
   if (catalog.length === 0) return null;
   const words = query
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\p{M}\s]/gu, ' ')
     .split(/\s+/)
-    .filter((w) => w.length >= 3 && !['what', 'price', 'have', 'find', 'show', 'item', 'items', 'product', 'products', 'about', 'does', 'cost', 'much', 'with', 'from', 'your', 'this', 'that'].includes(w));
+    .filter((w) => {
+      const hasUnicode = /[^\u0020-\u007E]/.test(w);
+      if (hasUnicode) return w.length >= 2;
+      return w.length >= 3 && !['what', 'price', 'have', 'find', 'show', 'item', 'items', 'product', 'products', 'about', 'does', 'cost', 'much', 'with', 'from', 'your', 'this', 'that'].includes(w);
+    });
   if (words.length === 0) return null;
 
   const matches = catalog.filter((it) => {
-    const hay = `${it.name || ''} ${it.category_name || ''} ${it.category_slug || ''}`.toLowerCase();
+    const hay = `${it.name || ''} ${it.category_name || ''} ${it.category_slug || ''} ${it.description || ''} ${it.badge || ''}`.toLowerCase();
     return words.some((w) => hay.includes(w));
   });
   if (matches.length === 0) return null;
@@ -254,7 +258,7 @@ const KNOWLEDGE_BASE = [
   },
   {
     id: 'greeting',
-    match: /^(hi|hello|hey|help|support|start)\b/i,
+    match: /^(?:hi|hello|hey|help|support|start)(?:\b|$)|^(?:မင်္ဂလာပါ|ဟယ်လို|ကူညီပါ|สวัสดี|ช่วยด้วย)(?:\s|$|[!.,?။])/iu,
     answer: (mode, ctx) => {
       const greetingName = ctx?.userName ? ` ${ctx.userName}` : '';
       return mode === 'seller'

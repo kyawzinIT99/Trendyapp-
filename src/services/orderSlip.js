@@ -184,6 +184,16 @@ export function buildSlipContactLinks(slip) {
   ];
 }
 
+const SLIP_FONT_FAMILY = '"Noto Sans Myanmar", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+
+function splitGraphemes(text) {
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    const seg = new Intl.Segmenter('und', { granularity: 'grapheme' });
+    return Array.from(seg.segment(text), (s) => s.segment);
+  }
+  return Array.from(text);
+}
+
 function wrapCanvasText(ctx, text, maxWidth) {
   const raw = String(text || '').trim();
   if (!raw) return [];
@@ -200,7 +210,7 @@ function wrapCanvasText(ctx, text, maxWidth) {
         current = word;
       } else {
         let slice = '';
-        for (const ch of word) {
+        for (const ch of splitGraphemes(word)) {
           if (ctx.measureText(slice + ch).width <= maxWidth) slice += ch;
           else {
             if (slice) lines.push(slice);
@@ -226,7 +236,7 @@ export async function renderSlipPngDataUrl(slip, { width = 576 } = {}) {
 
   const rows = [];
   const addText = (text, opts = {}) => {
-    const font = opts.font || '500 21px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+    const font = opts.font || `500 21px ${SLIP_FONT_FAMILY}`;
     const lineHeight = opts.lineHeight || 29;
     mctx.font = font;
     const wrapped = wrapCanvasText(mctx, text, contentW);
@@ -238,8 +248,8 @@ export async function renderSlipPngDataUrl(slip, { width = 576 } = {}) {
   const addDivider = () => rows.push({ kind: 'divider', lineHeight: 20 });
   const addGap = (h = 10) => rows.push({ kind: 'gap', lineHeight: h });
 
-  addText('TRENDY SHOP', { font: '800 30px -apple-system, BlinkMacSystemFont, sans-serif', lineHeight: 36, align: 'center' });
-  addText(slip.shopName, { font: '700 22px -apple-system, BlinkMacSystemFont, sans-serif', lineHeight: 28, align: 'center' });
+  addText('TRENDY SHOP', { font: `800 30px ${SLIP_FONT_FAMILY}`, lineHeight: 36, align: 'center' });
+  addText(slip.shopName, { font: `700 22px ${SLIP_FONT_FAMILY}`, lineHeight: 28, align: 'center' });
   addGap(8);
   addDivider();
   addPair('Order ID', slip.orderId, true);
@@ -247,7 +257,7 @@ export async function renderSlipPngDataUrl(slip, { width = 576 } = {}) {
   if (slip.statusLabel) addPair('Status', slip.statusLabel);
   addDivider();
 
-  if (slip.buyerName) addText(`Ship To: ${slip.buyerName}`, { font: '700 22px -apple-system, BlinkMacSystemFont, sans-serif' });
+  if (slip.buyerName) addText(`Ship To: ${slip.buyerName}`, { font: `700 22px ${SLIP_FONT_FAMILY}` });
   if (slip.buyerPhone) addText(`Phone: ${slip.buyerPhone}`);
   if (slip.buyerContact) addText(`Contact: ${slip.buyerContact}`);
   if (slip.buyerAddress) addText(`Address: ${slip.buyerAddress}`);
@@ -258,11 +268,11 @@ export async function renderSlipPngDataUrl(slip, { width = 576 } = {}) {
 
   if (slip.items.length > 0) {
     slip.items.forEach((it) => {
-      addText(`${it.name} ×${it.quantity}`, { font: '600 21px -apple-system, BlinkMacSystemFont, sans-serif' });
+      addText(`${it.name} ×${it.quantity}`, { font: `600 21px ${SLIP_FONT_FAMILY}` });
       if (it.priceText) addPair('', it.priceText);
     });
   } else if (slip.itemSummary) {
-    addText(`Items: ${slip.itemSummary}`, { font: '600 21px -apple-system, BlinkMacSystemFont, sans-serif' });
+    addText(`Items: ${slip.itemSummary}`, { font: `600 21px ${SLIP_FONT_FAMILY}` });
   }
 
   addDivider();
@@ -273,7 +283,7 @@ export async function renderSlipPngDataUrl(slip, { width = 576 } = {}) {
   addText(`Courier: ${slip.courierName}${slip.trackingNumber ? ` (#${slip.trackingNumber})` : ''}`);
   addText(`Payment: ${slip.paymentLabel} · ${slip.paymentStatus}`);
   addGap(10);
-  addText('Thank you · trendyshop.app', { font: '600 19px -apple-system, BlinkMacSystemFont, sans-serif', lineHeight: 26, align: 'center' });
+  addText('Thank you · trendyshop.app', { font: `600 19px ${SLIP_FONT_FAMILY}`, lineHeight: 26, align: 'center' });
 
   const totalH = pad * 2 + rows.reduce((sum, r) => sum + r.lineHeight, 0);
   const canvas = document.createElement('canvas');
@@ -309,8 +319,8 @@ export async function renderSlipPngDataUrl(slip, { width = 576 } = {}) {
     }
     if (r.kind === 'pair') {
       ctx.font = r.bold
-        ? '800 24px -apple-system, BlinkMacSystemFont, sans-serif'
-        : '500 20px -apple-system, BlinkMacSystemFont, sans-serif';
+        ? `800 24px ${SLIP_FONT_FAMILY}`
+        : `500 20px ${SLIP_FONT_FAMILY}`;
       ctx.textAlign = 'left';
       if (r.left) ctx.fillText(r.left, pad, y);
       ctx.textAlign = 'right';

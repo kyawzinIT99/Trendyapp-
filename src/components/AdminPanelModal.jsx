@@ -103,6 +103,7 @@ import {
   formatNativeMoney,
   getItemNativePricing,
   normalizeCurrencyCode,
+  normalizeLocalizedDigits,
   AUD_TO_MMK,
   THB_TO_MMK,
   USD_TO_MMK,
@@ -117,10 +118,21 @@ const ADMIN_CURRENCY_RATES = {
 };
 
 function inputCurrencyToMmk(val, ccy) {
-  const n = parseFloat(val);
+  const n = parseFloat(normalizeLocalizedDigits(val));
   if (!Number.isFinite(n) || n <= 0) return 0;
   const rate = ADMIN_CURRENCY_RATES[ccy]?.rate || 1;
   return Math.round(n * rate);
+}
+
+function sanitizeDecimalInput(raw) {
+  const normalized = normalizeLocalizedDigits(raw).replace(/[^0-9.]/g, '');
+  const dot = normalized.indexOf('.');
+  if (dot === -1) return normalized;
+  return `${normalized.slice(0, dot + 1)}${normalized.slice(dot + 1).replace(/\./g, '')}`;
+}
+
+function sanitizeIntInput(raw) {
+  return normalizeLocalizedDigits(raw).replace(/\D/g, '');
 }
 
 const STORE_CATEGORIES = CATEGORIES.filter((c) => c.id !== 'all');
@@ -501,8 +513,17 @@ export function AdminPanelModal({
       onShowToast('You can only edit prices and details of your own items.');
       return;
     }
-    const updated = items.map((item) => item.id === editingItem.id ? editingItem : item);
-    if (publishCatalog(updated, `Live on storefront: "${editingItem.name}"`)) {
+    const normalizedEdit = {
+      ...editingItem,
+      ...(editingItem.sourceCurrency && editingItem.sourcePrice !== '' && editingItem.sourcePrice != null
+        ? { sourcePrice: Number(editingItem.sourcePrice) || 0 }
+        : {}),
+      ...(editingItem.sourceOriginalPrice === '' || editingItem.sourceOriginalPrice == null
+        ? { sourceOriginalPrice: null }
+        : { sourceOriginalPrice: Number(editingItem.sourceOriginalPrice) || null }),
+    };
+    const updated = items.map((item) => item.id === normalizedEdit.id ? normalizedEdit : item);
+    if (publishCatalog(updated, `Live on storefront: "${normalizedEdit.name}"`)) {
       dispatchBackendN8NEvent('catalog.item_updated', {
         itemId: editingItem.id,
         name: editingItem.name,
@@ -1533,39 +1554,39 @@ export function AdminPanelModal({
                           <div className="form-group-n8n">
                             <label className="form-label-n8n">Price ({editMeta.label})</label>
                             <input
-                              type="number"
-                              step={editMeta.step}
+                              type="text"
+                              inputMode="decimal"
                               className="input-n8n"
                               value={editPriceValue}
                               onChange={(e) => {
-                                const raw = e.target.value;
+                                const cleaned = sanitizeDecimalInput(e.target.value);
                                 setEditingItem({
                                   ...editingItem,
                                   sourceCurrency: editCurrency,
-                                  sourcePrice: raw === '' ? '' : Number(raw),
-                                  price: raw === '' ? 0 : inputCurrencyToMmk(raw, editCurrency),
+                                  sourcePrice: cleaned,
+                                  price: cleaned === '' ? 0 : inputCurrencyToMmk(cleaned, editCurrency),
                                 });
                               }}
                             />
                             <div style={{ fontSize: '0.67rem', color: '#57534e', marginTop: 4 }}>
-                              Buyers see &amp; pay this exact currency and amount — no automatic exchange conversion.
+                              Buyers see &amp; pay this exact currency and amount — supports 0–9 or ၀–၉/๐–๙.
                             </div>
                           </div>
 
                           <div className="form-group-n8n">
                             <label className="form-label-n8n">Compare-at Price ({editMeta.label})</label>
                             <input
-                              type="number"
-                              step={editMeta.step}
+                              type="text"
+                              inputMode="decimal"
                               className="input-n8n"
                               value={editOrigValue}
                               onChange={(e) => {
-                                const raw = e.target.value;
+                                const cleaned = sanitizeDecimalInput(e.target.value);
                                 setEditingItem({
                                   ...editingItem,
                                   sourceCurrency: editCurrency,
-                                  sourceOriginalPrice: raw === '' ? null : Number(raw),
-                                  original_price: raw === '' ? null : inputCurrencyToMmk(raw, editCurrency),
+                                  sourceOriginalPrice: cleaned === '' ? null : cleaned,
+                                  original_price: cleaned === '' ? null : inputCurrencyToMmk(cleaned, editCurrency),
                                 });
                               }}
                               placeholder="Optional strike-through"
@@ -1578,10 +1599,14 @@ export function AdminPanelModal({
                     <div className="form-group-n8n">
                       <label className="form-label-n8n">Stock Count</label>
                       <input
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
                         className="input-n8n"
-                        value={editingItem.stock || 0}
-                        onChange={(e) => setEditingItem({ ...editingItem, stock: parseInt(e.target.value, 10) || 0 })}
+                        value={editingItem.stock ?? 0}
+                        onChange={(e) => {
+                          const digits = sanitizeIntInput(e.target.value);
+                          setEditingItem({ ...editingItem, stock: digits === '' ? 0 : parseInt(digits, 10) });
+                        }}
                       />
                     </div>
 
@@ -1938,43 +1963,41 @@ export function AdminPanelModal({
                     <div className="form-group-n8n">
                       <label className="form-label-n8n">Price ({newMeta.label}) *</label>
                       <input
-                        type="number"
-                        step={newMeta.step}
-                        min="0"
+                        type="text"
+                        inputMode="decimal"
                         className="input-n8n"
                         value={newItem.sourcePrice ?? ''}
                         onChange={(e) => {
-                          const raw = e.target.value;
+                          const cleaned = sanitizeDecimalInput(e.target.value);
                           setNewItem({
                             ...newItem,
                             sourceCurrency: newCurrency,
-                            sourcePrice: raw === '' ? '' : Number(raw),
-                            price: raw === '' ? 0 : inputCurrencyToMmk(raw, newCurrency),
+                            sourcePrice: cleaned,
+                            price: cleaned === '' ? 0 : inputCurrencyToMmk(cleaned, newCurrency),
                           });
                         }}
                         placeholder={newCurrency === 'MMK' ? 'e.g. 50000' : 'e.g. 50'}
                         required
                       />
                       <div style={{ fontSize: '0.67rem', color: '#57534e', marginTop: 4 }}>
-                        Charged in this exact currency — never auto-exchanged when buyers switch region.
+                        Exact currency (no auto FX) — supports 0–9 or ၀–၉ / ๐–๙ digits.
                       </div>
                     </div>
 
                     <div className="form-group-n8n">
                       <label className="form-label-n8n">Compare-at Price ({newMeta.label})</label>
                       <input
-                        type="number"
-                        step={newMeta.step}
-                        min="0"
+                        type="text"
+                        inputMode="decimal"
                         className="input-n8n"
                         value={newItem.sourceOriginalPrice ?? ''}
                         onChange={(e) => {
-                          const raw = e.target.value;
+                          const cleaned = sanitizeDecimalInput(e.target.value);
                           setNewItem({
                             ...newItem,
                             sourceCurrency: newCurrency,
-                            sourceOriginalPrice: raw === '' ? '' : Number(raw),
-                            original_price: raw === '' ? '' : inputCurrencyToMmk(raw, newCurrency),
+                            sourceOriginalPrice: cleaned,
+                            original_price: cleaned === '' ? '' : inputCurrencyToMmk(cleaned, newCurrency),
                           });
                         }}
                         placeholder="Optional"
@@ -1987,10 +2010,14 @@ export function AdminPanelModal({
               <div className="form-group-n8n">
                 <label className="form-label-n8n">Stock</label>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
                   className="input-n8n"
                   value={newItem.stock}
-                  onChange={(e) => setNewItem({ ...newItem, stock: parseInt(e.target.value, 10) || 0 })}
+                  onChange={(e) => {
+                    const digits = sanitizeIntInput(e.target.value);
+                    setNewItem({ ...newItem, stock: digits === '' ? 0 : parseInt(digits, 10) });
+                  }}
                 />
               </div>
 

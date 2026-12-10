@@ -1,6 +1,12 @@
 import { CATEGORIES, generateUniqueId } from './api';
-import { AUD_TO_MMK, THB_TO_MMK, USD_TO_MMK } from './currency';
-import { normalizeItemCountry } from './locations';
+import {
+  AUD_TO_MMK,
+  THB_TO_MMK,
+  USD_TO_MMK,
+  getItemNativePricing,
+  normalizeLocalizedDigits,
+} from './currency';
+import { normalizeItemCountry, resolveItemLocation } from './locations';
 
 const STORE_CATEGORIES = CATEGORIES.filter((c) => c.id !== 'all');
 
@@ -39,6 +45,8 @@ const CSV_HEADERS = [
   'stock',
   'badge',
   'image_url',
+  'country',
+  'city',
   'description',
 ];
 
@@ -75,6 +83,8 @@ export function buildCsvTemplate() {
       '40',
       'New Arrival',
       'cotton-tee.jpg',
+      'Australia',
+      'Sydney',
       'Breathable 100% combed cotton crewneck t-shirt for everyday wear.',
     ],
     [
@@ -86,6 +96,8 @@ export function buildCsvTemplate() {
       '25',
       'Best Seller',
       '',
+      'Thailand',
+      'Bangkok',
       'Active noise cancellation with 30-hour battery case and USB-C fast charging.',
     ],
     [
@@ -97,6 +109,8 @@ export function buildCsvTemplate() {
       '60',
       'In Stock',
       'images/orb.jpg',
+      'Myanmar',
+      'Yangon',
       'Lightweight brightening daily facial serum suitable for all skin types.',
     ],
   ];
@@ -108,22 +122,26 @@ export function buildCsvTemplate() {
 }
 
 /**
- * Exports an owner's catalog items as a UTF-8 CSV (in AUD by default) so they can edit offline.
+ * Exports an owner's catalog items as a UTF-8 BOM CSV preserving exact native currencies & locations.
  */
-export function exportItemsToCsv(items, currency = 'AUD') {
-  const code = SUPPORTED_CSV_CURRENCIES.includes(currency) ? currency : 'AUD';
-  const rate = CURRENCY_RATES_TO_MMK[code] || 1;
-  const rows = (items || []).map((item) => [
-    item.name || '',
-    item.category_slug || 'hardware',
-    code,
-    Math.round((Number(item.price) || 0) / rate),
-    item.original_price ? Math.round(Number(item.original_price) / rate) : '',
-    item.stock ?? 0,
-    item.badge || '',
-    item.image || '',
-    item.description || '',
-  ]);
+export function exportItemsToCsv(items) {
+  const rows = (items || []).map((item) => {
+    const pricing = getItemNativePricing(item);
+    const loc = resolveItemLocation(item);
+    return [
+      item.name || '',
+      item.category_slug || 'hardware',
+      pricing.currency,
+      pricing.amount,
+      pricing.originalAmount != null ? pricing.originalAmount : '',
+      item.stock ?? 0,
+      item.badge || '',
+      item.image || '',
+      loc.country,
+      loc.city,
+      item.description || '',
+    ];
+  });
   const lines = [
     CSV_HEADERS.join(','),
     ...rows.map((row) => row.map(escapeCsvCell).join(',')),
@@ -200,22 +218,55 @@ function parseDelimitedText(rawText) {
   return rows;
 }
 
+const LOCALIZED_CATEGORY_ALIASES = [
+  ['hardware', ['အသံပစ္စည်း', 'အသံ', 'เครื่องเสียง', 'หูฟัง']],
+  ['digital', ['ဒစ်ဂျစ်တယ်', 'ดิจิทัล']],
+  ['services', ['အွန်လိုင်း ဝန်ဆောင်မှုများ', 'အွန်လိုင်းဝန်ဆောင်မှု', 'ဝန်ဆောင်မှု', 'บริการ', 'งานออนไลน์']],
+  ['smart_tech', ['စမတ်ပစ္စည်း', 'စမတ်', 'สมาร์ท']],
+  ['collectibles', ['စုဆောင်းပစ္စည်း', 'စုဆောင်း', 'ของสะสม']],
+  ['secondhand', ['တစ်ပတ်ရစ်', 'มือสอง']],
+  ['devices', ['မက်နှင့် အိုင်ဖုန်း', 'စက်', 'ဖုန်း', 'မက်', 'อิเล็กทรอนิกส์', 'มือถือ']],
+  ['fashion', ['ဖက်ရှင်နှင့် အဝတ်အထည်', 'ဖက်ရှင်', 'အဝတ်အထည်', 'แฟชั่น', 'เสื้อผ้า']],
+  ['beauty', ['အလှကုန်နှင့် အသားအရေ', 'အလှကုန်', 'အသားအရေ', 'ความงาม', 'สกินแคร์']],
+  ['home', ['အိမ်သုံးပစ္စည်း', 'အိမ်သုံး', 'บ้าน', 'ของใช้ในบ้าน']],
+  ['groceries', ['အစားအသောက်နှင့် ကုန်စုံ', 'အစားအသောက်', 'ကုန်စုံ', 'อาหาร', 'ของกิน']],
+  ['sports', ['အားကစားနှင့် ပြင်ပ', 'အားကစား', 'กีฬา']],
+  ['baby', ['ကလေးနှင့် အရုပ်', 'ကလေး', 'အရုပ်', 'เด็ก', 'ของเล่น']],
+  ['health', ['ကျန်းမာရေး', 'สุขภาพ']],
+  ['auto', ['ကားနှင့် ခရီးသွား', 'ကား', 'ခရီးသွား', 'รถยนต์']],
+];
+
 function matchApprovedCategory(raw) {
   const q = String(raw || '').trim().toLowerCase();
   if (!q) return null;
-  return (
+  const direct =
     STORE_CATEGORIES.find((c) => c.id.toLowerCase() === q || c.name.toLowerCase() === q) ||
-    STORE_CATEGORIES.find((c) => c.name.toLowerCase().includes(q)) ||
-    null
+    STORE_CATEGORIES.find((c) => c.name.toLowerCase().includes(q));
+  if (direct) return direct;
+  const aliasMatch = LOCALIZED_CATEGORY_ALIASES.find(([, terms]) =>
+    terms.some((term) => term === q || q.includes(term))
   );
+  if (aliasMatch) {
+    return STORE_CATEGORIES.find((c) => c.id === aliasMatch[0]) || null;
+  }
+  return null;
 }
 
 function detectCurrencyAndAmount(rawPrice, explicitCurrency) {
-  const text = String(rawPrice ?? '').trim();
-  const explicit = String(explicitCurrency || '').trim().toUpperCase();
+  const text = normalizeLocalizedDigits(rawPrice).trim();
+  const explicitRaw = normalizeLocalizedDigits(explicitCurrency).trim().toUpperCase();
+  const explicit = /ကျပ်|MMK|KS/.test(explicitRaw)
+    ? 'MMK'
+    : /บาท|THB|฿/.test(explicitRaw)
+      ? 'THB'
+      : /AUD|A\$/.test(explicitRaw)
+        ? 'AUD'
+        : /USD|US\$/.test(explicitRaw)
+          ? 'USD'
+          : explicitRaw;
   let detected = '';
   if (/^A\$|AUD\b/i.test(text)) detected = 'AUD';
-  else if (/^฿|THB\b/i.test(text)) detected = 'THB';
+  else if (/^฿|THB\b|บาท/i.test(text)) detected = 'THB';
   else if (/^US\$|^\$|USD\b/i.test(text)) detected = 'USD';
   else if (/^KS\b|MMK\b|ကျပ်/i.test(text)) detected = 'MMK';
 
@@ -223,13 +274,13 @@ function detectCurrencyAndAmount(rawPrice, explicitCurrency) {
   if (!SUPPORTED_CSV_CURRENCIES.includes(currency)) {
     return { currency, amount: NaN, invalidCurrency: true };
   }
-  const numericText = text.replace(/(?:A\$|US\$|AUD|THB|USD|MMK|KS|฿|\$|ကျပ်|,|\s)/gi, '');
+  const numericText = text.replace(/(?:A\$|US\$|AUD|THB|USD|MMK|KS|฿|\$|ကျပ်|บาท|,|\s)/gi, '');
   const amount = numericText ? Number(numericText) : NaN;
   return { currency, amount: Number.isFinite(amount) ? amount : NaN, invalidCurrency: false };
 }
 
 function parseStrictNumber(value) {
-  const cleaned = String(value ?? '').replace(/[,\s]/g, '');
+  const cleaned = normalizeLocalizedDigits(value).replace(/[,\s]/g, '');
   if (!cleaned) return NaN;
   const num = Number(cleaned);
   return Number.isFinite(num) ? num : NaN;
@@ -329,19 +380,21 @@ function isRestrictedListing(name, description) {
 }
 
 const HEADER_ALIASES = {
-  name: ['name', 'product', 'product name', 'title', 'item', 'item name'],
-  category: ['category', 'category_slug', 'department'],
-  currency: ['currency', 'curr', 'ccy'],
-  price: ['price', 'price_mmk', 'price_aud', 'price_thb', 'sale_price'],
-  original_price: ['original_price', 'compare_at', 'old_price'],
-  stock: ['stock', 'qty', 'quantity', 'inventory'],
-  badge: ['badge', 'tag', 'label'],
-  image_url: ['image_url', 'image', 'photo', 'photo_url', 'picture'],
-  description: ['description', 'desc', 'details'],
-  condition: ['condition', 'item_condition', 'state'],
-  type: ['type', 'listing_type'],
-  local_collect: ['local_collect', 'collect', 'pickup', 'local_pickup'],
-  pickup_area: ['pickup_area', 'pickup_location', 'location', 'suburb'],
+  name: ['name', 'product', 'product name', 'title', 'item', 'item name', 'အမည်', 'ပစ္စည်းအမည်', 'ชื่อสินค้า'],
+  category: ['category', 'category_slug', 'department', 'အမျိုးအစား', 'หมวดหมู่'],
+  currency: ['currency', 'curr', 'ccy', 'ငွေကြေး', 'สกุลเงิน'],
+  price: ['price', 'price_mmk', 'price_aud', 'price_thb', 'sale_price', 'ဈေးနှုန်း', 'ราคา'],
+  original_price: ['original_price', 'compare_at', 'old_price', 'မူရင်းဈေး', 'ราคาเดิม'],
+  stock: ['stock', 'qty', 'quantity', 'inventory', 'လက်ကျန်', 'အရေအတွက်', 'สต็อก'],
+  badge: ['badge', 'tag', 'label', 'တံဆိပ်'],
+  image_url: ['image_url', 'image', 'photo', 'photo_url', 'picture', 'ပုံ', 'รูปภาพ'],
+  description: ['description', 'desc', 'details', 'အကြောင်းအရာ', 'ဖော်ပြချက်', 'รายละเอียด'],
+  condition: ['condition', 'item_condition', 'state', 'အခြေအနေ'],
+  type: ['type', 'listing_type', 'အမျိုးအစားခွဲ'],
+  local_collect: ['local_collect', 'collect', 'pickup', 'local_pickup', 'ကိုယ်တိုင်လာယူ'],
+  pickup_area: ['pickup_area', 'pickup_location', 'location', 'suburb', 'နေရာ'],
+  country: ['country', 'destination', 'နိုင်ငံ', 'ประเทศ'],
+  city: ['city', 'township', 'မြို့', 'เมือง'],
 };
 
 function mapHeaderIndex(headerRow) {
@@ -407,8 +460,9 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
     const rowIssues = [];
 
     const name = get('name').trim();
-    if (name.length < 3 || name.length > 120) {
-      rowIssues.push('name must be 3–120 characters');
+    const minNameLen = /[^\u0020-\u007E]/.test(name) ? 2 : 3;
+    if (name.length < minNameLen || name.length > 120) {
+      rowIssues.push(`name must be ${minNameLen}–120 characters`);
     }
 
     const catRaw = get('category').trim();
@@ -452,8 +506,9 @@ export function parseBulkCatalogCsv(rawText, ownerUser) {
     }
 
     const description = get('description').trim();
-    if (description.length < 10) {
-      rowIssues.push('description must be at least 10 characters');
+    const minDescLen = /[^\u0020-\u007E]/.test(description) ? 6 : 10;
+    if (description.length < minDescLen) {
+      rowIssues.push(`description must be at least ${minDescLen} characters`);
     }
 
     if (isRestrictedListing(name, description)) {

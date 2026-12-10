@@ -21,6 +21,16 @@ export const COUNTRY_CURRENCY = {
 
 const MM_DIGITS = '၀၁၂၃၄၅၆၇၈၉';
 
+export function normalizeLocalizedDigits(value) {
+  return String(value ?? '')
+    .replace(/[\u1040-\u1049]/g, (ch) => String(ch.charCodeAt(0) - 0x1040))
+    .replace(/[\u0E50-\u0E59]/g, (ch) => String(ch.charCodeAt(0) - 0x0E50))
+    .replace(/[\u0660-\u0669]/g, (ch) => String(ch.charCodeAt(0) - 0x0660))
+    .replace(/[\uFF10-\uFF19]/g, (ch) => String(ch.charCodeAt(0) - 0xFF10))
+    .replace(/\uFF0E/g, '.')
+    .replace(/\uFF0C/g, ',');
+}
+
 export function formatMoney(mmkAmount, currency = 'AUD', lang = 'en') {
   const n = Math.round(Number(mmkAmount) || 0);
   if (currency === 'AUD') {

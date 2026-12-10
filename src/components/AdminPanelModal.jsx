@@ -29,7 +29,8 @@ import {
   Bot,
   Share2,
   Activity,
-  Copy
+  Copy,
+  Printer
 } from 'lucide-react';
 import { saveStoredItems, resetCatalogToDefault, generateUniqueId, CATEGORIES } from '../services/api';
 import {
@@ -69,6 +70,7 @@ import {
   MAX_BULK_ITEMS,
 } from '../services/bulkImport';
 import { SellerSupportBotPanel } from './SupportBotWidget';
+import { OrderSlipModal } from './OrderSlipModal';
 import {
   getSellerProfile,
   syncSaveSellerProfile,
@@ -97,7 +99,6 @@ import {
   ROLE_OWNER,
 } from '../services/roles';
 import {
-  formatMoney,
   formatItemPrice,
   formatNativeMoney,
   getItemNativePricing,
@@ -245,6 +246,7 @@ export function AdminPanelModal({
   const [dispatchDrafts, setDispatchDrafts] = useState({});
   const [dispatchQuery, setDispatchQuery] = useState('');
   const [dispatchFilter, setDispatchFilter] = useState('all');
+  const [slipSource, setSlipSource] = useState(null);
   const [cancelConfirmOrderId, setCancelConfirmOrderId] = useState('');
   const [activityLogs, setActivityLogs] = useState(() => getActivityLogs());
   const [activityQuery, setActivityQuery] = useState('');
@@ -2987,42 +2989,61 @@ export function AdminPanelModal({
                         {s.paymentLabel && (
                           <div>
                             <strong>Payment:</strong> {s.paymentLabel}
-                            {s.totalMmk ? ` · ${formatMoney(s.totalMmk, 'AUD')} (${formatMoney(s.totalMmk, 'THB')})` : ''}
+                            {(s.nativeTotalDisplay || s.totalMmk) ? ` · ${s.nativeTotalDisplay || formatNativeMoney(s.totalMmk, 'MMK')}` : ''}
                           </div>
                         )}
-                        {(() => {
-                          const links = buyerContactLinks({ phone: s.buyerPhone, contact: s.buyerContact });
-                          if (links.length === 0) return null;
-                          return (
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-                              {links.map((c) => (
-                                <button
-                                  key={c.id}
-                                  type="button"
-                                  onClick={() => {
-                                    if (c.display) navigator.clipboard?.writeText(c.display).catch(() => {});
-                                    openExternalUrl(c.url);
-                                  }}
-                                  title={`${c.label}: ${c.display} (opens app & copies)`}
-                                  style={{
-                                    fontSize: '0.68rem',
-                                    fontWeight: 700,
-                                    padding: '3px 9px',
-                                    borderRadius: 999,
-                                    border: 'none',
-                                    background: c.color,
-                                    color: '#ffffff',
-                                    cursor: 'pointer',
-                                  }}
-                                >
-                                  {c.label} ↗
-                                </button>
-                              ))}
-                            </div>
-                          );
-                        })()}
                       </div>
                     )}
+                    {(() => {
+                      const links = buyerContactLinks({ phone: s.buyerPhone, contact: s.buyerContact });
+                      return (
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                          <button
+                            type="button"
+                            onClick={() => setSlipSource(s)}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              fontSize: '0.68rem',
+                              fontWeight: 800,
+                              padding: '4px 10px',
+                              borderRadius: 999,
+                              border: 'none',
+                              background: '#1c1917',
+                              color: '#f6f3ee',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <Printer size={11} />
+                            <span>Print / Portable Slip</span>
+                          </button>
+                          {links.map((c) => (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => {
+                                if (c.display) navigator.clipboard?.writeText(c.display).catch(() => {});
+                                openExternalUrl(c.url);
+                              }}
+                              title={`${c.label}: ${c.display} (opens app & copies)`}
+                              style={{
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                padding: '3px 9px',
+                                borderRadius: 999,
+                                border: 'none',
+                                background: c.color,
+                                color: '#ffffff',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {c.label} ↗
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })()}
                     {(() => {
                       const hasUnsaved =
                         draft.current !== (s.current || 'booked') ||
@@ -3607,6 +3628,12 @@ export function AdminPanelModal({
           </div>
         )}
       </div>
+      <OrderSlipModal
+        source={slipSource}
+        sellerProfile={sellerProfile}
+        onClose={() => setSlipSource(null)}
+        onToast={onShowToast}
+      />
     </div>
   );
 }

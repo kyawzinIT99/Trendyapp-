@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   CheckCircle2, MapPin, ChevronDown, ChevronUp, Home,
-  ShoppingBag, RefreshCw, Wifi, WifiOff, CreditCard, AlertCircle, StickyNote, Package, Cog
+  ShoppingBag, RefreshCw, Wifi, WifiOff, CreditCard, AlertCircle, StickyNote, Package, Cog, Printer
 } from 'lucide-react';
 import { getSheetStatuses } from '../services/n8nService';
 import { useI18n, translateSheetStatus } from '../services/i18n.jsx';
@@ -11,6 +11,7 @@ import { courierTrailUrl } from '../services/courierOptions';
 import { openExternalUrl } from '../services/telegramMiniApp';
 import { resolveDeliveryState, resolvePaymentState } from '../services/orderStatus';
 import { SellerPaymentCard } from './SellerPaymentCard';
+import { OrderSlipModal } from './OrderSlipModal';
 
 const SHEET_STATUS_STEPS = [
   { id: 'placed',     label: 'Order Placed',            icon: ShoppingBag,  descKey: 'track.placedDesc' },
@@ -45,6 +46,7 @@ function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber,
   const { t, lang, money } = useI18n();
   const [trackingDraft, setTrackingDraft] = useState(order.trackingNumber || '');
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [showSlip, setShowSlip] = useState(false);
   const deliveryState = resolveDeliveryState(order, t);
   const paymentState = resolvePaymentState(order, t);
   const hired = deliveryState.mode === 'api';
@@ -259,6 +261,30 @@ function OrderCard({ order, isExpanded, onToggle, catalog, onSaveTrackingNumber,
                 ].filter(Boolean).join(', ')}
             </span>
           </div>
+
+          <div style={{ marginTop: 8 }}>
+            <button
+              type="button"
+              onClick={() => setShowSlip(true)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 12px',
+                borderRadius: 999,
+                border: '1px solid rgba(28,25,23,0.16)',
+                background: '#f6f3ee',
+                color: '#1c1917',
+                fontSize: '0.73rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <Printer size={13} />
+              <span>{t('slip.openBtn')}</span>
+            </button>
+          </div>
+          <OrderSlipModal source={showSlip ? order : null} onClose={() => setShowSlip(false)} />
 
           {/* Buyer Cancel Order (only before payment is confirmed and before transit/delivery) */}
           {typeof onCancelOrder === 'function' &&

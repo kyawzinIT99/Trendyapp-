@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
-  CheckCircle2, Package, ArrowRight, Copy, Star, ShoppingBag, Truck, CreditCard
+  CheckCircle2, Package, ArrowRight, Copy, Star, ShoppingBag, Truck, CreditCard, Printer
 } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import { COUNTRY_CURRENCY, formatMoney, summarizeNativeTotals } from '../services/currency';
 import { resolveDeliveryState, resolvePaymentState } from '../services/orderStatus';
 import { SellerPaymentCard } from './SellerPaymentCard';
+import { OrderSlipModal } from './OrderSlipModal';
 
 export function OrderConfirmation({ order, onTrackOrder, onContinueShopping, onMarkPaymentSent }) {
   const { t, currency, lang } = useI18n();
@@ -16,6 +17,7 @@ export function OrderConfirmation({ order, onTrackOrder, onContinueShopping, onM
       : formatMoney(order.total, COUNTRY_CURRENCY[order.address?.country] || currency, lang));
   const [copied, setCopied] = useState(false);
   const [showContent, setShowContent] = useState(false);
+  const [showSlip, setShowSlip] = useState(false);
   const deliveryState = resolveDeliveryState(order, t);
   const paymentState = resolvePaymentState(order, t);
   const deliveryPrefix = t('status.deliveryPrefix');
@@ -100,6 +102,30 @@ export function OrderConfirmation({ order, onTrackOrder, onContinueShopping, onM
         </div>
 
         {/* CTA buttons */}
+        <button
+          type="button"
+          onClick={() => setShowSlip(true)}
+          style={{
+            width: '100%',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            padding: '11px 16px',
+            borderRadius: 12,
+            border: '1px solid rgba(28,25,23,0.16)',
+            background: '#f6f3ee',
+            color: '#1c1917',
+            fontSize: '0.84rem',
+            fontWeight: 800,
+            cursor: 'pointer',
+            marginBottom: 8,
+          }}
+        >
+          <Printer size={15} />
+          <span>{t('slip.openBtn')}</span>
+        </button>
+
         <button className="confirm-track-btn" onClick={onTrackOrder}>
           <Package size={15} />
           <span>{t('confirm.track')}</span>
@@ -110,6 +136,7 @@ export function OrderConfirmation({ order, onTrackOrder, onContinueShopping, onM
           {t('confirm.continue')}
         </button>
       </div>
+      <OrderSlipModal source={showSlip ? order : null} onClose={() => setShowSlip(false)} />
     </div>
   );
 }

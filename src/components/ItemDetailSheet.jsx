@@ -90,6 +90,7 @@ export function ItemDetailSheet({
 
   const isService = item.type === 'service' || item.category_slug === 'services';
   const isDigital = !isService && item.type === 'digital';
+  const isShowcase = Boolean(item.demoOnly);
   const maxQty    = (isDigital || isService) ? 10 : Math.max(1, Math.min(10, item.stock || 10));
 
   const mainPhoto = selectedPhoto || (Array.isArray(item.photos) && item.photos[0]) || item.image;
@@ -113,6 +114,7 @@ export function ItemDetailSheet({
     : 0;
 
   const handleAdd = () => {
+    if (isShowcase) return;
     onAddToCart({
       ...item,
       name: (isDigital || isService) ? item.name : `${item.name} (${selectedVariant})`,
@@ -376,6 +378,11 @@ export function ItemDetailSheet({
             const hasCollect = Boolean(item.localCollect) && !isDigital;
             return (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                {isShowcase && (
+                  <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a' }}>
+                    👁️ {t('showcase.badge')}
+                  </span>
+                )}
                 <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: '#f5f5f4', color: '#1c1917', border: '1px solid rgba(28,25,23,0.12)' }}>
                   {loc.fullLabel}
                 </span>
@@ -634,24 +641,32 @@ export function ItemDetailSheet({
             </div>
           )}
 
+          {isShowcase && (
+            <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 12, background: '#fffbeb', border: '1px solid #fcd34d', fontSize: '0.75rem', fontWeight: 600, color: '#92400e', lineHeight: 1.45 }}>
+              👁️ {t('showcase.notice')}
+            </div>
+          )}
+
           {/* Quantity */}
-          <div className="sheet-qty-row">
-            <div>
-              <div className="sheet-qty-label">{t('sheet.qty')}</div>
-              {!isDigital && !isService && item.stock <= 15 && (
-                <div className="sheet-qty-hint">{t('sheet.stock', { n: item.stock })}</div>
-              )}
+          {!isShowcase && (
+            <div className="sheet-qty-row">
+              <div>
+                <div className="sheet-qty-label">{t('sheet.qty')}</div>
+                {!isDigital && !isService && item.stock <= 15 && (
+                  <div className="sheet-qty-hint">{t('sheet.stock', { n: item.stock })}</div>
+                )}
+              </div>
+              <div className="sheet-qty-stepper">
+                <button onClick={() => setQuantity(q => Math.max(1, q - 1))} disabled={quantity <= 1} aria-label="Decrease">
+                  <Minus size={14} />
+                </button>
+                <span className="sheet-qty-value">{quantity}</span>
+                <button onClick={() => setQuantity(q => Math.min(maxQty, q + 1))} disabled={quantity >= maxQty} aria-label="Increase">
+                  <Plus size={14} />
+                </button>
+              </div>
             </div>
-            <div className="sheet-qty-stepper">
-              <button onClick={() => setQuantity(q => Math.max(1, q - 1))} disabled={quantity <= 1} aria-label="Decrease">
-                <Minus size={14} />
-              </button>
-              <span className="sheet-qty-value">{quantity}</span>
-              <button onClick={() => setQuantity(q => Math.min(maxQty, q + 1))} disabled={quantity >= maxQty} aria-label="Increase">
-                <Plus size={14} />
-              </button>
-            </div>
-          </div>
+          )}
 
           {/* Lazada-style Buyer Reviews & Ratings */}
           <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(28,25,23,0.08)' }}>
@@ -763,11 +778,22 @@ export function ItemDetailSheet({
             <Heart size={18} fill={isFavorite ? 'currentColor' : 'none'} />
           </button>
 
-          <button className="sheet-buy-btn" onClick={handleAdd}>
-            <ShoppingBag size={16} />
-            <span>{t('sheet.add')}</span>
-            <span className="sheet-buy-total">{formatItemPrice(item, lang, quantity)}</span>
-          </button>
+          {isShowcase ? (
+            <button
+              type="button"
+              className="sheet-buy-btn"
+              disabled
+              style={{ opacity: 0.72, cursor: 'not-allowed', background: '#44403c' }}
+            >
+              <span>👁️ {t('showcase.notForSale')}</span>
+            </button>
+          ) : (
+            <button className="sheet-buy-btn" onClick={handleAdd}>
+              <ShoppingBag size={16} />
+              <span>{t('sheet.add')}</span>
+              <span className="sheet-buy-total">{formatItemPrice(item, lang, quantity)}</span>
+            </button>
+          )}
         </div>
       </div>
 

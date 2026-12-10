@@ -161,6 +161,7 @@ export async function fetchCatalogFromSupabase() {
       pickupArea: row.pickup_area || '',
       ...(locCountry ? { locationCountry: locCountry } : {}),
       ...(locCity ? { locationCity: locCity } : {}),
+      ...(rawSpecs._demoOnly ? { demoOnly: true } : {}),
       price: Number(row.price) || 0,
       original_price: row.original_price != null ? Number(row.original_price) : null,
       ...(hasValidPricing ? {

@@ -45,6 +45,7 @@ export function ItemCard({
 
   const isService = item.type === 'service' || item.category_slug === 'services';
   const isDigital = !isService && item.type === 'digital';
+  const isShowcase = Boolean(item.demoOnly);
   const loc = resolveItemLocation(item);
   const nativePricing = getItemNativePricing(item);
   const originalPriceText = formatItemOriginalPrice(item, lang);
@@ -62,7 +63,7 @@ export function ItemCard({
 
   const handleQuickAdd = (e) => {
     e.stopPropagation();
-    if (addedFlash) return;
+    if (isShowcase || addedFlash) return;
     onQuickAdd(item);
     setAddedFlash(true);
     setTimeout(() => setAddedFlash(false), 1100);
@@ -157,9 +158,14 @@ export function ItemCard({
           const isDigitalCard = isDigital || (!isService && item.category_slug === 'digital');
           const hasCollect = Boolean(item.localCollect) && !isDigitalCard;
           const collectTag = item.pickupArea && item.pickupArea !== loc.city ? item.pickupArea : t('mkt.collect');
-          if (!isSecondhand && !hasCollect && !isDigitalCard && !isService) return null;
+          if (!isShowcase && !isSecondhand && !hasCollect && !isDigitalCard && !isService) return null;
           return (
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', margin: '3px 0 4px' }}>
+              {isShowcase && (
+                <span style={{ fontSize: '0.6rem', fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a' }}>
+                  👁️ {t('showcase.badge')}
+                </span>
+              )}
               {isService && (
                 <span style={{ fontSize: '0.6rem', fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: '#ede9fe', color: '#5b21b6' }}>
                   💼 {t('mkt.services')}
@@ -201,15 +207,21 @@ export function ItemCard({
             )}
           </div>
 
-          <button
-            className={`quick-add-btn ${addedFlash ? 'flash' : ''}`}
-            onClick={handleQuickAdd}
-            aria-label={addedFlash ? t('card.added') : t('card.add')}
-          >
-            {addedFlash
-              ? <><Check size={13} strokeWidth={3} /><span className="quick-add-text">{t('card.added')}</span></>
-              : <Plus size={14} strokeWidth={2.8} />}
-          </button>
+          {isShowcase ? (
+            <span style={{ fontSize: '0.66rem', fontWeight: 700, color: '#78716c', padding: '4px 8px', borderRadius: 999, background: '#f5f5f4', border: '1px solid rgba(28,25,23,0.1)' }}>
+              Preview
+            </span>
+          ) : (
+            <button
+              className={`quick-add-btn ${addedFlash ? 'flash' : ''}`}
+              onClick={handleQuickAdd}
+              aria-label={addedFlash ? t('card.added') : t('card.add')}
+            >
+              {addedFlash
+                ? <><Check size={13} strokeWidth={3} /><span className="quick-add-text">{t('card.added')}</span></>
+                : <Plus size={14} strokeWidth={2.8} />}
+            </button>
+          )}
         </div>
       </div>
     </div>

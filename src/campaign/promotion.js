@@ -39,7 +39,7 @@ export function readPromotionLink(search, now) {
 
 export function promotionListings(rows) {
   return (Array.isArray(rows) ? rows : []).filter((item) => {
-    if (!item || item.id == null || item.visible === false || typeof item.name !== 'string' || !item.name.trim()) return false;
+    if (!item || item.id == null || item.visible === false || item.demoOnly || typeof item.name !== 'string' || !item.name.trim()) return false;
     const price = Number(item.price);
     if (!(typeof item.price === 'number' || (typeof item.price === 'string' && item.price.trim())) || !Number.isFinite(price) || price < 0) return false;
     return item.type === 'digital' || (Number.isFinite(Number(item.stock)) && Number(item.stock) > 0);

@@ -210,6 +210,7 @@ const emptyNewItem = () => ({
   draftId: null,
   visible: true,
   featured: false,
+  demoOnly: false,
   description: '',
   specs: { Warranty: '2 Years International', Delivery: 'Nationwide Myanmar' }
 });
@@ -450,6 +451,7 @@ export function AdminPanelModal({
             sourceOriginalPrice: pricing.originalAmount,
             locationCountry: loc.country,
             locationCity: loc.city,
+            demoOnly: Boolean(it.demoOnly),
             specs: {
               ...rawSpecs,
               _pricing: {
@@ -461,6 +463,7 @@ export function AdminPanelModal({
                 country: loc.country,
                 ...(loc.city ? { city: loc.city } : {}),
               },
+              ...(it.demoOnly ? { _demoOnly: true } : {}),
             },
           };
         })
@@ -801,6 +804,7 @@ export function AdminPanelModal({
       reviews_count: 1,
       visible: newItem.visible !== false,
       featured: !!newItem.featured,
+      demoOnly: Boolean(isPrimaryOwner && newItem.demoOnly),
       ownerPhone: digitsOnly(user?.phone),
       ownerEmail: String(user?.email || '').trim().toLowerCase(),
       ownerName: String(user?.name || '').trim(),
@@ -1341,6 +1345,7 @@ export function AdminPanelModal({
                           <div className="admin-catalog-row-meta">
                             {formatItemPrice(it)}
                             {catalogScope === 'others' && (it.ownerName || it.ownerEmail) ? ` · Seller: ${it.ownerName || it.ownerEmail}` : ''}
+                            {it.demoOnly ? ' · Showcase Only' : ''}
                             {it.featured ? ' · Spotlight' : ''}
                             {it.visible === false ? ' · Hidden' : ''}
                           </div>
@@ -1736,6 +1741,17 @@ export function AdminPanelModal({
                     );
                   })()}
 
+                  {isPrimaryOwner && (
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 10, background: '#fffbeb', border: '1px solid #fde68a', fontSize: '0.75rem', fontWeight: 700, color: '#92400e', marginBottom: 10, cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(editingItem.demoOnly)}
+                        onChange={(e) => setEditingItem({ ...editingItem, demoOnly: e.target.checked })}
+                      />
+                      <span>👁️ Showcase / Display Only (Not Purchasable by visitors)</span>
+                    </label>
+                  )}
+
                   <RemoteServicePresetBar
                     item={editingItem}
                     onPickPreset={(preset) => {
@@ -2118,6 +2134,17 @@ export function AdminPanelModal({
                 />
               </div>
             </div>
+
+            {isPrimaryOwner && (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 10, background: '#fffbeb', border: '1px solid #fde68a', fontSize: '0.75rem', fontWeight: 700, color: '#92400e', marginBottom: 10, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(newItem.demoOnly)}
+                  onChange={(e) => setNewItem({ ...newItem, demoOnly: e.target.checked })}
+                />
+                <span>👁️ Showcase / Display Only (Not Purchasable by visitors)</span>
+              </label>
+            )}
 
             <RemoteServicePresetBar
               item={newItem}

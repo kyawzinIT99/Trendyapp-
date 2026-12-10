@@ -308,10 +308,11 @@ export default function App() {
 
   useEffect(() => {
     if (!items.length) return;
-    setCartItems((prev) => prev.map((cartItem) => {
+    setCartItems((prev) => prev.flatMap((cartItem) => {
       const catalog = items.find((item) => item.id === cartItem.id);
+      if (catalog?.demoOnly) return [];
       return catalog
-        ? {
+        ? [{
             ...cartItem,
             image: catalog.image,
             name: catalog.name,
@@ -322,8 +323,8 @@ export default function App() {
             ownerEmail: catalog.ownerEmail || '',
             ownerPhone: catalog.ownerPhone || '',
             ownerName: catalog.ownerName || '',
-          }
-        : cartItem;
+          }]
+        : [cartItem];
     }));
     setSelectedItem((prev) => {
       if (!prev) return prev;
@@ -444,6 +445,10 @@ export default function App() {
   };
 
   const handleAddToCart = (item, quantity = 1) => {
+    if (item?.demoOnly) {
+      showToast(t('showcase.notice'));
+      return;
+    }
     hapticImpact('medium');
     setCartItems((prev) => {
       const existing = prev.find(i => i.id === item.id);
@@ -843,6 +848,7 @@ export default function App() {
       return syncTelegramMainButton({ visible: false });
     }
     if (selectedItem) {
+      if (selectedItem.demoOnly) return syncTelegramMainButton({ visible: false });
       return syncTelegramMainButton({
         visible: true,
         text: `${t('item.addBag')} · ${formatItemPrice(selectedItem, lang)}`,

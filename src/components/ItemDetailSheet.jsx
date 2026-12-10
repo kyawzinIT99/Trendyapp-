@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X, Star, ShoppingBag, Heart, ShieldCheck, Truck, Layers, Zap, Minus, Plus, RotateCcw, RotateCw, Maximize2, Play, Store, MessageSquarePlus, Share2, Copy, Briefcase
 } from 'lucide-react';
@@ -42,6 +43,15 @@ export function ItemDetailSheet({
   const [shareOpen, setShareOpen]             = useState(false);
   const [copiedShare, setCopiedShare]         = useState(false);
   const videoRef                              = useRef(null);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -123,9 +133,10 @@ export function ItemDetailSheet({
     onClose();
   };
 
-  return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="bottom-sheet" onClick={(e) => e.stopPropagation()}>
+  const sheetContent = (
+    <>
+      <div className="sheet-backdrop" onClick={onClose}>
+        <div className="bottom-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle-bar" onClick={onClose}>
           <div className="sheet-drag-pill" />
         </div>
@@ -797,6 +808,8 @@ export function ItemDetailSheet({
         </div>
       </div>
 
+      </div>
+
       {fullScreenPhoto && (
         <div
           onClick={(e) => {
@@ -806,8 +819,10 @@ export function ItemDetailSheet({
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 9999,
-            background: 'rgba(15, 17, 14, 0.92)',
+            width: '100vw',
+            height: '100dvh',
+            zIndex: 13000,
+            background: 'rgba(15, 17, 14, 0.94)',
             backdropFilter: 'blur(8px)',
             display: 'flex',
             flexDirection: 'column',
@@ -924,6 +939,10 @@ export function ItemDetailSheet({
           </div>
         </div>
       )}
-    </div>
+    </>
   );
+
+  return typeof document !== 'undefined'
+    ? createPortal(sheetContent, document.body)
+    : sheetContent;
 }

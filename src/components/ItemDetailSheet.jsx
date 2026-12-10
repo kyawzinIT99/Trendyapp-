@@ -147,8 +147,8 @@ export function ItemDetailSheet({
             className="sheet-media-header"
             style={{
               aspectRatio: showVideo && hasVideo ? '16 / 10' : 'auto',
-              minHeight: 260,
-              maxHeight: '52vh',
+              minHeight: 330,
+              maxHeight: '62dvh',
               background: '#f6f3ee',
               display: 'flex',
               alignItems: 'center',
@@ -210,9 +210,9 @@ export function ItemDetailSheet({
                 title="Click to view full photo"
                 style={{
                   width: '100%',
-                  minHeight: 260,
-                  maxHeight: '52vh',
-                  padding: '10px 10px 44px',
+                  minHeight: 330,
+                  maxHeight: '62dvh',
+                  padding: '6px 6px 38px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -228,10 +228,10 @@ export function ItemDetailSheet({
                   alt={item.name}
                   draggable={false}
                   style={{
-                    width: 'auto',
-                    height: 'auto',
+                    width: '100%',
+                    height: '54dvh',
                     maxWidth: '100%',
-                    maxHeight: '46vh',
+                    maxHeight: '56dvh',
                     objectFit: 'contain',
                     borderRadius: 10,
                     transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) rotate(${rotationDeg}deg) scale(${tilt.active ? 1.03 : 1})`,
@@ -828,7 +828,7 @@ export function ItemDetailSheet({
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '20px',
+            padding: '12px 12px 76px',
           }}
         >
           <div
@@ -847,10 +847,10 @@ export function ItemDetailSheet({
               src={mainPhoto}
               alt={item.name}
               style={{
-                maxWidth: rotationDeg % 180 === 0 ? '92vw' : '78vh',
-                maxHeight: rotationDeg % 180 === 0 ? '82vh' : '88vw',
-                width: 'auto',
-                height: 'auto',
+                maxWidth: rotationDeg % 180 === 0 ? '96vw' : '84dvh',
+                maxHeight: rotationDeg % 180 === 0 ? '86dvh' : '92vw',
+                width: rotationDeg % 180 === 0 ? 'min(94vw, 880px)' : 'min(82dvh, 880px)',
+                height: rotationDeg % 180 === 0 ? '84dvh' : '90vw',
                 objectFit: 'contain',
                 borderRadius: 12,
                 transform: `rotate(${rotationDeg}deg)`,

@@ -4786,14 +4786,14 @@ html[lang="my"] .editorial-cats .editorial-cat-label { font-size: 0.58rem; max-w
 
 @media (hover: none), (pointer: coarse) {
   .item-card .card-location-hover {
-    opacity: 1;
-    transform: none;
+    opacity: 0;
+    transform: translateY(8px);
     left: 6px;
     right: 6px;
     bottom: 6px;
     padding: 5px 7px;
     border-radius: 8px;
-    background: rgba(23, 25, 20, 0.82);
+    background: rgba(23, 25, 20, 0.84);
   }
   .item-card .card-loc-hover-title {
     font-size: 0.63rem;
@@ -4801,8 +4801,10 @@ html[lang="my"] .editorial-cats .editorial-cat-label { font-size: 0.58rem; max-w
   .item-card .card-loc-hover-sub {
     font-size: 0.57rem;
   }
-  .item-card .card-loc-inline-pill {
-    display: none;
+  .item-card.in-view-focus .card-location-hover,
+  .item-card:active .card-location-hover {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 

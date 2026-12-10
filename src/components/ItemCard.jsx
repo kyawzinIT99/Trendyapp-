@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Star, Plus, Heart, Zap, Check, Briefcase, MapPin } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import { formatItemOriginalPrice, formatItemPrice, getItemNativePricing } from '../services/currency';
@@ -19,6 +19,24 @@ export function ItemCard({
   const { t, lang } = useI18n();
   const [failedSrc, setFailedSrc] = useState('');
   const [addedFlash, setAddedFlash] = useState(false);
+  const [inViewFocus, setInViewFocus] = useState(false);
+  const cardRef = useRef(null);
+
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return undefined;
+    const isTouch = window.matchMedia?.('(hover: none), (pointer: coarse)').matches;
+    if (!isTouch) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) setInViewFocus(entry.isIntersecting);
+      },
+      { rootMargin: '-38% 0px -38% 0px', threshold: 0.15 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const isPendingIdb = typeof item.image === 'string' && item.image.startsWith('idb:');
   const resolvedSrc = (!item.image || isPendingIdb || failedSrc === item.image)
@@ -52,7 +70,8 @@ export function ItemCard({
 
   return (
     <div
-      className="item-card"
+      ref={cardRef}
+      className={`item-card${inViewFocus ? ' in-view-focus' : ''}`}
       role="button"
       tabIndex={0}
       onClick={() => onSelect(item)}
@@ -138,11 +157,9 @@ export function ItemCard({
           const isDigitalCard = isDigital || (!isService && item.category_slug === 'digital');
           const hasCollect = Boolean(item.localCollect) && !isDigitalCard;
           const collectTag = item.pickupArea && item.pickupArea !== loc.city ? item.pickupArea : t('mkt.collect');
+          if (!isSecondhand && !hasCollect && !isDigitalCard && !isService) return null;
           return (
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', margin: '3px 0 4px' }}>
-              <span className="card-loc-inline-pill" style={{ fontSize: '0.6rem', fontWeight: 700, padding: '2px 6px', borderRadius: 999, background: '#f5f5f4', color: '#44403c', border: '1px solid rgba(28,25,23,0.08)' }}>
-                {loc.shortLabel}
-              </span>
               {isService && (
                 <span style={{ fontSize: '0.6rem', fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: '#ede9fe', color: '#5b21b6' }}>
                   💼 {t('mkt.services')}

@@ -4760,6 +4760,13 @@ html[lang="my"] .editorial-cats .editorial-cat-label { font-size: 0.58rem; max-w
   color: #f6f3ee;
 }
 
+.card-loc-hover-title span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .card-loc-hover-sub {
   font-size: 0.62rem;
   font-weight: 500;
@@ -4774,6 +4781,28 @@ html[lang="my"] .editorial-cats .editorial-cat-label { font-size: 0.58rem; max-w
   .item-card:hover .card-location-hover {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .item-card .card-location-hover {
+    opacity: 1;
+    transform: none;
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    padding: 5px 7px;
+    border-radius: 8px;
+    background: rgba(23, 25, 20, 0.82);
+  }
+  .item-card .card-loc-hover-title {
+    font-size: 0.63rem;
+  }
+  .item-card .card-loc-hover-sub {
+    font-size: 0.57rem;
+  }
+  .item-card .card-loc-inline-pill {
+    display: none;
   }
 }
 

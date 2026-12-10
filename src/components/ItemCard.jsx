@@ -118,7 +118,7 @@ export function ItemCard({
             <span>{loc.fullLabel}</span>
           </div>
           <div className="card-loc-hover-sub">
-            {loc.fulfillmentNote}{item.ownerName ? ` · ${item.ownerName}` : ''}
+            {item.ownerName ? `${item.ownerName} · ${loc.fulfillmentNote}` : loc.fulfillmentNote}
           </div>
         </div>
 
@@ -140,7 +140,7 @@ export function ItemCard({
           const collectTag = item.pickupArea && item.pickupArea !== loc.city ? item.pickupArea : t('mkt.collect');
           return (
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', margin: '3px 0 4px' }}>
-              <span style={{ fontSize: '0.6rem', fontWeight: 700, padding: '2px 6px', borderRadius: 999, background: '#f5f5f4', color: '#44403c', border: '1px solid rgba(28,25,23,0.08)' }}>
+              <span className="card-loc-inline-pill" style={{ fontSize: '0.6rem', fontWeight: 700, padding: '2px 6px', borderRadius: 999, background: '#f5f5f4', color: '#44403c', border: '1px solid rgba(28,25,23,0.08)' }}>
                 {loc.shortLabel}
               </span>
               {isService && (

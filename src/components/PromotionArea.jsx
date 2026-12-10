@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowUpRight, Image, Tag, Zap } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import { formatItemPrice } from '../services/currency';
+import { resolveItemLocation } from '../services/locations';
 import { CATEGORIES } from '../services/api';
 import { lowStockQuantity, normalizePromotion, promotionListings, selectFlashIds } from '../campaign/promotion.js';
 import { ProductFlashBadge } from './ProductFlashBadge';
@@ -13,6 +14,7 @@ function PromotionProduct({ item, onSelect, flashPick }) {
   const { lang, t } = useI18n();
   const [failedPhoto, setFailedPhoto] = useState('');
   const image = typeof item.image === 'string' && !/^(idb:|blob:)/i.test(item.image) ? item.image : '';
+  const loc = resolveItemLocation(item);
   return (
     <button className="promotion-product" type="button" onClick={() => onSelect(item)}>
       <span className="promotion-photo">
@@ -22,6 +24,9 @@ function PromotionProduct({ item, onSelect, flashPick }) {
       </span>
       <span className="promotion-product-info">
         <strong>{item.name}</strong>
+        <small style={{ color: '#57534e', fontWeight: 600 }}>
+          {loc.shortLabel}{item.ownerName ? ` · ${item.ownerName}` : ''}
+        </small>
         <span>
           <span className="product-price-line">
             <b>{formatItemPrice(item, lang)}</b>

@@ -125,11 +125,17 @@ async function main() {
     }
   };
   const layoutIssues = () => evaluate(`document.querySelector('.bs-preview').dataset.layoutIssues`);
+  const pickDesign = async ({ scene, palette, frame }) => {
+    if (scene) await evaluate(`document.querySelector('[data-scene=${JSON.stringify(scene)}]').click()`);
+    if (palette) await evaluate(`document.querySelector('[data-palette=${JSON.stringify(palette)}]').click()`);
+    if (frame) await evaluate(`document.querySelector('[data-frame=${JSON.stringify(frame)}]').click()`);
+  };
 
   const scenarios = [
-    { id: 'mm', name: 'မောင်ဇော်ဝင်း', age: '7', lang: 'မြန်မာ', preset: 'Preset 1' },
-    { id: 'en', name: 'Mia Thompson', age: '5', lang: 'English', preset: 'Preset 2' },
-    { id: 'both-long-noage', name: 'Aung Kyaw Zin Htet Naing Oo Lwin', age: '', lang: 'Both', preset: 'Preset 4' },
+    { id: 'mm', name: 'မောင်ဇော်ဝင်း', age: '7', lang: 'မြန်မာ', preset: 'Preset 1', scene: 'lanterns', palette: 'royal-gold', frame: 'ornate', mp4: true },
+    { id: 'en', name: 'Mia Thompson', age: '5', lang: 'English', preset: 'Preset 2', scene: 'balloons', palette: 'sunset-coral', frame: 'scallop', mp4: true },
+    { id: 'both-long-noage', name: 'Aung Kyaw Zin Htet Naing Oo Lwin', age: '', lang: 'Both', preset: 'Preset 6', scene: 'fireworks', palette: 'emerald-jade', frame: 'ribbon', mp4: true },
+    { id: 'blossom-elder', name: 'ဒေါ်ခင်မေ', age: '60', lang: 'မြန်မာ', preset: 'Preset 4', scene: 'blossom', palette: 'rose-blush', frame: 'minimal', mp4: false },
   ];
 
   for (const sc of scenarios) {
@@ -139,12 +145,17 @@ async function main() {
     await waitFor(`document.readyState === 'complete' && !!document.querySelector('.bs-canvas')`, 20000, 'page load');
     await waitFor(`document.querySelector('.bs-preview').dataset.layoutIssues !== 'pending'`, 20000, 'fonts + layout');
     const editStart = Date.now();
+    await pickDesign(sc);
     await typeInto('.bs-field input[type=text]', sc.name);
     await typeInto('.bs-age input', sc.age);
     await clickText(sc.lang);
     await clickText(sc.preset);
     const editMs = Date.now() - editStart;
     await sleep(300);
+    const designApplied = await evaluate(`document.querySelector('.bs-preview').dataset.design`);
+    check(`[${sc.id}] design applied (${sc.scene}:${sc.palette}:${sc.frame})`, designApplied === `${sc.scene}:${sc.palette}:${sc.frame}`, designApplied);
+    const noHorizOverflow = await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`);
+    check(`[${sc.id}] no horizontal overflow at 390px`, noHorizOverflow);
     const issues = await layoutIssues();
     check(`[${sc.id}] layout fits without clipping`, issues === '', issues || 'no issues');
     const supported = await waitFor(`!document.body.textContent.includes('Rendering') && !!document.querySelector('.bs-btn-primary') && !document.querySelector('.bs-btn-primary').disabled`, 10000, 'mp4 button enabled').then(() => true).catch(() => false);
@@ -163,7 +174,7 @@ async function main() {
     const png = await waitDownload('.png', `${sc.id}-download.png`);
     check(`[${sc.id}] PNG downloaded`, png.bytes > 10000, `${(png.bytes / 1024).toFixed(0)} KB`);
 
-    if (!supported) continue;
+    if (!sc.mp4 || !supported) continue;
     const t0 = Date.now();
     await clickText('Create MP4');
     await waitFor(`!!document.querySelector('[data-testid=bs-video]') || !!document.querySelector('.bs-failed')`, 200000, 'mp4 ready');
@@ -207,6 +218,16 @@ async function main() {
     await waitFor(`!!document.querySelector('[data-testid=bs-video]') || !!document.querySelector('.bs-failed')`, 200000, 'retry result');
     const ok = await evaluate(`!!document.querySelector('[data-testid=bs-video]')`);
     check('[recovery] retry produced a video (single render)', ok, await evaluate(`document.querySelector('.bs-stats')?.textContent || ''`));
+  }
+
+  // Test Shuffle button changes the active design while keeping layout valid
+  {
+    const before = await evaluate(`document.querySelector('.bs-preview').dataset.design`);
+    await clickText('Shuffle');
+    await sleep(200);
+    const after = await evaluate(`document.querySelector('.bs-preview').dataset.design`);
+    const issues = await layoutIssues();
+    check('[shuffle] picks a different scene without layout issues', before !== after && issues === '', `${before} -> ${after}`);
   }
 
   // Verify storefront home drawer includes the Birthday Studio link without runtime errors.

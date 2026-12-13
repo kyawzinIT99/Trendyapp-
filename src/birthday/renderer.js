@@ -1,7 +1,8 @@
 // Canvas renderer shared by the live preview, the PNG download and every MP4 frame.
 // One code path means the three outputs always show identical text and layout.
-import { drawSpace } from './background.js';
+import { drawScene } from './background.js';
 import { STAGE, TIMELINE, layerOpacity, layerOffsetY, hasMyanmar } from './template.js';
+import { resolveStyle } from './themes.js';
 import outfitUrl from './fonts/Outfit-Variable.ttf?url';
 import myanmarUrl from './fonts/NotoSansMyanmar-Variable.ttf?url';
 
@@ -166,21 +167,28 @@ function checkBlock(block) {
 }
 
 /** Compute every layer's positioned text once; frames reuse it. Fonts must be loaded first. */
-export function computeLayout(ctx, model) {
+export function computeLayout(ctx, model, style = resolveStyle(), hasPhoto = false) {
   const W = STAGE.width;
   const M = 60;
   const inner = W - M * 2;
   const kickerText = model.kicker.join('\n');
-  const gold = '#ffd166';
-  const white = '#ffffff';
-  const soft = '#e9e3ff';
+  const { colors } = style;
+  const gold = colors.accent;
+  const white = colors.text;
+  const soft = colors.soft;
 
-  const reveal = [
-    fitBlock(ctx, kickerText, { box: { x: M, y: 300, width: inner, height: 170 }, maxSize: 48, minSize: 26, maxLines: 2, color: gold }),
-    fitBlock(ctx, model.name, { box: { x: M, y: 480, width: inner, height: 320 }, weight: 800, maxSize: 124, minSize: 44, maxLines: 3, color: white }),
-  ];
+  const reveal = hasPhoto
+    ? [
+        fitBlock(ctx, kickerText, { box: { x: M, y: 375, width: inner, height: 150 }, maxSize: 44, minSize: 24, maxLines: 2, color: gold }),
+        fitBlock(ctx, model.name, { box: { x: M, y: 530, width: inner, height: 270 }, weight: 800, maxSize: 112, minSize: 40, maxLines: 3, color: white }),
+      ]
+    : [
+        fitBlock(ctx, kickerText, { box: { x: M, y: 300, width: inner, height: 170 }, maxSize: 48, minSize: 26, maxLines: 2, color: gold }),
+        fitBlock(ctx, model.name, { box: { x: M, y: 480, width: inner, height: 320 }, weight: 800, maxSize: 124, minSize: 44, maxLines: 3, color: white }),
+      ];
   if (model.ageLine) {
-    reveal.push(fitBlock(ctx, model.ageLine, { box: { x: M + 60, y: 820, width: inner - 120, height: 90 }, weight: 600, maxSize: 40, minSize: 24, maxLines: 1, color: '#1b1340', shadow: false, pill: true }));
+    const ay = hasPhoto ? 825 : 820;
+    reveal.push(fitBlock(ctx, model.ageLine, { box: { x: M + 60, y: ay, width: inner - 120, height: 90 }, weight: 600, maxSize: 40, minSize: 24, maxLines: 1, color: colors.pillText, shadow: false, pill: true }));
   }
 
   const greetingText = model.greeting;
@@ -193,28 +201,35 @@ export function computeLayout(ctx, model) {
   const panel = { x: 44, y: 410, width: W - 88, height: 560, radius: 36 };
   greeting.push(fitBlock(ctx, greetingText, { box: { x: panel.x + 40, y: panel.y + 40, width: panel.width - 80, height: panel.height - 80 }, weight: 600, maxSize: 58, minSize: 26, maxLines: 10, color: white }));
 
-  const hold = [
-    fitBlock(ctx, kickerText, { box: { x: M, y: 150, width: inner, height: 150 }, maxSize: 44, minSize: 24, maxLines: 2, color: gold }),
-    fitBlock(ctx, model.name, { box: { x: M, y: 310, width: inner, height: 240 }, weight: 800, maxSize: 104, minSize: 40, maxLines: 3, color: white }),
-  ];
+  const hold = hasPhoto
+    ? [
+        fitBlock(ctx, kickerText, { box: { x: M, y: 248, width: inner, height: 115 }, maxSize: 38, minSize: 22, maxLines: 2, color: gold }),
+        fitBlock(ctx, model.name, { box: { x: M, y: 370, width: inner, height: 185 }, weight: 800, maxSize: 88, minSize: 36, maxLines: 3, color: white }),
+      ]
+    : [
+        fitBlock(ctx, kickerText, { box: { x: M, y: 150, width: inner, height: 150 }, maxSize: 44, minSize: 24, maxLines: 2, color: gold }),
+        fitBlock(ctx, model.name, { box: { x: M, y: 310, width: inner, height: 240 }, weight: 800, maxSize: 104, minSize: 40, maxLines: 3, color: white }),
+      ];
   if (model.ageLine) {
-    hold.push(fitBlock(ctx, model.ageLine, { box: { x: M, y: 560, width: inner, height: 70 }, weight: 600, maxSize: 36, minSize: 22, maxLines: 1, color: gold }));
+    const hay = hasPhoto ? 565 : 560;
+    hold.push(fitBlock(ctx, model.ageLine, { box: { x: M, y: hay, width: inner, height: 65 }, weight: 600, maxSize: 36, minSize: 22, maxLines: 1, color: gold }));
   }
-  const holdPanel = { x: 44, y: 660, width: W - 88, height: 380, radius: 32 };
+  const holdPanel = hasPhoto
+    ? { x: 44, y: 650, width: W - 88, height: 390, radius: 32 }
+    : { x: 44, y: 660, width: W - 88, height: 380, radius: 32 };
   hold.push(fitBlock(ctx, greetingText, { box: { x: holdPanel.x + 36, y: holdPanel.y + 30, width: holdPanel.width - 72, height: holdPanel.height - 60 }, weight: 600, maxSize: 46, minSize: 22, maxLines: 9, color: soft }));
   hold.push(fitBlock(ctx, model.footer, { box: { x: M, y: 1170, width: inner, height: 50 }, weight: 600, maxSize: 26, minSize: 18, maxLines: 1, color: 'rgba(255,255,255,0.72)', shadow: false }));
 
   const layers = {
-    reveal: { blocks: reveal, panels: [] },
-    greeting: { blocks: greeting, panels: [panel] },
-    hold: { blocks: hold, panels: [holdPanel] },
+    reveal: { blocks: reveal, panels: [], photo: hasPhoto ? { cx: W / 2, cy: 250, r: 102 } : null },
+    greeting: { blocks: greeting, panels: [panel], photo: null },
+    hold: { blocks: hold, panels: [holdPanel], photo: hasPhoto ? { cx: W / 2, cy: 170, r: 68 } : null },
   };
-  // age pill background in the reveal layer
   if (model.ageLine) {
     const pillBlock = reveal[2];
     ctx.font = pillBlock.font;
     const w = Math.min(inner, ctx.measureText(pillBlock.lines[0].text).width + 72);
-    layers.reveal.pills = [{ x: W / 2 - w / 2, y: 828, width: w, height: 74, radius: 37, color: '#ffd166' }];
+    layers.reveal.pills = [{ x: W / 2 - w / 2, y: hasPhoto ? 833 : 828, width: w, height: 74, radius: 37, color: colors.pillBg }];
   }
 
   const issues = [];
@@ -232,15 +247,149 @@ function roundRect(ctx, r) {
   else ctx.rect(r.x, r.y, r.width, r.height);
 }
 
-function drawLayer(ctx, layer) {
-  layer.panels.forEach((p) => {
-    ctx.fillStyle = 'rgba(12, 10, 40, 0.58)';
+function drawCornerDotStar(ctx, x, y, r, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i += 1) {
+    const rad = i % 2 === 0 ? r : r * 0.36;
+    const a = (i * Math.PI) / 4;
+    ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawPanel(ctx, p, style) {
+  const { colors, frame } = style;
+  const fid = frame?.id || 'classic';
+
+  if (fid === 'minimal') {
+    // Open spotlight: translucent fill without heavy border, accent top & bottom hairline rules
+    ctx.fillStyle = colors.panelBg;
     roundRect(ctx, p);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 209, 102, 0.55)';
+    ctx.strokeStyle = colors.accent;
     ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(p.x + 120, p.y);
+    ctx.lineTo(p.x + p.width - 120, p.y);
+    ctx.moveTo(p.x + 120, p.y + p.height);
+    ctx.lineTo(p.x + p.width - 120, p.y + p.height);
     ctx.stroke();
-  });
+    drawCornerDotStar(ctx, p.x + p.width / 2, p.y, 11, colors.accent);
+    drawCornerDotStar(ctx, p.x + p.width / 2, p.y + p.height, 11, colors.accent);
+    return;
+  }
+
+  // Base translucent card fill
+  ctx.fillStyle = colors.panelBg;
+  roundRect(ctx, p);
+  ctx.fill();
+  ctx.strokeStyle = colors.border;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  if (fid === 'ornate') {
+    const inset = 12;
+    const inner = { x: p.x + inset, y: p.y + inset, width: p.width - inset * 2, height: p.height - inset * 2, radius: Math.max(8, p.radius - 10) };
+    ctx.strokeStyle = colors.accent;
+    ctx.lineWidth = 1.6;
+    roundRect(ctx, inner);
+    ctx.stroke();
+    const cs = 22;
+    [
+      [p.x + 20, p.y + 20, 1, 1],
+      [p.x + p.width - 20, p.y + 20, -1, 1],
+      [p.x + 20, p.y + p.height - 20, 1, -1],
+      [p.x + p.width - 20, p.y + p.height - 20, -1, -1],
+    ].forEach(([cx, cy, sx, sy]) => {
+      ctx.strokeStyle = colors.accent;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + sy * cs);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx + sx * cs, cy);
+      ctx.stroke();
+    });
+  } else if (fid === 'scallop') {
+    const inset = 10;
+    ctx.save();
+    ctx.setLineDash([8, 9]);
+    ctx.strokeStyle = colors.accent;
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, { x: p.x + inset, y: p.y + inset, width: p.width - inset * 2, height: p.height - inset * 2, radius: Math.max(10, p.radius - 8) });
+    ctx.stroke();
+    ctx.restore();
+    drawCornerDotStar(ctx, p.x + 18, p.y + 18, 12, colors.accent);
+    drawCornerDotStar(ctx, p.x + p.width - 18, p.y + 18, 12, colors.accent);
+    drawCornerDotStar(ctx, p.x + 18, p.y + p.height - 18, 12, colors.accent);
+    drawCornerDotStar(ctx, p.x + p.width - 18, p.y + p.height - 18, 12, colors.accent);
+  } else if (fid === 'ribbon') {
+    const rw = 164;
+    const rh = 30;
+    const rx = p.x + p.width / 2 - rw / 2;
+    const ry = p.y - rh / 2;
+    ctx.fillStyle = colors.accent;
+    roundRect(ctx, { x: rx, y: ry, width: rw, height: rh, radius: 15 });
+    ctx.fill();
+    ctx.fillStyle = colors.pillText;
+    ctx.font = fontString(800, 14);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('★  WISH  ★', p.x + p.width / 2, p.y + 1);
+  }
+}
+
+function drawPhotoBadge(ctx, slot, photoImg, style) {
+  if (!slot || !photoImg) return;
+  const { cx, cy, r } = slot;
+  const { colors, frame } = style;
+  ctx.save();
+  // Soft outer glow
+  const g = ctx.createRadialGradient(cx, cy, r * 0.7, cx, cy, r * 1.38);
+  g.addColorStop(0, `${colors.accent}66`);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 1.38, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Circular center-cover crop
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.clip();
+  const iw = photoImg.naturalWidth || photoImg.width;
+  const ih = photoImg.naturalHeight || photoImg.height;
+  const side = Math.min(iw, ih);
+  const sx = (iw - side) / 2;
+  const sy = (ih - side) / 2;
+  ctx.drawImage(photoImg, sx, sy, side, side, cx - r, cy - r, r * 2, r * 2);
+  ctx.restore();
+
+  // Accent ring
+  ctx.strokeStyle = colors.accent;
+  ctx.lineWidth = frame?.id === 'ornate' ? 6 : 5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+  ctx.stroke();
+
+  if (frame?.id === 'ornate' || frame?.id === 'scallop') {
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 11, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawLayer(ctx, layer, style, photoImg) {
+  layer.panels.forEach((p) => drawPanel(ctx, p, style));
+  drawPhotoBadge(ctx, layer.photo, photoImg, style);
   (layer.pills || []).forEach((p) => {
     ctx.fillStyle = p.color;
     roundRect(ctx, p);
@@ -268,18 +417,19 @@ function drawLayer(ctx, layer) {
 }
 
 /** Draw one complete frame at time t (seconds). */
-export function drawFrame(ctx, t, layout) {
+export function drawFrame(ctx, t, layout, opts = {}) {
+  const { style = resolveStyle(), seed = 20261211, photoImg = null } = opts;
   const { width: W, height: H } = STAGE;
   ctx.save();
   ctx.globalAlpha = 1;
-  drawSpace(ctx, t, W, H);
+  drawScene(ctx, t, W, H, style, seed);
   TIMELINE.layers.forEach((spec) => {
     const alpha = layerOpacity(spec, t);
     if (alpha <= 0) return;
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(0, layerOffsetY(spec, t));
-    drawLayer(ctx, layout.layers[spec.id]);
+    drawLayer(ctx, layout.layers[spec.id], style, photoImg);
     ctx.restore();
   });
   ctx.restore();

@@ -9,10 +9,10 @@ import {
   presetText,
   validateInput,
 } from './template.js';
+import { FRAMES, PALETTES, SCENES, hashSeed, resolveStyle } from './themes.js';
 import { PNG_TIME, computeLayout, drawFrame, loadFonts } from './renderer.js';
 import { canExportMp4, exportMp4 } from './encoder.js';
 
-const TEMPLATE_ID = 'space-birthday';
 const PHASES = [
   { id: 'reveal', t: 2.6, my: 'နာမည်', en: 'Name' },
   { id: 'greeting', t: 12, my: 'ဆုတောင်းစာ', en: 'Greeting' },
@@ -62,6 +62,10 @@ async function shareFile(blob, filename, title) {
 }
 
 export default function BirthdayStudio() {
+  const [sceneId, setSceneId] = useState(SCENES[0].id);
+  const [paletteId, setPaletteId] = useState(PALETTES[0].id);
+  const [frameId, setFrameId] = useState(FRAMES[0].id);
+  const [photo, setPhoto] = useState(null); // { url, img }
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
   const [language, setLanguage] = useState('my');
@@ -76,11 +80,13 @@ export default function BirthdayStudio() {
   const [pngBusy, setPngBusy] = useState(false);
 
   const canvasRef = useRef(null);
+  const photoInputRef = useRef(null);
   const clockRef = useRef({ start: performance.now(), pausedAt: 0 });
   const exportingRef = useRef(false);
   const abortRef = useRef(null);
   const testFailUsedRef = useRef(false);
   const videoUrlRef = useRef(null);
+  const photoUrlRef = useRef(null);
 
   useEffect(() => {
     loadFonts().then(() => setFontsReady(true)).catch(() => setFontError(true));
@@ -92,26 +98,35 @@ export default function BirthdayStudio() {
     }
   }, []);
 
-  useEffect(() => () => { if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current); }, []);
+  useEffect(() => () => {
+    if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
+    if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
+  }, []);
 
-  const input = { templateId: TEMPLATE_ID, name, age, language, greeting };
+  const input = { templateId: sceneId, paletteId, frameId, name, age, language, greeting };
   const validation = validateInput(input);
   const fieldErrors = validation.errors;
+
+  const style = useMemo(() => resolveStyle({ sceneId, paletteId, frameId }), [sceneId, paletteId, frameId]);
 
   // Preview uses a placeholder name until one is typed; exports require a valid entry.
   const previewValue = useMemo(() => {
     const v = validateInput({ ...input, name: name.trim() ? name : (language === 'en' ? 'Your Star' : 'ချစ်ရတဲ့ သားသမီး') });
     return v.ok ? v.value : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, age, language, greeting]);
+  }, [sceneId, paletteId, frameId, name, age, language, greeting]);
+
+  const seed = useMemo(() => hashSeed(`${sceneId}|${previewValue?.name || 'trendy'}`), [sceneId, previewValue?.name]);
 
   const layout = useMemo(() => {
     if (!fontsReady || !previewValue) return null;
     const scratch = document.createElement('canvas');
     scratch.width = STAGE.width;
     scratch.height = STAGE.height;
-    return computeLayout(scratch.getContext('2d'), buildModel(previewValue));
-  }, [fontsReady, previewValue]);
+    return computeLayout(scratch.getContext('2d'), buildModel(previewValue), style, Boolean(photo?.img));
+  }, [fontsReady, previewValue, style, photo]);
+
+  const renderOpts = useMemo(() => ({ style, seed, photoImg: photo?.img || null }), [style, seed, photo]);
 
   const currentTime = useCallback(() => {
     const c = clockRef.current;
@@ -131,13 +146,13 @@ export default function BirthdayStudio() {
       if (playing && now - last < 33) return;
       last = now;
       const t = currentTime();
-      drawFrame(ctx, t, layout);
+      drawFrame(ctx, t, layout, renderOpts);
       const p = t < 5 ? 'reveal' : t < 24 ? 'greeting' : 'hold';
       setPhase((prev) => (prev === p ? prev : p));
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [layout, playing, currentTime]);
+  }, [layout, renderOpts, playing, currentTime]);
 
   const jumpTo = (t) => {
     clockRef.current.pausedAt = t;
@@ -154,6 +169,39 @@ export default function BirthdayStudio() {
       c.start = performance.now() - c.pausedAt * 1000;
       setPlaying(true);
     }
+  };
+
+  const shuffleDesign = () => {
+    const otherScenes = SCENES.filter((s) => s.id !== sceneId);
+    const nextScene = otherScenes[Math.floor(Math.random() * otherScenes.length)] || SCENES[0];
+    const nextPalette = PALETTES[Math.floor(Math.random() * PALETTES.length)];
+    const nextFrame = FRAMES[Math.floor(Math.random() * FRAMES.length)];
+    setSceneId(nextScene.id);
+    setPaletteId(nextPalette.id);
+    setFrameId(nextFrame.id);
+  };
+
+  const handlePhotoPick = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
+      photoUrlRef.current = url;
+      setPhoto({ url, img });
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  };
+
+  const clearPhoto = () => {
+    if (photoUrlRef.current) {
+      URL.revokeObjectURL(photoUrlRef.current);
+      photoUrlRef.current = null;
+    }
+    setPhoto(null);
   };
 
   const choosePreset = (preset) => {
@@ -174,33 +222,40 @@ export default function BirthdayStudio() {
     if (preset && value !== presetText(preset, language)) setPresetId(null);
   };
 
-  const exportLayout = () => {
+  const exportContext = () => {
     if (!validation.ok || !fontsReady) return null;
+    const val = validation.value;
+    const expStyle = resolveStyle({ sceneId: val.templateId, paletteId: val.paletteId, frameId: val.frameId });
+    const expSeed = hashSeed(`${val.templateId}|${val.name}`);
     const scratch = document.createElement('canvas');
     scratch.width = STAGE.width;
     scratch.height = STAGE.height;
-    return computeLayout(scratch.getContext('2d'), buildModel(validation.value));
+    const expLayout = computeLayout(scratch.getContext('2d'), buildModel(val), expStyle, Boolean(photo?.img));
+    return {
+      layout: expLayout,
+      renderOpts: { style: expStyle, seed: expSeed, photoImg: photo?.img || null },
+    };
   };
 
   const downloadPng = async () => {
-    const lay = exportLayout();
-    if (!lay || pngBusy) return;
+    const ctxObj = exportContext();
+    if (!ctxObj || pngBusy) return;
     setPngBusy(true);
     try {
       const canvas = document.createElement('canvas');
       canvas.width = STAGE.width;
       canvas.height = STAGE.height;
-      drawFrame(canvas.getContext('2d', { alpha: false }), PNG_TIME, lay);
+      drawFrame(canvas.getContext('2d', { alpha: false }), PNG_TIME, ctxObj.layout, ctxObj.renderOpts);
       const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG failed'))), 'image/png'));
-      triggerDownload(blob, `${fileSlug(validation.value.name)}.png`);
+      triggerDownload(blob, `${fileSlug(validation.value.name)}-${sceneId}.png`);
     } finally {
       setPngBusy(false);
     }
   };
 
   const startExport = async () => {
-    const lay = exportLayout();
-    if (!lay || exportingRef.current) return; // single in-flight render; retries never duplicate
+    const ctxObj = exportContext();
+    if (!ctxObj || exportingRef.current) return; // single in-flight render; retries never duplicate
     exportingRef.current = true;
     const controller = new AbortController();
     abortRef.current = controller;
@@ -214,14 +269,22 @@ export default function BirthdayStudio() {
     if (failForTest) testFailUsedRef.current = true;
     setExportState({ status: 'rendering', progress: 0 });
     try {
-      const result = await exportMp4(lay, {
+      const result = await exportMp4(ctxObj.layout, {
+        renderOpts: ctxObj.renderOpts,
         signal: controller.signal,
         failForTest,
         onProgress: (progress) => setExportState({ status: 'rendering', progress }),
       });
       const url = URL.createObjectURL(result.blob);
       videoUrlRef.current = url;
-      setExportState({ status: 'ready', url, blob: result.blob, ms: result.ms, bytes: result.bytes, filename: `${fileSlug(validation.value.name)}.mp4` });
+      setExportState({
+        status: 'ready',
+        url,
+        blob: result.blob,
+        ms: result.ms,
+        bytes: result.bytes,
+        filename: `${fileSlug(validation.value.name)}-${sceneId}.mp4`,
+      });
     } catch (error) {
       setExportState(error?.name === 'AbortError'
         ? { status: 'idle' }
@@ -247,6 +310,7 @@ export default function BirthdayStudio() {
   const canExport = validation.ok && fontsReady;
   const rendering = exportState.status === 'rendering';
   const editsLocked = rendering;
+  const comboCount = SCENES.length * PALETTES.length * FRAMES.length;
 
   return (
     <div className="bs-page">
@@ -254,13 +318,17 @@ export default function BirthdayStudio() {
         <a className="bs-back" href="../">← Trendy</a>
         <div>
           <h1>Birthday Studio</h1>
-          <p>မွေးနေ့ ဗီဒီယိုကတ် · 30s video card</p>
+          <p>မွေးနေ့ ဗီဒီယိုကတ် · {comboCount} custom styles</p>
         </div>
       </header>
 
       <main className="bs-main">
         <section className="bs-preview-wrap" aria-label="Preview">
-          <div className="bs-preview" data-layout-issues={layout ? layout.issues.join(',') : 'pending'}>
+          <div
+            className="bs-preview"
+            data-layout-issues={layout ? layout.issues.join(',') : 'pending'}
+            data-design={`${sceneId}:${paletteId}:${frameId}`}
+          >
             <canvas ref={canvasRef} width={STAGE.width} height={STAGE.height} className="bs-canvas" />
             {!fontsReady && !fontError && <div className="bs-preview-loading">Loading…</div>}
             {fontError && <div className="bs-preview-loading">ဖောင့် မရပါ · Font failed to load. Refresh to try again.</div>}
@@ -280,7 +348,101 @@ export default function BirthdayStudio() {
               </button>
             ))}
           </div>
-          <p className="bs-theme-note">Theme: Space Birthday · 0–5s name · 5–24s greeting · 24–30s final</p>
+          <p className="bs-theme-note">
+            {style.scene.emoji} {style.scene.label.en} · {style.frame.label} · 0–5s name · 5–24s wish · 24–30s final
+          </p>
+        </section>
+
+        <section className="bs-style-box" aria-label="Choose style">
+          <div className="bs-style-head">
+            <span className="bs-label">ဒီဇိုင်း · Design <small>({comboCount} combos)</small></span>
+            <button type="button" className="bs-shuffle" onClick={shuffleDesign} disabled={editsLocked}>
+              🎲 Shuffle
+            </button>
+          </div>
+
+          <div className="bs-scenes" role="radiogroup" aria-label="Theme scene">
+            {SCENES.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="radio"
+                aria-checked={sceneId === s.id}
+                data-scene={s.id}
+                className={`bs-scene ${sceneId === s.id ? 'is-active' : ''}`}
+                onClick={() => setSceneId(s.id)}
+                disabled={editsLocked}
+              >
+                <span className="bs-scene-emoji" aria-hidden="true">{s.emoji}</span>
+                <span className="bs-scene-en">{s.label.en}</span>
+                <span className="bs-scene-my">{s.label.my}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="bs-style-sub">
+            <div className="bs-swatches" role="radiogroup" aria-label="Color mood">
+              {PALETTES.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={paletteId === p.id}
+                  aria-label={p.label}
+                  data-palette={p.id}
+                  title={p.label}
+                  className={`bs-swatch ${paletteId === p.id ? 'is-active' : ''}`}
+                  style={{ background: `linear-gradient(135deg, ${p.swatch[0]}, ${p.swatch[1]})` }}
+                  onClick={() => setPaletteId(p.id)}
+                  disabled={editsLocked}
+                />
+              ))}
+            </div>
+
+            <div className="bs-frames" role="radiogroup" aria-label="Card frame">
+              {FRAMES.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={frameId === f.id}
+                  data-frame={f.id}
+                  className={`bs-frame-pill ${frameId === f.id ? 'is-active' : ''}`}
+                  onClick={() => setFrameId(f.id)}
+                  disabled={editsLocked}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="bs-photo-row">
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoPick}
+              disabled={editsLocked}
+              hidden
+            />
+            {photo ? (
+              <div className="bs-photo-active">
+                <img src={photo.url} alt="Selected portrait" className="bs-photo-thumb" />
+                <span>Photo added (on your phone only)</span>
+                <button type="button" className="bs-link" onClick={clearPhoto} disabled={editsLocked}>Remove</button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="bs-photo-btn"
+                onClick={() => photoInputRef.current?.click()}
+                disabled={editsLocked}
+              >
+                📷 ဓာတ်ပုံ ထည့်ရန် · Optional photo (stays on phone)
+              </button>
+            )}
+          </div>
         </section>
 
         <section className="bs-form" aria-label="Edit card">
@@ -423,8 +585,8 @@ export default function BirthdayStudio() {
           )}
 
           <p className="bs-privacy">
-            Card နဲ့ ဗီဒီယိုကို သင့်ဖုန်းထဲမှာပဲ ဖန်တီးပါတယ်။ နာမည်နဲ့ စာတွေကို ဘယ်နေရာမှ မပို့ပါ။
-            <br />Made on your device. Names and messages are never uploaded. No account, no payment.
+            Card နဲ့ ဗီဒီယိုကို သင့်ဖုန်းထဲမှာပဲ ဖန်တီးပါတယ်။ နာမည်၊ ဓာတ်ပုံနဲ့ စာတွေကို ဘယ်နေရာမှ မပို့ပါ။
+            <br />Made on your device. Names, photos and messages are never uploaded.
           </p>
         </section>
       </main>

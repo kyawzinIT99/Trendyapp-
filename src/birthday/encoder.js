@@ -21,7 +21,7 @@ export async function canExportMp4() {
  * Render the 30-second video. Resolves with { blob, ms, bytes }.
  * onProgress(0..1) is called as frames are encoded. signal (AbortSignal) cancels.
  */
-export async function exportMp4(layout, { onProgress, signal, failForTest = false } = {}) {
+export async function exportMp4(layout, { renderOpts, onProgress, signal, failForTest = false } = {}) {
   const started = performance.now();
   const canvas = document.createElement('canvas');
   canvas.width = STAGE.width;
@@ -50,7 +50,7 @@ export async function exportMp4(layout, { onProgress, signal, failForTest = fals
       if (output.state === 'canceled') throw new Error('Export took too long and was stopped');
       if (failForTest && i === Math.floor(totalFrames / 3)) throw new Error('Simulated render failure (test mode)');
       const t = i / VIDEO_FPS;
-      drawFrame(ctx, t, layout);
+      drawFrame(ctx, t, layout, renderOpts);
       await source.add(t, 1 / VIDEO_FPS);
       if (i % 15 === 0) onProgress?.(i / totalFrames);
     }

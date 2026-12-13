@@ -1,5 +1,6 @@
-// Shared by the React editor, the Chromium render page and the Node service.
-// Keep this file dependency-free so every runtime loads the same rules.
+// Shared by the React editor, canvas renderer, and MP4 encoder.
+// Keep this file free of DOM dependencies so validation works anywhere.
+import { SCENES, PALETTES, FRAMES } from './themes.js';
 
 export const STAGE = { width: 720, height: 1280 };
 
@@ -13,18 +14,14 @@ export const LIMITS = {
 
 export const LANGUAGES = ['my', 'en', 'both'];
 
-export const TEMPLATES = {
-  'space-birthday': {
-    id: 'space-birthday',
-    label: { en: 'Space Birthday', my: 'အာကာသ မွေးနေ့' },
-    durationSec: 30,
-    fps: 30,
-  },
-};
+export const TEMPLATES = Object.fromEntries(
+  SCENES.map((s) => [
+    s.id,
+    { id: s.id, label: s.label, emoji: s.emoji, durationSec: 30, fps: 30 },
+  ]),
+);
 
 // 0–5 s name reveal, 5–24 s greeting, 24–30 s readable hold.
-// Opacity is linear across each fade; rise eases out quadratically.
-// The FFmpeg filter graph and the live preview are both built from these values.
 export const TIMELINE = {
   duration: 30,
   layers: [
@@ -65,9 +62,19 @@ export const PRESET_GREETINGS = [
     en: 'Keep shining, keep growing and keep dreaming big!',
   },
   {
+    id: 'blessing',
+    my: 'သက်ရှည် ကျန်းမာ စိတ်ချမ်းသာ ကိုယ်ကျန်းမာစွာဖြင့် အမြဲပျော်ရွှင်ပါစေ။',
+    en: 'Wishing you long life, good health and endless happiness.',
+  },
+  {
+    id: 'family',
+    my: 'မိသားစုနှင့်အတူ ချစ်ခင်ပျော်ရွှင်စရာ နေ့ရက်များစွာ ပိုင်ဆိုင်ပါစေ။',
+    en: 'Surrounded by family love today and all year through.',
+  },
+  {
     id: 'blastoff',
     my: 'အံ့ဩစရာ နှစ်သစ်တစ်နှစ်ဆီ အတူတူ ခရီးထွက်ကြစို့။',
-    en: 'Blast off into another amazing year!',
+    en: 'Cheers to another bright and unforgettable year ahead!',
   },
 ];
 
@@ -92,7 +99,6 @@ export function graphemeCount(text) {
 function cleanText(value, { multiline }) {
   if (typeof value !== 'string') return '';
   let text = value.normalize('NFC').replace(/\r\n?/g, '\n');
-  // Keep ZWJ/ZWNJ (used by some scripts); drop other C0/C1 controls and bidi overrides.
   text = text.replace(/[\p{Cc}\u202A-\u202E\u2066-\u2069]/gu, (ch) => (ch === '\n' ? ch : ''));
   if (!multiline) text = text.replace(/\n+/g, ' ');
   text = text
@@ -119,14 +125,22 @@ function parseAge(value) {
 }
 
 /**
- * Validate an editor payload. Unknown keys are ignored; only text fields are accepted.
+ * Validate an editor payload. Unknown keys are ignored; only allowlisted design IDs and text are accepted.
  * Returns { ok, value, errors } where errors is a map of field -> code.
  */
 export function validateInput(raw) {
   const errors = {};
   const input = raw && typeof raw === 'object' ? raw : {};
-  const templateId = typeof input.templateId === 'string' ? input.templateId : '';
+  let templateId = typeof input.templateId === 'string' ? input.templateId : '';
+  if (templateId === 'space-birthday') templateId = 'space';
   if (!Object.prototype.hasOwnProperty.call(TEMPLATES, templateId)) errors.templateId = 'unknown_template';
+
+  const paletteId = typeof input.paletteId === 'string' && PALETTES.some((p) => p.id === input.paletteId)
+    ? input.paletteId
+    : 'auto';
+  const frameId = typeof input.frameId === 'string' && FRAMES.some((f) => f.id === input.frameId)
+    ? input.frameId
+    : 'classic';
 
   const language = LANGUAGES.includes(input.language) ? input.language : null;
   if (!language) errors.language = 'invalid_language';
@@ -146,7 +160,7 @@ export function validateInput(raw) {
   return {
     ok,
     errors,
-    value: ok ? { templateId, language, name, age: ageResult.age, greeting } : null,
+    value: ok ? { templateId, paletteId, frameId, language, name, age: ageResult.age, greeting } : null,
   };
 }
 

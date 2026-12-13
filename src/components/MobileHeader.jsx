@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogIn, LogOut, User, Tag, Store
+  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogIn, LogOut, User, Tag, Store, Gift
 } from 'lucide-react';
 import { LANGS, useI18n } from '../services/i18n.jsx';
 
@@ -203,6 +203,33 @@ export function MobileHeader({
                   </button>
                 );
               })}
+              <a
+                href="./birthday/"
+                onClick={() => setMenuOpen(false)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '11px 12px',
+                  borderRadius: 12,
+                  border: 'none',
+                  background: 'transparent',
+                  color: '#171914',
+                  fontSize: '0.86rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  textDecoration: 'none',
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <Gift size={17} strokeWidth={1.9} />
+                  <span>{t('nav.birthdayStudio')}</span>
+                </span>
+                <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: '#eef2ff', color: '#4338ca' }}>
+                  FREE
+                </span>
+              </a>
             </nav>
 
             <div style={{ marginTop: 'auto', paddingTop: 14, borderTop: '1px solid rgba(28,25,23,0.08)', display: 'flex', flexDirection: 'column', gap: 8 }}>

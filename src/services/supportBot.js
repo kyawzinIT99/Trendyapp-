@@ -33,6 +33,7 @@ const WEBSITE_KEYWORDS = [
   'pay', 'payment', 'stripe', 'telegram', 'mpu', 'card',
   'sign', 'login', 'log in', 'register', 'password', 'otp', 'email', 'mobile', 'phone', 'account', 'name', 'logout', 'sign out',
   'review', 'rating', 'return', 'refund', 'variant', 'size', 'color', 'wishlist', 'saved', 'favorite',
+  'birthday', 'card', 'မွေးနေ့',
   'help', 'problem', 'issue', 'error', 'fail', 'failed', 'how', 'where', 'why', 'what', 'my', 'hi', 'hello',
 ];
 
@@ -254,6 +255,19 @@ const KNOWLEDGE_BASE = [
         '1. Open any product to pick its SKU variant (size/color/pack), view the Seller Store badge, and read or post Customer Ratings & Reviews.',
         '2. Your Cart groups items by Seller Store and tracks your FREESHIP progress.',
         '3. At Checkout, choose your country (Australia, Thailand, or Myanmar), enter your delivery address, pick your courier, apply a voucher, and confirm your order.',
+      ].join('\n'),
+  },
+  {
+    id: 'birthday_studio',
+    match: /(?:birthday(?:\s+(?:studio|card|video))?|မွေးနေ့)/iu,
+    answer: () =>
+      [
+        'Trendy Birthday Studio (Menu → Birthday Studio, or trendyshop.app/birthday/):',
+        '• Create a personalised 30-second Space Birthday video card (MP4) or free PNG in Burmese, English, or both.',
+        '• Runs directly on your device — no account, payment, or uploads needed.',
+        '',
+        'မွေးနေ့ ဗီဒီယိုကတ် (Menu → Birthday Studio):',
+        '• မြန်မာ / အင်္ဂလိပ် ၃၀ စက္ကန့် မွေးနေ့ ဗီဒီယိုကတ်နှင့် အခမဲ့ PNG ကို ဖုန်းထဲမှာပဲ ချက်ချင်း ဖန်တီးနိုင်ပါတယ်။',
       ].join('\n'),
   },
   {

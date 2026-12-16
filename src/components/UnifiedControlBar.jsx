@@ -19,6 +19,7 @@ export function UnifiedControlBar({
   sortBy,
   setSortBy,
   counts = {},
+  children,
 }) {
   const { t } = useI18n();
   const [showSort, setShowSort] = useState(false);
@@ -45,8 +46,32 @@ export function UnifiedControlBar({
 
   return (
     <div className="ucb-root editorial-cats">
-      <div className="editorial-cats-head">
-        <span className="editorial-cats-title">{t('home.shopBy')}</span>
+      <div className="ucb-row" role="group" aria-label={t('home.shopBy')}>
+        <div className="ucb-chips-scroll">
+          {categories.map((cat) => {
+            const Icon = ICON_MAP[cat.icon] || Sparkles;
+            const isActive = activeCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                className={`ucb-chip editorial-cat ${isActive ? 'active' : ''}`}
+                onClick={() => onSelectCategory(cat.id)}
+                aria-pressed={isActive}
+              >
+                <span className="editorial-cat-icon">
+                  <Icon size={21} strokeWidth={isActive ? 2.2 : 1.7} />
+                </span>
+                <span className="editorial-cat-label">{t(`cat.short.${cat.id}`)}</span>
+                {counts[cat.id] !== undefined && (
+                  <span className="ucb-chip-count">{counts[cat.id]}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="store-filter-bar">
+        {children}
         <div className="ucb-sort-wrapper" ref={dropdownRef}>
           <button
             className={`ucb-sort-btn ${isSorted ? 'sorted' : ''}`}
@@ -54,7 +79,8 @@ export function UnifiedControlBar({
             aria-expanded={showSort}
             aria-label={t('sort.sort')}
           >
-            <SlidersHorizontal size={14} />
+            <SlidersHorizontal size={16} />
+            <span>{t('sort.sort')}</span>
           </button>
           {showSort && (
             <div className="ucb-sort-panel">
@@ -71,31 +97,6 @@ export function UnifiedControlBar({
               ))}
             </div>
           )}
-        </div>
-      </div>
-
-      <div className="ucb-row">
-        <div className="ucb-chips-scroll">
-          {categories.map((cat) => {
-            const Icon = ICON_MAP[cat.icon] || Sparkles;
-            const isActive = activeCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                className={`ucb-chip editorial-cat ${isActive ? 'active' : ''}`}
-                onClick={() => onSelectCategory(cat.id)}
-                aria-pressed={isActive}
-              >
-                <span className="editorial-cat-icon">
-                  <Icon size={18} strokeWidth={isActive ? 2.2 : 1.7} />
-                </span>
-                <span className="editorial-cat-label">{t(`cat.short.${cat.id}`)}</span>
-                {counts[cat.id] !== undefined && (
-                  <span className="ucb-chip-count">{counts[cat.id]}</span>
-                )}
-              </button>
-            );
-          })}
         </div>
       </div>
     </div>

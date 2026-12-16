@@ -2311,12 +2311,12 @@ html[lang="my"] .ucb-chip {
 
 /* ── Image aspect ratio — slightly taller for product feel ───────────────── */
 .item-image-wrapper {
-  aspect-ratio: 4 / 3 !important;
+  aspect-ratio: 4 / 3;
 }
 
 /* ── Grid gap tighter ─────────────────────────────────────────────────────── */
 .items-grid-container {
-  gap: 10px !important;
+  gap: 10px;
 }
 
 /* ── Unified bar bottom border softer ─────────────────────────────────────── */

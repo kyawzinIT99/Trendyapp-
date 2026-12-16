@@ -1100,42 +1100,20 @@ export default function App() {
               );
             })()}
             {!activeShopKey && (
-              <>
-                <UnifiedControlBar
-                  categories={CATEGORIES}
-                  activeCategory={activeCategory}
-                  onSelectCategory={setActiveCategory}
-                  sortBy={sortBy}
-                  setSortBy={setSortBy}
-                  counts={categoryCounts}
-                />
-                <div
-                  role="group"
-                  aria-label="Storefront filters"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '2px 16px 8px',
-                  }}
-                >
+              <UnifiedControlBar
+                categories={CATEGORIES}
+                activeCategory={activeCategory}
+                onSelectCategory={setActiveCategory}
+                sortBy={sortBy}
+                setSortBy={setSortBy}
+                counts={categoryCounts}
+              >
+                <div className="store-filters" role="group" aria-label="Storefront filters">
                   <select
                     aria-label="Filter by country"
                     value={countryFilter}
                     onChange={(e) => setCountryFilter(e.target.value)}
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      maxWidth: 210,
-                      padding: '7px 10px',
-                      borderRadius: 999,
-                      border: countryFilter !== 'all' ? '1.5px solid #4d563c' : '1px solid rgba(28,25,23,0.14)',
-                      background: countryFilter !== 'all' ? '#f6f3ee' : '#ffffff',
-                      color: '#1c1917',
-                      fontSize: '0.74rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
+                    className={countryFilter !== 'all' ? 'is-filtered' : ''}
                   >
                     {LOCATION_FILTER_OPTIONS.map((opt) => {
                       const count = opt.id === 'all'
@@ -1153,19 +1131,7 @@ export default function App() {
                     aria-label="Filter by listing type"
                     value={marketFilter}
                     onChange={(e) => setMarketFilter(e.target.value)}
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      maxWidth: 210,
-                      padding: '7px 10px',
-                      borderRadius: 999,
-                      border: marketFilter !== 'all' ? '1.5px solid #1c1917' : '1px solid rgba(28,25,23,0.14)',
-                      background: marketFilter !== 'all' ? '#f6f3ee' : '#ffffff',
-                      color: '#1c1917',
-                      fontSize: '0.74rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
+                    className={marketFilter !== 'all' ? 'is-filtered' : ''}
                   >
                     <option value="all">{t('mkt.all')}</option>
                     <option value="secondhand">♻️ {t('mkt.secondhand')}</option>
@@ -1196,7 +1162,7 @@ export default function App() {
                     </button>
                   )}
                 </div>
-              </>
+              </UnifiedControlBar>
             )}
 
             <div className="section-headline">
@@ -1209,7 +1175,7 @@ export default function App() {
               </span>
               {!activeShopKey && (
                 <span className="count-tag">
-                  {t('home.seeAll')}
+                  {filteredItems.length} {t('home.items')}
                 </span>
               )}
             </div>

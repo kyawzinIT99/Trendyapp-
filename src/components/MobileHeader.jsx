@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogIn, LogOut, User, Tag, Store, Gift
+  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogIn, LogOut, User, Tag, Store, Gift, Cake
 } from 'lucide-react';
 import { LANGS, useI18n } from '../services/i18n.jsx';
 
@@ -46,46 +46,50 @@ export function MobileHeader({
   return (
     <>
       <header className="app-header editorial-header">
-        <div className="header-user" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="header-user">
           <button
             type="button"
-            className="trendy-brand-orb"
+            className="store-menu"
             onClick={() => setMenuOpen(true)}
             aria-label="Open menu"
             aria-expanded={menuOpen}
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 10,
-              padding: 0,
-              cursor: 'pointer',
-            }}
           >
-            <Menu size={17} color="#6366f1" />
+            <Menu size={21} />
           </button>
-          <button
-            type="button"
-            onClick={() => onSelectTab?.('home')}
-            aria-label="Trendy Home"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 7,
-              background: 'none',
-              border: 'none',
-              padding: 0,
-              cursor: 'pointer',
-              minWidth: 0,
-            }}
-          >
-            <span className="trendy-brand-orb" style={{ width: 34, height: 34, borderRadius: 10 }}>
-              <Sparkles size={17} color="#6366f1" />
-            </span>
-            <span className="user-name" style={{ fontWeight: 900, letterSpacing: '-0.02em', color: '#1c1917' }}>
-              {user ? t('header.hello', { name: displayName }) : 'Trendy'}
-            </span>
+          <button className="store-brand" type="button" onClick={() => onSelectTab?.('home')} aria-label="Trendy Home">
+            <span className="trendy-brand-orb"><Sparkles size={19} /></span>
+            <span className="user-name">{user ? t('header.hello', { name: displayName }) : 'Trendy'}</span>
           </button>
         </div>
+
+        <div className="search-container">
+          <div className={`search-input-box ${isFocused ? 'focused' : ''}`}>
+            <Search size={18} color={isFocused ? '#1c1917' : '#a8a29e'} style={{ flexShrink: 0 }} />
+            <input
+              type="text"
+              aria-label={t('header.search')}
+              placeholder={t('header.search')}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => setIsFocused(false)}
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="search-clear-btn"
+                aria-label={t('home.clearSearch')}
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <a className="birthday-shortcut" href="./birthday/">
+          <Cake size={18} aria-hidden="true" />
+          <span>{t('nav.birthdayStudio')}</span>
+        </a>
 
         <div className="header-actions">
           <div className="lang-switch" role="group" aria-label={t('lang.switch')}>
@@ -110,7 +114,7 @@ export function MobileHeader({
             aria-label={t('header.bag')}
             title={t('header.bag')}
           >
-            <ShoppingBag size={16} />
+            <ShoppingBag size={19} />
             {cartCount > 0 && (
               <span className="badge-counter cart-badge" aria-hidden="true">{cartCount}</span>
             )}
@@ -333,29 +337,6 @@ export function MobileHeader({
           </aside>
         </div>
       )}
-
-      <div className="search-container">
-        <div className={`search-input-box ${isFocused ? 'focused' : ''}`}>
-          <Search size={15} color={isFocused ? '#1c1917' : '#a8a29e'} style={{ flexShrink: 0 }} />
-          <input
-            type="text"
-            placeholder={t('header.search')}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="search-clear-btn"
-              aria-label={t('home.clearSearch')}
-            >
-              <X size={13} />
-            </button>
-          )}
-        </div>
-      </div>
     </>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Star, Plus, Heart, Zap, Check, Briefcase, MapPin } from 'lucide-react';
+import { Star, Plus, Heart, Zap, Check, Briefcase, MapPin, ArrowUpRight } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import { formatItemOriginalPrice, formatItemPrice, getItemNativePricing } from '../services/currency';
 import { resolveItemLocation } from '../services/locations';
@@ -101,7 +101,7 @@ export function ItemCard({
         {rank && <span className="card-rank-ribbon">#{rank}</span>}
 
         {/* Top-left: discount takes priority over badge */}
-        {!rank && (showDiscount ? (
+        {!rank && !isShowcase && (showDiscount ? (
           <span className="card-top-label label-discount">−{discount}%</span>
         ) : shortBadge ? (
           <span className="card-top-label label-badge">{shortBadge}</span>
@@ -163,7 +163,7 @@ export function ItemCard({
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', margin: '3px 0 4px' }}>
               {isShowcase && (
                 <span style={{ fontSize: '0.6rem', fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a' }}>
-                  👁️ {t('showcase.badge')}
+                  {t('showcase.badge')}
                 </span>
               )}
               {isService && (
@@ -190,11 +190,13 @@ export function ItemCard({
           );
         })()}
 
-        <div className="item-rating-row">
-          <Star size={11} fill="#f59e0b" color="#f59e0b" />
-          <span className="rating-value">{item.rating}</span>
-          <span className="reviews-muted">({item.reviews_count})</span>
-        </div>
+        {!isShowcase && (
+          <div className="item-rating-row">
+            <Star size={11} fill="#f59e0b" color="#f59e0b" />
+            <span className="rating-value">{item.rating}</span>
+            <span className="reviews-muted">({item.reviews_count})</span>
+          </div>
+        )}
 
         <div className="item-footer-row">
           <div className="price-box">
@@ -208,8 +210,8 @@ export function ItemCard({
           </div>
 
           {isShowcase ? (
-            <span style={{ fontSize: '0.66rem', fontWeight: 700, color: '#78716c', padding: '4px 8px', borderRadius: 999, background: '#f5f5f4', border: '1px solid rgba(28,25,23,0.1)' }}>
-              Preview
+            <span className="item-preview-link" aria-hidden="true">
+              <ArrowUpRight size={16} />
             </span>
           ) : (
             <button

@@ -3,8 +3,9 @@
 import { PDFDocument } from 'pdf-lib';
 import { PAPER_SIZES, buildBookPages } from './catalog.js';
 import { loadArtImage, renderColoringPage } from './pageRenderer.js';
+import { paintedImage } from './paint.js';
 
-export async function exportColoringPdf(model, { sampleOnly = false, onProgress, signal } = {}) {
+export async function exportColoringPdf(model, { sampleOnly = false, onProgress, signal, paintings = {} } = {}) {
   const started = performance.now();
   const paper = PAPER_SIZES[model.paperSize] || PAPER_SIZES.a4;
   const allPages = buildBookPages(model);
@@ -26,7 +27,11 @@ export async function exportColoringPdf(model, { sampleOnly = false, onProgress,
 
   for (let i = 0; i < selected.length; i += 1) {
     if (signal?.aborted) throw new DOMException('PDF export cancelled', 'AbortError');
-    renderColoringPage(canvas, selected[i], model, artMap);
+    const page = selected[i];
+    const source = artMap.get(page.artId);
+    if (page.artId && !source) throw new Error('Picture unavailable. Please retry.');
+    const picture = paintedImage(source, paintings[page.artId]);
+    renderColoringPage(canvas, page, model, new Map([[page.artId, picture]]));
     const pngBlob = await new Promise((resolve, reject) => {
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to encode PDF page'))), 'image/png');
     });

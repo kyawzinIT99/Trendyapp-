@@ -181,6 +181,35 @@ async function main() {
     }
   }
 
+  await clickText('Paint Live');
+  await waitFor('!!document.querySelector(".paint-sheet img")');
+  const tapCenter = async () => {
+    const center = await evaluate(`(() => {
+      const r = document.querySelector('.paint-sheet canvas').getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    })()`);
+    await s('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [center] });
+    await s('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const centerColor = () => evaluate(`(() => {
+    const c = document.querySelector('.paint-sheet canvas');
+    return Array.from(c.getContext('2d').getImageData(c.width/2, c.height/2, 1, 1).data).join(',');
+  })()`);
+  const tool = (label) => evaluate(`document.querySelector('.paint [aria-label="${label}"]').click()`);
+  await tool('Brush');
+  await tool('Red');
+  await tapCenter();
+  const painted = await centerColor();
+  check('Brush tap paints a dot', painted !== '255,255,255,255');
+  await tool('Eraser');
+  await tapCenter();
+  check('Eraser tap clears a dot', await centerColor() === '255,255,255,255');
+  await tool('Undo');
+  check('Undo restores dot', await centerColor() === painted);
+  await clickText('Download PNG');
+  const drawing = await waitDownload('.png', 'painted.png');
+  check('Painted PNG downloaded', drawing.bytes > 20000);
+
   // Verify storefront home drawer links to both ./birthday/ and ./coloring/
   {
     const homeUrl = new URL('../', BASE).toString();

@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, Palette } from 'lucide-react';
+import PaintStudio from './PaintStudio.jsx';
+import { paintedImage, readPaint, savePaint } from './paint.js';
 import {
   LIMITS,
+  PICTURES,
   PAPER_SIZES,
   THEMES,
   TRACING_MODES,
@@ -44,6 +48,12 @@ function triggerDownload(blob, filename) {
 }
 
 export default function ColoringStudio() {
+  const [painting, setPainting] = useState(false);
+  const [pictureId, setPictureId] = useState(null);
+  const [paintings, setPaintings] = useState(() =>
+    Object.fromEntries(PICTURES.map(({ artId }) => [artId, readPaint(artId)])));
+  const [saved, setSaved] = useState(true);
+  const [useColors, setUseColors] = useState(true);
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
   const [language, setLanguage] = useState('my');
@@ -81,6 +91,25 @@ export default function ColoringStudio() {
   const safePageIdx = Math.min(pageIdx, Math.max(0, pages.length - 1));
   const activePage = pages[safePageIdx] || null;
   const activeArtId = activePage?.artId || null;
+  const paintId = pictureId || activeArtId || PICTURES[0].artId;
+  const pagePaint = useColors ? paintings[activeArtId] : null;
+
+  function selectPicture(pic) {
+    setPictureId(pic.artId);
+    const match = pages.find((page) => page.item?.artId === pic.artId);
+    if (match) setPageIdx(match.index);
+    else {
+      setThemeId('all-pictures');
+      setPageIdx(PICTURES.indexOf(pic) + 1);
+    }
+  }
+
+  function updatePaint(actions) {
+    setPaintings((prev) => ({ ...prev, [paintId]: actions }));
+    setSaved(savePaint(paintId, actions));
+    setUseColors(true);
+    setExportState({ status: 'idle' });
+  }
   const paper = PAPER_SIZES[paperSize] || PAPER_SIZES.a4;
   const previewW = 620;
   const previewH = Math.round((previewW * paper.ptH) / paper.ptW);
@@ -106,11 +135,11 @@ export default function ColoringStudio() {
     canvas.height = previewH;
     const artMap = new Map();
     if (activeArtId && loadedArt.id === activeArtId && loadedArt.img) {
-      artMap.set(activeArtId, loadedArt.img);
+      artMap.set(activeArtId, paintedImage(loadedArt.img, pagePaint));
     }
     const { issues } = renderColoringPage(canvas, activePage, previewModel, artMap);
     setLayoutIssues(issues.join(','));
-  }, [fontsReady, previewModel, activePage, previewW, previewH, activeArtId, loadedArt, artReady]);
+  }, [fontsReady, previewModel, activePage, previewW, previewH, activeArtId, loadedArt, artReady, pagePaint, painting]);
 
   const downloadCurrentPng = async () => {
     if (!validation.ok || !fontsReady || pngBusy || !activePage) return;
@@ -119,7 +148,7 @@ export default function ColoringStudio() {
       const artMap = new Map();
       if (activePage.artId) {
         const img = await loadArtImage(activePage.artId);
-        if (img) artMap.set(activePage.artId, img);
+        if (img) artMap.set(activePage.artId, paintedImage(img, pagePaint));
       }
       const printCanvas = document.createElement('canvas');
       printCanvas.width = paper.pxW;
@@ -142,6 +171,7 @@ export default function ColoringStudio() {
     setExportState({ status: 'rendering', progress: 0, sampleOnly });
     try {
       const result = await exportColoringPdf(validation.value, {
+        paintings: useColors ? paintings : {},
         sampleOnly,
         signal: controller.signal,
         onProgress: (progress) => setExportState({ status: 'rendering', progress, sampleOnly }),
@@ -173,7 +203,7 @@ export default function ColoringStudio() {
   const rendering = exportState.status === 'rendering';
 
   return (
-    <div className="cs-page">
+    <div className={painting ? 'cs-page is-painting' : 'cs-page'}>
       <header className="cs-header">
         <a className="cs-back" href="../">← Trendy</a>
         <div className="cs-title">
@@ -184,7 +214,37 @@ export default function ColoringStudio() {
       </header>
 
       <main className="cs-main">
+        <div className="cs-segment cs-mode" role="group" aria-label="Studio mode">
+          <button type="button" aria-pressed={!painting} className={!painting ? 'is-active' : ''}
+            onClick={() => setPainting(false)}>
+            <BookOpen size={18} /> Book
+          </button>
+          <button type="button" aria-pressed={painting} className={painting ? 'is-active' : ''} disabled={rendering}
+            onClick={() => {
+              if (!painting) {
+                if (activeArtId) setPictureId(activeArtId);
+                else selectPicture(pages[1]?.item || PICTURES[0]);
+                window.scrollTo(0, 0);
+                setPainting(true);
+              }
+            }}>
+            <Palette size={18} /> Paint Live
+          </button>
+        </div>
+        {painting ? (
+          <PaintStudio artId={paintId} onSelect={selectPicture} actions={paintings[paintId]}
+            onChange={updatePaint} saved={saved} download={triggerDownload} />
+        ) : <>
         <section className="cs-preview-wrap" aria-label="Book page preview">
+          {pages.some((p) => paintings[p.artId]?.length) && (
+            <label className="cs-color-option">
+              <input type="checkbox" checked={useColors} disabled={rendering} onChange={(e) => {
+                setUseColors(e.target.checked);
+                setExportState({ status: 'idle' });
+              }} />
+              Include my colors
+            </label>
+          )}
           <div
             className="cs-paper"
             style={{ aspectRatio: `${paper.ptW} / ${paper.ptH}` }}
@@ -305,7 +365,8 @@ export default function ColoringStudio() {
                   onClick={() => { setThemeId(t.id); setPageIdx(0); }}
                   disabled={rendering}
                 >
-                  <span className="cs-theme-emoji" aria-hidden="true">{t.emoji}</span>
+                  <img className="cs-theme-art" alt="" loading="lazy"
+                    src={new URL('../coloring-art/' + t.coverArtId + '.png', window.location.href).href} />
                   <span className="cs-theme-meta">
                     <strong className="cs-theme-en">{t.label.en}</strong>
                     <small className="cs-theme-my">{t.label.my}</small>
@@ -416,9 +477,10 @@ export default function ColoringStudio() {
 
           <p className="cs-privacy">
             စာအုပ်တစ်ခုလုံးကို သင့်ဖုန်းထဲမှာပဲ ဖန်တီးပါတယ်။ ကလေးနာမည်ကို ဘယ်နေရာမှ မပို့ပါ။
-            <br />Generated on your device in crisp black-and-white lines. Names are never uploaded.
+            <br />Created on this device. Names are never uploaded.
           </p>
         </section>
+        </>}
       </main>
     </div>
   );

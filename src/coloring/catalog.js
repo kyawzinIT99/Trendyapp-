@@ -19,6 +19,69 @@ export const LIMITS = {
 };
 
 const ART_ITEMS = {
+  'ocean-turtle': {
+    id: 'ocean-turtle',
+    artId: 'ocean-turtle',
+    my: 'ပင်လယ်လိပ်လေး',
+    en: 'Little Sea Turtle',
+    traceEn: 'TURTLE',
+  },
+  'ocean-submarine': {
+    id: 'ocean-submarine',
+    artId: 'ocean-submarine',
+    my: 'ကြောင်လေးရဲ့ ရေငုပ်သင်္ဘော',
+    en: 'Kitten Submarine',
+    traceEn: 'SUBMARINE',
+  },
+  'ocean-whale': {
+    id: 'ocean-whale',
+    artId: 'ocean-whale',
+    my: 'သက်တံနဲ့ ဝေလငါးလေး',
+    en: 'Rainbow Whale',
+    traceEn: 'WHALE',
+  },
+  'ocean-crab': {
+    id: 'ocean-crab',
+    artId: 'ocean-crab',
+    my: 'ဂဏန်းလေးရဲ့ သဲရဲတိုက်',
+    en: 'Sandcastle Crab',
+    traceEn: 'CRAB',
+  },
+  'town-bakery': {
+    id: 'town-bakery',
+    artId: 'town-bakery',
+    my: 'ယုန်လေးရဲ့ မုန့်ဆိုင်',
+    en: 'Bunny Bakery',
+    traceEn: 'BAKERY',
+  },
+  'town-train': {
+    id: 'town-train',
+    artId: 'town-train',
+    my: 'ဝက်ဝံလေးရဲ့ ရထား',
+    en: 'Bear Express',
+    traceEn: 'TRAIN',
+  },
+  'town-garden': {
+    id: 'town-garden',
+    artId: 'town-garden',
+    my: 'နေကြာပန်းဥယျာဉ်',
+    en: 'Sunflower Garden',
+    traceEn: 'GARDEN',
+  },
+  'town-bike': {
+    id: 'town-bike',
+    artId: 'town-bike',
+    my: 'စက်ဘီးစီးတဲ့ ခွေးလေး',
+    en: 'Puppy Bike Ride',
+    traceEn: 'BIKE',
+  },
+  'fantasy-luna-squid': {
+    id: 'luna-squid',
+    artId: 'fantasy-luna-squid',
+    my: 'ကြယ်ပုံဆွဲနေတဲ့ ပြည်ကြီးငါးလေး လူနာ',
+    en: 'Luna Paints a Star',
+    traceEn: 'SQUID',
+  },
   'char-chill-capybara': {
     id: 'capybara',
     artId: 'char-chill-capybara',
@@ -91,6 +154,8 @@ const ART_ITEMS = {
   },
 };
 
+export const PICTURES = Object.values(ART_ITEMS);
+
 export const THEMES = [
   {
     id: 'trendy-vibes',
@@ -99,11 +164,33 @@ export const THEMES = [
     label: { en: 'Trendy & Viral', my: 'ခေတ်စား ဇာတ်ကောင်များ' },
     coverArtId: 'char-chill-capybara',
     pages: [
+      ART_ITEMS['fantasy-luna-squid'],
       ART_ITEMS['char-chill-capybara'],
       ART_ITEMS['cool-sneaker-pop'],
       ART_ITEMS['cozy-boba-panda'],
       ART_ITEMS['fantasy-mermaid-reef'],
     ],
+  },
+  {
+    id: 'ocean',
+    ageTag: 'Ages 4–10',
+    label: { en: 'Ocean Adventures', my: 'ပင်လယ်ခရီးစဉ်' },
+    coverArtId: 'ocean-turtle',
+    pages: PICTURES.filter((item) => item.artId.startsWith('ocean-')),
+  },
+  {
+    id: 'town',
+    ageTag: 'Ages 4–10',
+    label: { en: 'Around Town', my: 'မြို့ထဲလည်မယ်' },
+    coverArtId: 'town-bakery',
+    pages: PICTURES.filter((item) => item.artId.startsWith('town-')),
+  },
+  {
+    id: 'all-pictures',
+    ageTag: 'Ages 4–15',
+    label: { en: 'All Pictures', my: 'ပုံအားလုံး' },
+    coverArtId: 'ocean-whale',
+    pages: PICTURES,
   },
   {
     id: 'places-buildings',

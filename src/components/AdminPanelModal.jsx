@@ -972,14 +972,14 @@ export function AdminPanelModal({
 
   return (
     <div className="modal-backdrop-n8n" onClick={onClose}>
-      <div className="n8n-console-card admin-panel" style={{ maxWidth: 840, width: '95%' }} onClick={(e) => e.stopPropagation()}>
+      <div className="n8n-console-card admin-panel" role="dialog" aria-modal="true" aria-labelledby="trendy-panel-title" onClick={(e) => e.stopPropagation()}>
         <div className="n8n-console-header admin-panel-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div className="admin-panel-mark">
               <Settings size={18} />
             </div>
             <div>
-              <h3 className="admin-panel-title">
+              <h3 className="admin-panel-title" id="trendy-panel-title">
                 {isPrimaryOwner ? 'Trendy Admin Panel' : `Seller Center · ${user?.name || 'My Shop'}`}
               </h3>
               <div className="admin-panel-sub">
@@ -995,9 +995,9 @@ export function AdminPanelModal({
               <button
                 onClick={handleReset}
                 className="admin-reset-btn"
-                title="Reset default catalog"
+                title="Reset default catalog" aria-label="Reset default catalog"
               >
-                <RefreshCw size={12} /> Reset
+                <RefreshCw size={15} /> <span>Reset</span>
               </button>
             )}
             {onSignOut && (
@@ -1009,9 +1009,9 @@ export function AdminPanelModal({
                 }}
                 className="admin-reset-btn"
                 style={{ color: '#dc2626', borderColor: 'rgba(220,38,38,0.25)' }}
-                title="Sign out of Admin Panel"
+                title="Sign out of Admin Panel" aria-label="Sign out of Admin Panel"
               >
-                <LogOut size={12} /> Sign Out
+                <LogOut size={15} /> <span>Sign Out</span>
               </button>
             )}
             <button onClick={onClose} className="admin-close-btn" aria-label="Close">
@@ -1037,7 +1037,7 @@ export function AdminPanelModal({
             onClick={() => setActiveAdminTab('editor')}
           >
             <ImageIcon size={15} />
-            <span>{isPrimaryOwner ? 'Edit Photos & Front Frame' : 'My Products'}</span>
+            <span>{isPrimaryOwner ? 'Products' : 'My Products'}</span>
           </button>
           <button
             className={`admin-tab ${activeAdminTab === 'add' ? 'on' : ''}`}
@@ -1109,7 +1109,7 @@ export function AdminPanelModal({
 
         {/* Tab 1: Edit Photos & Front Frame */}
         {activeAdminTab === 'editor' && (
-          <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+          <div className="n8n-console-body">
             {/* Proud Shareable HTTPS Individual Seller Shop Card */}
             {(() => {
               const myKey = sellerKeyFromUser(user);
@@ -1135,25 +1135,9 @@ export function AdminPanelModal({
                 summary,
               });
               return (
-                <div
-                  style={{
-                    marginBottom: 12,
-                    padding: '11px 13px',
-                    borderRadius: 14,
-                    background: '#f6f3ee',
-                    border: '1px solid rgba(28,25,23,0.1)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', fontWeight: 800, color: '#1c1917' }}>
-                        <Share2 size={14} color="#047857" />
-                        <span>Share My Shop Profile ({myShopName})</span>
-                      </div>
-                      <div style={{ fontSize: '0.71rem', color: '#57534e', marginTop: 2 }}>
-                        Share your own HTTPS storefront link with your products &amp; prices across social media:
-                      </div>
-                    </div>
+                <details className="admin-share">
+                  <summary><Share2 size={15} /> Share &amp; sync shop · {myShopName}</summary>
+                  <div style={{ marginTop: 12 }}>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       <button
                         type="button"
@@ -1258,15 +1242,15 @@ export function AdminPanelModal({
                       </button>
                     ))}
                   </div>
-                </div>
+                </details>
               );
             })()}
             <div className="admin-live-banner">
-              Photo, hide, featured, and order apply to the phone frame immediately. Name, price, and copy apply on Save.
+              Photos, visibility, spotlight and order update immediately. Save other edits below.
             </div>
-            <div className="admin-editor-layout" style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: 20 }}>
+            <div className="admin-editor-layout">
               {/* Item Selector List */}
-              <div style={{ borderRight: '1px solid rgba(28,25,23,0.08)', paddingRight: 14 }}>
+              <div className="admin-picker">
                 <div style={{ fontSize: '0.74rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
                   {catalogScope === 'others' && isPrimaryOwner
                     ? `Other Sellers' Items (${otherSellerItems.length})`
@@ -1332,14 +1316,14 @@ export function AdminPanelModal({
                     </button>
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div className="admin-products">
                     {displayedCatalogItems.map((it, index) => (
                       <div
                         key={it.id}
                         className={`admin-catalog-row ${editingItem?.id === it.id ? 'active' : ''} ${it.visible === false ? 'hidden' : ''}`}
                         onClick={() => setEditingItem(it)}
                       >
-                        <img src={it.image} alt={it.name} />
+                        <img src={it.image} alt={it.name} loading="lazy" />
                         <div className="admin-catalog-row-copy">
                           <div className="admin-catalog-row-name">{it.name}</div>
                           <div className="admin-catalog-row-meta">
@@ -1399,7 +1383,7 @@ export function AdminPanelModal({
                       <span>Photo & Media Controls</span>
                     </div>
 
-                    <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+                    <div className="admin-photo-controls">
                       <img
                         src={editingItem.image}
                         alt={editingItem.name}
@@ -1507,7 +1491,7 @@ export function AdminPanelModal({
                   </div>
 
                   {/* General Details Section */}
-                  <div className="admin-product-fields" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12 }}>
+                  <div className="admin-product-fields">
                     <div className="form-group-n8n">
                       <label className="form-label-n8n">Product Name</label>
                       <input
@@ -1817,7 +1801,7 @@ export function AdminPanelModal({
 
                   {/* Save and Delete Actions */}
                   {canEditSelected ? (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid rgba(28,25,23,0.08)' }}>
+                  <div className="admin-edit-actions">
                     <button
                       onClick={() => handleDeleteItem(editingItem.id)}
                       style={{ color: '#ef4444', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: 6 }}
@@ -1841,7 +1825,7 @@ export function AdminPanelModal({
                       }}
                     >
                       <Save size={15} />
-                      <span>Save & Apply to Storefront</span>
+                      <span>Save changes</span>
                     </button>
                   </div>
                   ) : (
@@ -1857,12 +1841,12 @@ export function AdminPanelModal({
 
         {/* Tab 2: Add New Item */}
         {activeAdminTab === 'add' && (
-          <form onSubmit={handleCreateNewItem} className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+          <form onSubmit={handleCreateNewItem} className="n8n-console-body">
             <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#1c1917', marginBottom: 8 }}>
               Add a New Item to the Storefront
             </div>
             <p style={{ fontSize: '0.75rem', color: '#78716c', marginBottom: 16 }}>
-              Upload a photo, set price and category, then publish. It appears on the phone frame immediately.
+              Add a photo, price and category, then publish to your shop.
             </p>
 
             <div className="admin-new-photo">
@@ -1935,7 +1919,7 @@ export function AdminPanelModal({
               </div>
             </div>
 
-            <div className="admin-product-fields" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12 }}>
+            <div className="admin-product-fields">
               <div className="form-group-n8n">
                 <label className="form-label-n8n">Item Name *</label>
                 <input
@@ -2255,7 +2239,7 @@ export function AdminPanelModal({
 
         {/* Tab 2B: Comfortable Bulk CSV Upload for Sellers */}
         {activeAdminTab === 'bulk' && (
-          <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+          <div className="n8n-console-body">
             <div className="admin-live-banner">
               Prepare your products offline in Excel, Numbers, or Google Sheets at your own pace — then upload your <strong>.csv</strong> file or paste rows below. All required columns and marketplace rules are checked automatically before publishing.
             </div>
@@ -2687,7 +2671,7 @@ export function AdminPanelModal({
 
         {/* Tab 3: Payment & Bank Settings */}
         {activeAdminTab === 'payment' && (
-          <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto', padding: 24 }}>
+          <div className="n8n-console-body">
 
             {/* Saved confirmation */}
             {paymentSaved && (
@@ -2882,7 +2866,7 @@ export function AdminPanelModal({
         )}
 
         {activeAdminTab === 'dispatch' && (
-          <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+          <div className="n8n-console-body">
             <div className="admin-live-banner">
               {isSheetOwner(user)
                 ? 'Primary Owner view: showing all Australia, Thailand & Myanmar buyer shipments. Update status or enter a courier tracking number to sync live to the buyer.'
@@ -2896,7 +2880,7 @@ export function AdminPanelModal({
                   <RefreshCw size={12} /> Refresh
                 </button>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 0.9fr 1.2fr auto', gap: 8, marginTop: 8 }}>
+              <div className="admin-dispatch-fields">
                 <input
                   className="input-n8n"
                   placeholder="Order ID (TRN-...)"
@@ -3252,7 +3236,7 @@ export function AdminPanelModal({
         )}
 
         {activeAdminTab === 'helpbot' && (
-          <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+          <div className="n8n-console-body">
             <SellerSupportBotPanel
               userName={user?.name || ''}
               sellerItems={
@@ -3271,7 +3255,7 @@ export function AdminPanelModal({
         )}
 
         {activeAdminTab === 'users' && (
-          <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+          <div className="n8n-console-body">
             <div className="admin-live-banner">
               {canCreateUsers
                 ? 'Add or delete other accounts on the Users sheet. The account you are signed in with stays. A shared email does not make two phones the same account.'
@@ -3283,7 +3267,7 @@ export function AdminPanelModal({
               </div>
             )}
             {canCreateUsers && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.2fr 0.9fr auto', gap: 8, marginTop: 12 }}>
+            <div className="admin-account-fields">
               <input className="input-n8n" placeholder="Name" value={newAccount.name} onChange={(e) => setNewAccount({ ...newAccount, name: e.target.value })} />
               <input className="input-n8n" placeholder="09…" inputMode="tel" value={newAccount.phone} onChange={(e) => setNewAccount({ ...newAccount, phone: e.target.value })} />
               <input className="input-n8n" placeholder="Email (optional)" type="email" value={newAccount.email} onChange={(e) => setNewAccount({ ...newAccount, email: e.target.value })} />
@@ -3339,7 +3323,7 @@ export function AdminPanelModal({
 
         {/* Admin-Only Tab: Individual Activity & Issue Monitor Log (strictly hidden from non-admin users) */}
         {isPrimaryOwner && activeAdminTab === 'monitor' && (
-          <div className="n8n-console-body" style={{ display: 'flex', flexDirection: 'column', maxHeight: '72vh', overflow: 'hidden' }}>
+          <div className="n8n-console-body">
             <div className="admin-live-banner">
               <strong>Activity &amp; Issue Monitor</strong> shows activity recorded on this device. Filter for errors, order updates, or cancellations.
             </div>
@@ -3546,7 +3530,7 @@ export function AdminPanelModal({
 
         {/* Tab 4: Backend Automation (n8n) */}
         {activeAdminTab === 'n8n' && (
-          <div className="n8n-console-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+          <div className="n8n-console-body">
             <div className="admin-note">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#1c1917', fontWeight: 700, fontSize: '0.88rem' }}>
                 <Radio size={16} />

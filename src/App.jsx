@@ -88,7 +88,6 @@ export default function App() {
   const activeUserId                  = getActiveUserId(user);
 
   // Device & Layout State
-  const [deviceMode, setDeviceMode] = useState('ios');
   const [promotion] = useState(() => (
     typeof window === 'undefined' ? null : readPromotionLink(window.location.search)
   ));
@@ -869,13 +868,7 @@ export default function App() {
   }, [isAdminOpen, showSignIn, checkoutView, isCartOpen, selectedItem, totalCartCount, totalCartNativeDisplay, activeTab, t, lang]);
 
   return (
-    <DeviceFrame
-      deviceMode={deviceMode}
-      setDeviceMode={setDeviceMode}
-      onOpenAdminPanel={openAdminPanel}
-      canOpenAdmin={isBusinessOwner(user)}
-      cartCount={totalCartCount}
-    >
+    <DeviceFrame>
       <div className="screen-scroll-view">
         {/* Customer Header + Top Hamburger Navigation Drawer */}
         <MobileHeader

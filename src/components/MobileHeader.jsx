@@ -92,6 +92,13 @@ export function MobileHeader({
         </a>
 
         <div className="header-actions">
+          {canOpenAdmin && onOpenAdminPanel && (
+            <button type="button" className="icon-btn-round admin-launch" onClick={onOpenAdminPanel}
+              aria-label="Open Admin Panel" title="Seller Center / Admin">
+              <Settings size={19} />
+              <span>Admin</span>
+            </button>
+          )}
           <div className="lang-switch" role="group" aria-label={t('lang.switch')}>
             {LANGS.map((option) => (
               <button

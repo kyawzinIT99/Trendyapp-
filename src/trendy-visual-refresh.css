@@ -956,26 +956,33 @@ a:focus-visible {
 
 /* Admin panel: a compact operations desk with a responsive catalog editor. */
 .modal-backdrop-n8n:has(.admin-panel) {
-  padding: 22px 14px;
+  padding: max(18px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+  height: min(100dvh, var(--tg-viewport-height, 100dvh));
   background: rgba(24, 27, 20, 0.52);
   backdrop-filter: blur(10px);
 }
 
 .admin-panel.n8n-console-card {
-  width: min(1020px, 100%) !important;
-  max-height: min(90dvh, 920px);
+  width: 100%;
+  max-width: 1320px;
+  height: 100%;
+  max-height: 1080px;
+  min-width: 0;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.78);
   border-radius: 24px;
   background: #fbfaf6;
   box-shadow: 0 32px 100px rgba(18, 22, 15, 0.34), 0 2px 12px rgba(18, 22, 15, 0.12);
-  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: inherit;
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
 }
 
 .admin-panel .admin-panel-header {
-  min-height: 76px;
+  flex: none;
+  gap: 10px;
+  min-height: 72px;
   padding: 16px 22px;
   background: #ffffff;
   border-bottom: 1px solid rgba(23, 25, 20, 0.08);
@@ -1026,6 +1033,7 @@ a:focus-visible {
 }
 
 .admin-panel .admin-tabs {
+  flex: none;
   gap: 6px;
   padding: 10px 18px;
   background: #f4f2eb;
@@ -1052,7 +1060,13 @@ a:focus-visible {
 }
 
 .admin-panel .n8n-console-body {
-  padding: 20px 22px 24px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  gap: 12px;
+  padding: 18px 22px 24px;
   background: #fbfaf6;
   scrollbar-color: #cbd2bb transparent;
   font-size: 0.84rem;
@@ -1088,7 +1102,7 @@ a:focus-visible {
   background: #edf5dd;
   border-color: rgba(101, 163, 13, 0.42);
 }
-.admin-panel .admin-catalog-row img { border-radius: 10px; }
+.admin-panel .admin-catalog-row img { width: 60px; height: 60px; border-radius: 10px; object-fit: contain; }
 .admin-panel .admin-catalog-row-name { font-size: 0.82rem; font-weight: 700; color: #1c1917; }
 .admin-panel .admin-catalog-row-meta { font-size: 0.72rem; color: #57534e; margin-top: 2px; }
 .admin-panel .admin-catalog-row-move { flex-shrink: 0; }
@@ -1103,7 +1117,14 @@ a:focus-visible {
 }
 
 .admin-panel .admin-photo-preview,
-.admin-panel .admin-new-photo img { width: 100px; height: 100px; border-radius: 15px; }
+.admin-panel .admin-new-photo img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: #f8f7f2;
+  border-radius: 15px;
+}
 .admin-panel .admin-photo-box-title {
   color: #292524;
   font-size: 0.74rem;
@@ -1174,27 +1195,101 @@ a:focus-visible {
   outline-offset: 2px;
 }
 
-@media (max-width: 760px) {
-  .modal-backdrop-n8n:has(.admin-panel) { align-items: flex-end; padding: 10px; }
-  .admin-panel.n8n-console-card { max-height: 92dvh; border-radius: 22px 22px 16px 16px; }
-  .admin-panel .admin-panel-header { padding: 13px 14px; }
-  .admin-panel .admin-panel-sub { max-width: 220px; line-height: 1.35; }
-  .admin-panel .admin-tabs { padding: 8px 10px; }
-  .admin-panel .admin-tab { min-height: 36px; padding: 7px 11px; font-size: 0.74rem; }
-  .admin-panel .n8n-console-body { padding: 14px; }
-  .admin-panel .admin-editor-layout {
-    grid-template-columns: minmax(0, 1fr) !important;
-    gap: 15px !important;
+.admin-panel .n8n-console-body > * { flex-shrink: 0; min-width: 0; }
+.admin-panel > .admin-settings-group {
+  flex: none;
+  max-height: 30%;
+  overflow: auto;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.admin-panel-header > div:first-child,
+.admin-panel-header > div:first-child > div { min-width: 0; }
+.admin-panel-header > div:last-child, .admin-panel-mark { flex: none; }
+.admin-panel-title { overflow: hidden; text-overflow: ellipsis; }
+.admin-panel .admin-share {
+  padding: 10px 14px;
+  background: white;
+  border: 1px solid #e7e5df;
+  border-radius: 12px;
+}
+.admin-share summary { font-weight: 700; cursor: pointer; }
+.admin-share summary svg { vertical-align: middle; margin-inline: 5px; }
+.admin-panel .admin-live-banner { margin-bottom: 0; }
+.admin-editor-layout {
+  display: grid;
+  grid-template-columns: clamp(260px, 27vw, 370px) minmax(0, 1fr);
+  gap: 22px;
+}
+.admin-editor-layout > *, .admin-photo-controls > *, .admin-new-photo > * { min-width: 0; }
+.admin-picker { align-self: start; }
+.admin-products {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  max-height: min(62dvh, 760px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.admin-panel .admin-catalog-row-move button { width: 32px; height: 30px; }
+.admin-panel .admin-catalog-row-move button svg { width: 16px; height: 16px; }
+.admin-panel .admin-new-photo, .admin-photo-controls {
+  display: grid;
+  grid-template-columns: clamp(164px, 19vw, 248px) minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+}
+.admin-photo-controls > div > div:last-child { flex-wrap: wrap; }
+.admin-product-fields, .admin-form-grid, .admin-dispatch-fields, .admin-account-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.admin-dispatch-fields, .admin-account-fields { margin-top: 10px; }
+.admin-panel :is(input:not([type=checkbox],[type=radio]), select, textarea) { min-width: 0; max-width: 100%; }
+.admin-edit-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-top: 1px solid #e5e4db;
+  padding-block: 12px;
+}
+.admin-edit-actions button { min-height: 44px; }
+@media (min-width: 960px) {
+  .admin-dispatch-fields { grid-template-columns: 1fr 1fr 1.2fr auto; }
+  .admin-account-fields { grid-template-columns: 1.2fr 1fr 1.2fr 1fr auto; }
+}
+@media (max-width: 899px) {
+  .modal-backdrop-n8n:has(.admin-panel) {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
-  .admin-panel .admin-editor-layout > div:first-child {
-    padding: 0 0 13px !important;
-    border-right: 0 !important;
-    border-bottom: 1px solid rgba(23, 25, 20, 0.1);
-  }
-  .admin-panel .admin-editor-layout > div:first-child > div:last-child {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  .admin-panel.n8n-console-card { border-radius: 0; border: 0; }
+  .admin-panel .admin-panel-header { min-height: 60px; padding: 10px 12px; }
+  .admin-panel .admin-panel-sub { display: none; }
+  .admin-panel .admin-tabs { padding: 8px 12px; }
+  .admin-panel .admin-tab { min-height: 40px; padding: 8px 12px; }
+  .admin-panel .n8n-console-body { padding: 12px 12px 24px; }
+  .admin-panel .admin-editor-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .admin-products { max-height: 184px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+  .admin-panel .input-n8n, .admin-panel .admin-settings-field input { font-size: 16px; }
+}
+@media (max-width: 599px) {
+  .admin-panel .admin-panel-title { font-size: 1.02rem; }
+  .admin-panel .admin-panel-mark { width: 32px; height: 32px; border-radius: 10px; }
+  .admin-panel .admin-panel-header > div:last-child { gap: 5px !important; }
+  .admin-panel-header .admin-reset-btn span { display: none; }
+  .admin-panel .admin-panel-header button { width: 40px; min-height: 40px; justify-content: center; padding: 0; }
+  .admin-panel .admin-photo-box, .admin-panel .admin-new-photo, .admin-panel .admin-settings-group { padding: 12px; }
+  .admin-panel .admin-new-photo, .admin-photo-controls, .admin-product-fields,
+  .admin-form-grid, .admin-account-fields, .admin-dispatch-fields { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .admin-panel .admin-photo-preview, .admin-panel .admin-new-photo img { width: min(100%, 58vw, 248px); justify-self: center; }
+  .admin-panel .admin-catalog-row { padding: 6px 8px; }
+  .admin-products { max-height: 164px; }
+  .admin-panel .admin-photo-box-title { letter-spacing: .025em; }
+  .admin-panel .admin-upload-btn { min-height: 42px; }
+  .admin-panel .admin-tab { gap: 5px; padding-inline: 10px; font-size: .78rem; }
 }
 
 @media (max-width: 480px) {
@@ -1203,18 +1298,7 @@ a:focus-visible {
   .orders-domestic-label { max-width: 225px; font-size: 0.61rem; }
   .orders-list { padding-inline: 12px; }
   .tracking-sync-bar { margin-inline: 12px; }
-  .admin-panel .admin-panel-title { font-size: 1.02rem; }
-  .admin-panel .admin-panel-sub { max-width: 190px; font-size: 0.7rem; }
-  .admin-panel .admin-panel-header > div:last-child { gap: 5px !important; }
-  .admin-panel .admin-reset-btn { padding: 6px 9px; font-size: 0.7rem; }
-  .admin-panel .admin-tab { gap: 5px; padding-inline: 10px; font-size: 0.72rem; }
-  .admin-panel .admin-tab svg { width: 13px; height: 13px; }
-  .admin-panel .admin-new-photo { align-items: flex-start; gap: 11px; }
-  .admin-panel .admin-new-photo img,
-  .admin-panel .admin-photo-preview { width: 76px; height: 76px; }
-  .admin-panel .admin-product-fields { grid-template-columns: minmax(0, 1fr) !important; }
-  .admin-panel .n8n-console-body form,
-  .admin-panel .n8n-console-body > form { min-width: 0; }
+
 }
 
 
@@ -1276,29 +1360,15 @@ textarea:focus-visible,
   outline-offset: 2px;
 }
 
-.owner-floating-admin-btn {
-  position: fixed;
-  top: max(14px, env(safe-area-inset-top, 14px));
-  right: 16px;
-  z-index: 60;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 13px;
-  border-radius: 999px;
-  border: 1px solid rgba(23, 25, 20, 0.14);
-  background: rgba(23, 25, 20, 0.9);
-  color: #f6f3ee;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 8px 24px rgba(23, 25, 20, 0.18);
-  cursor: pointer;
+.editorial-header .admin-launch {
+  background: #22251d;
+  color: #fff;
+  gap: 6px;
 }
-
-.owner-floating-admin-btn:hover {
-  background: #171914;
+.admin-launch span { display: none; }
+@media (min-width: 980px) {
+  .editorial-header .admin-launch { width: auto; padding: 0 14px; border-radius: 20px; }
+  .admin-launch span { display: inline; font-size: .84rem; font-weight: 700; }
 }
 
 /* Tablet (640px+): 3-column storefront */

@@ -5,6 +5,11 @@ import { formatItemOriginalPrice, formatItemPrice, getItemNativePricing } from '
 import { resolveItemLocation } from '../services/locations';
 import { ProductFlashBadge } from './ProductFlashBadge';
 
+// Only built-in items have a compressed grid copy. Detail views use the originals.
+const gridPhotos = import.meta.glob('../assets/catalog/images/*.webp', {
+  eager: true, query: '?url', import: 'default',
+});
+
 export function ItemCard({
   item,
   onSelect,
@@ -18,6 +23,7 @@ export function ItemCard({
 }) {
   const { t, lang } = useI18n();
   const [failedSrc, setFailedSrc] = useState('');
+  const [failedGridPhoto, setFailedGridPhoto] = useState('');
   const [addedFlash, setAddedFlash] = useState(false);
   const [inViewFocus, setInViewFocus] = useState(false);
   const cardRef = useRef(null);
@@ -42,6 +48,8 @@ export function ItemCard({
   const resolvedSrc = (!item.image || isPendingIdb || failedSrc === item.image)
     ? 'images/headset.jpg'
     : item.image;
+  const gridPhoto = gridPhotos[`../assets/catalog/${resolvedSrc}.webp`];
+  const useGridPhoto = gridPhoto && gridPhoto !== failedGridPhoto;
 
   const isService = item.type === 'service' || item.category_slug === 'services';
   const isDigital = !isService && item.type === 'digital';
@@ -89,10 +97,14 @@ export function ItemCard({
         {isPendingIdb && <div className="img-shimmer" />}
         <img
           key={resolvedSrc}
-          src={resolvedSrc}
+          src={useGridPhoto ? gridPhoto : resolvedSrc}
           alt={item.name}
-          loading="lazy"
+          loading={index < 2 ? 'eager' : 'lazy'}
           onError={() => {
+            if (useGridPhoto) {
+              setFailedGridPhoto(gridPhoto);
+              return;
+            }
             if (item.image && failedSrc !== item.image) setFailedSrc(item.image);
           }}
         />

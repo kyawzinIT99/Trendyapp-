@@ -1296,10 +1296,11 @@ export default function App() {
               </div>
             ) : (
               <div className="items-grid-container" style={{ padding: 0 }}>
-                {favoriteItems.map((item) => (
+                {favoriteItems.map((item, idx) => (
                   <ItemCard
                     key={item.id}
                     item={item}
+                    index={idx}
                     {...productPromotion(item)}
                     onSelect={handleSelectItem}
                     onQuickAdd={(i) => handleAddToCart(i, 1)}

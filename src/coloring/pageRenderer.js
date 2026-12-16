@@ -34,6 +34,10 @@ export function loadColoringFonts() {
 }
 
 const ART_CACHE = new Map();
+export function artThumbnail(artId) {
+  return new URL(`../coloring-art/thumbs/${artId}.webp`, window.location.href).href;
+}
+
 export function loadArtImage(artId) {
   if (!artId) return Promise.resolve(null);
   const cached = ART_CACHE.get(artId);
@@ -41,8 +45,12 @@ export function loadArtImage(artId) {
 
   const p = new Promise((resolve) => {
     const img = new Image();
+    img.fetchPriority = 'high';
     img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    img.onerror = () => {
+      ART_CACHE.delete(artId);
+      resolve(null);
+    };
     // Built Vite app runs at /coloring/ -> art files live at ../coloring-art/<id>.png
     img.src = new URL(`../coloring-art/${artId}.png`, window.location.href).href;
   });

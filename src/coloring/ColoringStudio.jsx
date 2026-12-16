@@ -12,7 +12,7 @@ import {
   graphemeCount,
   validateColoringInput,
 } from './catalog.js';
-import { loadArtImage, loadColoringFonts, renderColoringPage } from './pageRenderer.js';
+import { artThumbnail, loadArtImage, loadColoringFonts, renderColoringPage } from './pageRenderer.js';
 import { exportColoringPdf } from './pdfExporter.js';
 
 const LANG_OPTIONS = [
@@ -365,8 +365,8 @@ export default function ColoringStudio() {
                   onClick={() => { setThemeId(t.id); setPageIdx(0); }}
                   disabled={rendering}
                 >
-                  <img className="cs-theme-art" alt="" loading="lazy"
-                    src={new URL('../coloring-art/' + t.coverArtId + '.png', window.location.href).href} />
+                  <img className="cs-theme-art" alt="" loading="lazy" fetchPriority="low"
+                    src={artThumbnail(t.coverArtId)} />
                   <span className="cs-theme-meta">
                     <strong className="cs-theme-en">{t.label.en}</strong>
                     <small className="cs-theme-my">{t.label.my}</small>

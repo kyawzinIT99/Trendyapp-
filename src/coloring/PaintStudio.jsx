@@ -4,7 +4,7 @@ import {
   Pipette, Redo2, RotateCcw, Undo2,
 } from 'lucide-react';
 import { PICTURES } from './catalog.js';
-import { loadArtImage } from './pageRenderer.js';
+import { artThumbnail, loadArtImage } from './pageRenderer.js';
 import { fill, initPaint, paintedImage, replay, stroke } from './paint.js';
 
 const COLORS = {
@@ -187,7 +187,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
       <div className="paint-strip" ref={strip} aria-label="Choose a picture">
         {PICTURES.map((pic) => (
           <button type="button" key={pic.artId} title={pic.en} aria-pressed={artId === pic.artId} onClick={() => onSelect(pic)}>
-            <img src={new URL('../coloring-art/' + pic.artId + '.png', window.location.href).href} alt={pic.en} loading="lazy" />
+            <img src={artThumbnail(pic.artId)} alt={pic.en} loading="lazy" fetchPriority="low" />
           </button>
         ))}
       </div>

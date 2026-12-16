@@ -123,37 +123,39 @@ async function main() {
   };
 
   const scenarios = [
-    { id: 'mm-animals', name: 'မောင်ဇော်ဝင်း', age: '5', lang: 'မြန်မာ', theme: 'animals', paper: 'a4', line: 'bold', sample: true, full: true, png: true },
-    { id: 'both-abc-letter', name: 'Mia Thompson', age: '4', lang: 'Both', theme: 'bilingual-abc', paper: 'letter', line: 'classic', sample: false, full: true, png: false },
-    { id: 'long-space-noage', name: 'Aung Kyaw Zin Htet Naing Oo Lwin', age: '', lang: 'Both', theme: 'space-dino', paper: 'a4', line: 'bold', sample: false, full: false, png: false },
+    { id: 'mm-places', name: 'မောင်ဇော်ဝင်း', age: '10', lang: 'မြန်မာ', theme: 'places-buildings', paper: 'a4', tracing: 'off', checkIdx: [0, 1, 3, 5], sample: true, full: true, png: true },
+    { id: 'en-trendy-letter', name: 'Mia Thompson', age: '12', lang: 'English', theme: 'trendy-vibes', paper: 'letter', tracing: 'off', checkIdx: [0, 1, 2, 5], sample: false, full: true, png: false },
+    { id: 'mega-bilingual-noage', name: 'Aung Kyaw Zin Htet Naing Oo Lwin', age: '', lang: 'Both', theme: 'mega-allstars', paper: 'a4', tracing: 'on', checkIdx: [0, 1, 7, 11], sample: false, full: true, png: false },
   ];
 
   for (const sc of scenarios) {
     await s('Page.navigate', { url: BASE });
     await waitFor(`document.readyState === 'complete' && !!document.querySelector('.cs-canvas')`, 20000, 'page load');
-    await waitFor(`document.querySelector('.cs-paper').dataset.layoutIssues !== 'pending'`, 20000, 'fonts + layout');
+    await waitFor(`document.querySelector('.cs-paper').dataset.artReady === 'true' && document.querySelector('.cs-paper').dataset.layoutIssues !== 'pending'`, 20000, 'fonts + art');
 
     await evaluate(`document.querySelector('[data-theme-btn=${JSON.stringify(sc.theme)}]').click()`);
     await evaluate(`document.querySelector('[data-paper-btn=${JSON.stringify(sc.paper)}]').click()`);
-    await evaluate(`document.querySelector('[data-line-btn=${JSON.stringify(sc.line)}]').click()`);
+    await evaluate(`document.querySelector('[data-tracing-btn=${JSON.stringify(sc.tracing)}]').click()`);
     await typeInto('.cs-field input[type=text]', sc.name);
     await typeInto('.cs-age input', sc.age);
     await clickText(sc.lang);
-    await sleep(200);
+    await waitFor(`document.querySelector('.cs-paper').dataset.artReady === 'true'`, 15000, 'theme art ready');
+    await sleep(150);
 
     const noHoriz = await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`);
     check(`[${sc.id}] no horizontal overflow at 390px`, noHoriz);
 
-    // Check layout across Cover (0), Page 1 (1), Page 7 (7), Award (9)
     const allIssues = [];
-    for (const idx of [0, 1, 7, 9]) {
+    for (const idx of sc.checkIdx) {
       await evaluate(`document.querySelector('[data-page-idx="${idx}"]').click()`);
+      await waitFor(`document.querySelector('.cs-paper').dataset.artReady === 'true'`, 15000, `page ${idx} art`);
       await sleep(120);
       const iss = await evaluate(`document.querySelector('.cs-paper').dataset.layoutIssues`);
       if (iss) allIssues.push(`p${idx}:${iss}`);
     }
     check(`[${sc.id}] pages fit safely without overflow`, allIssues.length === 0, allIssues.join(' | '));
     await evaluate(`document.querySelector('[data-page-idx="0"]').click()`);
+    await waitFor(`document.querySelector('.cs-paper').dataset.artReady === 'true'`, 15000, 'cover art');
     await sleep(120);
     await screenshot(`${sc.id}-page-390.png`);
 
@@ -172,10 +174,10 @@ async function main() {
 
     if (sc.full) {
       await evaluate(`document.querySelector('[data-testid="dl-full-pdf"]').click()`);
-      const pdf10 = await waitDownload('.pdf', `${sc.id}-full-10p.pdf`);
-      await waitFor(`!!document.querySelector('[data-testid="pdf-ready"]')`, 90000, '10p pdf ready');
+      const pdfFull = await waitDownload('.pdf', `${sc.id}-full.pdf`);
+      await waitFor(`!!document.querySelector('[data-testid="pdf-ready"]')`, 90000, 'full pdf ready');
       const readyText = await evaluate(`document.querySelector('[data-testid="pdf-ready"]').textContent`);
-      check(`[${sc.id}] Full 10-page PDF exported`, pdf10.bytes > 100000, `${(pdf10.bytes / 1e6).toFixed(2)} MB · ${readyText}`);
+      check(`[${sc.id}] Full PDF exported`, pdfFull.bytes > 100000, `${(pdfFull.bytes / 1e6).toFixed(2)} MB · ${readyText}`);
     }
   }
 

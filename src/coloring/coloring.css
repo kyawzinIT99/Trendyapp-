@@ -199,8 +199,21 @@ html, body {
 }
 .cs-theme-card.is-active { border-color: var(--cs-indigo); background: #eef2ff; }
 .cs-theme-emoji { font-size: 22px; line-height: 1; flex: none; }
+.cs-theme-meta { display: grid; gap: 1px; min-width: 0; }
 .cs-theme-en { display: block; font-size: 12.5px; font-weight: 700; line-height: 1.2; }
 .cs-theme-my { display: block; font-size: 11px; color: var(--cs-muted); line-height: 1.35; }
+.cs-theme-age {
+  display: inline-block;
+  justify-self: start;
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--cs-indigo-dark);
+  background: #e0e7ff;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
 
 .cs-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .cs-pills { display: flex; gap: 6px; }

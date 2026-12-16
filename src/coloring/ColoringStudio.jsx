@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LIMITS,
-  LINE_MODES,
   PAPER_SIZES,
   THEMES,
+  TRACING_MODES,
   buildBookPages,
   graphemeCount,
   validateColoringInput,
 } from './catalog.js';
-import { loadColoringFonts, renderColoringPage } from './pageRenderer.js';
+import { loadArtImage, loadColoringFonts, renderColoringPage } from './pageRenderer.js';
 import { exportColoringPdf } from './pdfExporter.js';
 
 const LANG_OPTIONS = [
@@ -49,10 +49,11 @@ export default function ColoringStudio() {
   const [language, setLanguage] = useState('my');
   const [themeId, setThemeId] = useState(THEMES[0].id);
   const [paperSize, setPaperSize] = useState('a4');
-  const [lineMode, setLineMode] = useState('bold');
+  const [showTracing, setShowTracing] = useState(false);
   const [pageIdx, setPageIdx] = useState(0);
   const [fontsReady, setFontsReady] = useState(false);
   const [fontError, setFontError] = useState(false);
+  const [loadedArt, setLoadedArt] = useState({ id: null, img: null });
   const [layoutIssues, setLayoutIssues] = useState('pending');
   const [pngBusy, setPngBusy] = useState(false);
   const [exportState, setExportState] = useState({ status: 'idle' });
@@ -65,7 +66,7 @@ export default function ColoringStudio() {
     loadColoringFonts().then(() => setFontsReady(true)).catch(() => setFontError(true));
   }, []);
 
-  const rawInput = { name, age, language, themeId, paperSize, lineMode };
+  const rawInput = { name, age, language, themeId, paperSize, showTracing };
   const validation = validateColoringInput(rawInput);
   const fieldErrors = validation.errors;
 
@@ -74,32 +75,56 @@ export default function ColoringStudio() {
     const res = validateColoringInput({ ...rawInput, name: name.trim() ? name : fallbackName });
     return res.ok ? res.value : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, age, language, themeId, paperSize, lineMode]);
+  }, [name, age, language, themeId, paperSize, showTracing]);
 
   const pages = useMemo(() => (previewModel ? buildBookPages(previewModel) : []), [previewModel]);
   const safePageIdx = Math.min(pageIdx, Math.max(0, pages.length - 1));
   const activePage = pages[safePageIdx] || null;
+  const activeArtId = activePage?.artId || null;
   const paper = PAPER_SIZES[paperSize] || PAPER_SIZES.a4;
   const previewW = 620;
   const previewH = Math.round((previewW * paper.ptH) / paper.ptW);
 
   useEffect(() => {
+    if (!activeArtId) {
+      setLoadedArt({ id: null, img: null });
+      return undefined;
+    }
+    let cancelled = false;
+    loadArtImage(activeArtId).then((img) => {
+      if (!cancelled) setLoadedArt({ id: activeArtId, img });
+    });
+    return () => { cancelled = true; };
+  }, [activeArtId]);
+
+  const artReady = !activeArtId || loadedArt.id === activeArtId;
+
+  useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !fontsReady || !previewModel || !activePage) return;
+    if (!canvas || !fontsReady || !previewModel || !activePage || !artReady) return;
     canvas.width = previewW;
     canvas.height = previewH;
-    const { issues } = renderColoringPage(canvas, activePage, previewModel);
+    const artMap = new Map();
+    if (activeArtId && loadedArt.id === activeArtId && loadedArt.img) {
+      artMap.set(activeArtId, loadedArt.img);
+    }
+    const { issues } = renderColoringPage(canvas, activePage, previewModel, artMap);
     setLayoutIssues(issues.join(','));
-  }, [fontsReady, previewModel, activePage, previewW, previewH]);
+  }, [fontsReady, previewModel, activePage, previewW, previewH, activeArtId, loadedArt, artReady]);
 
   const downloadCurrentPng = async () => {
     if (!validation.ok || !fontsReady || pngBusy || !activePage) return;
     setPngBusy(true);
     try {
+      const artMap = new Map();
+      if (activePage.artId) {
+        const img = await loadArtImage(activePage.artId);
+        if (img) artMap.set(activePage.artId, img);
+      }
       const printCanvas = document.createElement('canvas');
       printCanvas.width = paper.pxW;
       printCanvas.height = paper.pxH;
-      renderColoringPage(printCanvas, activePage, validation.value);
+      renderColoringPage(printCanvas, activePage, validation.value, artMap);
       const blob = await new Promise((resolve, reject) => {
         printCanvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png');
       });
@@ -153,7 +178,7 @@ export default function ColoringStudio() {
         <a className="cs-back" href="../">← Trendy</a>
         <div className="cs-title">
           <h1>Coloring Book Studio</h1>
-          <p>ဆေးရောင်ခြယ်စာအုပ် · Print-ready {paper.label} PDF</p>
+          <p>ဆေးရောင်ခြယ်စာအုပ် · Ages 4–15 · Print-ready {paper.label} PDF</p>
         </div>
         <a className="cs-cross" href="../birthday/">🎂 Birthday</a>
       </header>
@@ -164,11 +189,12 @@ export default function ColoringStudio() {
             className="cs-paper"
             style={{ aspectRatio: `${paper.ptW} / ${paper.ptH}` }}
             data-layout-issues={layoutIssues}
+            data-art-ready={fontsReady && artReady ? 'true' : 'false'}
             data-theme={themeId}
             data-paper={paperSize}
           >
             <canvas ref={canvasRef} className="cs-canvas" />
-            {!fontsReady && !fontError && <div className="cs-loading">Loading fonts…</div>}
+            {(!fontsReady || !artReady) && !fontError && <div className="cs-loading">Loading illustration…</div>}
             {fontError && <div className="cs-loading">ဖောင့် မရပါ · Font failed to load. Refresh to retry.</div>}
           </div>
 
@@ -207,7 +233,7 @@ export default function ColoringStudio() {
           </div>
           <p className="cs-caption">
             Page {safePageIdx + 1} of {pages.length} · {activePage?.kind === 'page'
-              ? `${activePage.item.my} (${activePage.item.en}) + dotted tracing`
+              ? `${activePage.item.my} · ${activePage.item.en}`
               : activePage?.label}
           </p>
         </section>
@@ -232,7 +258,7 @@ export default function ColoringStudio() {
 
           <div className="cs-row">
             <label className="cs-field cs-age">
-              <span className="cs-label">အသက် · Age <small>(optional)</small></span>
+              <span className="cs-label">အသက် · Age <small>(opt.)</small></span>
               <input
                 type="text"
                 inputMode="numeric"
@@ -266,7 +292,7 @@ export default function ColoringStudio() {
           </div>
 
           <div className="cs-field">
-            <span className="cs-label">စာအုပ်ပုံစံ · Book Theme <small>(10 printable pages)</small></span>
+            <span className="cs-label">စာအုပ်ပုံစံ · Book Collection <small>(contemporary art · ages 4–15)</small></span>
             <div className="cs-themes" role="radiogroup" aria-label="Theme">
               {THEMES.map((t) => (
                 <button
@@ -276,13 +302,14 @@ export default function ColoringStudio() {
                   aria-checked={themeId === t.id}
                   data-theme-btn={t.id}
                   className={`cs-theme-card ${themeId === t.id ? 'is-active' : ''}`}
-                  onClick={() => setThemeId(t.id)}
+                  onClick={() => { setThemeId(t.id); setPageIdx(0); }}
                   disabled={rendering}
                 >
                   <span className="cs-theme-emoji" aria-hidden="true">{t.emoji}</span>
-                  <span>
+                  <span className="cs-theme-meta">
                     <strong className="cs-theme-en">{t.label.en}</strong>
                     <small className="cs-theme-my">{t.label.my}</small>
+                    <em className="cs-theme-age">{t.ageTag}</em>
                   </span>
                 </button>
               ))}
@@ -309,18 +336,18 @@ export default function ColoringStudio() {
             </div>
 
             <div className="cs-field">
-              <span className="cs-label">မျဉ်းအထူ · Lines</span>
+              <span className="cs-label">စာရေးလေ့ကျင့် · Tracing</span>
               <div className="cs-pills">
-                {Object.values(LINE_MODES).map((m) => (
+                {Object.values(TRACING_MODES).map((m) => (
                   <button
                     key={m.id}
                     type="button"
-                    data-line-btn={m.id}
-                    className={`cs-choice ${lineMode === m.id ? 'is-active' : ''}`}
-                    onClick={() => setLineMode(m.id)}
+                    data-tracing-btn={m.id}
+                    className={`cs-choice ${showTracing === m.showTracing ? 'is-active' : ''}`}
+                    onClick={() => setShowTracing(m.showTracing)}
                     disabled={rendering}
                   >
-                    {m.id === 'bold' ? 'Bold (3–5)' : 'Classic (6–8)'}
+                    {m.id === 'off' ? 'Off (4–15)' : 'On (4–7)'}
                   </button>
                 ))}
               </div>
@@ -349,7 +376,7 @@ export default function ColoringStudio() {
           >
             {rendering
               ? `PDF ပြုလုပ်နေသည်… ${Math.round((exportState.progress || 0) * 100)}%`
-              : `Full 10-Page ${paper.label} Book PDF · စာအုပ်အပြည့်`}
+              : `Full ${pages.length}-Page ${paper.label} Book PDF · စာအုပ်အပြည့်`}
           </button>
 
           {rendering && (
@@ -382,7 +409,7 @@ export default function ColoringStudio() {
             <button type="button" className="cs-btn cs-btn-outline" onClick={downloadCurrentPng} disabled={!canExport || pngBusy || rendering}>
               {pngBusy ? '…' : 'This Page PNG'}
             </button>
-            <button type="button" className="cs-btn cs-btn-outline" onClick={() => window.print()} disabled={!fontsReady}>
+            <button type="button" className="cs-btn cs-btn-outline" onClick={() => window.print()} disabled={!fontsReady || !artReady}>
               🖨 Print Page
             </button>
           </div>

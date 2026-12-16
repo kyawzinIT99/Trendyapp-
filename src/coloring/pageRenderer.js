@@ -1,7 +1,7 @@
 // Shared 2D Canvas page renderer for screen preview, 200 DPI print PNG, and multi-page PDF.
 // Uses normalized coordinates (width = 1000) so preview and printed PDF match identically.
-import { LINE_MODES, PAPER_SIZES, toMyanmarDigits } from './catalog.js';
-import { drawCountGrid, drawIllustration } from './illustrations.js';
+import { PAPER_SIZES, toMyanmarDigits } from './catalog.js';
+import { drawIllustration } from './illustrations.js';
 import outfitUrl from '../birthday/fonts/Outfit-Variable.ttf?url';
 import myanmarUrl from '../birthday/fonts/NotoSansMyanmar-Variable.ttf?url';
 
@@ -31,6 +31,23 @@ export function loadColoringFonts() {
   })();
   fontsPromise.catch(() => { fontsPromise = null; });
   return fontsPromise;
+}
+
+const ART_CACHE = new Map();
+export function loadArtImage(artId) {
+  if (!artId) return Promise.resolve(null);
+  const cached = ART_CACHE.get(artId);
+  if (cached) return cached;
+
+  const p = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    // Built Vite app runs at /coloring/ -> art files live at ../coloring-art/<id>.png
+    img.src = new URL(`../coloring-art/${artId}.png`, window.location.href).href;
+  });
+  ART_CACHE.set(artId, p);
+  return p;
 }
 
 const fontStr = (weight, size) => `${weight} ${size}px ${FAMILY}`;
@@ -89,36 +106,44 @@ function drawHollowStar(ctx, x, y, r) {
   ctx.stroke();
 }
 
-function drawPageFrame(ctx, W, H, strokeScale) {
-  const m = 48;
+function drawArtBox(ctx, img, box, radius = 18) {
   ctx.save();
-  ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 3.5 * strokeScale;
-  strokeRoundRect(ctx, m, m, W - m * 2, H - m * 2, 26);
-  ctx.restore();
-}
-
-function drawBubbleLetter(ctx, text, cx, cy, size) {
-  ctx.save();
-  ctx.font = fontStr(800, size);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineWidth = 5;
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#000000';
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(box.x, box.y, box.w, box.h, radius);
+  else ctx.rect(box.x, box.y, box.w, box.h);
   ctx.fillStyle = '#ffffff';
-  ctx.strokeText(text, cx, cy);
-  ctx.fillText(text, cx, cy);
+  ctx.fill();
+  ctx.clip();
+
+  if (img) {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    const pad = 16;
+    const availW = box.w - pad * 2;
+    const availH = box.h - pad * 2;
+    const scale = Math.min(availW / iw, availH / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    const dx = box.x + (box.w - dw) / 2;
+    const dy = box.y + (box.h - dh) / 2;
+    ctx.drawImage(img, dx, dy, dw, dh);
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 3;
+  strokeRoundRect(ctx, box.x, box.y, box.w, box.h, radius);
   ctx.restore();
 }
 
-function drawCover(ctx, W, H, model, page, strokeScale, issues) {
+function drawCover(ctx, W, H, model, page, artMap, issues) {
   const m = 48;
   ctx.save();
   ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 5 * strokeScale;
+  ctx.lineWidth = 5;
   strokeRoundRect(ctx, m, m, W - m * 2, H - m * 2, 28);
-  ctx.lineWidth = 2 * strokeScale;
+  ctx.lineWidth = 2;
   strokeRoundRect(ctx, m + 14, m + 14, W - (m + 14) * 2, H - (m + 14) * 2, 20);
   [
     [m + 34, m + 34], [W - m - 34, m + 34],
@@ -134,33 +159,28 @@ function drawCover(ctx, W, H, model, page, strokeScale, issues) {
 
   const kicker = language === 'my'
     ? 'မင်္ဂလာပါ'
-    : language === 'en'
-      ? 'PERSONALIZED COLORING BOOK'
-      : 'PERSONALIZED COLORING BOOK';
-  ctx.font = fontStr(700, 24);
-  ctx.fillText(kicker, W / 2, 130);
+    : 'TRENDY ILLUSTRATED EDITION';
+  ctx.font = fontStr(700, 22);
+  ctx.fillText(kicker, W / 2, 122);
 
-  const mainTitle = language === 'my'
-    ? `${name} ၏`
-    : `${name}'s`;
-  const fitName = wrapSingleLine(ctx, mainTitle, 780, 800, 62, 34);
+  const mainTitle = language === 'my' ? `${name} ၏` : `${name}'s`;
+  const fitName = wrapSingleLine(ctx, mainTitle, 780, 800, 58, 32);
   if (!fitName.fits) issues.push('cover_name_overflow');
   ctx.font = fontStr(800, fitName.size);
   const nameLineH = fitName.size * 1.32;
-  fitName.lines.forEach((line, i) => ctx.fillText(line, W / 2, 204 + i * nameLineH));
+  fitName.lines.forEach((line, i) => ctx.fillText(line, W / 2, 192 + i * nameLineH));
 
-  const subTitleY = 204 + fitName.lines.length * nameLineH + 14;
+  const subTitleY = 192 + fitName.lines.length * nameLineH + 10;
   const subTitle = language === 'my'
     ? 'ဆေးရောင်ခြယ်စာအုပ်'
     : language === 'en'
       ? 'Coloring Book'
       : 'Coloring Book · ဆေးရောင်ခြယ်စာအုပ်';
-  const fitSub = wrapSingleLine(ctx, subTitle, 780, 800, 48, 28);
+  const fitSub = wrapSingleLine(ctx, subTitle, 780, 800, 44, 26);
   ctx.font = fontStr(800, fitSub.size);
-  fitSub.lines.forEach((line, i) => ctx.fillText(line, W / 2, subTitleY + i * (fitSub.size * 1.35)));
+  fitSub.lines.forEach((line, i) => ctx.fillText(line, W / 2, subTitleY + i * (fitSub.size * 1.32)));
 
-  // Theme & optional age badge
-  const badgeY = subTitleY + fitSub.lines.length * (fitSub.size * 1.35) + 18;
+  const badgeY = subTitleY + fitSub.lines.length * (fitSub.size * 1.32) + 14;
   const themeLabel = language === 'my'
     ? theme.label.my
     : language === 'en'
@@ -170,73 +190,74 @@ function drawCover(ctx, W, H, model, page, strokeScale, issues) {
     ? (language === 'my' ? ` · အသက် ${toMyanmarDigits(age)} နှစ်` : ` · Age ${age}`)
     : '';
   const pillText = `${themeLabel}${ageSuffix}`;
-  ctx.font = fontStr(700, 26);
-  const pillW = Math.min(760, ctx.measureText(pillText).width + 64);
+  ctx.font = fontStr(700, 24);
+  const pillW = Math.min(760, ctx.measureText(pillText).width + 58);
   ctx.save();
   ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 3 * strokeScale;
-  strokeRoundRect(ctx, W / 2 - pillW / 2, badgeY, pillW, 54, 27);
+  ctx.lineWidth = 3;
+  strokeRoundRect(ctx, W / 2 - pillW / 2, badgeY, pillW, 50, 25);
   ctx.restore();
-  ctx.fillText(pillText, W / 2, badgeY + 36);
+  ctx.fillText(pillText, W / 2, badgeY + 34);
 
-  // Hero cover coloring illustration
-  const artTop = Math.max(badgeY + 86, 440);
-  const artH = H - artTop - 165;
-  drawIllustration(ctx, page.subject, { x: 140, y: artTop, w: W - 280, h: artH }, strokeScale * 1.05);
+  const artTop = Math.max(badgeY + 78, 415);
+  const artBottom = H - 130;
+  const artSize = Math.min(W - 180, artBottom - artTop);
+  const img = artMap?.get(page.artId) || null;
+  drawArtBox(ctx, img, { x: (W - artSize) / 2, y: artTop, w: artSize, h: artSize }, 22);
 
-  ctx.font = fontStr(600, 21);
+  ctx.font = fontStr(600, 20);
   ctx.fillStyle = '#444444';
-  ctx.fillText('Trendy Coloring Studio · trendyshop.app', W / 2, H - 82);
+  ctx.fillText('Trendy Coloring Studio · trendyshop.app', W / 2, H - 80);
 }
 
-function drawActivityPage(ctx, W, H, model, page, strokeScale, issues) {
-  drawPageFrame(ctx, W, H, strokeScale);
-  const { name, language } = model;
+function drawActivityPage(ctx, W, H, model, page, artMap, issues) {
+  const m = 48;
+  ctx.save();
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 3.5;
+  strokeRoundRect(ctx, m, m, W - m * 2, H - m * 2, 26);
+  ctx.restore();
+
+  const { name, language, showTracing } = model;
   const { item, pageNum, totalPages } = page;
 
-  // Header row (Name on left, Page N/8 on right)
+  // Header bar
   ctx.save();
   ctx.fillStyle = '#111111';
   ctx.font = fontStr(700, 22);
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
   const shortOwner = name.length > 22 ? `${name.slice(0, 21)}…` : name;
-  ctx.fillText(shortOwner, 82, 98);
+  ctx.fillText(shortOwner, 80, 96);
   ctx.textAlign = 'right';
   const pageTag = language === 'my'
     ? `စာမျက်နှာ ${toMyanmarDigits(pageNum)}/${toMyanmarDigits(totalPages)}`
     : `Page ${pageNum} of ${totalPages}`;
-  ctx.fillText(pageTag, W - 82, 98);
+  ctx.fillText(pageTag, W - 80, 96);
   ctx.strokeStyle = '#000000';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(76, 114);
-  ctx.lineTo(W - 76, 114);
+  ctx.moveTo(76, 112);
+  ctx.lineTo(W - 76, 112);
   ctx.stroke();
   ctx.restore();
 
-  // Main illustration area
-  const artY = 140;
-  const artH = Math.round(H * 0.49);
-  if (item.bubbleMy || item.bubbleEn) {
-    // Bilingual letter badges along the top inside the art zone
-    drawBubbleLetter(ctx, item.bubbleMy, W * 0.28, artY + 95, 130);
-    drawBubbleLetter(ctx, item.bubbleEn, W * 0.72, artY + 95, 122);
-    drawIllustration(ctx, item.id, { x: 140, y: artY + 170, w: W - 280, h: artH - 180 }, strokeScale);
-  } else if (item.count) {
-    drawCountGrid(ctx, item.count, item.shape, { x: 110, y: artY + 16, w: W - 220, h: artH - 32 }, strokeScale);
-  } else {
-    drawIllustration(ctx, item.id, { x: 110, y: artY + 10, w: W - 220, h: artH - 20 }, strokeScale);
-  }
+  // Maximize crisp bookstore illustration (~72% height when clean, slightly shorter if tracing enabled)
+  const artTop = 138;
+  const maxArtH = showTracing ? Math.round(H * 0.58) : Math.round(H * 0.69);
+  const maxArtW = W - 160;
+  const artSize = Math.min(maxArtW, maxArtH);
+  const img = artMap?.get(page.artId) || null;
+  drawArtBox(ctx, img, { x: (W - artSize) / 2, y: artTop, w: artSize, h: artSize }, 18);
 
-  // Vocabulary label below illustration
-  const labelY = artY + artH + 54;
+  // Caption cleanly positioned under the framed artwork
+  const labelY = artTop + artSize + 56;
   const caption = language === 'my'
     ? item.my
     : language === 'en'
       ? item.en
       : `${item.my}  ·  ${item.en}`;
-  const fitCap = wrapSingleLine(ctx, caption, 820, 800, 48, 28);
+  const fitCap = wrapSingleLine(ctx, caption, 820, 800, 42, 24);
   if (!fitCap.fits) issues.push(`page_${pageNum}_caption_overflow`);
   ctx.fillStyle = '#000000';
   ctx.textAlign = 'center';
@@ -244,60 +265,47 @@ function drawActivityPage(ctx, W, H, model, page, strokeScale, issues) {
   ctx.font = fontStr(800, fitCap.size);
   fitCap.lines.forEach((line, i) => ctx.fillText(line, W / 2, labelY + i * (fitCap.size * 1.3)));
 
-  // Dotted tracing practice rows
-  const traceTop = labelY + fitCap.lines.length * (fitCap.size * 1.3) + 26;
-  const rowGap = 112;
-  const rowWidth = W - 180;
-  const traceWord = language === 'my' ? item.my : (item.traceEn || item.en.toUpperCase());
+  // Optional tracing line for younger kids (Ages 4–7)
+  if (showTracing) {
+    const ry = labelY + fitCap.lines.length * (fitCap.size * 1.3) + 22;
+    if (ry + 76 <= H - 102) {
+      ctx.save();
+      ctx.strokeStyle = '#9ca3af';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 10]);
+      ctx.beginPath();
+      ctx.moveTo(96, ry); ctx.lineTo(W - 96, ry);
+      ctx.moveTo(96, ry + 34); ctx.lineTo(W - 96, ry + 34);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(96, ry + 68); ctx.lineTo(W - 96, ry + 68);
+      ctx.stroke();
 
-  for (let r = 0; r < 2; r += 1) {
-    const ry = traceTop + r * rowGap;
-    if (ry + 82 > H - 105) break;
-    // Ruled baseline & dashed midline
-    ctx.save();
-    ctx.strokeStyle = '#9ca3af';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([10, 10]);
-    ctx.beginPath();
-    ctx.moveTo(90, ry);
-    ctx.lineTo(W - 90, ry);
-    ctx.moveTo(90, ry + 36);
-    ctx.lineTo(W - 90, ry + 36);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.beginPath();
-    ctx.moveTo(90, ry + 72);
-    ctx.lineTo(W - 90, ry + 72);
-    ctx.stroke();
-    ctx.restore();
-
-    // Light gray tracing guide words repeated cleanly
-    ctx.save();
-    const traceFit = wrapSingleLine(ctx, traceWord, rowWidth * 0.45, 700, 44, 24);
-    ctx.font = fontStr(700, traceFit.size);
-    ctx.fillStyle = '#c4c4c4';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    const guideText = traceFit.lines[0];
-    ctx.fillText(guideText, W * 0.31, ry + 60);
-    ctx.fillText(guideText, W * 0.69, ry + 60);
-    ctx.restore();
+      const traceWord = language === 'my' ? item.my : (item.traceEn || item.en.toUpperCase());
+      const traceFit = wrapSingleLine(ctx, traceWord, (W - 220) * 0.45, 700, 40, 22);
+      ctx.font = fontStr(700, traceFit.size);
+      ctx.fillStyle = '#c4c4c4';
+      ctx.textAlign = 'center';
+      ctx.fillText(traceFit.lines[0], W * 0.31, ry + 56);
+      ctx.fillText(traceFit.lines[0], W * 0.69, ry + 56);
+      ctx.restore();
+    }
   }
 
-  // Footer
   ctx.fillStyle = '#555555';
   ctx.font = fontStr(500, 18);
   ctx.textAlign = 'center';
   ctx.fillText('Trendy Coloring Studio · trendyshop.app', W / 2, H - 74);
 }
 
-function drawCertificate(ctx, W, H, model, strokeScale, issues) {
+function drawCertificate(ctx, W, H, model, issues) {
   const m = 52;
   ctx.save();
   ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 5 * strokeScale;
+  ctx.lineWidth = 5;
   strokeRoundRect(ctx, m, m, W - m * 2, H - m * 2, 28);
-  ctx.lineWidth = 2 * strokeScale;
+  ctx.lineWidth = 2;
   strokeRoundRect(ctx, m + 16, m + 16, W - (m + 16) * 2, H - (m + 16) * 2, 20);
   [[m + 36, m + 36], [W - m - 36, m + 36], [m + 36, H - m - 36], [W - m - 36, H - m - 36]].forEach(([sx, sy]) => {
     drawHollowStar(ctx, sx, sy, 18);
@@ -317,7 +325,7 @@ function drawCertificate(ctx, W, H, model, strokeScale, issues) {
       : 'SUPER ARTIST · ထူးချွန်ဆု';
   ctx.fillText(heading, W / 2, 165);
 
-  drawIllustration(ctx, 'trophy', { x: 240, y: 205, w: W - 480, h: 420 }, strokeScale * 1.05);
+  drawIllustration(ctx, 'trophy', { x: 240, y: 205, w: W - 480, h: 420 }, 1.15);
 
   ctx.font = fontStr(600, 28);
   ctx.fillText(language === 'my' ? 'ဂုဏ်ပြုအပ်ပါသည်' : 'Proudly presented to', W / 2, 695);
@@ -345,7 +353,6 @@ function drawCertificate(ctx, W, H, model, strokeScale, issues) {
   ctx.font = fontStr(600, fitPraise.size);
   fitPraise.lines.forEach((line, i) => ctx.fillText(line, W / 2, ruleY + 64 + i * 40));
 
-  // Date & Signature lines
   const sigY = H - 200;
   ctx.save();
   ctx.strokeStyle = '#000000';
@@ -365,9 +372,8 @@ function drawCertificate(ctx, W, H, model, strokeScale, issues) {
 }
 
 /** Render one page to target canvas. Returns { issues }. */
-export function renderColoringPage(canvas, page, model) {
+export function renderColoringPage(canvas, page, model, artMap = null) {
   const paper = PAPER_SIZES[model.paperSize] || PAPER_SIZES.a4;
-  const lineMode = LINE_MODES[model.lineMode] || LINE_MODES.bold;
   const VW = 1000;
   const VH = Math.round((1000 * paper.ptH) / paper.ptW);
 
@@ -378,9 +384,9 @@ export function renderColoringPage(canvas, page, model) {
   ctx.scale(canvas.width / VW, canvas.height / VH);
 
   const issues = [];
-  if (page.kind === 'cover') drawCover(ctx, VW, VH, model, page, lineMode.strokeScale, issues);
-  else if (page.kind === 'certificate') drawCertificate(ctx, VW, VH, model, lineMode.strokeScale, issues);
-  else drawActivityPage(ctx, VW, VH, model, page, lineMode.strokeScale, issues);
+  if (page.kind === 'cover') drawCover(ctx, VW, VH, model, page, artMap, issues);
+  else if (page.kind === 'certificate') drawCertificate(ctx, VW, VH, model, issues);
+  else drawActivityPage(ctx, VW, VH, model, page, artMap, issues);
 
   ctx.restore();
   return { issues };

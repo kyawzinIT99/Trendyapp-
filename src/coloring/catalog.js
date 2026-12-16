@@ -1,87 +1,153 @@
-// Validation & book catalog for Trendy Coloring Book Studio.
-// Keep free of DOM dependencies so page schemas can be checked anywhere.
+// Validation & contemporary coloring book catalog (ages 4–15) for Trendy Coloring Book Studio.
 
 export const PAPER_SIZES = {
   a4: { id: 'a4', label: 'A4', sub: '210 × 297 mm', ptW: 595.28, ptH: 841.89, pxW: 1654, pxH: 2339 },
   letter: { id: 'letter', label: 'US Letter', sub: '8.5 × 11 in', ptW: 612, ptH: 792, pxW: 1700, pxH: 2200 },
 };
 
-export const LINE_MODES = {
-  bold: { id: 'bold', label: 'Ages 3–5 · Bold', strokeScale: 1.28 },
-  classic: { id: 'classic', label: 'Ages 6–8 · Classic', strokeScale: 1.0 },
+export const TRACING_MODES = {
+  off: { id: 'off', label: 'Clean Art (Ages 4–15)', showTracing: false },
+  on: { id: 'on', label: 'Tracing Lines (Ages 4–7)', showTracing: true },
 };
 
 export const LANGUAGES = ['my', 'en', 'both'];
 
 export const LIMITS = {
   nameMaxGraphemes: 32,
-  ageMin: 1,
-  ageMax: 12,
+  ageMin: 3,
+  ageMax: 18,
+};
+
+const ART_ITEMS = {
+  'char-chill-capybara': {
+    id: 'capybara',
+    artId: 'char-chill-capybara',
+    my: 'ရေပူစမ်းစိမ် ကပီဘာရာ',
+    en: 'Chill Capybara Spa',
+    traceEn: 'CAPYBARA',
+  },
+  'cool-sneaker-pop': {
+    id: 'sneaker',
+    artId: 'cool-sneaker-pop',
+    my: 'ခေတ်စား စနီကာဖိနပ်',
+    en: 'Streetwear Pop Art',
+    traceEn: 'SNEAKER',
+  },
+  'cozy-boba-panda': {
+    id: 'boba-panda',
+    artId: 'cozy-boba-panda',
+    my: 'ဘိုဘာ ကော်ဖီဆိုင်လေး',
+    en: 'Boba Tea Cafe',
+    traceEn: 'BOBA CAFE',
+  },
+  'cozy-cat-room': {
+    id: 'cat-room',
+    artId: 'cozy-cat-room',
+    my: 'ကြောင်လေးများ၏ အိပ်ခန်း',
+    en: 'Cozy Cat Bedroom',
+    traceEn: 'COZY ROOM',
+  },
+  'cozy-ramen-shop': {
+    id: 'ramen-shop',
+    artId: 'cozy-ramen-shop',
+    my: 'ဝက်ဝံစားဖိုမှူး ခေါက်ဆွဲဆိုင်',
+    en: 'Bear Chef Ramen Stall',
+    traceEn: 'RAMEN SHOP',
+  },
+  'cozy-picnic-bear': {
+    id: 'picnic-bear',
+    artId: 'cozy-picnic-bear',
+    my: 'ပန်းခြံထဲက ပျော်ပွဲစား',
+    en: 'Sunny Garden Picnic',
+    traceEn: 'PICNIC',
+  },
+  'fantasy-dragon-pagoda': {
+    id: 'dragon-pagoda',
+    artId: 'fantasy-dragon-pagoda',
+    my: 'နဂါးနှင့် ရွှေဘုံဆောင်',
+    en: 'Sky Dragon & Lantern Temple',
+    traceEn: 'DRAGON',
+  },
+  'fantasy-unicorn-castle': {
+    id: 'unicorn-castle',
+    artId: 'fantasy-unicorn-castle',
+    my: 'မြင်းပျံနှင့် ဖန်နန်းတော်',
+    en: 'Unicorn Crystal Castle',
+    traceEn: 'CASTLE',
+  },
+  'fantasy-mermaid-reef': {
+    id: 'mermaid-reef',
+    artId: 'fantasy-mermaid-reef',
+    my: 'ရေသူမနှင့် ပင်လယ်ကမ္ဘာ',
+    en: 'Mermaid & Ocean Reef',
+    traceEn: 'MERMAID',
+  },
+  'fantasy-dino-jungle': {
+    id: 'dino-jungle',
+    artId: 'fantasy-dino-jungle',
+    my: 'ဒိုင်နိုဆော သစ်တောကမ္ဘာ',
+    en: 'Prehistoric Dino Valley',
+    traceEn: 'DINOSAUR',
+  },
 };
 
 export const THEMES = [
   {
-    id: 'animals',
-    emoji: '🐾',
-    label: { en: 'Cute Animals', my: 'တိရစ္ဆာန်လေးများ' },
-    coverSubject: 'elephant',
+    id: 'trendy-vibes',
+    emoji: '🧸',
+    ageTag: 'Ages 4–15',
+    label: { en: 'Trendy & Viral', my: 'ခေတ်စား ဇာတ်ကောင်များ' },
+    coverArtId: 'char-chill-capybara',
     pages: [
-      { id: 'elephant', my: 'ဆင်', en: 'Elephant', traceEn: 'ELEPHANT' },
-      { id: 'cat', my: 'ကြောင်', en: 'Cat', traceEn: 'CAT' },
-      { id: 'panda', my: 'ပန်ဒါ', en: 'Panda', traceEn: 'PANDA' },
-      { id: 'butterfly', my: 'လိပ်ပြာ', en: 'Butterfly', traceEn: 'BUTTERFLY' },
-      { id: 'fish', my: 'ငါး', en: 'Fish', traceEn: 'FISH' },
-      { id: 'owl', my: 'ဇီးကွက်', en: 'Owl', traceEn: 'OWL' },
-      { id: 'turtle', my: 'လိပ်', en: 'Turtle', traceEn: 'TURTLE' },
-      { id: 'bunny', my: 'ယုန်', en: 'Bunny', traceEn: 'BUNNY' },
+      ART_ITEMS['char-chill-capybara'],
+      ART_ITEMS['cool-sneaker-pop'],
+      ART_ITEMS['cozy-boba-panda'],
+      ART_ITEMS['fantasy-mermaid-reef'],
     ],
   },
   {
-    id: 'space-dino',
-    emoji: '🦕',
-    label: { en: 'Space & Dino', my: 'အာကာသနှင့် ဒိုင်နို' },
-    coverSubject: 'rocket',
+    id: 'places-buildings',
+    emoji: '🏯',
+    ageTag: 'Ages 6–15',
+    label: { en: 'Places & Buildings', my: 'အဆောက်အဦနှင့် နေရာများ' },
+    coverArtId: 'fantasy-dragon-pagoda',
     pages: [
-      { id: 'rocket', my: 'ဒုံးပျံ', en: 'Rocket', traceEn: 'ROCKET' },
-      { id: 'saturn', my: 'ဂြိုဟ်', en: 'Planet', traceEn: 'PLANET' },
-      { id: 'astronaut', my: 'အာကာသယာဉ်မှူး', en: 'Astronaut', traceEn: 'SPACE' },
-      { id: 'ufo', my: 'ပန်းကန်ပြားပျံ', en: 'Spaceship', traceEn: 'UFO' },
-      { id: 'bronto', my: 'ဒိုင်နိုဆော', en: 'Dinosaur', traceEn: 'DINO' },
-      { id: 'dino_egg', my: 'ဒိုင်နိုဥ', en: 'Dino Egg', traceEn: 'DINO EGG' },
-      { id: 'sun_moon', my: 'နေနှင့် လ', en: 'Sun & Moon', traceEn: 'SUN MOON' },
-      { id: 'rainbow', my: 'သက်တံ', en: 'Rainbow', traceEn: 'RAINBOW' },
+      ART_ITEMS['fantasy-dragon-pagoda'],
+      ART_ITEMS['fantasy-unicorn-castle'],
+      ART_ITEMS['cozy-ramen-shop'],
+      ART_ITEMS['cozy-cat-room'],
     ],
   },
   {
-    id: 'vehicles-treats',
-    emoji: '🚗',
-    label: { en: 'Vehicles & Treats', my: 'ယာဉ်နှင့် မုန့်ချို' },
-    coverSubject: 'car',
+    id: 'cozy-adventure',
+    emoji: '🧋',
+    ageTag: 'Ages 4–12',
+    label: { en: 'Cozy Kawaii & Dino', my: 'ကာတွန်း ချစ်စရာ' },
+    coverArtId: 'cozy-boba-panda',
     pages: [
-      { id: 'car', my: 'ကား', en: 'Car', traceEn: 'CAR' },
-      { id: 'train', my: 'မီးရထား', en: 'Train', traceEn: 'TRAIN' },
-      { id: 'boat', my: 'လှေ', en: 'Boat', traceEn: 'BOAT' },
-      { id: 'airplane', my: 'လေယာဉ်', en: 'Airplane', traceEn: 'AIRPLANE' },
-      { id: 'cupcake', my: 'ကိတ်မုန့်လေး', en: 'Cupcake', traceEn: 'CUPCAKE' },
-      { id: 'icecream', my: 'ရေခဲမုန့်', en: 'Ice Cream', traceEn: 'ICE CREAM' },
-      { id: 'cake', my: 'မွေးနေ့ကိတ်', en: 'Cake', traceEn: 'CAKE' },
-      { id: 'house', my: 'အိမ်လေး', en: 'House', traceEn: 'HOUSE' },
+      ART_ITEMS['cozy-boba-panda'],
+      ART_ITEMS['cozy-picnic-bear'],
+      ART_ITEMS['fantasy-dino-jungle'],
+      ART_ITEMS['cozy-ramen-shop'],
     ],
   },
   {
-    id: 'bilingual-abc',
-    emoji: '🔤',
-    label: { en: 'ABC & က–အ', my: 'စာသင် ဆေးရောင်ခြယ်' },
-    coverSubject: 'apple',
+    id: 'mega-allstars',
+    emoji: '🌟',
+    ageTag: '12 Pages · 4–15',
+    label: { en: 'Mega 12-Page Mix', my: 'စုစည်းမှု ၁၂ မျက်နှာ' },
+    coverArtId: 'char-chill-capybara',
     pages: [
-      { id: 'apple', my: 'က · ပန်းသီး', en: 'A · Apple', traceEn: 'A APPLE', bubbleMy: 'က', bubbleEn: 'A' },
-      { id: 'balloons', my: 'ခ · ပူဖောင်း', en: 'B · Balloons', traceEn: 'B BALLOON', bubbleMy: 'ခ', bubbleEn: 'B' },
-      { id: 'cat', my: 'ဂ · ကြောင်', en: 'C · Cat', traceEn: 'C CAT', bubbleMy: 'ဂ', bubbleEn: 'C' },
-      { id: 'fish', my: 'င · ငါး', en: 'D · Fish', traceEn: 'D FISH', bubbleMy: 'င', bubbleEn: 'D' },
-      { id: 'elephant', my: 'စ · ဆင်', en: 'E · Elephant', traceEn: 'E ELEPHANT', bubbleMy: 'စ', bubbleEn: 'E' },
-      { id: 'flower', my: 'ဆ · ပန်းပွင့်', en: 'F · Flower', traceEn: 'F FLOWER', bubbleMy: 'ဆ', bubbleEn: 'F' },
-      { id: 'count5', my: '၁ ၂ ၃ ၄ ၅ · ရေတွက်မယ်', en: 'Count 1 to 5', traceEn: '1 2 3 4 5', count: 5, shape: 'star' },
-      { id: 'count10', my: '၆ ၇ ၈ ၉ ၁၀ · ရေတွက်မယ်', en: 'Count 6 to 10', traceEn: '6 7 8 9 10', count: 6, shape: 'heart' },
+      ART_ITEMS['char-chill-capybara'],
+      ART_ITEMS['cool-sneaker-pop'],
+      ART_ITEMS['cozy-boba-panda'],
+      ART_ITEMS['cozy-cat-room'],
+      ART_ITEMS['cozy-ramen-shop'],
+      ART_ITEMS['cozy-picnic-bear'],
+      ART_ITEMS['fantasy-dragon-pagoda'],
+      ART_ITEMS['fantasy-unicorn-castle'],
+      ART_ITEMS['fantasy-mermaid-reef'],
+      ART_ITEMS['fantasy-dino-jungle'],
     ],
   },
 ];
@@ -129,7 +195,7 @@ export function validateColoringInput(raw) {
   if (!language) errors.language = 'invalid_language';
 
   const paperSize = Object.prototype.hasOwnProperty.call(PAPER_SIZES, input.paperSize) ? input.paperSize : 'a4';
-  const lineMode = Object.prototype.hasOwnProperty.call(LINE_MODES, input.lineMode) ? input.lineMode : 'bold';
+  const showTracing = Boolean(input.showTracing);
 
   const name = cleanName(input.name);
   if (!name) errors.name = 'required';
@@ -142,24 +208,24 @@ export function validateColoringInput(raw) {
   return {
     ok,
     errors,
-    value: ok ? { themeId: theme.id, language, paperSize, lineMode, name, age: ageRes.age } : null,
+    value: ok ? { themeId: theme.id, language, paperSize, showTracing, name, age: ageRes.age } : null,
   };
 }
 
 export function buildBookPages(val) {
   const theme = THEMES.find((t) => t.id === val.themeId) || THEMES[0];
-  const pages = [
-    { kind: 'cover', index: 0, label: 'Cover', subject: theme.coverSubject, theme },
+  return [
+    { kind: 'cover', index: 0, label: 'Cover', artId: theme.coverArtId, theme },
     ...theme.pages.map((p, idx) => ({
       kind: 'page',
       index: idx + 1,
       pageNum: idx + 1,
       totalPages: theme.pages.length,
       label: `Page ${idx + 1}`,
+      artId: p.artId,
       item: p,
       theme,
     })),
     { kind: 'certificate', index: theme.pages.length + 1, label: 'Award', subject: 'trophy', theme },
   ];
-  return pages;
 }

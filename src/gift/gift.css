@@ -1,0 +1,62 @@
+@font-face {
+  font-family: Outfit;
+  src: url('../birthday/fonts/Outfit-Variable.ttf');
+  font-display: swap;
+}
+@font-face {
+  font-family: Myanmar;
+  src: url('../birthday/fonts/NotoSansMyanmar-Variable.ttf');
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.45 Outfit, Myanmar, sans-serif; background: #f6f8f6; color: #132d2a; }
+a, button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 0; border-radius: 8px; font: inherit; font-weight: 600; color: inherit;
+  cursor: pointer; text-decoration: none; min-height: 44px; padding: 6px; background: none;
+}
+button:disabled { opacity: .55; cursor: default; }
+button:not(:disabled):hover, a:hover { color: #146857; background: #e1eee9; }
+header, footer div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+header { max-width: 1080px; margin: auto; padding: 12px 20px; border-bottom: 1px solid #d7e1de; }
+.lang { background: #e4ebe8; border-radius: 8px; display: flex; padding: 3px; }
+.lang button { padding: 4px 13px; min-height: 34px; font-size: 14px; }
+.lang button[aria-pressed=true] { background: white; box-shadow: 0 2px 4px #14302913; }
+main { max-width: 960px; margin: auto; display: grid; grid-template-columns: 1fr 1.12fr; align-items: center; gap: 56px; padding: 36px 24px; }
+.paper { width: min(100%, 360px, 43dvh); justify-self: center; position: relative; }
+canvas { width: 100%; display: block; border-radius: 8px; box-shadow: 0 12px 28px #0e243c24; }
+.paper span { position: absolute; inset: 0; display: grid; place-content: center; background: white; }
+.controls { display: grid; gap: 14px; min-width: 0; }
+strong { color: #087559; font-size: 15px; }
+h1 { font-size: 36px; margin: -6px 0 4px; font-weight: 700; line-height: 1.12; }
+:lang(my) h1 { line-height: 1.65; font-size: 25px; }
+.themes, .secondary, .votes { display: grid; gap: 8px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.themes button { border: 1px solid #cddbd6; background: white; flex-direction: column; font-size: 14px; padding: 10px 3px; }
+.themes img { width: 64px; height: 64px; mix-blend-mode: multiply; }
+.themes button[aria-pressed=true] { background: #d9f4e8; border-color: #117259; box-shadow: inset 0 0 0 1px #117259; }
+label { display: grid; gap: 6px; font-weight: 600; }
+input, textarea { border: 1px solid #b2c6be; font: inherit; font-weight: 400; min-width: 0; width: 100%; padding: 10px 12px; border-radius: 8px; }
+textarea { resize: vertical; }
+textarea::placeholder { color: #4b625f; }
+.votes { margin-top: 8px; }
+h1 { text-wrap: balance; }
+button.primary { background: #10684e; color: white; min-height: 50px; }
+button.primary:hover:not(:disabled) { background: #084433; color: white; }
+.secondary { grid-template-columns: 1fr 1fr; }
+.secondary > *, .votes button { background: white; border: 1px solid #cddbd6; font-size: 14px; }
+footer, .poll { border-top: 1px solid #d7e1de; padding-top: 14px; font-size: 14px; }
+footer p { margin: 0; color: #4b625f; font-size: 13px; }
+.poll p { margin: 0 0 8px; font-weight: 600; }
+[role=alert] { color: #a22f26; }
+@media (max-width: 740px) {
+  header { padding: 5px 12px; }
+  main { max-width: 490px; grid-template-columns: minmax(0,1fr); padding: 12px 16px 32px; gap: 12px; }
+  .paper { width: clamp(124px, 19dvh, 208px); }
+  .controls { gap: 10px; }
+  .themes img { width: 42px; height: 42px; }
+  .themes button { font-size: 12px; gap: 4px; padding: 7px 2px; }
+  h1 { font-size: 23px; }
+  :lang(my) h1 { font-size: 18px; }
+  strong { font-size: 13px; }
+  footer div { flex-wrap: wrap; gap: 0; }
+}

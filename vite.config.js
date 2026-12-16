@@ -26,6 +26,7 @@ export default defineConfig(({ mode }) => {
           main: fileURLToPath(new URL('./index.html', import.meta.url)),
           birthday: fileURLToPath(new URL('./birthday/index.html', import.meta.url)),
           coloring: fileURLToPath(new URL('./coloring/index.html', import.meta.url)),
+          gift: fileURLToPath(new URL('./gift/index.html', import.meta.url)),
         },
       },
     },

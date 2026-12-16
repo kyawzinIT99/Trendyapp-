@@ -210,6 +210,27 @@ async function main() {
   const drawing = await waitDownload('.png', 'painted.png');
   check('Painted PNG downloaded', drawing.bytes > 20000);
 
+  await s('Page.navigate', { url: new URL('../gift/?theme=sea&lang=en', BASE).href });
+  await waitFor('!!document.querySelector(".controls .primary")');
+  check('Gift needs a name', await evaluate('document.querySelector(".primary").disabled'));
+  await typeInto('.controls input', 'TestNickname');
+  await typeInto('.controls textarea', 'TestMessage');
+  await waitFor('!document.querySelector(".primary").disabled');
+  check('Telegram shares only the public theme link', await evaluate(`(() => {
+    const link = new URL(document.querySelector('footer a').href);
+    return link.searchParams.get('url') === 'https://trendyshop.app/gift/?theme=sea&lang=en'
+      && !/TestNickname|TestMessage/.test(link.href);
+  })()`));
+  await clickText('Download gift PDF');
+  const giftPdf = await waitDownload('.pdf', 'gift.pdf');
+  check('Gift PDF downloaded', giftPdf.bytes > 100000);
+  await clickText('Card PNG');
+  const giftPng = await waitDownload('.png', 'gift-card.png');
+  check('Gift card downloaded', giftPng.bytes > 20000);
+  await evaluate('document.querySelector(".secondary a").click()');
+  await waitFor('!!document.querySelector(".paint-sheet img")');
+  check('Ocean gift opens turtle painting', await evaluate('document.querySelector(".paint-sheet img").src.endsWith("ocean-turtle.png")'));
+
   // Verify storefront home drawer links to both ./birthday/ and ./coloring/
   {
     const homeUrl = new URL('../', BASE).toString();

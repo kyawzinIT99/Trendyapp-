@@ -950,6 +950,16 @@ export default function App() {
 
         {activeTab === 'home' && (
           <div className="editorial-home">
+            {!activeShopKey && !query && (
+              <a className="trendy-gift-link" href={lang === 'my' ? './gift/?lang=my' : './gift/'}>
+                <img src="./coloring-art/thumbs/fantasy-luna-squid.webp" alt="" width="46" height="46" />
+                <div>
+                  <b>{lang === 'my' ? 'အခမဲ့ မွေးနေ့လက်ဆောင်' : 'Free birthday gift'}</b>
+                  <span>{lang === 'my' ? 'မွေးနေ့ကတ်နဲ့ ဆေးရောင်ခြယ်စာအုပ်' : 'Make a card and coloring book'}</span>
+                </div>
+                <span aria-hidden="true">→</span>
+              </a>
+            )}
             {activeShopKey && (() => {
               const prof = getSellerProfile(activeShopKey);
               const shopItems = storefrontItems;

@@ -47,8 +47,12 @@ function triggerDownload(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
+const initialParams = new URLSearchParams(window.location.search);
+const initialTheme = THEMES.find((t) => t.id === initialParams.get('theme')) || THEMES[0];
+const startPainting = initialParams.get('paint') === '1';
+
 export default function ColoringStudio() {
-  const [painting, setPainting] = useState(false);
+  const [painting, setPainting] = useState(startPainting);
   const [pictureId, setPictureId] = useState(null);
   const [paintings, setPaintings] = useState(() =>
     Object.fromEntries(PICTURES.map(({ artId }) => [artId, readPaint(artId)])));
@@ -56,11 +60,11 @@ export default function ColoringStudio() {
   const [useColors, setUseColors] = useState(true);
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
-  const [language, setLanguage] = useState('my');
-  const [themeId, setThemeId] = useState(THEMES[0].id);
+  const [language, setLanguage] = useState(initialParams.get('lang') === 'en' ? 'en' : 'my');
+  const [themeId, setThemeId] = useState(initialTheme.id);
   const [paperSize, setPaperSize] = useState('a4');
   const [showTracing, setShowTracing] = useState(false);
-  const [pageIdx, setPageIdx] = useState(0);
+  const [pageIdx, setPageIdx] = useState(startPainting ? 1 : 0);
   const [fontsReady, setFontsReady] = useState(false);
   const [fontError, setFontError] = useState(false);
   const [loadedArt, setLoadedArt] = useState({ id: null, img: null });

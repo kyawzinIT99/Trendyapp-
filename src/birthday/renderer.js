@@ -218,7 +218,7 @@ export function computeLayout(ctx, model, style = resolveStyle(), hasPhoto = fal
     ? { x: 44, y: 650, width: W - 88, height: 390, radius: 32 }
     : { x: 44, y: 660, width: W - 88, height: 380, radius: 32 };
   hold.push(fitBlock(ctx, greetingText, { box: { x: holdPanel.x + 36, y: holdPanel.y + 30, width: holdPanel.width - 72, height: holdPanel.height - 60 }, weight: 600, maxSize: 46, minSize: 22, maxLines: 9, color: soft }));
-  hold.push(fitBlock(ctx, model.footer, { box: { x: M, y: 1170, width: inner, height: 50 }, weight: 600, maxSize: 26, minSize: 18, maxLines: 1, color: 'rgba(255,255,255,0.72)', shadow: false }));
+  if (model.footer) hold.push(fitBlock(ctx, model.footer, { box: { x: M, y: 1170, width: inner, height: 50 }, weight: 600, maxSize: 26, minSize: 18, maxLines: 1, color: 'rgba(255,255,255,0.72)', shadow: false }));
 
   const layers = {
     reveal: { blocks: reveal, panels: [], photo: hasPhoto ? { cx: W / 2, cy: 250, r: 102 } : null },

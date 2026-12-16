@@ -3,6 +3,7 @@ import {
   X,
   Settings,
   Image as ImageIcon,
+  Gift,
   Save,
   Plus,
   Trash2,
@@ -85,6 +86,7 @@ import { getActivityLogs, clearActivityLogs, logActivity, isIssueEntry } from '.
 import { uploadProductMediaToSupabase } from '../services/supabaseClient';
 import { requiresSellerVerification } from '../services/sellerVerification';
 import { SellerVerificationPanel } from './SellerVerificationPanel';
+import { GiftDesk } from '../gift/GiftDesk.jsx';
 import { getPaymentSettings, savePaymentSettings } from '../services/paymentSettings';
 import {
   accountVisibleTo,
@@ -1039,6 +1041,10 @@ export function AdminPanelModal({
             <ImageIcon size={15} />
             <span>{isPrimaryOwner ? 'Products' : 'My Products'}</span>
           </button>
+          <button className={`admin-tab ${activeAdminTab === 'gifts' ? 'on' : ''}`}
+            onClick={() => setActiveAdminTab('gifts')}>
+            <Gift size={15} /> <span>Gift Desk</span>
+          </button>
           <button
             className={`admin-tab ${activeAdminTab === 'add' ? 'on' : ''}`}
             onClick={() => setActiveAdminTab('add')}
@@ -1107,6 +1113,7 @@ export function AdminPanelModal({
           )}
         </div>
 
+        {activeAdminTab === 'gifts' && <GiftDesk />}
         {/* Tab 1: Edit Photos & Front Frame */}
         {activeAdminTab === 'editor' && (
           <div className="n8n-console-body">

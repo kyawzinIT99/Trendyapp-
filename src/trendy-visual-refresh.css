@@ -207,6 +207,16 @@ body {
 .search-input-box input { font-size: 0.84rem; }
 
 .editorial-home { padding-top: 0; }
+.trendy-gift-link {
+  display: flex; align-items: center; gap: 12px; padding: 8px 14px;
+  margin: 6px 16px 10px; color: #123a30; background: #dcf4e7;
+  text-decoration: none; border-radius: 8px; text-align: left;
+}
+.trendy-gift-link img { mix-blend-mode: multiply; }
+.trendy-gift-link div { flex: 1; display: grid; font-size: 14px; }
+.trendy-gift-link div span { font-size: 12px; }
+.trendy-gift-link > span { font-size: 21px; }
+.trendy-gift-link:hover { background: #cdf0dc; }
 
 .editorial-home .spotlight-container { padding: 4px 16px 9px; }
 

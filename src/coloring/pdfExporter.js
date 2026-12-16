@@ -5,7 +5,7 @@ import { PAPER_SIZES, buildBookPages } from './catalog.js';
 import { loadArtImage, renderColoringPage } from './pageRenderer.js';
 import { paintedImage } from './paint.js';
 
-export async function exportColoringPdf(model, { sampleOnly = false, onProgress, signal, paintings = {} } = {}) {
+export async function exportColoringPdf(model, { sampleOnly = false, onProgress, signal, paintings = {}, birthdayCard } = {}) {
   const started = performance.now();
   const paper = PAPER_SIZES[model.paperSize] || PAPER_SIZES.a4;
   const allPages = buildBookPages(model);
@@ -20,6 +20,12 @@ export async function exportColoringPdf(model, { sampleOnly = false, onProgress,
   pdfDoc.setTitle(`${model.name} - Trendy Coloring Book`);
   pdfDoc.setAuthor('Trendy Coloring Studio');
   pdfDoc.setCreator('trendyshop.app/coloring/');
+  if (birthdayCard) {
+    const image = await pdfDoc.embedPng(await birthdayCard.arrayBuffer());
+    const page = pdfDoc.addPage([paper.ptW, paper.ptH]);
+    const { width, height } = image.scaleToFit(paper.ptW - 48, paper.ptH - 48);
+    page.drawImage(image, { x: (paper.ptW - width) / 2, y: (paper.ptH - height) / 2, width, height });
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = paper.pxW;
@@ -49,6 +55,6 @@ export async function exportColoringPdf(model, { sampleOnly = false, onProgress,
     blob,
     bytes: blob.size,
     ms: performance.now() - started,
-    pageCount: selected.length,
+    pageCount: pdfDoc.getPageCount(),
   };
 }

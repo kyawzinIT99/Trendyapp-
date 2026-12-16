@@ -1,0 +1,169 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { ArrowLeft, Check, Copy, Download, Paintbrush, Send } from 'lucide-react';
+import { buildModel, presetText, PRESET_GREETINGS, STAGE, validateInput } from '../birthday/template.js';
+import { resolveStyle, hashSeed } from '../birthday/themes.js';
+import { computeLayout, drawFrame, loadFonts, PNG_TIME } from '../birthday/renderer.js';
+import { THEMES, validateColoringInput } from '../coloring/catalog.js';
+import { artThumbnail, loadColoringFonts } from '../coloring/pageRenderer.js';
+import { gifts, giftLink, telegramLink } from './offers.js';
+import './gift.css';
+
+const query = new URLSearchParams(location.search);
+const initialGift = gifts.find((g) => g.id === query.get('theme')) || gifts[0];
+
+function ParentFeedback({ gift, my }) {
+  const [status, setStatus] = useState('');
+  const [sessionId] = useState(() => 'gift_' + crypto.randomUUID());
+  const choices = [['Yes', 'ဝယ်မယ်'], ['Maybe', 'စဉ်းစားမယ်'], ['No', 'မဝယ်ပါ']];
+  async function vote(answer) {
+    setStatus('sending');
+    try {
+      const { askTrendyBotRemote } = await import('../services/n8nService.js');
+      const result = await askTrendyBotRemote({
+        message: 'Feedback: Trendy gift / ' + gift.id + ' / new themed pack at AUD 0.99 / ' + answer + ' (interest only, not an order)',
+        sessionId,
+      });
+      setStatus(result.ok && result.isFeedback ? 'sent' : 'unconfirmed');
+    } catch { setStatus('unconfirmed'); }
+  }
+  return <section className="poll" aria-live="polite">
+    {status === 'sent' ? <p>{my ? 'ကျေးဇူးတင်ပါတယ်။' : 'Thanks for your feedback!'}</p> : <>
+      <p>{my ? 'မိဘများအတွက် · ပုံအသစ်တစ်စုံကို A$0.99 နဲ့ ဝယ်မလား။' : 'Parents: would you pay A$0.99 for a new themed pack?'}</p>
+      <small>{my ? 'ဆန္ဒအလျောက်သာ ဖြေဆိုရန်။ ငွေမကောက်ပါ။' : 'Optional feedback to Trendy. No purchase or charge.'}</small>
+      <div className="votes">{choices.map(([en, mm]) =>
+        <button key={en} disabled={status === 'sending'} onClick={() => vote(en)}>{my ? mm : en}</button>)}</div>
+      {status === 'unconfirmed' && <small role="alert">{my ? 'အတည်ပြုချက် မရပါ။' : 'Feedback receipt not confirmed.'}</small>}
+    </>}
+  </section>;
+}
+
+function Gift() {
+  const [gift, setGift] = useState(initialGift);
+  const [lang, setLang] = useState(query.get('lang') === 'my' ? 'my' : 'en');
+  const [name, setName] = useState('');
+  const [wish, setWish] = useState('');
+  const [downloaded, setDownloaded] = useState(null);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [fits, setFits] = useState(true);
+  const card = useRef(null);
+  const my = lang === 'my';
+  const theme = THEMES.find((t) => t.id === gift.theme);
+  const defaultWish = presetText(PRESET_GREETINGS[{stars: 0, sea: 2, cake: 4}[gift.id]], lang);
+  const share = giftLink(gift, lang);
+  const book = validateColoringInput({ name, language: lang, themeId: theme.id, paperSize: 'a4' });
+  const valid = book.ok && fits;
+  const retry = my ? 'မအောင်မြင်ပါ။ ပြန်လည်ကြိုးစားပါ။' : 'Could not prepare your gift. Please retry.';
+
+  useEffect(() => {
+    Promise.all([loadFonts(), loadColoringFonts()]).then(() => setReady(true))
+      .catch(() => setError('Font download failed. Refresh to retry.'));
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    setCopied(false);
+    history.replaceState(null, '', giftLink(gift, lang, location.origin));
+  }, [gift, lang]);
+
+  useLayoutEffect(() => {
+    if (!ready) return;
+    const model = validateInput({
+      name: book.value?.name || (my ? 'မေ' : 'Mia'),
+      templateId: gift.scene, language: lang, greeting: wish.trim() || defaultWish,
+    });
+    if (!model.ok) { setFits(false); return; }
+    const style = resolveStyle({ sceneId: gift.scene, paletteId: 'auto', frameId: 'classic' });
+    const ctx = card.current.getContext('2d', { alpha: false });
+    const layout = computeLayout(ctx, { ...buildModel(model.value), footer: '' }, style, false);
+    setFits(!layout.issues.some((issue) => issue.startsWith('hold')));
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    drawFrame(ctx, PNG_TIME, layout, { style, seed: hashSeed(gift.scene + model.value.name) });
+  }, [ready, book.value?.name, gift, lang, my, wish, defaultWish]);
+
+  async function download(asPdf) {
+    if (!valid || busy || !ready) return;
+    setBusy(true);
+    setProgress(0);
+    setError('');
+    try {
+      const png = await new Promise((resolve) => card.current.toBlob(resolve, 'image/png'));
+      if (!png) throw new Error();
+      let blob = png;
+      if (asPdf) {
+        const { exportColoringPdf } = await import('../coloring/pdfExporter.js');
+        const result = await exportColoringPdf(book.value, { birthdayCard: png, onProgress: setProgress });
+        blob = result.blob;
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'trendy-' + gift.id + (asPdf ? '-gift.pdf' : '-card.png');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setDownloaded(gift);
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    } catch { setError(retry); }
+    finally { setBusy(false); }
+  }
+
+  return <>
+    <header>
+      <a href="../"><ArrowLeft size={18} /> Trendy</a>
+      <div className="lang">
+        {['en', 'my'].map((id) => <button key={id} disabled={busy} aria-pressed={lang === id}
+          onClick={() => setLang(id)}>{id === 'my' ? 'မြန်မာ' : 'English'}</button>)}
+      </div>
+    </header>
+    <main>
+      <section className="paper">
+        <canvas ref={card} width={STAGE.width * 2} height={STAGE.height * 2} aria-label="Birthday card" />
+        {!ready && <span role="status">{error || 'Loading…'}</span>}
+      </section>
+      <section className="controls">
+        <strong>{my ? 'အခမဲ့' : 'Free birthday gift'}</strong>
+        <h1>{my ? 'မွေးနေ့ကတ်နဲ့ ဆေးရောင်ခြယ်စာအုပ်' : 'Birthday card & coloring book'}</h1>
+        <div className="themes">
+          {gifts.map((g) => <button key={g.id} disabled={busy} aria-pressed={g === gift}
+            onClick={() => { setGift(g); setError(''); }}>
+            <img src={artThumbnail(g.art)} alt="" />{g[lang]}
+          </button>)}
+        </div>
+        <label>{my ? 'နာမည်' : 'First name or nickname'}
+          <input autoComplete="off" maxLength={160} disabled={busy} value={name} placeholder={my ? 'ဥပမာ မေ' : 'e.g. Mia'}
+            onChange={(e) => { setName(e.target.value); setError(''); }} />
+        </label>
+        <label>{my ? 'မွေးနေ့ဆုတောင်း' : 'Birthday wish'}
+          <textarea rows="2" maxLength={150} disabled={busy} placeholder={defaultWish}
+            value={wish} onChange={(e) => setWish(e.target.value)} />
+        </label>
+        {((name.trim() && !book.ok) || !fits) && <small role="alert">{my ? 'နာမည် သို့မဟုတ် ဆုတောင်းစာကို တိုပေးပါ' : 'Shorten the name or wish. Use up to four lines.'}</small>}
+        <button className="primary" disabled={!ready || !valid || busy} onClick={() => download(true)}>
+          <Download size={18} /> {busy ? Math.round(progress * 100) + '%' : my ? 'လက်ဆောင် PDF ရယူရန်' : 'Download gift PDF'} · {theme.pages.length + 3} {my ? 'မျက်နှာ' : 'pages'}
+        </button>
+        <div className="secondary">
+          <button disabled={!ready || !valid || busy} onClick={() => download(false)}><Download size={16} />{my ? 'ကတ် PNG' : 'Card PNG'}</button>
+          <a href={'../coloring/?paint=1&theme=' + theme.id + '&lang=' + lang}><Paintbrush size={16} />{my ? 'ဆေးခြယ်မယ်' : 'Paint live'}</a>
+        </div>
+        {error && <small role="alert">{error}</small>}
+        {downloaded === gift && <ParentFeedback my={my} gift={gift} />}
+        <footer>
+          <p>{my ? 'နာမည်ကို စက်ထဲမှာသာ သိမ်းထားပြီး လင့်ခ်မှာ မပါဝင်ပါ။' : 'Names stay on this device. Shared links contain only the theme and language.'}</p>
+          <div>
+            <a href={telegramLink(share, lang)} target="_blank" rel="noreferrer"><Send size={16} />{my ? 'Telegram မှာ မျှဝေမယ်' : 'Share on Telegram'}</a>
+            <button onClick={async () => {
+              try { await navigator.clipboard.writeText(share); setCopied(true); }
+              catch { window.prompt('Copy link', share); }
+            }}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? (my ? 'ကူးပြီးပြီ' : 'Copied') : (my ? 'လင့်ခ်ကူးရန်' : 'Copy link')}</button>
+          </div>
+        </footer>
+      </section>
+    </main>
+  </>;
+}
+
+createRoot(document.getElementById('root')).render(<Gift />);

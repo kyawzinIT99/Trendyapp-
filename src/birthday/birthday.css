@@ -91,7 +91,15 @@ html, body {
   padding: 0 12px;
   cursor: pointer;
 }
-.bs-play { width: 34px; padding: 0; color: var(--bs-indigo-dark); }
+.bs-play-row { display: flex; align-items: center; gap: 8px; }
+.bs-play, .bs-replay { min-height: 44px; padding: 6px 16px; font-size: 14px; font-weight: 700; }
+.bs-play { color: white; background: var(--bs-indigo-dark); }
+.bs-replay { border: 1px solid #ddd6fe; border-radius: 24px; color: var(--bs-indigo-dark); background: white; cursor: pointer; }
+.bs-play:disabled, .bs-replay:disabled { opacity: .6; }
+.bs-preview { scroll-margin-top: 80px; }
+@media (max-width: 380px) {
+  .bs-play, .bs-replay { font-size: 13px; padding-inline: 11px; }
+}
 .bs-chip.is-active { background: var(--bs-ink); border-color: var(--bs-ink); color: #fff; }
 .bs-theme-note { margin: 0; font-size: 11px; color: var(--bs-muted); text-align: center; }
 
@@ -364,4 +372,32 @@ html, body {
 @media (max-width: 360px) {
   .bs-row { grid-template-columns: 1fr; }
   .bs-presets { grid-template-columns: 1fr; }
+}
+
+.bs-voice {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  background: #f1edff;
+  border: 1px solid #ded6ff;
+  border-radius: 18px;
+}
+.bs-music { display: flex; align-items: center; gap: 9px; font-size: 14px; cursor: pointer; min-height: 36px; }
+.bs-music input { width: 20px; height: 20px; accent-color: var(--bs-indigo-dark); margin: 0; flex: none; }
+.bs-voice .bs-label:not(:first-child) { border-top: 1px solid #d9d1fa; padding-top: 14px; margin-top: 4px; }
+.bs-voice p { margin: 0; font-size: 13px; line-height: 1.55; }
+.bs-voice p:last-child:not(.bs-note) { color: #555272; font-size: 12px; }
+
+.bs-voice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.bs-voice-actions .bs-btn { flex: 1 1 124px; min-height: 46px; padding: 6px 10px; font-size: 13px; }
+.bs-voice .bs-stop { background: #ac1940; color: white; }
+.bs-voice .bs-meta { align-items: center; flex-wrap: wrap; gap: 6px; }
+.bs-main > * { min-width: 0; }
+@media (min-width: 880px) {
+  .bs-page { max-width: 1160px; }
+  .bs-main { grid-template-columns: minmax(340px, 1fr) minmax(440px, 1.15fr); gap: 20px 32px; align-items: start; }
+  .bs-preview-wrap { position: sticky; top: 88px; grid-column: 1; grid-row: 1 / span 4; }
+  .bs-main > :not(.bs-preview-wrap) { grid-column: 2; }
+  .bs-preview { width: min(100%, 440px, calc((100dvh - 286px) * .5625)); }
 }

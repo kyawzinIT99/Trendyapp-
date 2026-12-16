@@ -1,0 +1,158 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Mic, Square, Upload } from 'lucide-react';
+import { decodeTrack } from './voice.js';
+import { TIMELINE } from './template.js';
+
+const limit = TIMELINE.duration;
+const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
+
+export function VoiceGreeting({ voice, music, onMusic, onChange, locked, onBusy, onPreview, supported }) {
+  const [phase, setPhase] = useState('idle');
+  const [elapsed, setElapsed] = useState(0);
+  const [error, setError] = useState('');
+  const fileInput = useRef(null);
+  const session = useRef(null);
+  const canRecord = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+
+  const finish = useCallback((current, message = '') => {
+    if (!current) return;
+    clearInterval(current.tick);
+    clearTimeout(current.deadline);
+    stopTracks(current.stream);
+    if (session.current !== current) return;
+    session.current = null;
+    setPhase('idle');
+    setError(message);
+    onBusy(false);
+  }, [onBusy]);
+
+  function stop(current) {
+    if (!current || current !== session.current) return;
+    if (current.recorder?.state === 'recording') current.recorder.stop();
+    stopTracks(current.stream);
+    clearInterval(current.tick);
+    clearTimeout(current.deadline);
+    setPhase('processing');
+  }
+
+  useEffect(() => {
+    function release() {
+      const current = session.current;
+      if (!current) return;
+      session.current = null;
+      clearInterval(current.tick);
+      clearTimeout(current.deadline);
+      if (current.recorder?.state === 'recording') current.recorder.stop();
+      stopTracks(current.stream);
+    }
+    const leave = () => {
+      if (session.current?.recorder?.state === 'recording') stop(session.current);
+      else if (session.current && !session.current.recorder) finish(session.current);
+    };
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      release();
+    };
+  }, [finish]);
+
+  function begin(next) {
+    const current = {};
+    session.current = current;
+    setError('');
+    setPhase(next);
+    onBusy(true);
+    return current;
+  }
+
+  async function prepare(current, blob) {
+    if (session.current !== current) return;
+    setPhase('processing');
+    try {
+      const result = await decodeTrack(blob, Boolean(current.recorder));
+      if (session.current === current) onChange(result);
+      finish(current);
+    } catch (err) {
+      finish(current, err.message);
+    }
+  }
+
+  async function record() {
+    const current = begin('asking');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (session.current !== current) return stopTracks(stream);
+      current.stream = stream;
+      const recorder = new MediaRecorder(stream);
+      current.recorder = recorder;
+      const chunks = [];
+      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      recorder.onerror = () => finish(current, 'Recording interrupted. Try again or choose a file.');
+      recorder.onstop = () => {
+        stopTracks(stream);
+        clearInterval(current.tick);
+        clearTimeout(current.deadline);
+        prepare(current, new Blob(chunks, { type: recorder.mimeType || chunks[0]?.type }));
+      };
+      recorder.start();
+      const started = performance.now();
+      setElapsed(0);
+      setPhase('recording');
+      current.tick = setInterval(() => setElapsed(Math.floor((performance.now() - started) / 1000)), 250);
+      current.deadline = setTimeout(() => stop(current), limit * 1000);
+    } catch {
+      finish(current, 'Microphone unavailable. Allow microphone access or choose an audio file.');
+    }
+  }
+
+  return (
+    <section className="bs-voice" aria-label="Family voice greeting">
+      <div className="bs-label">မွေးနေ့သီချင်း · Birthday soundtrack</div>
+      {!supported ? <p className="bs-note">Audio unavailable here. Open Birthday Studio in Chrome or Safari to export with sound.</p> : (
+        <>
+          <label className="bs-music">
+            <input type="checkbox" checked={!voice && music} disabled={locked || Boolean(voice) || phase !== 'idle'}
+              onChange={event => onMusic(event.target.checked)} />
+            Happy Birthday to You · Music box
+          </label>
+          {voice && <p role="status">Family voice only. The birthday song is muted for the entire video.</p>}
+          <div className="bs-label">မိသားစုအသံ · Family voice <small>(optional)</small></div>
+          <p>Record a wish or choose a voice note up to 30 seconds. It replaces the song in the MP4.</p>
+          <div className="bs-voice-actions">
+            {phase === 'idle' && (
+              <>
+                {canRecord && <button className="bs-btn bs-btn-primary" type="button" disabled={locked} onClick={record}>
+                  <Mic size={16} /> {voice ? 'Record again' : 'Record'}
+                </button>}
+                <button className="bs-btn bs-btn-secondary" type="button" disabled={locked} onClick={() => fileInput.current.click()}>
+                  <Upload size={16} /> {voice ? 'Replace file' : 'Choose audio'}
+                </button>
+                <input ref={fileInput} type="file" hidden aria-label="Audio file" accept="audio/*,.m4a,.wav,.mp3,.ogg,.webm" onChange={event => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (file) prepare(begin('processing'), file);
+                }} />
+              </>
+            )}
+            {phase === 'recording' && <button className="bs-btn bs-stop" type="button" onClick={() => stop(session.current)}>
+              <Square size={14} fill="currentColor" /> Stop · {elapsed} / {limit}s
+            </button>}
+            {phase === 'asking' && <button className="bs-btn bs-btn-secondary" type="button" onClick={() => finish(session.current)}>Cancel microphone request</button>}
+            {phase === 'processing' && <p role="status">Preparing your greeting…</p>}
+          </div>
+          {voice && phase === 'idle' && <div className="bs-meta">
+            <span>{voice.duration.toFixed(1)}s · Included in video</span>
+            <button type="button" className="bs-link" disabled={locked} onClick={() => { setError(''); onChange(null); }}>Remove voice</button>
+          </div>}
+          {phase === 'idle' && (
+            <button className="bs-btn bs-btn-secondary" disabled={locked} type="button" onClick={onPreview}>
+              ▶ Preview card {voice ? 'with family voice' : music ? 'with music' : 'silently'}
+            </button>
+          )}
+          {error && <p className="bs-error" role="alert">{error}</p>}
+          <p>အသံကို ဗီဒီယိုထဲမှာသာ ထည့်ပေးပါမယ်။ Voice stays on this device until you share.</p>
+        </>
+      )}
+    </section>
+  );
+}

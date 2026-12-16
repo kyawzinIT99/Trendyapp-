@@ -11,7 +11,10 @@ import {
 } from './template.js';
 import { FRAMES, PALETTES, SCENES, hashSeed, resolveStyle } from './themes.js';
 import { PNG_TIME, computeLayout, drawFrame, loadFonts } from './renderer.js';
-import { canExportMp4, exportMp4 } from './encoder.js';
+import { VoiceGreeting } from './VoiceGreeting.jsx';
+import birthdayTune from './birthday-chimes.mp3';
+import { loadBirthdaySong } from './voice.js';
+import { canExportMp4, exportMp4, voiceCodec } from './encoder.js';
 
 const PHASES = [
   { id: 'reveal', t: 2.6, my: 'နာမည်', en: 'Name' },
@@ -73,15 +76,22 @@ export default function BirthdayStudio() {
   const [greeting, setGreeting] = useState(presetText(PRESET_GREETINGS[0], 'my'));
   const [fontsReady, setFontsReady] = useState(false);
   const [fontError, setFontError] = useState(false);
-  const [playing, setPlaying] = useState(true);
-  const [phase, setPhase] = useState('reveal');
+  const [playing, setPlaying] = useState(false);
+  const [playError, setPlayError] = useState(false);
+  const soundRef = useRef(null);
+  const resultRef = useRef(null);
+  const [phase, setPhase] = useState('hold');
   const [mp4Support, setMp4Support] = useState(null);
   const [exportState, setExportState] = useState({ status: 'idle' });
   const [pngBusy, setPngBusy] = useState(false);
+  const [voice, setVoice] = useState(null);
+  const [music, setMusic] = useState(true);
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [voiceSupported, setVoiceSupported] = useState(null);
 
   const canvasRef = useRef(null);
   const photoInputRef = useRef(null);
-  const clockRef = useRef({ start: performance.now(), pausedAt: 0 });
+  const clockRef = useRef({ start: performance.now(), pausedAt: PNG_TIME, cover: true });
   const exportingRef = useRef(false);
   const abortRef = useRef(null);
   const testFailUsedRef = useRef(false);
@@ -91,11 +101,7 @@ export default function BirthdayStudio() {
   useEffect(() => {
     loadFonts().then(() => setFontsReady(true)).catch(() => setFontError(true));
     canExportMp4().then(setMp4Support);
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      setPlaying(false);
-      clockRef.current.pausedAt = PNG_TIME;
-      setPhase('hold');
-    }
+    voiceCodec().then(codec => setVoiceSupported(Boolean(codec)));
   }, []);
 
   useEffect(() => () => {
@@ -128,47 +134,84 @@ export default function BirthdayStudio() {
 
   const renderOpts = useMemo(() => ({ style, seed, photoImg: photo?.img || null }), [style, seed, photo]);
 
+  // A single player follows the card. Choosing a recording unloads the song.
+  useEffect(() => {
+    const audio = soundRef.current;
+    const url = voice ? URL.createObjectURL(voice.blob) : null;
+    if (url || music) audio.src = url || birthdayTune;
+    else audio.removeAttribute('src');
+    return () => {
+      audio.pause();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [voice, music]);
+
   const currentTime = useCallback(() => {
-    const c = clockRef.current;
-    if (!playing) return c.pausedAt;
-    return ((performance.now() - c.start) / 1000) % TIMELINE.duration;
+    const clock = clockRef.current;
+    if (!playing) return clock.pausedAt;
+    return (performance.now() - clock.start) / 1000;
   }, [playing]);
 
-  // Live preview loop (~30 fps).
+  const jumpTo = useCallback((t, cover = false) => {
+    soundRef.current?.pause();
+    clockRef.current = { pausedAt: t, cover };
+    setPlaying(false);
+    setPhase(t < 5 ? 'reveal' : t < 24 ? 'greeting' : 'hold');
+  }, []);
+
+  const beginVoiceEdit = useCallback((busy) => {
+    if (busy) {
+      resultRef.current?.pause();
+      jumpTo(PNG_TIME, true);
+    }
+    setVoiceBusy(busy);
+  }, [jumpTo]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !layout) return undefined;
     const ctx = canvas.getContext('2d', { alpha: false });
-    let raf = 0;
-    let last = 0;
+    let raf;
+    let last = -Infinity;
     const tick = (now) => {
-      raf = requestAnimationFrame(tick);
-      if (playing && now - last < 33) return;
+      if (playing) raf = requestAnimationFrame(tick);
+      if (now - last < 33) return;
       last = now;
       const t = currentTime();
+      if (t >= TIMELINE.duration) {
+        jumpTo(PNG_TIME, true);
+        return;
+      }
       drawFrame(ctx, t, layout, renderOpts);
-      const p = t < 5 ? 'reveal' : t < 24 ? 'greeting' : 'hold';
-      setPhase((prev) => (prev === p ? prev : p));
+      const next = t < 5 ? 'reveal' : t < 24 ? 'greeting' : 'hold';
+      setPhase(prev => prev === next ? prev : next);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [layout, renderOpts, playing, currentTime]);
+  }, [layout, renderOpts, playing, currentTime, jumpTo, phase]);
 
-  const jumpTo = (t) => {
-    clockRef.current.pausedAt = t;
-    clockRef.current.start = performance.now() - t * 1000;
-    setPlaying(false);
+  const playCard = (restart = false) => {
+    resultRef.current?.pause();
+    const clock = clockRef.current;
+    const start = restart || clock.cover ? 0 : clock.pausedAt;
+    clock.cover = false;
+    clock.start = performance.now() - start * 1000;
+    const audio = soundRef.current;
+    setPlayError(false);
+    if (music || voice) {
+      audio.currentTime = start;
+      if (start < (voice?.duration ?? TIMELINE.duration)) {
+        audio.play().catch(err => {
+          if (err.name !== 'AbortError') setPlayError(true);
+        });
+      }
+    }
+    setPlaying(true);
   };
 
   const togglePlay = () => {
-    const c = clockRef.current;
-    if (playing) {
-      c.pausedAt = currentTime();
-      setPlaying(false);
-    } else {
-      c.start = performance.now() - c.pausedAt * 1000;
-      setPlaying(true);
-    }
+    if (playing) jumpTo(currentTime());
+    else playCard();
   };
 
   const shuffleDesign = () => {
@@ -253,9 +296,21 @@ export default function BirthdayStudio() {
     }
   };
 
+  const changeSound = (nextVoice, nextMusic) => {
+    jumpTo(PNG_TIME, true);
+    setPlayError(false);
+    setVoice(nextVoice);
+    setMusic(nextMusic);
+    if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
+    videoUrlRef.current = null;
+    setExportState({ status: 'idle' });
+  };
+
   const startExport = async () => {
+    if (voiceBusy) return;
     const ctxObj = exportContext();
     if (!ctxObj || exportingRef.current) return; // single in-flight render; retries never duplicate
+    jumpTo(PNG_TIME, true);
     exportingRef.current = true;
     const controller = new AbortController();
     abortRef.current = controller;
@@ -269,8 +324,10 @@ export default function BirthdayStudio() {
     if (failForTest) testFailUsedRef.current = true;
     setExportState({ status: 'rendering', progress: 0 });
     try {
+      const soundtrack = voice?.buffer ?? (music && voiceSupported ? await loadBirthdaySong() : null);
       const result = await exportMp4(ctxObj.layout, {
         renderOpts: ctxObj.renderOpts,
+        soundtrack,
         signal: controller.signal,
         failForTest,
         onProgress: (progress) => setExportState({ status: 'rendering', progress }),
@@ -279,6 +336,8 @@ export default function BirthdayStudio() {
       videoUrlRef.current = url;
       setExportState({
         status: 'ready',
+        layoutAtExport: layout,
+        soundLabel: voice ? 'Family voice' : soundtrack ? 'Happy Birthday to You' : 'Silent',
         url,
         blob: result.blob,
         ms: result.ms,
@@ -305,9 +364,10 @@ export default function BirthdayStudio() {
     }
   };
 
+  const edited = exportState.status === 'ready' && exportState.layoutAtExport !== layout;
   const nameCount = graphemeCount(name);
   const greetingCount = graphemeCount(greeting);
-  const canExport = validation.ok && fontsReady;
+  const canExport = validation.ok && fontsReady && !voiceBusy;
   const rendering = exportState.status === 'rendering';
   const editsLocked = rendering;
   const comboCount = SCENES.length * PALETTES.length * FRAMES.length;
@@ -333,10 +393,15 @@ export default function BirthdayStudio() {
             {!fontsReady && !fontError && <div className="bs-preview-loading">Loading…</div>}
             {fontError && <div className="bs-preview-loading">ဖောင့် မရပါ · Font failed to load. Refresh to try again.</div>}
           </div>
-          <div className="bs-transport">
-            <button type="button" className="bs-play" onClick={togglePlay} aria-label={playing ? 'Pause preview' : 'Play preview'}>
-              {playing ? '❚❚' : '▶'}
+          <audio ref={soundRef} preload="auto" />
+          <div className="bs-play-row">
+            <button type="button" className="bs-play" onClick={togglePlay} disabled={voiceBusy || rendering || !layout}>
+              {playing ? 'Ⅱ  Pause' : voice ? '▶  Play with family voice' : music ? '▶  Play with music' : '▶  Play silently'}
             </button>
+            <button type="button" className="bs-replay" onClick={() => playCard(true)} disabled={voiceBusy || rendering || !layout}>↻ Replay</button>
+          </div>
+          {playError && <p role="alert" className="bs-note">Audio could not start. Tap Replay or try another browser.</p>}
+          <div className="bs-transport">
             {PHASES.map((p) => (
               <button
                 key={p.id}
@@ -528,6 +593,16 @@ export default function BirthdayStudio() {
           </div>
         </section>
 
+        {voiceSupported !== null && (
+          <VoiceGreeting voice={voice} music={music} onChange={next => changeSound(next, music)}
+            onMusic={enabled => changeSound(null, enabled)} locked={rendering} onBusy={beginVoiceEdit}
+            onPreview={() => {
+              playCard(true);
+              canvasRef.current?.scrollIntoView({ block: 'center' });
+            }}
+            supported={voiceSupported && mp4Support !== false} />
+        )}
+
         <section className="bs-actions" aria-label="Download">
           <button type="button" className="bs-btn bs-btn-secondary" onClick={downloadPng} disabled={!canExport || pngBusy || rendering}>
             {pngBusy ? '…' : 'PNG ဓာတ်ပုံ ဒေါင်းရန် · Download PNG'} <span className="bs-free">FREE</span>
@@ -540,8 +615,8 @@ export default function BirthdayStudio() {
             </p>
           )}
 
-          {mp4Support !== false && exportState.status !== 'ready' && exportState.status !== 'failed' && (
-            <button type="button" className="bs-btn bs-btn-primary" onClick={startExport} disabled={!canExport || rendering || mp4Support !== true}>
+          {mp4Support !== false && (exportState.status !== 'ready' || edited) && exportState.status !== 'failed' && (
+            <button type="button" className="bs-btn bs-btn-primary" onClick={startExport} disabled={!canExport || rendering || mp4Support !== true || voiceSupported === null}>
               {rendering
                 ? `ဗီဒီယို လုပ်နေသည် · Rendering… ${Math.round((exportState.progress || 0) * 100)}%`
                 : '30s ဗီဒီယို လုပ်ရန် · Create MP4 video'}
@@ -566,21 +641,21 @@ export default function BirthdayStudio() {
             </div>
           )}
 
-          {exportState.status === 'ready' && (
+          {exportState.status === 'ready' && !edited && !voiceBusy && (
             <div className="bs-ready">
-              <video src={exportState.url} controls playsInline className="bs-video" data-testid="bs-video" />
+              <video ref={resultRef} onPlay={() => jumpTo(PNG_TIME, true)} src={exportState.url} controls playsInline className="bs-video" data-testid="bs-video" />
               <p className="bs-stats">
-                Ready in {(exportState.ms / 1000).toFixed(1)} s · {formatBytes(exportState.bytes)} · MP4 H.264 720×1280 · silent
+                Ready in {(exportState.ms / 1000).toFixed(1)} s · {formatBytes(exportState.bytes)} · MP4 H.264 720×1280 · {exportState.soundLabel}
               </p>
               <div className="bs-ready-actions">
-                <button type="button" className="bs-btn bs-btn-primary" onClick={() => triggerDownload(exportState.blob, exportState.filename)}>
+                <button type="button" className="bs-btn bs-btn-primary" disabled={voiceBusy} onClick={() => triggerDownload(exportState.blob, exportState.filename)}>
                   MP4 ဒေါင်းရန် · Download MP4
                 </button>
-                <button type="button" className="bs-btn bs-btn-secondary" onClick={shareVideo}>
+                <button type="button" className="bs-btn bs-btn-secondary" onClick={shareVideo} disabled={voiceBusy}>
                   မျှဝေရန် · Share
                 </button>
               </div>
-              <button type="button" className="bs-link" onClick={startExport}>Render again after edits</button>
+              <button type="button" className="bs-link" onClick={startExport} disabled={!canExport}>Render again after edits</button>
             </div>
           )}
 

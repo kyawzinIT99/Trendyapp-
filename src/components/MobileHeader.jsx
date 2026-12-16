@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogIn, LogOut, User, Tag, Store, Gift, Cake
+  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogIn, LogOut, User, Tag, Store, Gift, Cake, Palette
 } from 'lucide-react';
 import { LANGS, useI18n } from '../services/i18n.jsx';
 
@@ -239,6 +239,33 @@ export function MobileHeader({
                 </span>
                 <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: '#eef2ff', color: '#4338ca' }}>
                   FREE
+                </span>
+              </a>
+              <a
+                href="./coloring/"
+                onClick={() => setMenuOpen(false)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '11px 12px',
+                  borderRadius: 12,
+                  border: 'none',
+                  background: 'transparent',
+                  color: '#171914',
+                  fontSize: '0.86rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  textDecoration: 'none',
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <Palette size={17} strokeWidth={1.9} />
+                  <span>{t('nav.coloringBook')}</span>
+                </span>
+                <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: '#ecfdf5', color: '#047857' }}>
+                  NEW
                 </span>
               </a>
             </nav>

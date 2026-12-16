@@ -1,0 +1,204 @@
+#!/usr/bin/env node
+// Phone-width (390x844) Chrome E2E check for Trendy Coloring Book Studio (/coloring/).
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+const BASE = process.argv[2] || 'http://127.0.0.1:4173/coloring/';
+const OUT = path.resolve(process.argv[3] || path.join(tmpdir(), 'cs-e2e'));
+const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+mkdirSync(OUT, { recursive: true });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function launch() {
+  const profile = mkdtempSync(path.join(tmpdir(), 'cs-chrome-'));
+  const proc = spawn(CHROME, [
+    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+    '--no-first-run', '--no-default-browser-check', 'about:blank',
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const wsUrl = await new Promise((resolve, reject) => {
+    let buf = '';
+    const timer = setTimeout(() => reject(new Error('Chrome did not start')), 20000);
+    proc.stderr.on('data', (d) => {
+      buf += d.toString();
+      const m = buf.match(/DevTools listening on (ws:\/\/\S+)/);
+      if (m) { clearTimeout(timer); resolve(m[1]); }
+    });
+    proc.on('exit', (code) => reject(new Error(`Chrome exited ${code}: ${buf.slice(-400)}`)));
+  });
+  return { proc, wsUrl, profile };
+}
+
+function cdpClient(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  let id = 0;
+  const pending = new Map();
+  const listeners = [];
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) reject(new Error(msg.error.message)); else resolve(msg.result);
+    } else if (msg.method) {
+      listeners.forEach((fn) => fn(msg));
+    }
+  };
+  const ready = new Promise((r) => { ws.onopen = r; });
+  const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    id += 1;
+    pending.set(id, { resolve, reject });
+    ws.send(JSON.stringify({ id, method, params, sessionId }));
+  });
+  return { ready, send, on: (fn) => listeners.push(fn), close: () => ws.close() };
+}
+
+const results = [];
+const check = (label, ok, detail = '') => {
+  results.push({ label, ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${detail ? ` — ${detail}` : ''}`);
+};
+
+async function main() {
+  const { proc, wsUrl, profile } = await launch();
+  const cdp = cdpClient(wsUrl);
+  await cdp.ready;
+  const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+  const s = (method, params) => cdp.send(method, params, sessionId);
+  const consoleErrors = [];
+  cdp.on((msg) => {
+    if (msg.sessionId !== sessionId) return;
+    if (msg.method === 'Runtime.exceptionThrown') consoleErrors.push(msg.params.exceptionDetails.text);
+    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') consoleErrors.push(msg.params.args.map((a) => a.value).join(' '));
+  });
+  await s('Runtime.enable');
+  await s('Page.enable');
+  await s('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
+  await s('Emulation.setTouchEmulationEnabled', { enabled: true });
+  const dl = path.join(OUT, 'downloads');
+  mkdirSync(dl, { recursive: true });
+  await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dl, eventsEnabled: true });
+
+  const evaluate = async (expr) => {
+    const r = await s('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result.value;
+  };
+  const waitFor = async (expr, timeoutMs = 20000, label = expr) => {
+    const t0 = Date.now();
+    for (;;) {
+      if (await evaluate(expr)) return Date.now() - t0;
+      if (Date.now() - t0 > timeoutMs) throw new Error(`Timed out waiting for ${label}`);
+      await sleep(150);
+    }
+  };
+  const clickText = (text) => evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((el) => el.textContent.includes(${JSON.stringify(text)})); if (!b) throw new Error('no button ${text}'); b.click(); return true; })()`);
+  const typeInto = async (selector, text) => {
+    await evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.focus(); el.select?.(); return true; })()`);
+    await s('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+    await s('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+    if (text) await s('Input.insertText', { text });
+  };
+  const screenshot = async (file) => {
+    await evaluate('window.scrollTo(0, 0)');
+    await sleep(100);
+    const { data } = await s('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+    writeFileSync(path.join(OUT, file), Buffer.from(data, 'base64'));
+  };
+  const waitDownload = async (ext, renameTo) => {
+    const t0 = Date.now();
+    for (;;) {
+      const f = readdirSync(dl).find((n) => n.endsWith(ext) && !n.endsWith('.crdownload'));
+      if (f) {
+        const target = path.join(OUT, renameTo);
+        renameSync(path.join(dl, f), target);
+        return { file: target, bytes: statSync(target).size };
+      }
+      if (Date.now() - t0 > 60000) throw new Error(`download ${ext} not found`);
+      await sleep(200);
+    }
+  };
+
+  const scenarios = [
+    { id: 'mm-animals', name: 'မောင်ဇော်ဝင်း', age: '5', lang: 'မြန်မာ', theme: 'animals', paper: 'a4', line: 'bold', sample: true, full: true, png: true },
+    { id: 'both-abc-letter', name: 'Mia Thompson', age: '4', lang: 'Both', theme: 'bilingual-abc', paper: 'letter', line: 'classic', sample: false, full: true, png: false },
+    { id: 'long-space-noage', name: 'Aung Kyaw Zin Htet Naing Oo Lwin', age: '', lang: 'Both', theme: 'space-dino', paper: 'a4', line: 'bold', sample: false, full: false, png: false },
+  ];
+
+  for (const sc of scenarios) {
+    await s('Page.navigate', { url: BASE });
+    await waitFor(`document.readyState === 'complete' && !!document.querySelector('.cs-canvas')`, 20000, 'page load');
+    await waitFor(`document.querySelector('.cs-paper').dataset.layoutIssues !== 'pending'`, 20000, 'fonts + layout');
+
+    await evaluate(`document.querySelector('[data-theme-btn=${JSON.stringify(sc.theme)}]').click()`);
+    await evaluate(`document.querySelector('[data-paper-btn=${JSON.stringify(sc.paper)}]').click()`);
+    await evaluate(`document.querySelector('[data-line-btn=${JSON.stringify(sc.line)}]').click()`);
+    await typeInto('.cs-field input[type=text]', sc.name);
+    await typeInto('.cs-age input', sc.age);
+    await clickText(sc.lang);
+    await sleep(200);
+
+    const noHoriz = await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`);
+    check(`[${sc.id}] no horizontal overflow at 390px`, noHoriz);
+
+    // Check layout across Cover (0), Page 1 (1), Page 7 (7), Award (9)
+    const allIssues = [];
+    for (const idx of [0, 1, 7, 9]) {
+      await evaluate(`document.querySelector('[data-page-idx="${idx}"]').click()`);
+      await sleep(120);
+      const iss = await evaluate(`document.querySelector('.cs-paper').dataset.layoutIssues`);
+      if (iss) allIssues.push(`p${idx}:${iss}`);
+    }
+    check(`[${sc.id}] pages fit safely without overflow`, allIssues.length === 0, allIssues.join(' | '));
+    await evaluate(`document.querySelector('[data-page-idx="0"]').click()`);
+    await sleep(120);
+    await screenshot(`${sc.id}-page-390.png`);
+
+    if (sc.png) {
+      await clickText('This Page PNG');
+      const png = await waitDownload('.png', `${sc.id}-cover.png`);
+      check(`[${sc.id}] PNG downloaded`, png.bytes > 20000, `${(png.bytes / 1024).toFixed(0)} KB`);
+    }
+
+    if (sc.sample) {
+      await evaluate(`document.querySelector('[data-testid="dl-sample-pdf"]').click()`);
+      const pdf2 = await waitDownload('.pdf', `${sc.id}-sample-2p.pdf`);
+      await waitFor(`!!document.querySelector('[data-testid="pdf-ready"]')`, 60000, '2p pdf ready');
+      check(`[${sc.id}] 2-page free sample PDF exported`, pdf2.bytes > 20000, `${(pdf2.bytes / 1024).toFixed(0)} KB`);
+    }
+
+    if (sc.full) {
+      await evaluate(`document.querySelector('[data-testid="dl-full-pdf"]').click()`);
+      const pdf10 = await waitDownload('.pdf', `${sc.id}-full-10p.pdf`);
+      await waitFor(`!!document.querySelector('[data-testid="pdf-ready"]')`, 90000, '10p pdf ready');
+      const readyText = await evaluate(`document.querySelector('[data-testid="pdf-ready"]').textContent`);
+      check(`[${sc.id}] Full 10-page PDF exported`, pdf10.bytes > 100000, `${(pdf10.bytes / 1e6).toFixed(2)} MB · ${readyText}`);
+    }
+  }
+
+  // Verify storefront home drawer links to both ./birthday/ and ./coloring/
+  {
+    const homeUrl = new URL('../', BASE).toString();
+    await s('Page.navigate', { url: homeUrl });
+    await waitFor(`document.readyState === 'complete' && !!document.querySelector('button[aria-label="Open menu"]')`, 20000, 'storefront load');
+    await evaluate(`document.querySelector('button[aria-label="Open menu"]').click()`);
+    await waitFor(`!!document.querySelector('a[href="./birthday/"]') && !!document.querySelector('a[href="./coloring/"]')`, 5000, 'drawer links');
+    const cLabel = await evaluate(`document.querySelector('a[href="./coloring/"]').textContent.trim()`);
+    check('[storefront] menu drawer links to ./coloring/', cLabel.includes('Coloring Book') || cLabel.includes('ဆေးရောင်ခြယ်'), cLabel);
+  }
+
+  check('no page errors', consoleErrors.length === 0, consoleErrors.join(' | '));
+  cdp.close();
+  proc.kill();
+  await sleep(300);
+  rmSync(profile, { recursive: true, force: true });
+  writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 2));
+  const failed = results.filter((r) => !r.ok);
+  console.log(`\n${results.length - failed.length}/${results.length} checks passed. Output: ${OUT}`);
+  process.exit(failed.length ? 1 : 0);
+}
+
+main().catch((err) => { console.error(err); process.exit(1); });

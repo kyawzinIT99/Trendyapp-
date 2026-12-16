@@ -1,0 +1,398 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  LIMITS,
+  LINE_MODES,
+  PAPER_SIZES,
+  THEMES,
+  buildBookPages,
+  graphemeCount,
+  validateColoringInput,
+} from './catalog.js';
+import { loadColoringFonts, renderColoringPage } from './pageRenderer.js';
+import { exportColoringPdf } from './pdfExporter.js';
+
+const LANG_OPTIONS = [
+  { id: 'my', label: 'မြန်မာ' },
+  { id: 'en', label: 'English' },
+  { id: 'both', label: 'နှစ်မျိုးလုံး · Both' },
+];
+
+const ERROR_TEXT = {
+  required: 'ကလေးနာမည် ထည့်ပါ · Please enter child name',
+  too_long: 'စာလုံးရေ များနေပါတယ် · Too long',
+  invalid_age: `အသက် ${LIMITS.ageMin}–${LIMITS.ageMax} · Age ${LIMITS.ageMin}–${LIMITS.ageMax}`,
+};
+
+function fileSlug(name) {
+  const ascii = name.normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+  return ascii ? `coloring-${ascii.slice(0, 24)}` : 'coloring-book';
+}
+
+function formatBytes(bytes) {
+  return bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.round(bytes / 1e3)} KB`;
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+export default function ColoringStudio() {
+  const [name, setName] = useState('');
+  const [age, setAge] = useState('');
+  const [language, setLanguage] = useState('my');
+  const [themeId, setThemeId] = useState(THEMES[0].id);
+  const [paperSize, setPaperSize] = useState('a4');
+  const [lineMode, setLineMode] = useState('bold');
+  const [pageIdx, setPageIdx] = useState(0);
+  const [fontsReady, setFontsReady] = useState(false);
+  const [fontError, setFontError] = useState(false);
+  const [layoutIssues, setLayoutIssues] = useState('pending');
+  const [pngBusy, setPngBusy] = useState(false);
+  const [exportState, setExportState] = useState({ status: 'idle' });
+
+  const canvasRef = useRef(null);
+  const exportingRef = useRef(false);
+  const abortRef = useRef(null);
+
+  useEffect(() => {
+    loadColoringFonts().then(() => setFontsReady(true)).catch(() => setFontError(true));
+  }, []);
+
+  const rawInput = { name, age, language, themeId, paperSize, lineMode };
+  const validation = validateColoringInput(rawInput);
+  const fieldErrors = validation.errors;
+
+  const previewModel = useMemo(() => {
+    const fallbackName = language === 'en' ? 'Mia' : 'မောင်မောင်';
+    const res = validateColoringInput({ ...rawInput, name: name.trim() ? name : fallbackName });
+    return res.ok ? res.value : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [name, age, language, themeId, paperSize, lineMode]);
+
+  const pages = useMemo(() => (previewModel ? buildBookPages(previewModel) : []), [previewModel]);
+  const safePageIdx = Math.min(pageIdx, Math.max(0, pages.length - 1));
+  const activePage = pages[safePageIdx] || null;
+  const paper = PAPER_SIZES[paperSize] || PAPER_SIZES.a4;
+  const previewW = 620;
+  const previewH = Math.round((previewW * paper.ptH) / paper.ptW);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !fontsReady || !previewModel || !activePage) return;
+    canvas.width = previewW;
+    canvas.height = previewH;
+    const { issues } = renderColoringPage(canvas, activePage, previewModel);
+    setLayoutIssues(issues.join(','));
+  }, [fontsReady, previewModel, activePage, previewW, previewH]);
+
+  const downloadCurrentPng = async () => {
+    if (!validation.ok || !fontsReady || pngBusy || !activePage) return;
+    setPngBusy(true);
+    try {
+      const printCanvas = document.createElement('canvas');
+      printCanvas.width = paper.pxW;
+      printCanvas.height = paper.pxH;
+      renderColoringPage(printCanvas, activePage, validation.value);
+      const blob = await new Promise((resolve, reject) => {
+        printCanvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png');
+      });
+      triggerDownload(blob, `${fileSlug(validation.value.name)}-page-${safePageIdx + 1}.png`);
+    } finally {
+      setPngBusy(false);
+    }
+  };
+
+  const startPdfExport = async (sampleOnly) => {
+    if (!validation.ok || !fontsReady || exportingRef.current) return;
+    exportingRef.current = true;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setExportState({ status: 'rendering', progress: 0, sampleOnly });
+    try {
+      const result = await exportColoringPdf(validation.value, {
+        sampleOnly,
+        signal: controller.signal,
+        onProgress: (progress) => setExportState({ status: 'rendering', progress, sampleOnly }),
+      });
+      const suffix = sampleOnly ? 'sample-2p' : `book-${result.pageCount}p-${paperSize}`;
+      const filename = `${fileSlug(validation.value.name)}-${suffix}.pdf`;
+      triggerDownload(result.blob, filename);
+      setExportState({
+        status: 'ready',
+        sampleOnly,
+        filename,
+        blob: result.blob,
+        bytes: result.bytes,
+        ms: result.ms,
+        pageCount: result.pageCount,
+      });
+    } catch (error) {
+      setExportState(error?.name === 'AbortError'
+        ? { status: 'idle' }
+        : { status: 'failed', message: error?.message || 'PDF export failed' });
+    } finally {
+      exportingRef.current = false;
+      abortRef.current = null;
+    }
+  };
+
+  const nameCount = graphemeCount(name);
+  const canExport = validation.ok && fontsReady;
+  const rendering = exportState.status === 'rendering';
+
+  return (
+    <div className="cs-page">
+      <header className="cs-header">
+        <a className="cs-back" href="../">← Trendy</a>
+        <div className="cs-title">
+          <h1>Coloring Book Studio</h1>
+          <p>ဆေးရောင်ခြယ်စာအုပ် · Print-ready {paper.label} PDF</p>
+        </div>
+        <a className="cs-cross" href="../birthday/">🎂 Birthday</a>
+      </header>
+
+      <main className="cs-main">
+        <section className="cs-preview-wrap" aria-label="Book page preview">
+          <div
+            className="cs-paper"
+            style={{ aspectRatio: `${paper.ptW} / ${paper.ptH}` }}
+            data-layout-issues={layoutIssues}
+            data-theme={themeId}
+            data-paper={paperSize}
+          >
+            <canvas ref={canvasRef} className="cs-canvas" />
+            {!fontsReady && !fontError && <div className="cs-loading">Loading fonts…</div>}
+            {fontError && <div className="cs-loading">ဖောင့် မရပါ · Font failed to load. Refresh to retry.</div>}
+          </div>
+
+          <div className="cs-pager" role="navigation" aria-label="Flip pages">
+            <button
+              type="button"
+              className="cs-arrow"
+              aria-label="Previous page"
+              disabled={safePageIdx === 0}
+              onClick={() => setPageIdx((p) => Math.max(0, p - 1))}
+            >
+              ‹
+            </button>
+            <div className="cs-page-pills">
+              {pages.map((p, idx) => (
+                <button
+                  key={`${p.kind}-${idx}`}
+                  type="button"
+                  data-page-idx={idx}
+                  className={`cs-pill ${safePageIdx === idx ? 'is-active' : ''}`}
+                  onClick={() => setPageIdx(idx)}
+                >
+                  {p.kind === 'cover' ? 'Cover' : p.kind === 'certificate' ? 'Award' : p.pageNum}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="cs-arrow"
+              aria-label="Next page"
+              disabled={safePageIdx >= pages.length - 1}
+              onClick={() => setPageIdx((p) => Math.min(pages.length - 1, p + 1))}
+            >
+              ›
+            </button>
+          </div>
+          <p className="cs-caption">
+            Page {safePageIdx + 1} of {pages.length} · {activePage?.kind === 'page'
+              ? `${activePage.item.my} (${activePage.item.en}) + dotted tracing`
+              : activePage?.label}
+          </p>
+        </section>
+
+        <section className="cs-form" aria-label="Customize coloring book">
+          <label className="cs-field">
+            <span className="cs-label">ကလေးနာမည် · Child’s Name <em>*</em></span>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="ဥပမာ – မောင်မောင် / e.g. Mia"
+              autoComplete="off"
+              disabled={rendering}
+              aria-invalid={name.length > 0 && Boolean(fieldErrors.name)}
+            />
+            <span className="cs-meta">
+              {name.length > 0 && fieldErrors.name ? <b className="cs-error">{ERROR_TEXT[fieldErrors.name]}</b> : <span />}
+              <span className={nameCount > LIMITS.nameMaxGraphemes ? 'cs-error' : ''}>{nameCount}/{LIMITS.nameMaxGraphemes}</span>
+            </span>
+          </label>
+
+          <div className="cs-row">
+            <label className="cs-field cs-age">
+              <span className="cs-label">အသက် · Age <small>(optional)</small></span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={age}
+                onChange={(e) => setAge(e.target.value.slice(0, 2))}
+                placeholder="—"
+                disabled={rendering}
+                aria-invalid={Boolean(fieldErrors.age)}
+              />
+              {fieldErrors.age && <b className="cs-error">{ERROR_TEXT.invalid_age}</b>}
+            </label>
+
+            <div className="cs-field">
+              <span className="cs-label">ဘာသာ · Language</span>
+              <div className="cs-segment" role="radiogroup" aria-label="Language">
+                {LANG_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={language === opt.id}
+                    className={language === opt.id ? 'is-active' : ''}
+                    onClick={() => setLanguage(opt.id)}
+                    disabled={rendering}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="cs-field">
+            <span className="cs-label">စာအုပ်ပုံစံ · Book Theme <small>(10 printable pages)</small></span>
+            <div className="cs-themes" role="radiogroup" aria-label="Theme">
+              {THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={themeId === t.id}
+                  data-theme-btn={t.id}
+                  className={`cs-theme-card ${themeId === t.id ? 'is-active' : ''}`}
+                  onClick={() => setThemeId(t.id)}
+                  disabled={rendering}
+                >
+                  <span className="cs-theme-emoji" aria-hidden="true">{t.emoji}</span>
+                  <span>
+                    <strong className="cs-theme-en">{t.label.en}</strong>
+                    <small className="cs-theme-my">{t.label.my}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="cs-split">
+            <div className="cs-field">
+              <span className="cs-label">စာရွက် · Paper</span>
+              <div className="cs-pills">
+                {Object.values(PAPER_SIZES).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    data-paper-btn={p.id}
+                    className={`cs-choice ${paperSize === p.id ? 'is-active' : ''}`}
+                    onClick={() => setPaperSize(p.id)}
+                    disabled={rendering}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="cs-field">
+              <span className="cs-label">မျဉ်းအထူ · Lines</span>
+              <div className="cs-pills">
+                {Object.values(LINE_MODES).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    data-line-btn={m.id}
+                    className={`cs-choice ${lineMode === m.id ? 'is-active' : ''}`}
+                    onClick={() => setLineMode(m.id)}
+                    disabled={rendering}
+                  >
+                    {m.id === 'bold' ? 'Bold (3–5)' : 'Classic (6–8)'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="cs-actions" aria-label="Download and print">
+          <button
+            type="button"
+            className="cs-btn cs-btn-secondary"
+            data-testid="dl-sample-pdf"
+            onClick={() => startPdfExport(true)}
+            disabled={!canExport || rendering}
+          >
+            <span>2-Page Sample PDF (Cover + Page 1)</span>
+            <span className="cs-badge-free">FREE</span>
+          </button>
+
+          <button
+            type="button"
+            className="cs-btn cs-btn-primary"
+            data-testid="dl-full-pdf"
+            onClick={() => startPdfExport(false)}
+            disabled={!canExport || rendering}
+          >
+            {rendering
+              ? `PDF ပြုလုပ်နေသည်… ${Math.round((exportState.progress || 0) * 100)}%`
+              : `Full 10-Page ${paper.label} Book PDF · စာအုပ်အပြည့်`}
+          </button>
+
+          {rendering && (
+            <>
+              <div className="cs-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((exportState.progress || 0) * 100)}>
+                <span style={{ width: `${Math.round((exportState.progress || 0) * 100)}%` }} />
+              </div>
+              <button type="button" className="cs-link" onClick={() => abortRef.current?.abort()}>Cancel</button>
+            </>
+          )}
+
+          {exportState.status === 'failed' && (
+            <div className="cs-failed" role="alert">
+              <p>PDF ထုတ်မရပါ · Export failed: {exportState.message}</p>
+            </div>
+          )}
+
+          {exportState.status === 'ready' && (
+            <div className="cs-ready" data-testid="pdf-ready">
+              <p>
+                Ready in {(exportState.ms / 1000).toFixed(1)} s · {exportState.pageCount} pages ({paper.label}) · {formatBytes(exportState.bytes)}
+              </p>
+              <button type="button" className="cs-link" onClick={() => triggerDownload(exportState.blob, exportState.filename)}>
+                Download {exportState.filename} again
+              </button>
+            </div>
+          )}
+
+          <div className="cs-sub-actions">
+            <button type="button" className="cs-btn cs-btn-outline" onClick={downloadCurrentPng} disabled={!canExport || pngBusy || rendering}>
+              {pngBusy ? '…' : 'This Page PNG'}
+            </button>
+            <button type="button" className="cs-btn cs-btn-outline" onClick={() => window.print()} disabled={!fontsReady}>
+              🖨 Print Page
+            </button>
+          </div>
+
+          <p className="cs-privacy">
+            စာအုပ်တစ်ခုလုံးကို သင့်ဖုန်းထဲမှာပဲ ဖန်တီးပါတယ်။ ကလေးနာမည်ကို ဘယ်နေရာမှ မပို့ပါ။
+            <br />Generated on your device in crisp black-and-white lines. Names are never uploaded.
+          </p>
+        </section>
+      </main>
+    </div>
+  );
+}

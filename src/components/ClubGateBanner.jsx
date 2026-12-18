@@ -8,6 +8,7 @@ export default function ClubGateBanner({
   onClose,
   onUnlocked,
   plansHref = './#packs',
+  openInNewTab = false,
 }) {
   const my = lang === 'my';
   const { unlockWithCode } = useClubAccess();
@@ -162,6 +163,7 @@ export default function ClubGateBanner({
 
       <a
         href={plansHref}
+        {...(openInNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
         style={{
           display: 'inline-flex',
           alignItems: 'center',

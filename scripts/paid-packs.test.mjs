@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { createPaidPacksHandler, generateUnlockCode } from '../supabase/functions/trendy-paid-packs/handler.js';
 import {
   STUDIO_SERVICES,
+  adminIssueClubSubscription,
+  adminIssuePackOrder,
+  buildOwnerAdminUrl,
   buildServiceTelegramUrl,
   formatServiceTelegramMessage,
 } from '../src/coloring/paidPacks.js';
@@ -374,4 +377,33 @@ test('Hybrid Freemium allowances and Club session expiry behave accurately', () 
   const nowMs = Date.parse('2026-12-18T12:00:00Z');
   assert.equal(isSessionValid({ memberCode: 'CLUB-ABCD-2345', renewsAt: '2027-01-18T12:00:00Z' }, nowMs), true);
   assert.equal(isSessionValid({ memberCode: 'CLUB-ABCD-2345', renewsAt: '2026-12-10T12:00:00Z' }, nowMs), false);
+});
+
+test('buildOwnerAdminUrl pre-fills club and pack approval URLs and issuer helpers guard missing secrets', () => {
+  const clubUrl = new URL(buildOwnerAdminUrl({
+    mode: 'club',
+    planId: 'club-yearly',
+    buyerName: 'Khin May',
+    buyerContact: '@khinmay',
+    orderRef: 'CLUB-TEST',
+  }));
+  assert.equal(clubUrl.origin + clubUrl.pathname, 'https://trendyshop.app/coloring/');
+  assert.equal(clubUrl.searchParams.get('admin'), '1');
+  assert.equal(clubUrl.searchParams.get('mode'), 'club');
+  assert.equal(clubUrl.searchParams.get('plan'), 'club-yearly');
+  assert.equal(clubUrl.searchParams.get('name'), 'Khin May');
+  assert.equal(clubUrl.searchParams.get('contact'), '@khinmay');
+  assert.equal(clubUrl.searchParams.get('ref'), 'CLUB-TEST');
+
+  const packUrl = new URL(buildOwnerAdminUrl({
+    mode: 'pack',
+    packId: 'future-worlds-deluxe',
+    orderRef: 'PACK-123',
+  }));
+  assert.equal(packUrl.searchParams.get('mode'), 'pack');
+  assert.equal(packUrl.searchParams.get('pack'), 'future-worlds-deluxe');
+  assert.equal(packUrl.searchParams.get('ref'), 'PACK-123');
+
+  assert.throws(() => adminIssueClubSubscription({ adminSecret: '' }), /Admin secret is required/);
+  assert.throws(() => adminIssuePackOrder({ adminSecret: '   ' }), /Admin secret is required/);
 });

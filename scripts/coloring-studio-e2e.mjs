@@ -355,6 +355,21 @@ async function main() {
     check('[storefront] menu drawer links to ./coloring/', cLabel.includes('Coloring Book') || cLabel.includes('ဆေးရောင်ခြယ်'), cLabel);
   }
 
+  // Verify Owner Admin Code Issuer pre-fills from URL and fits phone width cleanly
+  {
+    const adminUrl = new URL('?admin=1&mode=club&plan=club-yearly&name=Khin%20May&ref=CLUB-TEST', BASE).href;
+    await s('Page.navigate', { url: adminUrl });
+    await waitFor(`document.readyState === 'complete' && !!document.querySelector('[data-testid="admin-issue-submit"]')`, 15000, 'admin issuer load');
+    const adminOk = await evaluate(`(() => {
+      const plan = document.querySelector('[data-testid="admin-plan-select"]')?.value;
+      const name = document.querySelector('[data-testid="admin-name-input"]')?.value;
+      const ref = document.querySelector('[data-testid="admin-ref-input"]')?.value;
+      const fits = document.documentElement.scrollWidth <= window.innerWidth;
+      return plan === 'club-yearly' && name === 'Khin May' && ref === 'CLUB-TEST' && fits;
+    })()`);
+    check('[admin-issuer] pre-fills Club plan/name/ref & fits phone width', adminOk);
+  }
+
   check('no page errors', consoleErrors.length === 0, consoleErrors.join(' | '));
   cdp.close();
   proc.kill();

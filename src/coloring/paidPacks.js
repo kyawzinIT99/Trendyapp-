@@ -1,4 +1,5 @@
 export const TELEGRAM_SHOP_URL = 'https://t.me/TrendyAppShop_bot';
+export const STUDIO_CANONICAL_BASE = 'https://trendyshop.app/coloring/';
 export const PACK_ORDER_WEBHOOK_URL =
   'https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-studio-pack-order';
 
@@ -175,6 +176,38 @@ export function formatServiceTelegramMessage({
   return lines.join('\n');
 }
 
+export function buildOwnerAdminUrl({
+  mode = 'club',
+  planId = 'club-monthly',
+  packId = 'future-worlds-deluxe',
+  buyerName = '',
+  buyerContact = '',
+  orderRef = '',
+  baseUrl = STUDIO_CANONICAL_BASE,
+} = {}) {
+  const fallbackBase = typeof window !== 'undefined' && window.location?.href
+    ? window.location.href
+    : STUDIO_CANONICAL_BASE;
+  const url = new URL(baseUrl || STUDIO_CANONICAL_BASE, fallbackBase);
+  url.search = '';
+  url.hash = '';
+  const resolvedMode = mode === 'pack' ? 'pack' : 'club';
+  url.searchParams.set('admin', '1');
+  url.searchParams.set('mode', resolvedMode);
+  if (resolvedMode === 'pack') {
+    url.searchParams.set('pack', String(packId || 'future-worlds-deluxe').trim());
+  } else {
+    url.searchParams.set('plan', planId === 'club-yearly' ? 'club-yearly' : 'club-monthly');
+  }
+  const cleanName = String(buyerName || '').trim().slice(0, 80);
+  if (cleanName) url.searchParams.set('name', cleanName);
+  const cleanContact = String(buyerContact || '').trim().slice(0, 80);
+  if (cleanContact) url.searchParams.set('contact', cleanContact);
+  const cleanRef = String(orderRef || '').trim().slice(0, 48);
+  if (cleanRef) url.searchParams.set('ref', cleanRef);
+  return url.toString();
+}
+
 export function buildTelegramPrefillUrl(orderSummary) {
   return `${TELEGRAM_SHOP_URL}?text=${encodeURIComponent(String(orderSummary || '').trim())}`;
 }
@@ -257,7 +290,7 @@ export function submitServiceTelegramAlert({
   });
 }
 
-async function callPaidPacksFunction(payload) {
+async function callPaidPacksFunction(payload, extraHeaders = {}) {
   const endpoint = getPaidPacksEndpoint();
   const { anonKey } = getSupabaseEnv();
   const { isSupabaseConfigured } = await import('../services/supabaseClient.js');
@@ -271,6 +304,7 @@ async function callPaidPacksFunction(payload) {
       'Content-Type': 'application/json',
       apikey: anonKey,
       Authorization: `Bearer ${anonKey}`,
+      ...extraHeaders,
     },
     body: JSON.stringify(payload),
   });
@@ -347,4 +381,50 @@ export async function submitStudioFeedback({
   }).catch(() => {});
 
   return result;
+}
+
+export function adminIssueClubSubscription({
+  adminSecret = '',
+  planId = 'club-monthly',
+  memberName = '',
+  contact = '',
+  channel = 'telegram',
+  durationDays,
+} = {}) {
+  const secret = String(adminSecret || '').trim();
+  if (!secret) throw new Error('Admin secret is required.');
+  const payload = {
+    action: 'admin_issue_subscription',
+    planId,
+    memberName: String(memberName || '').trim(),
+    contact: String(contact || '').trim(),
+    channel,
+  };
+  if (durationDays !== undefined && durationDays !== null && durationDays !== '') {
+    payload.durationDays = Number(durationDays);
+  }
+  return callPaidPacksFunction(payload, { 'x-trendy-admin-secret': secret });
+}
+
+export function adminIssuePackOrder({
+  adminSecret = '',
+  packId = 'future-worlds-deluxe',
+  buyerEmail = '',
+  paymentRef = '',
+  channel = 'telegram',
+  maxDownloads = 15,
+} = {}) {
+  const secret = String(adminSecret || '').trim();
+  if (!secret) throw new Error('Admin secret is required.');
+  return callPaidPacksFunction(
+    {
+      action: 'admin_issue',
+      packId,
+      buyerEmail: String(buyerEmail || '').trim(),
+      paymentRef: String(paymentRef || '').trim(),
+      channel,
+      maxDownloads: Number(maxDownloads || 15),
+    },
+    { 'x-trendy-admin-secret': secret },
+  );
 }

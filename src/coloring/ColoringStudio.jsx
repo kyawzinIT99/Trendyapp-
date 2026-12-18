@@ -462,6 +462,7 @@ export default function ColoringStudio() {
               featureLabel={clubGateFeature}
               lang={language === 'my' ? 'my' : 'en'}
               plansHref="./#packs"
+              openInNewTab
               onClose={() => setClubGateFeature(null)}
             />
           )}

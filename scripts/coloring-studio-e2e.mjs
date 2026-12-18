@@ -123,6 +123,7 @@ async function main() {
   };
 
   const scenarios = [
+    { id: 'en-toys', name: 'Mia', age: '8', lang: 'English', theme: 'toys-cartoons', paper: 'a4', tracing: 'off', checkIdx: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], full: true },
     { id: 'mm-places', name: 'မောင်ဇော်ဝင်း', age: '10', lang: 'မြန်မာ', theme: 'places-buildings', paper: 'a4', tracing: 'off', checkIdx: [0, 1, 3, 5], sample: true, full: true, png: true },
     { id: 'en-trendy-letter', name: 'Mia Thompson', age: '12', lang: 'English', theme: 'trendy-vibes', paper: 'letter', tracing: 'off', checkIdx: [0, 1, 2, 5], sample: false, full: true, png: false },
     { id: 'mega-bilingual-noage', name: 'Aung Kyaw Zin Htet Naing Oo Lwin', age: '', lang: 'Both', theme: 'mega-allstars', paper: 'a4', tracing: 'on', checkIdx: [0, 1, 7, 11], sample: false, full: true, png: false },
@@ -234,7 +235,7 @@ async function main() {
   await waitFor('document.querySelector(".paint-sheet img")?.src.endsWith("reef-bottle.png")');
   check('Painting follows the story', await evaluate('document.querySelector(".paint-story").textContent.includes("bottle")'));
   await tool('Browse pictures');
-  check('Gallery contains 50 unique pictures', await evaluate('new Set([...document.querySelectorAll(".gallery-grid img")].map(img => img.src)).size === 50'));
+  check('Gallery contains 60 unique pictures', await evaluate('new Set([...document.querySelectorAll(".gallery-grid img")].map(img => img.src)).size === 60'));
 
   // Verify storefront home drawer links to both ./birthday/ and ./coloring/
   {

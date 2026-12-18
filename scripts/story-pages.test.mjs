@@ -28,6 +28,8 @@ test('Public story links and sitemap point to complete localized books', () => {
       assert.ok(existsSync('public/cover-' + gift.id + '.jpg'));
       assert.ok(existsSync('public/colour-together-' + lang + '.pdf'));
       assert.ok(html.includes('href="/colour-together-' + lang + '.pdf" download'));
+      assert.ok(html.includes('href="/five-colouring-adventures.pdf" download'));
+      assert.ok(existsSync('public/five-colouring-adventures.pdf'));
       assert.ok(html.includes('id="activity"'));
       assert.ok(html.includes('id="parent-poll" hidden'));
       assert.equal(html.match(/data-vote=/g).length, 3);

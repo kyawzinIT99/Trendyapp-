@@ -15,22 +15,20 @@ function render(gift, lang) {
   const prompts = activity[lang];
   const scene = pages[activity.scene - 1];
   const title = escape(label[lang] + (my ? ' | အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင် | Trendy' : ' | Free Printable Coloring Story | Trendy'));
-  const description = paired
-    ? (my ? 'မြန်မာနဲ့ အင်္ဂလိပ် နှစ်ဘာသာဖတ်ပြီး ပုံ ၁၀ ပုံကို ဆေးရောင်ခြယ်ပါ။ ၁၂ မျက်နှာပါ PDF အခမဲ့ ရယူပါ။' : 'Read in English and Burmese together. Colour ten scenes and match new words in a free 12-page PDF.')
-    : escape(pages[0].story[lang] + (my
-    ? ' ပုံပြင်ဖတ်ပြီး ပုံ ၁၀ ပုံကို ဆေးရောင်ခြယ်ပါ။ မွေးနေ့ကတ်နဲ့ PDF စာအုပ် အခမဲ့ ရယူနိုင်ပါတယ်။'
-    : ' Read the story, color 10 illustrations online or print a free 13-page PDF with a birthday card.'));
+  const description = escape(pages[0].story[lang] + (my
+    ? ' အွန်လိုင်းမှာ ဆေးခြယ်ပါ။ နှစ်ဘာသာ ပုံပြင် ၅ ပုဒ်နဲ့ ပုံ ၅၀ ပါတဲ့ ၅၆ မျက်နှာ PDF ကို အခမဲ့ ရယူပါ။'
+    : ' Paint online or get the free 56-page PDF with five stories in English and Burmese and 50 pictures to colour.'));
   const url = origin + storyPath(gift, lang);
   const editor = giftLink(gift, lang, origin, 'story', 'story').slice(origin.length);
   const paint = '/coloring/?paint=1&theme=story-' + gift.id + '&lang=' + lang;
-  const book = '/colour-together-' + lang + '.pdf';
-  const action = '<div class="actions"><a class="primary" href="' + book + '" download>' +
-    (my ? 'အခမဲ့ PDF · ၁၂ မျက်နှာ' : 'Free 12-page PDF') + '</a><a href="' + escape(paint) + '">' +
-    (my ? 'ဆေးခြယ်မယ်' : 'Paint online') + '</a></div>';
-  const opening = paired ? `<div class="actions">
-    <a class="primary" href="/lantern-valley-en-my.pdf" download>${my ? 'နှစ်ဘာသာ PDF · အခမဲ့' : 'Free bilingual PDF'}</a>
+  const opening = `<div class="actions">
+    <a class="primary" href="/five-colouring-adventures.pdf" download>${my ? 'အခမဲ့ PDF · ၅၆ မျက်နှာ' : 'Free 56-page PDF'}</a>
     <a href="${escape(paint)}">${my ? 'ဆေးခြယ်မယ်' : 'Paint online'}</a>
-  </div>` : action;
+  </div>`;
+  const action = `<div class="actions">
+    <a href="/colour-together-${lang}.pdf" download>${my ? 'လေ့ကျင့်ခန်း PDF · ၁၂ မျက်နှာ' : 'Activity PDF · 12 pages'}</a>
+    ${paired ? `<a href="/lantern-valley-en-my.pdf" download>${my ? 'မီးပုံးချိုင့်ဝှမ်း PDF · ၁၂ မျက်နှာ' : 'Lantern Valley PDF · 12 pages'}</a>` : ''}
+  </div>`;
   const languages = ['en', 'my'];
   const pictures = pages.map((p, i) => `<figure>
     <img width="480" height="480" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} src="/coloring-art/${p.artId}.png" alt="${escape(p[lang])}">
@@ -67,9 +65,10 @@ function render(gift, lang) {
         <strong>${my ? 'အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင်' : 'Free coloring story'}</strong>
         <h1>${escape(label[lang])}</h1>
         <p>${prompts[0]}</p>
-        ${paired ? `<p class="edition">${my ? 'မြန်မာ + အင်္ဂလိပ် · ၁၂ မျက်နှာ' : 'English + Burmese · 12 pages'}</p>` : ''}
+        <p class="edition">${my ? 'နှစ်ဘာသာ ပုံပြင် ၅ ပုဒ် · ပုံ ၅၀ · 17 MB' : '5 bilingual stories · 50 pictures · 17 MB'}</p>
         ${opening}
         <div class="extras">
+          <a class="jump" href="#short-books">${my ? '၁၂ မျက်နှာ PDF' : 'Smaller PDFs'}</a>
           <a class="jump" href="#activity">${my ? 'မိသားစုလှုပ်ရှားမှု' : 'Family activity sheet'}</a>
           <a class="jump" data-editor href="${escape(editor)}">${my ? 'မွေးနေ့လက်ဆောင်' : 'Personalise a birthday gift'}</a>
         </div>
@@ -106,7 +105,7 @@ function render(gift, lang) {
         ${my ? 'ပုံပြင်အသစ်တွေအတွက် Facebook မှာ Follow လုပ်ပါ' : 'Follow itsolutions.mm on Facebook for new stories'}
       </a>
     </aside>
-    <section class="finish">
+    <section class="finish" id="short-books">
       <h2>${my ? 'ပုံပြင် ၅ ပုဒ်နဲ့ လေ့ကျင့်ခန်းများ' : 'Five story starters and drawing activities'}</h2>
       ${action}
       <div class="sharing">

@@ -267,7 +267,7 @@ html, body {
 
 .cs-main, .cs-preview-wrap { grid-template-columns: minmax(0, 1fr); }
 .cs-mode { grid-template-columns: 1fr 1fr; background: #e8e8f4; width: min(100%, 450px); justify-self: center; }
-.cs-mode button, .cs-color-option, .paint button, .paint-swatches label {
+.cs-mode button, .cs-color-option, .paint button, .paint-custom {
   display: flex; align-items: center; justify-content: center; gap: 8px;
 }
 .cs-mode button { font-size: 14px; }
@@ -305,19 +305,25 @@ html, body {
 }
 .paint-sheet canvas { touch-action: none; cursor: crosshair; }
 .paint-sheet img { pointer-events: none; mix-blend-mode: multiply; }
-.paint-tools { grid-area: tools; display: grid; gap: 12px; }
-.paint-toolbar { display: grid; grid-template-columns: repeat(3, 1fr) .5fr repeat(3, 1fr); gap: 5px; }
-.paint-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px 4px; justify-items: center; }
-.paint .paint-swatches button, .paint-swatches label {
+.paint-tools { grid-area: tools; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.paint-toolbar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.paint-palettes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.paint .paint-palettes button:not(.cs-btn) { flex-direction: column; height: 46px; gap: 4px; font: 700 12px system-ui; }
+.paint-palettes span { display: flex; width: 76%; border-radius: 4px; overflow: hidden; }
+.paint-palettes i { flex: 1; height: 10px; }
+.paint-swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 9px 6px; justify-items: center; padding: 4px; }
+.paint .paint-swatches button:not(.cs-btn) {
   position: relative; width: min(100%, 37px); height: auto; aspect-ratio: 1; border-radius: 50%;
-  border: 1px solid #0001; color: white; overflow: hidden;
+  border: 1px solid #0002; overflow: hidden;
 }
-.paint-swatches svg { filter: drop-shadow(0 1px 2px #0009); }
 .paint-swatches button[aria-pressed=true] { outline: 2px solid var(--cs-ink); outline-offset: 2px; }
-.paint-swatches input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.paint-swatches label:focus-within { outline: 2px solid var(--cs-indigo); }
-.paint-size { display: flex; gap: 10px; align-items: center; }
-.paint-size input { min-width: 0; flex: 1; }
+.paint-settings { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; }
+.paint-custom { position: relative; cursor: pointer; background: white; border: 1px solid var(--cs-line); border-radius: 8px; padding: 5px; width: 110px; height: 40px; font: 600 12px system-ui; }
+.paint-custom i { width: 24px; height: 24px; border-radius: 50%; border: 1px solid #0002; }
+.paint-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.paint-custom:focus-within { outline: 2px solid var(--cs-indigo); }
+.paint-size { display: flex; gap: 6px; align-items: center; min-width: 0; flex: 1; font-size: 12px; }
+.paint-size input { width: 0; min-width: 0; flex: 1; }
 .paint-size output { width: 3ch; }
 .paint-strip {
   position: relative;
@@ -344,9 +350,15 @@ html, body {
   .paint-heading { align-self: end; }
   .paint-browser { align-self: start; }
   .paint-sheet { width: min(100%, max(400px, 100dvh - 190px)); }
-  .paint-tools { gap: 20px; }
+  .paint-tools { gap: 14px; }
 }
 @media (max-width: 410px) {
+  .is-painting .cs-main { padding: 8px 10px 0; gap: 8px; }
+  .paint { gap: 8px; }
+  .paint-custom { width: 102px; gap: 5px; }
+  .paint-size { gap: 4px; }
+  .paint-tools { gap: 8px; }
+  .paint-swatches { gap: 8px 5px; }
   .cs-header { gap: 5px; padding-inline: 8px; }
   .cs-title h1 { font-size: 14px; letter-spacing: 0; white-space: normal; }
   .cs-title p { display: none; }

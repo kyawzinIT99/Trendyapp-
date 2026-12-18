@@ -198,6 +198,7 @@ async function main() {
   })()`);
   const tool = (label) => evaluate(`document.querySelector('.paint [aria-label="${label}"]').click()`);
   await tool('Brush');
+  check('Paint controls fit the screen', await evaluate('document.documentElement.scrollWidth <= window.innerWidth'));
   await tool('Red');
   await tapCenter();
   const painted = await centerColor();
@@ -207,6 +208,23 @@ async function main() {
   check('Eraser tap clears a dot', await centerColor() === '255,255,255,255');
   await tool('Undo');
   check('Undo restores dot', await centerColor() === painted);
+  const swatches = new Set();
+  for (const palette of ['Bright', 'Pastel', 'Earth', 'Jewel']) {
+    await evaluate(`[...document.querySelectorAll('.paint-palettes button')].find(b => b.textContent === '${palette}').click()`);
+    await waitFor(`document.querySelector('.paint-palettes [aria-pressed=true]').textContent === '${palette}'`);
+    const values = await evaluate('[...document.querySelectorAll(".paint-swatches button")].map(b => b.style.backgroundColor)');
+    values.forEach(value => swatches.add(value));
+  }
+  check('Four palettes have 64 distinct colors', swatches.size === 64);
+  await tool('Emerald');
+  await tapCenter();
+  check('Jewel brush draws emerald', await centerColor() === '0,161,93,255');
+  await tool('Ruby');
+  await tool('Pick color from drawing');
+  await tapCenter();
+  check('Eyedropper restores emerald', await evaluate('document.querySelector(".paint-custom input").value === "#00a15d"'));
+  await tool('Undo');
+  check('Sampling adds no stroke', await centerColor() === painted);
   await clickText('Download PNG');
   const drawing = await waitDownload('.png', 'painted.png');
   check('Painted PNG downloaded', drawing.bytes > 20000);

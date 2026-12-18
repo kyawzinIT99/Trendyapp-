@@ -7,12 +7,38 @@ import { PICTURES } from './catalog.js';
 import { artThumbnail, loadArtImage } from './pageRenderer.js';
 import { fill, initPaint, paintedImage, replay, stroke } from './paint.js';
 
-const COLORS = {
-  Red: '#ef4444', Orange: '#ff8938', Yellow: '#ffcf33', Lime: '#99d344',
-  Green: '#1cab70', Aqua: '#20c9c4', Sky: '#60c7fa', Blue: '#3478ef',
-  Violet: '#8656e8', Pink: '#f362aa', Peach: '#ffc3a0', Brown: '#975331',
-  Gray: '#8294ab', Black: '#202332', White: '#ffffff',
+const PALETTES = {
+  Bright: {
+    Red: '#ef4444', Orange: '#ff8938', Yellow: '#ffcf33', Lime: '#99d344',
+    Green: '#1cab70', Aqua: '#20c9c4', Sky: '#60c7fa', Blue: '#3478ef',
+    Violet: '#8656e8', Pink: '#f362aa', Peach: '#ffc3a0', Coral: '#ff666a',
+    Brown: '#975331', Gray: '#8294ab', Black: '#202332', White: '#ffffff',
+  },
+  Pastel: {
+    Rose: '#ffb6c8', Apricot: '#ffc899', Butter: '#ffed9c', Pear: '#d9ef99',
+    Mint: '#9beac4', Ice: '#a4f1ee', Powder: '#bce5fe', Periwinkle: '#acbdff',
+    Lilac: '#cbb4fa', Orchid: '#efb7f7', Blush: '#ffd9eb', Cream: '#fff3d7',
+    Oat: '#e6d6bd', Mist: '#dce3f1', Sage: '#bbd2b9', Lavender: '#e5dfff',
+  },
+  Earth: {
+    Sand: '#efce94', Ochre: '#d69b3c', Copper: '#bf672e', Clay: '#ba483a',
+    Olive: '#929641', Moss: '#587743', Forest: '#1b5137', Lagoon: '#007f80',
+    Porcelain: '#ffe5d2', Honey: '#e9a774', Caramel: '#c47b4c', Sienna: '#944427',
+    Umber: '#733e30', Cocoa: '#48251e', Stone: '#92867b', Slate: '#485967',
+  },
+  Jewel: {
+    Ruby: '#bd003b', Tangerine: '#f65900', Amber: '#ffb400', Chartreuse: '#b5ef00',
+    Emerald: '#00a15d', Jade: '#00664f', Turquoise: '#00dfdb', Azure: '#008dee',
+    Sapphire: '#0049c2', Midnight: '#172657', Indigo: '#4030ae', Amethyst: '#7233bf',
+    Grape: '#552165', Magenta: '#c0009c', Fuchsia: '#ff0087', Plum: '#84174b',
+  },
 };
+const colors = Object.values(PALETTES).flatMap(Object.entries);
+
+function ink(hex) {
+  const [r, g, b] = hex.slice(1).match(/../g).map(value => parseInt(value, 16));
+  return r * 0.299 + g * 0.587 + b * 0.114 > 145 ? '#151923' : '#fff';
+}
 
 function Tool({ label, icon: Icon, ...props }) {
   return (
@@ -29,7 +55,9 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   const strip = useRef(null);
   const gallery = useRef(null);
   const [tool, setTool] = useState('Fill');
-  const [color, setColor] = useState(COLORS.Sky);
+  const [palette, setPalette] = useState('Bright');
+  const [color, setColor] = useState(PALETTES.Bright.Sky);
+  const [picking, setPicking] = useState(false);
   const [size, setSize] = useState(34);
   const [redo, setRedo] = useState([]);
   const [loaded, setLoaded] = useState(null);
@@ -80,6 +108,15 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     if (!ready || !layer.current || active.current || !event.isPrimary || event.button !== 0) return;
     const [x, y] = point(event);
     const { ctx, outline } = layer.current;
+    if (picking) {
+      const [r, g, b] = ctx.getImageData(x, y, 1, 1).data;
+      const luminosity = outline[(y * ctx.canvas.width + x) * 4] / 255;
+      const sample = '#' + [r, g, b].map(c => Math.round(c * luminosity).toString(16).padStart(2, '0')).join('');
+      choose(sample);
+      const match = Object.keys(PALETTES).find(key => Object.values(PALETTES[key]).includes(sample));
+      if (match) setPalette(match);
+      return;
+    }
     if (tool === 'Fill') {
       const action = { color, x, y };
       if (fill(ctx, outline, action)) commit(action);
@@ -115,6 +152,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   }
 
   function choose(value) {
+    setPicking(false);
     setColor(value);
     if (tool === 'Eraser') setTool('Brush');
   }
@@ -154,9 +192,10 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
       <div className="paint-tools">
         <div className="paint-toolbar" role="group" aria-label="Painting tools">
           {Object.entries({ Fill: PaintBucket, Brush, Eraser }).map(([label, icon]) => (
-            <Tool key={label} label={label} icon={icon} aria-pressed={tool === label} onClick={() => setTool(label)} />
+            <Tool key={label} label={label} icon={icon} aria-pressed={!picking && tool === label}
+              onClick={() => { setPicking(false); setTool(label); }} />
           ))}
-          <span />
+          <Tool label="Pick color from drawing" icon={Pipette} aria-pressed={picking} onClick={() => setPicking(!picking)} />
           <Tool label="Undo" icon={Undo2} disabled={!ready || !actions.length}
             onClick={() => restore(actions.slice(0, -1), [...redo, actions.at(-1)])} />
           <Tool label="Redo" icon={Redo2} disabled={!ready || !redo.length}
@@ -165,23 +204,35 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
             if (window.confirm('Clear all colors from this picture?')) restore([], [...actions].reverse());
           }} />
         </div>
+        <div className="paint-palettes" role="group" aria-label="Color palettes">
+          {Object.entries(PALETTES).map(([name, shades]) => (
+            <button key={name} type="button" aria-pressed={palette === name} onClick={() => setPalette(name)}>
+              <span aria-hidden="true">{Object.values(shades).slice(0, 10).filter((_, i) => i % 2 === 0)
+                .map(hex => <i key={hex} style={{ background: hex }} />)}</span>
+              {name}
+            </button>
+          ))}
+        </div>
         <div className="paint-swatches" role="group" aria-label="Colors">
-          {Object.entries(COLORS).map(([label, hex]) => (
+          {Object.entries(PALETTES[palette]).map(([label, hex]) => (
             <button key={label} type="button" title={label} aria-label={label} aria-pressed={color === hex}
-              style={{ background: hex }} onClick={() => choose(hex)}>
+              style={{ background: hex, color: ink(hex) }} onClick={() => choose(hex)}>
               {color === hex && <Check size={17} strokeWidth={3} />}
             </button>
           ))}
-          <label title="Custom color" style={{ background: color }}>
-            <Pipette size={18} />
+        </div>
+        <div className="paint-settings">
+          <label className="paint-custom" title="Custom color">
+            <i style={{ background: color }} />
+            <span>{colors.find(([, hex]) => hex === color)?.[0] || color.toUpperCase()}</span>
             <input type="color" aria-label="Custom color" value={color} onChange={(e) => choose(e.target.value)} />
           </label>
+          {picking ? <span role="status">Pick from picture</span> : tool !== 'Fill' && <label className="paint-size">
+            {tool} size
+            <input type="range" min="3" max="130" value={size} onChange={(e) => setSize(Number(e.target.value))} />
+            <output>{size}</output>
+          </label>}
         </div>
-        {tool !== 'Fill' && <label className="paint-size">
-          {tool} size
-          <input type="range" min="3" max="130" value={size} onChange={(e) => setSize(Number(e.target.value))} />
-          <output>{size}</output>
-        </label>}
         <button type="button" className="cs-btn cs-btn-primary" disabled={!ready} onClick={savePng}>
           <Download size={18} /> Download PNG
         </button>

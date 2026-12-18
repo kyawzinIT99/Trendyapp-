@@ -3,7 +3,7 @@ import {
   ArrowRight, BookOpen, BookPlus, CakeSlice, Check, Download, Languages,
   MessageCircle, Palette, Paintbrush, ShoppingBag,
 } from 'lucide-react';
-import { PICTURES, THEMES } from './catalog.js';
+import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
 import { gifts, storyPath, sources } from '../gift/offers.js';
 import './studio-home.css';
 
@@ -13,7 +13,7 @@ const my = lang === 'my';
 const via = sources.includes(params.get('via')) ? params.get('via') : 'other';
 const book = './?book=1&lang=' + lang;
 const paint = './?paint=1&lang=' + lang + '&theme=all-pictures';
-const featured = ['char-pocket-fox', 'moon-rocket', 'ocean-turtle', 'char-mecha-robot', 'party-table', 'cozy-boba-panda'];
+const featured = ['future-hover-board', 'future-robo-puppy', 'char-pocket-fox', 'ocean-turtle', 'char-mecha-robot', 'cozy-boba-panda'];
 const day = () => new Date().toISOString().slice(0, 10);
 const pending = new Set();
 
@@ -97,8 +97,8 @@ export default function StudioHome() {
       <section className="studio-banner">
         <div className="studio-intro">
           <h1>{my ? 'ဆေးရောင်ခြယ်ခန်း' : 'Coloring Studio'}</h1>
-          <p>{my ? 'ပုံ ၆၀ · အရောင် ၆၄ ရောင် · နှစ်ဘာသာ ပုံပြင် ၅ ပုဒ်' :
-            PICTURES.length + ' pictures, 64 colours and 5 stories in English and Burmese.'}</p>
+          <p>{my ? `ပုံ ${toMyanmarDigits(PICTURES.length)} · အရောင် ၈၀ ရောင် · နှစ်ဘာသာ ပုံပြင် ၅ ပုဒ်` :
+            PICTURES.length + ' pictures, 80 colours and 5 stories in English and Burmese.'}</p>
           <div className="studio-actions">
             <a href={paint} data-activity="paint"><Paintbrush />{my ? 'ဆေးခြယ်မယ်' : 'Start Painting'}</a>
             <a href="/five-colouring-adventures.pdf" download data-activity="pdf" onClick={() => setRequested(true)}>

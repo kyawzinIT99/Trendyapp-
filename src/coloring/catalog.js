@@ -223,6 +223,48 @@ const ART_ITEMS = {
     en: 'Futuristic Eco-City',
     traceEn: 'FUTURE CITY',
   },
+  'future-hover-board': {
+    id: 'future-hover-board',
+    artId: 'future-hover-board',
+    my: 'မိုးပျံစကိတ်စီးကလေး',
+    en: 'Neon Hoverboard Kid',
+    traceEn: 'HOVERBOARD',
+  },
+  'future-robo-puppy': {
+    id: 'future-robo-puppy',
+    artId: 'future-robo-puppy',
+    my: 'စက်ရုပ်ခွေးလေး',
+    en: 'Cyber Robo-Puppy',
+    traceEn: 'ROBO PUPPY',
+  },
+  'future-sky-train': {
+    id: 'future-sky-train',
+    artId: 'future-sky-train',
+    my: 'တိမ်ပေါ်မိုးပျံရထား',
+    en: 'Cloud Sky-Train',
+    traceEn: 'SKY TRAIN',
+  },
+  'future-mech-dragon': {
+    id: 'future-mech-dragon',
+    artId: 'future-mech-dragon',
+    my: 'နေစွမ်းအင် စက်နဂါး',
+    en: 'Solar Mech Dragon',
+    traceEn: 'MECH DRAGON',
+  },
+  'future-space-cafe': {
+    id: 'future-space-cafe',
+    artId: 'future-space-cafe',
+    my: 'လပေါ်က ကြယ်ကဖေး',
+    en: 'Orbital Star Cafe',
+    traceEn: 'STAR CAFE',
+  },
+  'future-holo-sub': {
+    id: 'future-holo-sub',
+    artId: 'future-holo-sub',
+    my: 'အနာဂတ် ရေငုပ်ယာဉ်',
+    en: 'Deep-Sea Holo Sub',
+    traceEn: 'HOLO SUB',
+  },
 };
 
 const storyBooks = storyThemes(ART_ITEMS);
@@ -263,6 +305,23 @@ export const THEMES = [
       ART_ITEMS['char-astro-cat'],
       ART_ITEMS['char-pocket-fox'],
       ART_ITEMS['char-gamer-pop'],
+    ],
+  },
+  {
+    id: 'future-worlds',
+    emoji: '🚀',
+    ageTag: 'Ages 4–15',
+    label: { en: 'Future Worlds', my: 'အနာဂတ်ကမ္ဘာ' },
+    coverArtId: 'future-hover-board',
+    pages: [
+      ART_ITEMS['future-hover-board'],
+      ART_ITEMS['future-robo-puppy'],
+      ART_ITEMS['future-sky-train'],
+      ART_ITEMS['future-mech-dragon'],
+      ART_ITEMS['future-space-cafe'],
+      ART_ITEMS['future-holo-sub'],
+      ART_ITEMS['bldg-future-city'],
+      ART_ITEMS['char-mecha-robot'],
     ],
   },
   {

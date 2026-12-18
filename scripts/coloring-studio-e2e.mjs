@@ -123,6 +123,7 @@ async function main() {
   };
 
   const scenarios = [
+    { id: 'en-future', name: 'Leo', age: '9', lang: 'English', theme: 'future-worlds', paper: 'a4', tracing: 'off', checkIdx: [0, 1, 3, 7], full: true },
     { id: 'en-toys', name: 'Mia', age: '8', lang: 'English', theme: 'toys-cartoons', paper: 'a4', tracing: 'off', checkIdx: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], full: true },
     { id: 'mm-places', name: 'မောင်ဇော်ဝင်း', age: '10', lang: 'မြန်မာ', theme: 'places-buildings', paper: 'a4', tracing: 'off', checkIdx: [0, 1, 3, 5], sample: true, full: true, png: true },
     { id: 'en-trendy-letter', name: 'Mia Thompson', age: '12', lang: 'English', theme: 'trendy-vibes', paper: 'letter', tracing: 'off', checkIdx: [0, 1, 2, 5], sample: false, full: true, png: false },
@@ -132,7 +133,7 @@ async function main() {
   await s('Page.navigate', { url: BASE });
   await waitFor(`document.querySelectorAll('.studio-books a').length === 5 && !!document.querySelector('a[download][href="/five-colouring-adventures.pdf"]')`, 20000, 'studio library');
   await evaluate(`document.querySelector('#pictures button').click()`);
-  await waitFor(`document.querySelectorAll('.studio-pictures a').length === 60 && document.documentElement.scrollWidth <= innerWidth`, 5000, 'mobile picture library');
+  await waitFor(`document.querySelectorAll('.studio-pictures a').length === 66 && document.documentElement.scrollWidth <= innerWidth`, 5000, 'mobile picture library');
 
   for (const sc of scenarios) {
     await s('Page.navigate', { url: new URL('?book=1', BASE).href });
@@ -221,6 +222,14 @@ async function main() {
     values.forEach(value => swatches.add(value));
   }
   check('Four palettes have 64 distinct colors', swatches.size === 64);
+  await evaluate(`[...document.querySelectorAll('.paint-palettes button')].find(b => b.textContent === 'Cyber').click()`);
+  await waitFor(`document.querySelector('.paint-palettes [aria-pressed=true]').textContent === 'Cyber'`);
+  const cyberValues = await evaluate('[...document.querySelectorAll(".paint-swatches button")].map(b => b.style.backgroundColor)');
+  cyberValues.forEach(value => swatches.add(value));
+  check('Five palettes have 80 distinct colors', swatches.size === 80);
+  check('Paint Cyber controls fit 390px', await evaluate('document.documentElement.scrollWidth <= window.innerWidth'));
+  await evaluate(`[...document.querySelectorAll('.paint-palettes button')].find(b => b.textContent === 'Jewel').click()`);
+  await waitFor(`document.querySelector('.paint-palettes [aria-pressed=true]').textContent === 'Jewel'`);
   await tool('Emerald');
   await tapCenter();
   check('Jewel brush draws emerald', await centerColor() === '0,161,93,255');
@@ -230,6 +239,46 @@ async function main() {
   check('Eyedropper restores emerald', await evaluate('document.querySelector(".paint-custom input").value === "#00a15d"'));
   await tool('Undo');
   check('Sampling adds no stroke', await centerColor() === painted);
+  const tapRatio = async (rx, ry) => {
+    const pt = await evaluate(`(() => {
+      const r = document.querySelector('.paint-sheet canvas').getBoundingClientRect();
+      return { x: r.left + r.width * ${rx}, y: r.top + r.height * ${ry} };
+    })()`);
+    await s('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt] });
+    await s('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const pixelAtRatio = (rx, ry) => evaluate(`(() => {
+    const c = document.querySelector('.paint-sheet canvas');
+    return Array.from(c.getContext('2d').getImageData(Math.floor(c.width * ${rx}), Math.floor(c.height * ${ry}), 1, 1).data).join(',');
+  })()`);
+  await evaluate(`[...document.querySelectorAll('.paint-palettes button')].find(b => b.textContent === 'Cyber').click()`);
+  await waitFor(`document.querySelector('.paint-palettes [aria-pressed=true]').textContent === 'Cyber'`);
+  await tool('Laser Cyan');
+  await tool('Neon glow brush');
+  await tapCenter();
+  const neonCenter = await centerColor();
+  check('Neon glow brush paints center', neonCenter !== painted);
+  await tool('Undo');
+  check('Undo clears Neon glow brush', await centerColor() === painted);
+  await tool('Rainbow brush');
+  await tapCenter();
+  check('Rainbow brush paints center', await centerColor() !== painted);
+  await tool('Undo');
+  await tool('Sparkle brush');
+  await tapCenter();
+  check('Sparkle brush paints center', await centerColor() !== painted);
+  await tool('Undo');
+  const leftBefore = await pixelAtRatio(0.25, 0.25);
+  const rightBefore = await pixelAtRatio(0.75, 0.25);
+  await tool('Neon glow brush');
+  await tool('Mirror symmetry');
+  await tapRatio(0.25, 0.25);
+  const leftAfter = await pixelAtRatio(0.25, 0.25);
+  const rightAfter = await pixelAtRatio(0.75, 0.25);
+  check('Mirror symmetry paints both sides', leftAfter !== leftBefore && rightAfter !== rightBefore);
+  await screenshot('paint-futuristic-390.png');
+  await tool('Undo');
+  check('Undo clears mirrored stroke', await pixelAtRatio(0.25, 0.25) === leftBefore && await pixelAtRatio(0.75, 0.25) === rightBefore);
   await clickText('Download PNG');
   const drawing = await waitDownload('.png', 'painted.png');
   check('Painted PNG downloaded', drawing.bytes > 20000);
@@ -258,7 +307,7 @@ async function main() {
   await waitFor('document.querySelector(".paint-sheet img")?.src.endsWith("reef-bottle.png")');
   check('Painting follows the story', await evaluate('document.querySelector(".paint-story").textContent.includes("bottle")'));
   await tool('Browse pictures');
-  check('Gallery contains 60 unique pictures', await evaluate('new Set([...document.querySelectorAll(".gallery-grid img")].map(img => img.src)).size === 60'));
+  check('Gallery contains 66 unique pictures', await evaluate('new Set([...document.querySelectorAll(".gallery-grid img")].map(img => img.src)).size === 66'));
 
   // Verify storefront home drawer links to both ./birthday/ and ./coloring/
   {

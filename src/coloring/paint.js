@@ -20,22 +20,184 @@ export function savePaint(id, actions) {
   }
 }
 
-export function stroke(ctx, action, start = 0) {
-  const { points, size, color } = action;
-  if (points.length === 2) {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(points[0], points[1], size / 2, 0, Math.PI * 2);
-    ctx.fill();
-    return;
+/** Deterministic integer hash in [0, 1) so FX strokes replay identically. */
+function hash2d(x, y, salt) {
+  let n = Math.imul(x ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(y ^ salt, 0xc2b2ae35);
+  n = (n ^ (n >>> 15)) >>> 0;
+  return n / 4294967296;
+}
+
+function drawStar4(ctx, cx, cy, outerR, color) {
+  const innerR = outerR * 0.28;
+  ctx.beginPath();
+  for (let k = 0; k < 8; k += 1) {
+    const angle = (k * Math.PI) / 4;
+    const r = k % 2 === 0 ? outerR : innerR;
+    const px = cx + Math.cos(angle) * r;
+    const py = cy + Math.sin(angle) * r;
+    if (k === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
   }
-  ctx.lineWidth = size;
-  ctx.strokeStyle = color;
-  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, Math.max(1.5, innerR * 0.72), 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+}
+
+function drawSparkleStamp(ctx, x, y, size, color, seedIndex) {
+  const r = Math.max(8, size * 0.52);
+  drawStar4(ctx, x, y, r, color);
+  for (let k = 0; k < 4; k += 1) {
+    const angle = hash2d(x, y, seedIndex * 11 + k) * Math.PI * 2;
+    const dist = (0.35 + hash2d(y, x, seedIndex * 17 + k) * 0.75) * size;
+    const sx = x + Math.cos(angle) * dist;
+    const sy = y + Math.sin(angle) * dist;
+    const subR = Math.max(2.5, r * (0.28 + 0.25 * hash2d(x + k, y - k, 3)));
+    drawStar4(ctx, sx, sy, subR, color);
+  }
+}
+
+function drawSprayStamp(ctx, x, y, size, color, seedIndex) {
+  const radius = Math.max(10, size * 0.85);
+  const dotR = Math.max(1.6, size * 0.085);
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.45;
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(2.2, dotR * 1.4), 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.globalAlpha = 0.34;
+  for (let k = 0; k < 20; k += 1) {
+    const angle = hash2d(x, y, seedIndex * 23 + k) * Math.PI * 2;
+    const dist = Math.sqrt(hash2d(y, x, seedIndex * 29 + k)) * radius;
+    ctx.beginPath();
+    ctx.arc(x + Math.cos(angle) * dist, y + Math.sin(angle) * dist, dotR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawPoly(ctx, points, start) {
   ctx.beginPath();
   ctx.moveTo(points[start], points[start + 1]);
   for (let i = start + 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
   ctx.stroke();
+}
+
+function drawStrokePass(ctx, points, size, color, mode, start) {
+  if (!points?.length) return;
+  if (mode === 'solid') {
+    if (points.length === 2) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(points[0], points[1], size / 2, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    ctx.lineWidth = size;
+    ctx.strokeStyle = color;
+    ctx.lineJoin = ctx.lineCap = 'round';
+    drawPoly(ctx, points, start);
+    return;
+  }
+
+  ctx.save();
+  try {
+    ctx.lineJoin = ctx.lineCap = 'round';
+
+    if (mode === 'neon') {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = Math.max(12, size * 0.9);
+      if (points.length === 2) {
+        ctx.globalAlpha = 0.78;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(points[0], points[1], size * 0.56, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = 0.62;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(points[0], points[1], Math.max(2, size * 0.19), 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.globalAlpha = 0.76;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = size * 1.12;
+        drawPoly(ctx, points, start);
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = 0.62;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(2.5, size * 0.34);
+        drawPoly(ctx, points, start);
+      }
+      return;
+    }
+
+    if (mode === 'rainbow') {
+      const baseHue = (points[0] + points[1]) % 360;
+      if (points.length === 2) {
+        ctx.fillStyle = `hsl(${baseHue}, 94%, 56%)`;
+        ctx.beginPath();
+        ctx.arc(points[0], points[1], size / 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.lineWidth = size;
+        for (let i = start; i < points.length - 2; i += 2) {
+          const hue = (baseHue + i * 9) % 360;
+          ctx.strokeStyle = `hsl(${hue}, 94%, 56%)`;
+          ctx.beginPath();
+          ctx.moveTo(points[i], points[i + 1]);
+          ctx.lineTo(points[i + 2], points[i + 3]);
+          ctx.stroke();
+        }
+      }
+      return;
+    }
+
+    if (mode === 'sparkle') {
+      if (points.length === 2) {
+        drawSparkleStamp(ctx, points[0], points[1], size, color, 0);
+      } else {
+        ctx.save();
+        ctx.globalAlpha = 0.24;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(3, size * 0.26);
+        drawPoly(ctx, points, start);
+        ctx.restore();
+        for (let i = start + 2; i < points.length; i += 2) {
+          if (i % 4 === 2) drawSparkleStamp(ctx, points[i], points[i + 1], size, color, i);
+        }
+      }
+      return;
+    }
+
+    if (mode === 'spray') {
+      if (points.length === 2) {
+        drawSprayStamp(ctx, points[0], points[1], size, color, 0);
+      } else {
+        for (let i = start + 2; i < points.length; i += 2) {
+          drawSprayStamp(ctx, points[i], points[i + 1], size, color, i);
+        }
+      }
+    }
+  } finally {
+    ctx.restore();
+  }
+}
+
+/** Paint a primary stroke and, when mirror symmetry is enabled, its horizontal reflection. */
+export function stroke(ctx, action, start = 0) {
+  const { points, size, color, mode = 'solid', mirror = false } = action;
+  drawStrokePass(ctx, points, size, color, mode, start);
+  if (mirror) {
+    const maxX = ctx.canvas.width - 1;
+    const mirrored = points.map((v, idx) => (idx % 2 === 0 ? maxX - v : v));
+    drawStrokePass(ctx, mirrored, size, color, mode, start);
+  }
 }
 
 export function fill(ctx, outline, { x, y, color }) {

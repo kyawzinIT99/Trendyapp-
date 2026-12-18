@@ -298,7 +298,16 @@ html, body {
 .paint-sheet {
   grid-area: sheet; position: relative; isolation: isolate; background: white;
   width: min(100%, max(240px, 100dvh - 420px)); aspect-ratio: 1; justify-self: center;
-  border: 1px solid #d6d7e2; border-radius: 8px; box-shadow: 0 5px 18px #1e1b4b10;
+  border: 1.5px solid #d6d7e2; border-radius: 12px; box-shadow: 0 5px 18px #1e1b4b10;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.paint-sheet.is-cyber {
+  border-color: #38bdf8;
+  box-shadow: 0 10px 28px rgba(56, 189, 248, 0.24), 0 0 0 1px rgba(99, 102, 241, 0.16);
+}
+.paint-mirror-axis {
+  position: absolute; top: 2%; bottom: 2%; left: 50%; transform: translateX(-50%);
+  border-left: 2px dashed rgba(14, 165, 233, 0.65); pointer-events: none; z-index: 2;
 }
 .paint-sheet canvas, .paint-sheet img {
   position: absolute; inset: 2%; width: 96%; height: 96%; user-select: none;
@@ -307,8 +316,19 @@ html, body {
 .paint-sheet img { pointer-events: none; mix-blend-mode: multiply; }
 .paint-tools { grid-area: tools; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
 .paint-toolbar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
-.paint-palettes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.paint .paint-palettes button:not(.cs-btn) { flex-direction: column; height: 46px; gap: 4px; font: 700 12px system-ui; }
+.paint-fx { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.paint .paint-fx button:not(.cs-btn) {
+  flex-direction: column; height: 42px; gap: 2px; font: 700 10.5px/1 system-ui;
+  border-color: #dce3f6; background: linear-gradient(180deg, #ffffff, #f8faff);
+}
+.paint .paint-fx button[aria-pressed=true]:not(.paint-swatches button) {
+  background: linear-gradient(135deg, #0ea5e9, #6366f1);
+  border-color: #0284c7;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.28);
+}
+.paint-palettes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.paint .paint-palettes button:not(.cs-btn) { flex-direction: column; height: 46px; gap: 4px; font: 700 11px system-ui; }
 .paint-palettes span { display: flex; width: 76%; border-radius: 4px; overflow: hidden; }
 .paint-palettes i { flex: 1; height: 10px; }
 .paint-swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 9px 6px; justify-items: center; padding: 4px; }
@@ -336,8 +356,10 @@ html, body {
 .paint .paint-browser > button { width: 44px; flex: none; }
 .paint-gallery { width: min(740px, 94%); max-height: 88dvh; padding: 0 14px 14px; border: 0; border-radius: 8px; color: var(--cs-ink); }
 .paint-gallery::backdrop { background: #14103275; }
-.gallery-top { position: sticky; top: 0; background: white; display: flex; align-items: center; justify-content: space-between; padding: 10px 0; z-index: 1; }
+.gallery-top { position: sticky; top: 0; background: white; display: flex; align-items: center; justify-content: space-between; padding: 10px 0 8px; z-index: 1; }
 .gallery-top button { width: 40px; }
+.gallery-filters { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; }
+.paint .gallery-filters button:not(.cs-btn) { height: 32px; padding: 0 12px; font: 700 12px system-ui; flex: none; border-radius: 999px; }
 .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(90px,1fr)); gap: 8px; }
 .paint .gallery-grid button:not(.cs-btn) { height: auto; padding: 8px; flex-direction: column; justify-content: start; font: 600 12px/1.35 system-ui; }
 .gallery-grid img { width: 100%; aspect-ratio: 1; mix-blend-mode: multiply; }

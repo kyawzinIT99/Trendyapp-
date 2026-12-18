@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Brush, Check, ChevronLeft, ChevronRight, Download, Eraser, PaintBucket,
-  Pipette, Redo2, RotateCcw, Undo2, LayoutGrid, X,
+  Brush, Check, ChevronLeft, ChevronRight, Download, Eraser, FlipHorizontal2,
+  LayoutGrid, PaintBucket, Pipette, Rainbow, Redo2, RotateCcw, Sparkles, SprayCan, Undo2, X, Zap,
 } from 'lucide-react';
-import { PICTURES } from './catalog.js';
+import { PICTURES, THEMES } from './catalog.js';
 import { artThumbnail, loadArtImage } from './pageRenderer.js';
 import { fill, initPaint, paintedImage, replay, stroke } from './paint.js';
 
@@ -32,8 +32,30 @@ const PALETTES = {
     Sapphire: '#0049c2', Midnight: '#172657', Indigo: '#4030ae', Amethyst: '#7233bf',
     Grape: '#552165', Magenta: '#c0009c', Fuchsia: '#ff0087', Plum: '#84174b',
   },
+  Cyber: {
+    'Laser Cyan': '#00f0ff', 'Plasma Pink': '#ff2a9d', 'Hyper Lime': '#7cff00', 'Volt Yellow': '#ffe600',
+    'Holo Violet': '#9d4edd', 'Ultra Blue': '#2962ff', 'Neon Coral': '#ff4d4d', 'Matrix Mint': '#00f59b',
+    'Solar Flare': '#ff7b00', 'Quantum Indigo': '#5b2eff', Starlight: '#d8e6ff', 'Chrome Silver': '#a9b7c9',
+    'Pulse Magenta': '#e100ff', 'Ion Teal': '#00b8d4', 'Warp Purple': '#6a00f4', 'Deep Space': '#0d1536',
+  },
 };
 const colors = Object.values(PALETTES).flatMap(Object.entries);
+
+const BRUSH_MODES = [
+  { id: 'solid', text: 'Solid', label: 'Classic brush', icon: Brush },
+  { id: 'neon', text: 'Neon', label: 'Neon glow brush', icon: Zap },
+  { id: 'rainbow', text: 'Rainbow', label: 'Rainbow brush', icon: Rainbow },
+  { id: 'sparkle', text: 'Sparkle', label: 'Sparkle brush', icon: Sparkles },
+  { id: 'spray', text: 'Spray', label: 'Airbrush spray', icon: SprayCan },
+];
+
+const GALLERY_FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'future', label: 'Future' },
+  { id: 'toys', label: 'Toys' },
+  { id: 'stories', label: 'Stories' },
+  { id: 'places', label: 'Places' },
+];
 
 function ink(hex) {
   const [r, g, b] = hex.slice(1).match(/../g).map(value => parseInt(value, 16));
@@ -55,9 +77,12 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   const strip = useRef(null);
   const gallery = useRef(null);
   const [tool, setTool] = useState('Fill');
+  const [brushMode, setBrushMode] = useState('solid');
+  const [mirror, setMirror] = useState(false);
   const [palette, setPalette] = useState('Bright');
   const [color, setColor] = useState(PALETTES.Bright.Sky);
   const [picking, setPicking] = useState(false);
+  const [galleryFilter, setGalleryFilter] = useState('all');
   const [size, setSize] = useState(34);
   const [redo, setRedo] = useState([]);
   const [loaded, setLoaded] = useState(null);
@@ -66,6 +91,19 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   const index = sequence.findIndex((item) => item.artId === artId);
   const item = sequence[index];
   const ready = loaded?.id === artId && !!loaded.img;
+  const cyberActive = brushMode !== 'solid' || mirror;
+
+  const filteredGallery = useMemo(() => {
+    if (galleryFilter === 'all') return PICTURES;
+    if (galleryFilter === 'future') return THEMES.find((t) => t.id === 'future-worlds')?.pages || [];
+    if (galleryFilter === 'toys') return THEMES.find((t) => t.id === 'toys-cartoons')?.pages || [];
+    if (galleryFilter === 'places') return THEMES.find((t) => t.id === 'places-buildings')?.pages || [];
+    const seen = new Set();
+    return THEMES
+      .filter((t) => t.id.startsWith('story-'))
+      .flatMap((t) => t.pages)
+      .filter((pic) => !seen.has(pic.artId) && seen.add(pic.artId));
+  }, [galleryFilter]);
 
   useEffect(() => {
     let cancelled = false;
@@ -123,7 +161,14 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
       return;
     }
     event.currentTarget.setPointerCapture(event.pointerId);
-    const action = { points: [x, y], size, color: tool === 'Eraser' ? '#ffffff' : color };
+    const mode = tool === 'Eraser' ? 'solid' : brushMode;
+    const action = {
+      points: [x, y],
+      size,
+      color: tool === 'Eraser' ? '#ffffff' : color,
+      ...(mode !== 'solid' ? { mode } : {}),
+      ...(mirror ? { mirror: true } : {}),
+    };
     active.current = { id: event.pointerId, action };
     stroke(ctx, action);
   }
@@ -157,6 +202,12 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     if (tool === 'Eraser') setTool('Brush');
   }
 
+  function chooseBrushEffect(modeId) {
+    setPicking(false);
+    setBrushMode(modeId);
+    setTool('Brush');
+  }
+
   function savePng() {
     const result = paintedImage(loaded.img, actions);
     // A clean picture is an Image; encode both cases through a canvas.
@@ -182,12 +233,13 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
         </div>
         <Tool label="Next picture" icon={ChevronRight} disabled={index === sequence.length - 1} onClick={() => onSelect(sequence[index + 1])} />
       </div>
-      <div className="paint-sheet">
+      <div className={`paint-sheet ${cyberActive ? 'is-cyber' : ''}`}>
         <canvas ref={canvas} aria-label={item.en} onPointerDown={begin} onPointerMove={move}
           onPointerUp={finish} onLostPointerCapture={finish} onPointerCancel={finish}
           onContextMenu={(event) => event.preventDefault()} />
         {ready ? <img src={loaded.img.src} alt="" draggable="false" />
           : <div className="cs-loading">{error || 'Loading picture…'}</div>}
+        {mirror && <span className="paint-mirror-axis" aria-hidden="true" />}
       </div>
       <div className="paint-tools">
         <div className="paint-toolbar" role="group" aria-label="Painting tools">
@@ -203,6 +255,21 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
           <Tool label="Clear picture" icon={RotateCcw} disabled={!ready || !actions.length} onClick={() => {
             if (window.confirm('Clear all colors from this picture?')) restore([], [...actions].reverse());
           }} />
+        </div>
+        <div className="paint-fx" role="group" aria-label="Brush effects">
+          {BRUSH_MODES.map(({ id, text, label, icon: Icon }) => (
+            <button key={id} type="button" title={label} aria-label={label}
+              aria-pressed={!picking && tool === 'Brush' && brushMode === id}
+              onClick={() => chooseBrushEffect(id)}>
+              <Icon size={16} aria-hidden="true" />
+              <span>{text}</span>
+            </button>
+          ))}
+          <button type="button" title="Mirror symmetry" aria-label="Mirror symmetry"
+            aria-pressed={mirror} onClick={() => setMirror((m) => !m)}>
+            <FlipHorizontal2 size={16} aria-hidden="true" />
+            <span>Mirror</span>
+          </button>
         </div>
         <div className="paint-palettes" role="group" aria-label="Color palettes">
           {Object.entries(PALETTES).map(([name, shades]) => (
@@ -251,11 +318,19 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
       </div>
       <dialog className="paint-gallery" ref={gallery} aria-label="Picture library">
         <div className="gallery-top">
-          <strong>{PICTURES.length} pictures</strong>
+          <strong>{filteredGallery.length} pictures</strong>
           <Tool label="Close gallery" icon={X} onClick={() => gallery.current.close()} />
         </div>
+        <div className="gallery-filters" role="group" aria-label="Gallery categories">
+          {GALLERY_FILTERS.map((f) => (
+            <button key={f.id} type="button" aria-pressed={galleryFilter === f.id}
+              onClick={() => setGalleryFilter(f.id)}>
+              {f.label}
+            </button>
+          ))}
+        </div>
         <div className="gallery-grid">
-          {PICTURES.map((pic) => (
+          {filteredGallery.map((pic) => (
             <button type="button" key={pic.artId} aria-pressed={pic.artId === artId}
               onClick={() => { onSelect(pic); gallery.current.close(); }}>
               <img src={artThumbnail(pic.artId)} alt="" loading="lazy" />

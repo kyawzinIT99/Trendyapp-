@@ -42,6 +42,7 @@ function render(gift, lang) {
   <link rel="stylesheet" href="/stories.css">
 </head>
 <body>
+  <script defer src="/trendy-count.js"></script>
   <header><a href="/">Trendy</a><nav>${languages.map(id =>
     `<a data-language lang="${id}" href="${storyPath(gift, id)}" ${lang === id ? 'aria-current="page"' : ''}>${id === 'en' ? 'English' : 'မြန်မာ'}</a>`).join('')}</nav></header>
   <main>

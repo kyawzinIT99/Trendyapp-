@@ -8,24 +8,35 @@ const story = (gift) => THEMES.find((t) => t.id === 'story-' + gift.id);
 
 function render(gift, lang) {
   const my = lang === 'my';
+  const paired = gift.id === 'valley';
+  const second = my ? 'en' : 'my';
   const { label, pages } = story(gift);
   const activity = activities[gift.id];
   const prompts = activity[lang];
   const scene = pages[activity.scene - 1];
   const title = escape(label[lang] + (my ? ' | အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင် | Trendy' : ' | Free Printable Coloring Story | Trendy'));
-  const description = escape(pages[0].story[lang] + (my
+  const description = paired
+    ? (my ? 'မြန်မာနဲ့ အင်္ဂလိပ် နှစ်ဘာသာဖတ်ပြီး ပုံ ၁၀ ပုံကို ဆေးရောင်ခြယ်ပါ။ ၁၂ မျက်နှာပါ PDF အခမဲ့ ရယူပါ။' : 'Read in English and Burmese together. Colour ten scenes and match new words in a free 12-page PDF.')
+    : escape(pages[0].story[lang] + (my
     ? ' ပုံပြင်ဖတ်ပြီး ပုံ ၁၀ ပုံကို ဆေးရောင်ခြယ်ပါ။ မွေးနေ့ကတ်နဲ့ PDF စာအုပ် အခမဲ့ ရယူနိုင်ပါတယ်။'
     : ' Read the story, color 10 illustrations online or print a free 13-page PDF with a birthday card.'));
   const url = origin + storyPath(gift, lang);
   const editor = giftLink(gift, lang, origin, 'story', 'story').slice(origin.length);
   const paint = '/coloring/?paint=1&theme=story-' + gift.id + '&lang=' + lang;
-  const action = '<div class="actions"><a class="primary" href="/colour-together-' + lang + '.pdf" download>' +
+  const book = '/colour-together-' + lang + '.pdf';
+  const action = '<div class="actions"><a class="primary" href="' + book + '" download>' +
     (my ? 'အခမဲ့ PDF · ၁၂ မျက်နှာ' : 'Free 12-page PDF') + '</a><a href="' + escape(paint) + '">' +
     (my ? 'ဆေးခြယ်မယ်' : 'Paint online') + '</a></div>';
+  const opening = paired ? `<div class="actions">
+    <a class="primary" href="/lantern-valley-en-my.pdf" download>${my ? 'နှစ်ဘာသာ PDF · အခမဲ့' : 'Free bilingual PDF'}</a>
+    <a href="${escape(paint)}">${my ? 'ဆေးခြယ်မယ်' : 'Paint online'}</a>
+  </div>` : action;
   const languages = ['en', 'my'];
   const pictures = pages.map((p, i) => `<figure>
     <img width="480" height="480" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} src="/coloring-art/${p.artId}.png" alt="${escape(p[lang])}">
-    <figcaption><span>${i + 1} / ${pages.length}</span>${escape(p.story[lang])}</figcaption>
+    <figcaption><span>${i + 1} / ${pages.length}</span>${escape(p.story[lang])}
+      <span class="translation" lang="${second}">${escape(p.story[second])}</span>
+    </figcaption>
   </figure>`);
   return `<!doctype html>
 <html lang="${lang}">
@@ -45,7 +56,7 @@ function render(gift, lang) {
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/stories.css">
 </head>
-<body data-story="${gift.id}">
+<body data-story="${gift.id}" data-paired="${paired}">
   <script defer src="/trendy-count.js"></script>
   <script defer src="/story-actions.js"></script>
   <header><a href="/">Trendy</a><nav>${languages.map(id =>
@@ -56,7 +67,8 @@ function render(gift, lang) {
         <strong>${my ? 'အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင်' : 'Free coloring story'}</strong>
         <h1>${escape(label[lang])}</h1>
         <p>${prompts[0]}</p>
-        ${action}
+        ${paired ? `<p class="edition">${my ? 'မြန်မာ + အင်္ဂလိပ် · ၁၂ မျက်နှာ' : 'English + Burmese · 12 pages'}</p>` : ''}
+        ${opening}
         <div class="extras">
           <a class="jump" href="#activity">${my ? 'မိသားစုလှုပ်ရှားမှု' : 'Family activity sheet'}</a>
           <a class="jump" data-editor href="${escape(editor)}">${my ? 'မွေးနေ့လက်ဆောင်' : 'Personalise a birthday gift'}</a>
@@ -64,7 +76,10 @@ function render(gift, lang) {
       </div>
       <img class="cover" fetchpriority="high" src="/cover-${gift.id}.jpg" width="762" height="506" alt="${escape(label[lang])}">
     </section>
-    <section class="scenes">${pictures.join('')}</section>
+    <div class="reading">
+      <button id="paired" aria-pressed="${paired}" aria-controls="scenes">${my ? 'နှစ်ဘာသာဖတ်မယ်' : 'Read in both languages'}</button>
+    </div>
+    <section id="scenes" class="scenes">${pictures.join('')}</section>
     <section id="activity">
       <div>
         <strong>Trendy · ${escape(label[lang])}</strong>
@@ -109,6 +124,12 @@ function render(gift, lang) {
       ${escape(story(g).label[lang])}</a>`).join('')}</nav>
   </main>
   <script>
+    const pairedButton = document.getElementById('paired');
+    pairedButton.onclick = () => {
+      const enabled = document.body.dataset.paired !== 'true';
+      pairedButton.setAttribute('aria-pressed', String(enabled));
+      document.body.dataset.paired = String(enabled);
+    };
     document.getElementById('print').onclick = () => window.print();
     const copyButton = document.getElementById('copy');
     const shareButton = document.getElementById('share');

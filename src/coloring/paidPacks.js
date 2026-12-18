@@ -1,14 +1,25 @@
 import { getSupabase, isSupabaseConfigured } from '../services/supabaseClient.js';
 
 export const TELEGRAM_SHOP_URL = 'https://t.me/TrendyAppShop_bot';
+export const PACK_ORDER_WEBHOOK_URL =
+  'https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-studio-pack-order';
+
+export const PAYMENT_METHODS = [
+  { id: 'KBZPay / WavePay', en: 'KBZPay / WavePay (MMK)', my: 'KBZPay / WavePay (ကျပ်)' },
+  { id: 'PromptPay (THB)', en: 'PromptPay QR (THB)', my: 'PromptPay QR (ဘတ်)' },
+  { id: 'PayID / Bank (AUD)', en: 'PayID / Bank (AUD)', my: 'PayID / ဘဏ်လွှဲ (AUD)' },
+  { id: 'Card / Stripe', en: 'Card / Stripe Link', my: 'ကတ် / Stripe' },
+];
 
 export const FALLBACK_PAID_PACKS = [
   {
     id: 'future-worlds-deluxe',
     title_en: 'Future Worlds Deluxe Print Pack',
     title_my: 'အနာဂတ်ကမ္ဘာ အထူးပုံနှိပ်စာအုပ်',
-    summary_en: '16 high-res A4 coloring pages: cyber cities, hoverboards, mech dragons, and lunar cafes.',
-    summary_my: 'ဆိုက်ဘာမြို့တော်၊ စက်နဂါးနှင့် လကမ္ဘာကဖေး အပါအဝင် A4 ပုံကြီး ၁၆ ပုံပါ ပုံနှိပ်စာအုပ်။',
+    summary_en:
+      "Collector's Edition A4 (16 pages): 4 unreleased exclusive plates, Marker Test Sheet, future cyber scenes & VIP Certificate.",
+    summary_my:
+      'မထုတ်ဝေရသေးသော အထူးပုံ ၄ ပုံ၊ Marker စမ်းသပ်စာရွက်နှင့် VIP လက်မှတ်ပါ ၁၆ မျက်နှာ A4 စာအုပ်။',
     price_aud_cents: 99,
     price_thb: 35,
     price_mmk: 3500,
@@ -22,8 +33,10 @@ export const FALLBACK_PAID_PACKS = [
     id: 'mega-bilingual-bundle',
     title_en: 'Mega Bilingual Reading & Coloring Bundle',
     title_my: 'နှစ်ဘာသာ ပုံပြင်နှင့် ဆေးခြယ်စာအုပ် အစုံလိုက်',
-    summary_en: '48 printable A4 pages pairing bilingual storybooks, extra futuristic scenes, and bonus reward certificates.',
-    summary_my: 'မြန်မာ-အင်္ဂလိပ် ပုံပြင်များ၊ အနာဂတ်ပုံသစ်များနှင့် ဂုဏ်ပြုလက်မှတ်ပါ A4 ၄၈ မျက်နှာ အစုံလိုက်။',
+    summary_en:
+      "Collector's Edition A4 (48 pages): 4 unreleased exclusive plates, 41 curated themes, Marker Swatch Sheet & VIP Artist Certificate.",
+    summary_my:
+      'မထုတ်ဝေရသေးသော အထူးပုံ ၄ ပုံ၊ ပုံစုံ ၄၁ မျိုး၊ Marker စမ်းသပ်စာရွက်နှင့် VIP လက်မှတ်ပါ ၄၈ မျက်နှာ အစုံလိုက်။',
     price_aud_cents: 299,
     price_thb: 99,
     price_mmk: 9500,
@@ -55,16 +68,66 @@ export function formatPackPrice(pack, lang = 'en') {
     : `A$${aud} · ${thb} THB · ${mmk} MMK`;
 }
 
+export function generatePackOrderRef() {
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const stamp = Date.now().toString(36).slice(-4).toUpperCase();
+  return `PACK-${stamp}${rand}`;
+}
+
+export function formatPackOrderSummary(pack, details = {}, lang = 'en') {
+  const title = lang === 'my' ? (pack?.title_my || pack?.title_en) : (pack?.title_en || pack?.title_my);
+  const priceLabel = formatPackPrice(pack, lang);
+  const ref = String(details.orderRef || generatePackOrderRef()).trim();
+  const name = String(details.buyerName || '').trim() || (lang === 'my' ? 'မိဘ / ဝယ်သူ' : 'Parent / Buyer');
+  const contact = String(details.buyerContact || '').trim() || '-';
+  const payment = String(details.paymentMethod || 'KBZPay / WavePay').trim();
+  const demand = String(details.customerDemand || '').trim() || (
+    lang === 'my' ? 'Collector Edition PDF မှာယူလိုပါသည်' : 'Standard Collector Edition PDF'
+  );
+
+  return [
+    `[Trendy Studio Paid Pack Order · ${ref}]`,
+    `Service / Pack: ${title} (${pack?.id || 'pack'} · ${pack?.page_count || 16} A4 pages)`,
+    `Price: ${priceLabel}`,
+    `Customer: ${name} | Contact: ${contact}`,
+    `Payment Method: ${payment}`,
+    `Customer Demand: ${demand}`,
+  ].join('\n');
+}
+
+export function buildTelegramPrefillUrl(orderSummary) {
+  return `${TELEGRAM_SHOP_URL}?text=${encodeURIComponent(String(orderSummary || '').trim())}`;
+}
+
 export function buildTelegramOrderUrl(packId) {
-  const cleanId = String(packId || 'pack').replace(/[^a-zA-Z0-9_-]/g, '');
-  return `${TELEGRAM_SHOP_URL}?start=${encodeURIComponent(`pack_${cleanId}`)}`;
+  const pack = FALLBACK_PAID_PACKS.find(p => p.id === packId) || FALLBACK_PAID_PACKS[0];
+  return buildTelegramPrefillUrl(formatPackOrderSummary(pack, {}, 'en'));
+}
+
+export async function submitPackOrderAlert(payload) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(PACK_ORDER_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok && data?.ok !== false, data };
+  } catch {
+    return { ok: false, data: null };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function callPaidPacksFunction(payload) {
   const endpoint = getPaidPacksEndpoint();
   const { anonKey } = getSupabaseEnv();
   if (!endpoint || !anonKey || !isSupabaseConfigured()) {
-    throw new Error('Unlock service is being connected. Order on Telegram to receive your PDF.');
+    throw new Error('Unlock service is being connected. Submit an order request to receive your PDF code.');
   }
 
   const res = await fetch(endpoint, {
@@ -91,7 +154,6 @@ export async function fetchPaidPacks() {
       return data.packs;
     }
   } catch {
-    // Fall back to direct read-only table query when Edge Function is not deployed yet.
     try {
       const supabase = getSupabase();
       const { data } = await supabase
@@ -101,7 +163,7 @@ export async function fetchPaidPacks() {
         .order('sort_order', { ascending: true });
       if (Array.isArray(data) && data.length > 0) return data;
     } catch {
-      // Keep starter packs visible offline/before migration.
+      // Keep starter packs visible when database table is not migrated yet.
     }
   }
   return FALLBACK_PAID_PACKS;

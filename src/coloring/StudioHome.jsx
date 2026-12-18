@@ -91,6 +91,14 @@ export default function StudioHome() {
           <a href="../birthday/" data-activity="birthday"><CakeSlice />{my ? 'မွေးနေ့ကတ်' : 'Birthday Studio'}</a>
         </nav>
         <div className="studio-links">
+          <a
+            className="studio-vip-nav"
+            data-testid="header-vip-btn"
+            href="#packs"
+            onClick={() => window.dispatchEvent(new Event('trendy-open-unlock'))}
+          >
+            {isClub ? '🌟 VIP' : (my ? '🔑 VIP ကုဒ်' : '🔑 VIP Code')}
+          </a>
           <a href={'./?' + other} lang={my ? 'en' : 'my'}><Languages />{my ? 'English' : 'မြန်မာ'}</a>
           <a href="../" title="Trendy shop" aria-label="Trendy shop"><ShoppingBag /></a>
         </div>

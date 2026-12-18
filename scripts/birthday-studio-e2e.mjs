@@ -142,6 +142,10 @@ async function main() {
   await s('Page.navigate', { url: BASE });
   await waitFor(`document.querySelectorAll('[data-track]').length === 7`, 20000, '7 soundtrack tiles');
   check('[soundtracks] 6 styles + silent rendered cleanly', await evaluate(`document.querySelectorAll('[data-track]').length === 7 && document.documentElement.scrollWidth <= window.innerWidth`));
+  await evaluate(`document.querySelector('[data-testid="birthday-header-vip-btn"]').click()`);
+  await waitFor(`!!document.querySelector('[data-testid="club-gate"]') && document.documentElement.scrollWidth <= window.innerWidth`, 5000, 'header vip gate');
+  check('[header-vip] top VIP Code pill opens Club gate cleanly', await evaluate(`!!document.querySelector('[data-testid="club-gate"]') && document.documentElement.scrollWidth <= window.innerWidth`));
+  await evaluate(`document.querySelector('[data-testid="club-gate"] button[aria-label*="Close"]')?.click()`);
 
   // Verify Free Demo gate blocks MP4 creation until Club VIP is unlocked, while Free PNG stays enabled.
   await waitFor(`document.querySelector('.bs-preview')?.dataset.layoutIssues !== 'pending'`, 20000, 'demo fonts');

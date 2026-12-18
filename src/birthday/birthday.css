@@ -39,6 +39,7 @@ html, body {
   border-bottom: 1px solid var(--bs-line);
   backdrop-filter: blur(10px);
 }
+.bs-header > div { flex: 1; min-width: 0; }
 .bs-header h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
 .bs-header p { margin: 1px 0 0; font-size: 12px; color: var(--bs-muted); }
 .bs-back {
@@ -357,6 +358,11 @@ html, body {
 .bs-vip-pill { position: absolute; top: 4px; right: 4px; padding: 1px 5px; border-radius: 5px; background: #d9a441; color: #0d1f23; font-size: 9px; font-weight: 800; font-style: normal; line-height: 1.3; }
 .bs-vip-inline { font-size: 10px; font-weight: 800; color: #0d1f23; background: #d9a441; padding: 2px 7px; border-radius: 999px; flex: none; }
 .bs-club-pill { font-size: 11px; font-weight: 800; color: #0d1f23; background: #d9a441; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.bs-vip-btn {
+  flex: none; min-height: 34px; padding: 5px 10px; border-radius: 999px;
+  border: 1px solid #d9a441; background: #0d1f23; color: #f3c86d;
+  font: inherit; font-size: 12px; font-weight: 800; white-space: nowrap; cursor: pointer;
+}
 .bs-free { font-size: 10px; font-weight: 800; color: #047857; background: #d1fae5; padding: 2px 7px; border-radius: 999px; }
 .bs-link { justify-self: center; border: 0; background: none; color: var(--bs-indigo-dark); font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 6px; }
 

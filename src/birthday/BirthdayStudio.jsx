@@ -94,6 +94,7 @@ export default function BirthdayStudio() {
   const [mixMusic, setMixMusic] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(null);
+  const [headerVipOpen, setHeaderVipOpen] = useState(false);
   const mixedUrlRef = useRef(null);
 
   const canvasRef = useRef(null);
@@ -440,10 +441,30 @@ export default function BirthdayStudio() {
           <h1>Birthday Studio</h1>
           <p>မွေးနေ့ ဗီဒီယိုကတ် · {comboCount} custom styles</p>
         </div>
-        {isClub && <span className="bs-club-pill">🌟 Club VIP</span>}
+        {isClub
+          ? <span className="bs-club-pill">🌟 Club VIP</span>
+          : (
+            <button
+              type="button"
+              className="bs-vip-btn"
+              data-testid="birthday-header-vip-btn"
+              onClick={() => setHeaderVipOpen((open) => !open)}
+            >
+              🔑 VIP Code
+            </button>
+          )}
       </header>
 
       <main className="bs-main">
+        {headerVipOpen && !isClub && (
+          <ClubGateBanner
+            featureLabel="All Birthday VIP Themes, Soundtracks & 30s MP4"
+            lang={language === 'my' ? 'my' : 'en'}
+            plansHref="../coloring/#packs"
+            openInNewTab
+            onClose={() => setHeaderVipOpen(false)}
+          />
+        )}
         <section className="bs-preview-wrap" aria-label="Preview">
           <div
             className="bs-preview"

@@ -135,8 +135,9 @@ async function main() {
   await evaluate(`document.querySelector('#pictures button').click()`);
   await waitFor(`document.querySelectorAll('.studio-pictures a').length === 66 && document.documentElement.scrollWidth <= innerWidth`, 5000, 'mobile picture library');
   await waitFor(`document.querySelectorAll('.studio-pack-card').length === 2`, 5000, 'starter paid packs');
-  await evaluate(`document.querySelector('.studio-unlock-toggle').click()`);
-  await waitFor(`!!document.querySelector('#pack-unlock-code') && document.documentElement.scrollWidth <= innerWidth`, 5000, 'unlock code form on phone');
+  await evaluate(`document.querySelector('[data-testid="header-vip-btn"]').click()`);
+  await waitFor(`!!document.querySelector('#pack-unlock-code') && document.documentElement.scrollWidth <= innerWidth`, 5000, 'header vip unlock code form on phone');
+  check('[header-vip] top VIP Code pill opens unlock box without overflow', await evaluate(`!!document.querySelector('#pack-unlock-code') && document.documentElement.scrollWidth <= innerWidth`));
 
   // Verify Free Demo gate on Full PDF before switching to Club VIP preview
   await s('Page.navigate', { url: new URL('?book=1', BASE).href });

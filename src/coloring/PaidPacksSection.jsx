@@ -71,6 +71,18 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const [fbStatus, setFbStatus] = useState(null);
 
   useEffect(() => {
+    const openUnlock = () => {
+      setUnlockOpen(true);
+      setError('');
+      setTimeout(() => {
+        document.getElementById('pack-unlock-code')?.focus();
+      }, 120);
+    };
+    window.addEventListener('trendy-open-unlock', openUnlock);
+    return () => window.removeEventListener('trendy-open-unlock', openUnlock);
+  }, []);
+
+  useEffect(() => {
     let active = true;
     fetchPaidPacks().then((rows) => {
       if (active && Array.isArray(rows) && rows.length > 0) {

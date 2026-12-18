@@ -6,6 +6,17 @@ import {
   buildServiceTelegramUrl,
   formatServiceTelegramMessage,
 } from '../src/coloring/paidPacks.js';
+import {
+  FREE_BIRTHDAY_SCENES,
+  FREE_BIRTHDAY_TRACKS,
+  FREE_PAINT_IDS,
+  FREE_STORY_IDS,
+  isBirthdaySceneFree,
+  isBirthdayTrackFree,
+  isPictureFree,
+  isSessionValid,
+  isStoryFree,
+} from '../src/services/clubAccess.js';
 
 function makeStore(seed = {}) {
   const packs = [
@@ -344,4 +355,23 @@ test('club subscription issuing, multi-pack CLUB redeem, expiry check, and feedb
   assert.equal(goodFb.status, 201);
   assert.equal(feedbacks.length, 1);
   assert.equal(feedbacks[0].approved, false);
+});
+
+test('Hybrid Freemium allowances and Club session expiry behave accurately', () => {
+  assert.equal(FREE_PAINT_IDS.size, 16);
+  assert.equal(isPictureFree('ocean-turtle'), true);
+  assert.equal(isPictureFree('bldg-future-city'), false);
+  assert.equal(FREE_STORY_IDS.size, 5);
+  assert.equal(isStoryFree('valley'), true);
+  assert.equal(isStoryFree('cyber'), false);
+  assert.equal(FREE_BIRTHDAY_SCENES.size, 2);
+  assert.equal(isBirthdaySceneFree('space'), true);
+  assert.equal(isBirthdaySceneFree('lanterns'), false);
+  assert.equal(FREE_BIRTHDAY_TRACKS.size, 2);
+  assert.equal(isBirthdayTrackFree('chimes'), true);
+  assert.equal(isBirthdayTrackFree('golden-lanterns'), false);
+
+  const nowMs = Date.parse('2026-12-18T12:00:00Z');
+  assert.equal(isSessionValid({ memberCode: 'CLUB-ABCD-2345', renewsAt: '2027-01-18T12:00:00Z' }, nowMs), true);
+  assert.equal(isSessionValid({ memberCode: 'CLUB-ABCD-2345', renewsAt: '2026-12-10T12:00:00Z' }, nowMs), false);
 });

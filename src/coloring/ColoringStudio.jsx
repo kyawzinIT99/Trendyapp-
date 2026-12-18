@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Palette, Send } from 'lucide-react';
 import PaintStudio from './PaintStudio.jsx';
+import ClubGateBanner from '../components/ClubGateBanner.jsx';
+import { useClubAccess } from '../services/clubAccess.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { paintedImage, readPaint, savePaint } from './paint.js';
 import {
@@ -55,6 +57,8 @@ const scene = Number(initialParams.get('scene'));
 const firstPage = Number.isInteger(scene) && scene >= 1 && scene <= initialTheme.pages.length ? scene : 1;
 
 export default function ColoringStudio() {
+  const { isClub } = useClubAccess();
+  const [clubGateFeature, setClubGateFeature] = useState(null);
   const [painting, setPainting] = useState(startPainting);
   const [pictureId, setPictureId] = useState(null);
   const [paintings, setPaintings] = useState(() =>
@@ -241,7 +245,7 @@ export default function ColoringStudio() {
         {painting ? (
           <PaintStudio artId={paintId} onSelect={selectPicture} actions={paintings[paintId]}
             story={themeId.startsWith('story-') ? activePage?.theme.pages : null} language={language}
-            onChange={updatePaint} saved={saved} download={triggerDownload} />
+            onChange={updatePaint} saved={saved} download={triggerDownload} isClub={isClub} />
         ) : <>
         <section className="cs-preview-wrap" aria-label="Book page preview">
           {pages.some((p) => paintings[p.artId]?.length) && (
@@ -440,13 +444,27 @@ export default function ColoringStudio() {
             type="button"
             className="cs-btn cs-btn-primary"
             data-testid="dl-full-pdf"
-            onClick={() => startPdfExport(false)}
+            onClick={() => (isClub ? startPdfExport(false) : setClubGateFeature('Full Multi-Page Coloring Book PDF'))}
             disabled={!canExport || rendering}
           >
             {rendering
               ? `PDF ပြုလုပ်နေသည်… ${Math.round((exportState.progress || 0) * 100)}%`
-              : `Full ${pages.length}-Page ${paper.label} Book PDF · စာအုပ်အပြည့်`}
+              : (
+                <>
+                  <span>Full {pages.length}-Page {paper.label} Book PDF · စာအုပ်အပြည့်</span>
+                  {!isClub && <span className="cs-badge-vip">CLUB VIP</span>}
+                </>
+              )}
           </button>
+
+          {clubGateFeature && !isClub && (
+            <ClubGateBanner
+              featureLabel={clubGateFeature}
+              lang={language === 'my' ? 'my' : 'en'}
+              plansHref="./#packs"
+              onClose={() => setClubGateFeature(null)}
+            />
+          )}
 
           {rendering && (
             <>

@@ -138,8 +138,17 @@ async function main() {
   await evaluate(`document.querySelector('.studio-unlock-toggle').click()`);
   await waitFor(`!!document.querySelector('#pack-unlock-code') && document.documentElement.scrollWidth <= innerWidth`, 5000, 'unlock code form on phone');
 
+  // Verify Free Demo gate on Full PDF before switching to Club VIP preview
+  await s('Page.navigate', { url: new URL('?book=1', BASE).href });
+  await waitFor(`document.readyState === 'complete' && document.querySelector('.cs-paper')?.dataset.artReady === 'true'`, 20000, 'demo book ready');
+  await typeInto('.cs-field input[type=text]', 'Mia');
+  await waitFor(`!document.querySelector('[data-testid="dl-full-pdf"]').disabled`, 5000, 'demo pdf button enabled');
+  await evaluate(`document.querySelector('[data-testid="dl-full-pdf"]').click()`);
+  await waitFor(`!!document.querySelector('[data-testid="club-gate"]') && document.documentElement.scrollWidth <= innerWidth`, 5000, 'coloring demo club gate');
+  check('[demo-gate] Full Book PDF opens Club VIP gate cleanly', await evaluate(`!!document.querySelector('[data-testid="club-gate"]')`));
+
   for (const sc of scenarios) {
-    await s('Page.navigate', { url: new URL('?book=1', BASE).href });
+    await s('Page.navigate', { url: new URL('?book=1&clubPreview=1', BASE).href });
     await waitFor(`document.readyState === 'complete' && !!document.querySelector('.cs-canvas')`, 20000, 'page load');
     await waitFor(`document.querySelector('.cs-paper').dataset.artReady === 'true' && document.querySelector('.cs-paper').dataset.layoutIssues !== 'pending'`, 20000, 'fonts + art');
 
@@ -324,6 +333,11 @@ async function main() {
   await evaluate('document.querySelector(".secondary a").click()');
   await waitFor('!!document.querySelector(".paint-sheet img")');
   check('Ocean story opens turtle painting', await evaluate('document.querySelector(".paint-sheet img").src.endsWith("ocean-turtle.png")'));
+  await tool('Next picture');
+  await waitFor('!!document.querySelector("[data-testid=club-gate]")', 5000, 'vip scene gate');
+  check('Locked VIP painting opens Club gate in Demo mode', await evaluate('!!document.querySelector("[data-testid=club-gate]")'));
+  await evaluate(`(() => { const u = new URL(location.href); u.searchParams.set('clubPreview', '1'); location.href = u.href; })()`);
+  await waitFor('document.querySelector(".paint-sheet img")?.src.endsWith("ocean-turtle.png")', 15000, 'story club preview');
   await tool('Next picture');
   await waitFor('document.querySelector(".paint-sheet img")?.src.endsWith("reef-bottle.png")');
   check('Painting follows the story', await evaluate('document.querySelector(".paint-story").textContent.includes("bottle")'));

@@ -4,6 +4,10 @@ import {
 } from 'lucide-react';
 import { toMyanmarDigits } from './catalog.js';
 import {
+  useClubAccess,
+  saveClubSession,
+} from '../services/clubAccess.js';
+import {
   buildTelegramPrefillUrl,
   CLUB_PLANS,
   FALLBACK_PAID_PACKS,
@@ -37,6 +41,7 @@ const FEEDBACK_SERVICES = [
 
 export default function PaidPacksSection({ lang = 'en' }) {
   const my = lang === 'my';
+  const { isClub, session, signOutClub } = useClubAccess();
   const [packs, setPacks] = useState(FALLBACK_PAID_PACKS);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [code, setCode] = useState('');
@@ -120,6 +125,9 @@ export default function PaidPacksSection({ lang = 'en' }) {
     try {
       const result = await redeemPackCode(trimmed);
       setUnlocked(result);
+      if (result?.membership) {
+        saveClubSession(result.membership, trimmed);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -291,6 +299,20 @@ export default function PaidPacksSection({ lang = 'en' }) {
             </button>
           </div>
         </div>
+
+        {isClub && (
+          <div className="studio-club-active-bar">
+            <span>
+              🌟 {my ? 'Club VIP အဖွဲ့ဝင် အသုံးပြုခွင့် ဖွင့်ပြီးပါပြီ' : 'Club VIP Active'}
+              {session?.renewsAt ? ` · ${session.renewsAt.slice(0, 10)}` : ''}
+            </span>
+            {session?.memberCode && (
+              <button type="button" onClick={signOutClub}>
+                {my ? 'ထွက်မည်' : 'Sign out'}
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="studio-club-trio">
           <span>🎂 {my ? 'မွေးနေ့ကတ် VIP + စိတ်ကြိုက်' : 'Birthday Cards VIP'}</span>

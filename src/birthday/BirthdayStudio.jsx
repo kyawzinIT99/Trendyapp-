@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Send } from 'lucide-react';
+import ClubGateBanner from '../components/ClubGateBanner.jsx';
+import { isBirthdaySceneFree, useClubAccess } from '../services/clubAccess.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from '../coloring/paidPacks.js';
 import {
   LIMITS,
@@ -66,6 +68,8 @@ async function shareFile(blob, filename, title) {
 }
 
 export default function BirthdayStudio() {
+  const { isClub } = useClubAccess();
+  const [vipFeature, setVipFeature] = useState('');
   const [sceneId, setSceneId] = useState(SCENES[0].id);
   const [paletteId, setPaletteId] = useState(PALETTES[0].id);
   const [frameId, setFrameId] = useState(FRAMES[0].id);
@@ -253,8 +257,9 @@ export default function BirthdayStudio() {
   };
 
   const shuffleDesign = () => {
-    const otherScenes = SCENES.filter((s) => s.id !== sceneId);
-    const nextScene = otherScenes[Math.floor(Math.random() * otherScenes.length)] || SCENES[0];
+    const pool = isClub ? SCENES : SCENES.filter((s) => isBirthdaySceneFree(s.id));
+    const otherScenes = pool.filter((s) => s.id !== sceneId);
+    const nextScene = otherScenes[Math.floor(Math.random() * otherScenes.length)] || pool[0] || SCENES[0];
     const nextPalette = PALETTES[Math.floor(Math.random() * PALETTES.length)];
     const nextFrame = FRAMES[Math.floor(Math.random() * FRAMES.length)];
     setSceneId(nextScene.id);
@@ -435,6 +440,7 @@ export default function BirthdayStudio() {
           <h1>Birthday Studio</h1>
           <p>မွေးနေ့ ဗီဒီယိုကတ် · {comboCount} custom styles</p>
         </div>
+        {isClub && <span className="bs-club-pill">🌟 Club VIP</span>}
       </header>
 
       <main className="bs-main">
@@ -482,22 +488,26 @@ export default function BirthdayStudio() {
           </div>
 
           <div className="bs-scenes" role="radiogroup" aria-label="Theme scene">
-            {SCENES.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                role="radio"
-                aria-checked={sceneId === s.id}
-                data-scene={s.id}
-                className={`bs-scene ${sceneId === s.id ? 'is-active' : ''}`}
-                onClick={() => setSceneId(s.id)}
-                disabled={editsLocked}
-              >
-                <span className="bs-scene-emoji" aria-hidden="true">{s.emoji}</span>
-                <span className="bs-scene-en">{s.label.en}</span>
-                <span className="bs-scene-my">{s.label.my}</span>
-              </button>
-            ))}
+            {SCENES.map((s) => {
+              const vipLocked = !isClub && !isBirthdaySceneFree(s.id);
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={sceneId === s.id}
+                  data-scene={s.id}
+                  className={`bs-scene ${sceneId === s.id ? 'is-active' : ''}`}
+                  onClick={() => (vipLocked ? setVipFeature(`${s.label.en} Birthday Theme`) : setSceneId(s.id))}
+                  disabled={editsLocked}
+                >
+                  {vipLocked && <em className="bs-vip-pill">VIP</em>}
+                  <span className="bs-scene-emoji" aria-hidden="true">{s.emoji}</span>
+                  <span className="bs-scene-en">{s.label.en}</span>
+                  <span className="bs-scene-my">{s.label.my}</span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="bs-style-sub">
@@ -663,6 +673,8 @@ export default function BirthdayStudio() {
               canvasRef.current?.scrollIntoView({ block: 'center' });
             }}
             supported={voiceSupported && mp4Support !== false}
+            isClub={isClub}
+            onRequireClub={(label) => setVipFeature(label)}
           />
         )}
 
@@ -679,11 +691,30 @@ export default function BirthdayStudio() {
           )}
 
           {mp4Support !== false && (exportState.status !== 'ready' || edited) && exportState.status !== 'failed' && (
-            <button type="button" className="bs-btn bs-btn-primary" onClick={startExport} disabled={!canExport || rendering || mp4Support !== true || voiceSupported === null}>
+            <button
+              type="button"
+              className="bs-btn bs-btn-primary"
+              onClick={() => (isClub ? startExport() : setVipFeature('30s HD MP4 Video Export'))}
+              disabled={!canExport || rendering || mp4Support !== true || voiceSupported === null}
+            >
               {rendering
                 ? `ဗီဒီယို လုပ်နေသည် · Rendering… ${Math.round((exportState.progress || 0) * 100)}%`
-                : '30s ဗီဒီယို လုပ်ရန် · Create MP4 video'}
+                : (
+                  <>
+                    <span>30s ဗီဒီယို လုပ်ရန် · Create MP4 video</span>
+                    {!isClub && <span className="bs-vip-inline">CLUB VIP</span>}
+                  </>
+                )}
             </button>
+          )}
+
+          {vipFeature && !isClub && (
+            <ClubGateBanner
+              featureLabel={vipFeature}
+              lang={language === 'my' ? 'my' : 'en'}
+              plansHref="../coloring/#packs"
+              onClose={() => setVipFeature('')}
+            />
           )}
           {rendering && (
             <>

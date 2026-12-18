@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Mic, Square, Upload } from 'lucide-react';
 import { findSoundtrack, SOUNDTRACKS } from './soundtracks.js';
+import { isBirthdayTrackFree } from '../services/clubAccess.js';
 import { decodeTrack } from './voice.js';
 import { TIMELINE } from './template.js';
 
 const limit = TIMELINE.duration;
 const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
 
-export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, onChange, locked, onBusy, onPreview, supported }) {
+export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, onChange, locked, onBusy, onPreview, supported, isClub = false, onRequireClub }) {
   const [phase, setPhase] = useState('idle');
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState('');
@@ -117,20 +118,26 @@ export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, o
       {!supported ? <p className="bs-note">Audio unavailable here. Open Birthday Studio in Chrome or Safari to export with sound.</p> : (
         <>
           <div className="bs-tracks" role="group" aria-label="Birthday soundtrack">
-            {SOUNDTRACKS.map(track => (
-              <button
-                key={track.id}
-                type="button"
-                data-track={track.id}
-                className="bs-track-btn"
-                aria-pressed={trackId === track.id}
-                disabled={locked || phase !== 'idle'}
-                onClick={() => onTrack(track.id)}
-              >
-                <span className="bs-track-head"><span>{track.emoji} {track.en}</span><em>{track.mood}</em></span>
-                <small>{track.my}</small>
-              </button>
-            ))}
+            {SOUNDTRACKS.map(track => {
+              const vipLocked = !isClub && !isBirthdayTrackFree(track.id);
+              return (
+                <button
+                  key={track.id}
+                  type="button"
+                  data-track={track.id}
+                  className="bs-track-btn"
+                  aria-pressed={trackId === track.id}
+                  disabled={locked || phase !== 'idle'}
+                  onClick={() => (vipLocked ? onRequireClub?.(`${track.en} Soundtrack`) : onTrack(track.id))}
+                >
+                  <span className="bs-track-head">
+                    <span>{track.emoji} {track.en}</span>
+                    <em>{vipLocked ? 'VIP' : track.mood}</em>
+                  </span>
+                  <small>{track.my}</small>
+                </button>
+              );
+            })}
             <button
               type="button"
               data-track="silent"

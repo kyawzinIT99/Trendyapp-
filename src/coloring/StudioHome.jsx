@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
 import { gifts, storyPath, sources } from '../gift/offers.js';
+import { isPictureFree, isStoryFree, useClubAccess } from '../services/clubAccess.js';
 import PaidPacksSection from './PaidPacksSection.jsx';
 import './studio-home.css';
 
@@ -65,6 +66,7 @@ function ParentQuestion() {
 }
 
 export default function StudioHome() {
+  const { isClub } = useClubAccess();
   const [expanded, setExpanded] = useState(false);
   const [requested, setRequested] = useState(false);
   const pics = expanded ? PICTURES : featured.map(id => PICTURES.find(p => p.artId === id));
@@ -118,8 +120,11 @@ export default function StudioHome() {
         <div className="studio-books">
           {gifts.map(gift => {
             const theme = THEMES.find(t => t.id === 'story-' + gift.id);
+            const free = isStoryFree(gift.id);
             return <a key={gift.id} href={storyPath(gift, lang) + '?via=story'} data-activity="read">
               <img src={'/cover-' + gift.id + '.jpg'} alt="" width="762" height="506" />
+              {!free && !isClub && <span className="studio-tier-vip">VIP</span>}
+              {free && <span className="studio-tier-free">FREE</span>}
               <strong>{theme.label[lang]}<ArrowRight /></strong>
               <small lang={my ? 'en' : 'my'}>{theme.label[my ? 'en' : 'my']}</small>
             </a>;
@@ -134,10 +139,14 @@ export default function StudioHome() {
           </button>
         </div>
         <div id="picture-list" className="studio-pictures">
-          {pics.map(pic => <a key={pic.artId} data-activity="paint" href={paint + '&scene=' + (PICTURES.indexOf(pic) + 1)}>
-            <img loading="lazy" src={'/coloring-art/thumbs/' + pic.artId + '.webp'} alt="" width="160" height="160" />
-            {pic[lang]}
-          </a>)}
+          {pics.map(pic => {
+            const locked = !isClub && !isPictureFree(pic.artId);
+            return <a key={pic.artId} data-activity="paint" href={paint + '&scene=' + (PICTURES.indexOf(pic) + 1)}>
+              <img loading="lazy" src={'/coloring-art/thumbs/' + pic.artId + '.webp'} alt="" width="160" height="160" />
+              {locked && <span className="studio-pic-vip">VIP</span>}
+              {pic[lang]}
+            </a>;
+          })}
         </div>
       </section>
       <PaidPacksSection lang={lang} />

@@ -5,6 +5,8 @@ import {
   Send, Sparkles, SprayCan, Undo2, X, Zap, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { PICTURES, THEMES } from './catalog.js';
+import ClubGateBanner from '../components/ClubGateBanner.jsx';
+import { isPictureFree } from '../services/clubAccess.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { artThumbnail, loadArtImage } from './pageRenderer.js';
 import { fill, initPaint, paintedImage, replay, stroke } from './paint.js';
@@ -73,7 +75,7 @@ function Tool({ label, icon: Icon, ...props }) {
   );
 }
 
-export default function PaintStudio({ artId, onSelect, actions, onChange, download, saved, story, language }) {
+export default function PaintStudio({ artId, onSelect, actions, onChange, download, saved, story, language, isClub = false }) {
   const canvas = useRef(null);
   const sheet = useRef(null);
   const layer = useRef(null);
@@ -96,6 +98,18 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   const [redo, setRedo] = useState([]);
   const [loaded, setLoaded] = useState(null);
   const [error, setError] = useState('');
+  const [vipPrompt, setVipPrompt] = useState('');
+
+  function choosePicture(pic) {
+    if (!pic) return;
+    if (!isClub && !isPictureFree(pic.artId)) {
+      setVipPrompt(pic.en);
+      if (gallery.current?.open) gallery.current.close();
+      return;
+    }
+    setVipPrompt('');
+    onSelect(pic);
+  }
   const sequence = story?.some((pic) => pic.artId === artId) ? story : PICTURES;
   const index = sequence.findIndex((item) => item.artId === artId);
   const item = sequence[index];
@@ -349,14 +363,14 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   return (
     <section className={`paint ${expanded ? 'is-expanded' : ''}`} aria-label="Live coloring">
       <div className="paint-heading">
-        <Tool label="Previous picture" icon={ChevronLeft} disabled={!index} onClick={() => onSelect(sequence[index - 1])} />
+        <Tool label="Previous picture" icon={ChevronLeft} disabled={!index} onClick={() => choosePicture(sequence[index - 1])} />
         <div>
           <strong>{item.en}</strong>
           <small>{index + 1} / {sequence.length} · {item.my}</small>
           {item.story && <span className="paint-story">{language === 'both'
             ? item.story.my + ' ' + item.story.en : item.story[language]}</span>}
         </div>
-        <Tool label="Next picture" icon={ChevronRight} disabled={index === sequence.length - 1} onClick={() => onSelect(sequence[index + 1])} />
+        <Tool label="Next picture" icon={ChevronRight} disabled={index === sequence.length - 1} onClick={() => choosePicture(sequence[index + 1])} />
       </div>
       <div
         className={`paint-sheet ${cyberActive ? 'is-cyber' : ''} ${zoom > 1 ? 'is-zoomed' : ''} ${panning ? 'is-panning' : ''}`}
@@ -461,6 +475,14 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
         <button type="button" className="cs-btn cs-btn-primary" disabled={!ready} onClick={savePng}>
           <Download size={18} /> Download PNG
         </button>
+        {vipPrompt && !isClub && (
+          <ClubGateBanner
+            featureLabel={`${vipPrompt} (50+ VIP Scenes)`}
+            lang={language === 'my' ? 'my' : 'en'}
+            plansHref="./#packs"
+            onClose={() => setVipPrompt('')}
+          />
+        )}
         <a
           className="cs-btn cs-btn-telegram"
           href={buildServiceTelegramUrl({
@@ -490,8 +512,9 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
         <Tool label="Browse pictures" icon={LayoutGrid} onClick={() => gallery.current.showModal()} />
       <div className="paint-strip" ref={strip} aria-label="Choose a picture">
         {sequence.map((pic) => (
-          <button type="button" key={pic.artId} title={pic.en} aria-pressed={artId === pic.artId} onClick={() => onSelect(pic)}>
+          <button type="button" key={pic.artId} title={pic.en} aria-pressed={artId === pic.artId} onClick={() => choosePicture(pic)}>
             <img src={artThumbnail(pic.artId)} alt={pic.en} loading="lazy" fetchPriority="low" />
+            {!isClub && !isPictureFree(pic.artId) && <span className="paint-vip-pill">VIP</span>}
           </button>
         ))}
       </div>
@@ -512,8 +535,9 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
         <div className="gallery-grid">
           {filteredGallery.map((pic) => (
             <button type="button" key={pic.artId} aria-pressed={pic.artId === artId}
-              onClick={() => { onSelect(pic); gallery.current.close(); }}>
+              onClick={() => { choosePicture(pic); if (isClub || isPictureFree(pic.artId)) gallery.current.close(); }}>
               <img src={artThumbnail(pic.artId)} alt="" loading="lazy" />
+              {!isClub && !isPictureFree(pic.artId) && <span className="paint-vip-pill">VIP</span>}
               {pic.en}
             </button>
           ))}

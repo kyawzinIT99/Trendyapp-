@@ -1,6 +1,7 @@
 import { THEMES } from '../src/coloring/catalog.js';
 import { activities } from './activities.js';
 import { gifts, giftLink, sources, storyPath, telegramLink } from '../src/gift/offers.js';
+import { FREE_STORY_IDS } from '../src/services/clubAccess.js';
 
 const origin = 'https://trendyshop.app';
 const escape = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
@@ -65,6 +66,9 @@ function render(gift, lang) {
     <section class="opening">
       <div>
         <strong>${my ? 'အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင်' : 'Free coloring story'}</strong>
+        ${!FREE_STORY_IDS.has(gift.id)
+          ? `<p class="vip-banner" style="margin:6px 0;font-size:13px;font-weight:700;color:#0d1f23;background:#fef3c7;border:1px solid #d9a441;border-radius:8px;padding:6px 10px;">🌟 ${my ? 'VIP Story Preview · ပုံပြင် PDF အပြည့်နှင့် ဆေးခြယ်ပုံ ၆၆ ပုံလုံးအတွက်' : 'VIP Story Preview · Full Collector PDF & all 66 painting scenes in'} <a href="/coloring/#packs" style="color:#006956;text-decoration:underline;">Trendy Studio Club</a></p>`
+          : ''}
         <h1>${escape(label[lang])}</h1>
         <p>${prompts[0]}</p>
         <p class="edition">${my ? 'နှစ်ဘာသာ ပုံပြင် ၅ ပုဒ် · ပုံ ၅၀ · 17 MB' : '5 bilingual stories · 50 pictures · 17 MB'}</p>

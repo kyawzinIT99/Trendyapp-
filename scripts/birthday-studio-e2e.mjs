@@ -143,8 +143,17 @@ async function main() {
   await waitFor(`document.querySelectorAll('[data-track]').length === 7`, 20000, '7 soundtrack tiles');
   check('[soundtracks] 6 styles + silent rendered cleanly', await evaluate(`document.querySelectorAll('[data-track]').length === 7 && document.documentElement.scrollWidth <= window.innerWidth`));
 
+  // Verify Free Demo gate blocks MP4 creation until Club VIP is unlocked, while Free PNG stays enabled.
+  await waitFor(`document.querySelector('.bs-preview')?.dataset.layoutIssues !== 'pending'`, 20000, 'demo fonts');
+  await typeInto('.bs-field input[type=text]', 'Nilar');
+  await waitFor(`!!document.querySelector('.bs-actions .bs-btn-primary') && !document.querySelector('.bs-actions .bs-btn-primary').disabled`, 20000, 'demo mp4 button');
+  await clickText('Create MP4');
+  await waitFor(`!!document.querySelector('[data-testid=club-gate]') && document.documentElement.scrollWidth <= window.innerWidth`, 5000, 'birthday demo club gate');
+  check('[demo-gate] Create MP4 opens Club VIP gate and keeps Free PNG enabled', await evaluate(`!!document.querySelector('[data-testid=club-gate]') && !document.querySelector('.bs-btn-secondary').disabled`));
+
   for (const sc of scenarios) {
     const url = new URL(BASE);
+    url.searchParams.set('clubPreview', '1');
     if (sc.testFail) url.searchParams.set('testFail', '1');
     await s('Page.navigate', { url: url.toString() });
     await waitFor(`document.readyState === 'complete' && !!document.querySelector('.bs-canvas')`, 20000, 'page load');
@@ -209,6 +218,7 @@ async function main() {
   // Failed-render recovery: first attempt fails on purpose (localhost-only test flag), retry must succeed once.
   {
     const url = new URL(BASE);
+    url.searchParams.set('clubPreview', '1');
     url.searchParams.set('testFail', '1');
     await s('Page.navigate', { url: url.toString() });
     await waitFor(`location.search.includes('testFail=1') && document.readyState === 'complete' && document.querySelector('.bs-preview')?.dataset.layoutIssues !== 'pending'`, 20000, 'layout');

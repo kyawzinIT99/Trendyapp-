@@ -32,6 +32,10 @@ const store = {
     return restFetch('paid_packs?select=id,title_en,title_my,summary_en,summary_my,price_aud_cents,price_thb,price_mmk,page_count,cover_path,stripe_payment_link,active,sort_order&active=eq.true&order=sort_order.asc');
   },
 
+  async listActivePacksWithStorage() {
+    return restFetch('paid_packs?select=id,title_en,title_my,summary_en,summary_my,price_aud_cents,price_thb,price_mmk,page_count,cover_path,storage_path,stripe_payment_link,active,sort_order&active=eq.true&order=sort_order.asc');
+  },
+
   async getPackById(packId) {
     const rows = await restFetch(
       `paid_packs?select=id,title_en,title_my,summary_en,summary_my,price_aud_cents,price_thb,price_mmk,page_count,cover_path,storage_path,stripe_payment_link,active,sort_order&id=eq.${encodeURIComponent(packId)}&limit=1`,
@@ -71,6 +75,41 @@ const store = {
         last_downloaded_at: downloadedAt,
       }),
     });
+  },
+
+  async findSubscriptionByCode(memberCode) {
+    const rows = await restFetch(
+      `studio_subscriptions?select=*&member_code=eq.${encodeURIComponent(memberCode)}&limit=1`,
+    );
+    return rows?.[0] || null;
+  },
+
+  async createSubscription(subscription) {
+    const rows = await restFetch('studio_subscriptions', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(subscription),
+    });
+    return rows?.[0] || subscription;
+  },
+
+  async markSubscriptionUnlocked(subscriptionId, unlockedAt) {
+    await restFetch(`studio_subscriptions?id=eq.${encodeURIComponent(subscriptionId)}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        last_unlocked_at: unlockedAt,
+      }),
+    });
+  },
+
+  async createFeedback(feedback) {
+    const rows = await restFetch('studio_feedback', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(feedback),
+    });
+    return rows?.[0] || feedback;
   },
 
   async createSignedDownloadUrl(storagePath, expiresIn) {

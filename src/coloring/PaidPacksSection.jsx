@@ -1,20 +1,39 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight, Check, Copy, Crown, Download, KeyRound, LockOpen, Send, Sparkles, X,
+  ArrowRight, Check, Copy, Crown, Download, KeyRound, LockOpen, Send, ShieldCheck, Sparkles, Star, X,
 } from 'lucide-react';
 import { toMyanmarDigits } from './catalog.js';
 import {
   buildTelegramPrefillUrl,
+  CLUB_PLANS,
   FALLBACK_PAID_PACKS,
   fetchPaidPacks,
-  formatPackOrderSummary,
   formatPackPrice,
+  formatServiceTelegramMessage,
   generatePackOrderRef,
   PAYMENT_METHODS,
   redeemPackCode,
-  submitPackOrderAlert,
+  STUDIO_SERVICES,
+  submitServiceTelegramAlert,
+  submitStudioFeedback,
   verifyStripePackSession,
 } from './paidPacks.js';
+
+const SERVICE_OPTIONS = [
+  STUDIO_SERVICES.club_subscription,
+  STUDIO_SERVICES.paid_pack,
+  STUDIO_SERVICES.story_books,
+  STUDIO_SERVICES.painting,
+  STUDIO_SERVICES.birthday_card,
+];
+
+const FEEDBACK_SERVICES = [
+  STUDIO_SERVICES.club_subscription,
+  STUDIO_SERVICES.birthday_card,
+  STUDIO_SERVICES.story_books,
+  STUDIO_SERVICES.painting,
+  STUDIO_SERVICES.paid_pack,
+];
 
 export default function PaidPacksSection({ lang = 'en' }) {
   const my = lang === 'my';
@@ -25,7 +44,10 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const [error, setError] = useState('');
   const [unlocked, setUnlocked] = useState(null);
 
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [selectedPack, setSelectedPack] = useState(null);
+  const [selectedPlan, setSelectedPlan] = useState(CLUB_PLANS[0]);
+  const [serviceType, setServiceType] = useState('club_subscription');
   const [buyerName, setBuyerName] = useState('');
   const [buyerContact, setBuyerContact] = useState('');
   const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS[0].id);
@@ -33,6 +55,13 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const [orderBusy, setOrderBusy] = useState(false);
   const [orderResult, setOrderResult] = useState(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
+
+  const [fbService, setFbService] = useState('club_subscription');
+  const [fbRating, setFbRating] = useState(5);
+  const [fbName, setFbName] = useState('');
+  const [fbComment, setFbComment] = useState('');
+  const [fbBusy, setFbBusy] = useState(false);
+  const [fbStatus, setFbStatus] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -83,7 +112,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
     event.preventDefault();
     const trimmed = code.trim();
     if (!trimmed) {
-      setError(my ? 'သော့ဖွင့်ကုဒ် ထည့်ပါ။' : 'Please enter your unlock code.');
+      setError(my ? 'သော့ဖွင့်ကုဒ် (CLUB- သို့မဟုတ် TRN-) ထည့်ပါ။' : 'Enter your CLUB- or TRN- unlock code.');
       return;
     }
     setBusy(true);
@@ -98,49 +127,74 @@ export default function PaidPacksSection({ lang = 'en' }) {
     }
   }
 
-  function openOrderSheet(pack) {
+  function openOrderSheet({ pack = null, plan = null, defaultService = 'club_subscription' } = {}) {
     setSelectedPack(pack);
+    if (plan) setSelectedPlan(plan);
+    setServiceType(defaultService);
+    setSheetOpen(true);
     setOrderResult(null);
     setCopiedSummary(false);
   }
 
   async function handleOrderSubmit(event) {
     event.preventDefault();
-    if (!selectedPack) return;
 
-    const orderRef = generatePackOrderRef();
-    const priceLabel = formatPackPrice(selectedPack, lang);
-    const packTitle = my
-      ? (selectedPack.title_my || selectedPack.title_en)
-      : (selectedPack.title_en || selectedPack.title_my);
-    const details = {
+    const activeService = STUDIO_SERVICES[serviceType] || STUDIO_SERVICES.club_subscription;
+    const isClubOrder = activeService.id === 'club_subscription';
+    const isPackOrder = activeService.id === 'paid_pack' && selectedPack;
+    const orderRef = generatePackOrderRef(isClubOrder ? 'CLUB' : isPackOrder ? 'PACK' : 'TRN');
+
+    let itemTitle = my ? `${activeService.my} (${activeService.en})` : activeService.en;
+    let itemId = activeService.id;
+    let itemDetail = '';
+    let priceLabel = '';
+
+    if (isClubOrder && selectedPlan) {
+      itemTitle = my ? selectedPlan.titleMy : selectedPlan.titleEn;
+      itemId = selectedPlan.id;
+      itemDetail = 'Birthday Cards VIP + Story Books + All Painting Packs';
+      priceLabel = my ? selectedPlan.priceMy : selectedPlan.priceEn;
+    } else if (isPackOrder) {
+      itemTitle = my ? (selectedPack.title_my || selectedPack.title_en) : (selectedPack.title_en || selectedPack.title_my);
+      itemId = selectedPack.id;
+      itemDetail = `${selectedPack.page_count} A4 pages`;
+      priceLabel = formatPackPrice(selectedPack, lang);
+    }
+
+    const messagePayload = {
       orderRef,
-      buyerName: buyerName.trim(),
-      buyerContact: buyerContact.trim(),
+      serviceType: activeService.id,
+      itemTitle,
+      itemId,
+      itemDetail,
+      priceLabel,
+      buyerName: buyerName.trim() || (my ? 'မိဘ / ဝယ်သူ' : 'Parent / Shopper'),
+      buyerContact: buyerContact.trim() || 'Not provided',
       paymentMethod,
-      customerDemand: customerDemand.trim(),
+      customerDemand: customerDemand.trim() || (
+        isClubOrder
+          ? (my ? `${itemTitle} အဖွဲ့ဝင်ဖြစ်လိုပါသည်` : `Join ${selectedPlan.titleEn}`)
+          : isPackOrder
+            ? (my ? 'Collector Edition PDF မှာယူလိုပါသည်' : 'Standard Collector Edition PDF')
+            : (my ? `${activeService.my} ဝန်ဆောင်မှု စုံစမ်း/မှာယူလိုပါသည်` : `Interested in ${activeService.en}`)
+      ),
+      lang,
     };
-    const summaryText = formatPackOrderSummary(selectedPack, details, lang);
+
+    const summaryText = formatServiceTelegramMessage(messagePayload);
     const telegramUrl = buildTelegramPrefillUrl(summaryText);
 
     setOrderBusy(true);
-    const alertRes = await submitPackOrderAlert({
-      orderRef,
-      packId: selectedPack.id,
-      packTitle,
-      pageCount: selectedPack.page_count,
-      priceLabel,
-      buyerName: details.buyerName || 'Parent / Shopper',
-      buyerContact: details.buyerContact || 'Not provided',
-      paymentMethod: details.paymentMethod,
-      customerDemand: details.customerDemand || 'Standard Collector Edition PDF',
-      lang,
+    const alertRes = await submitServiceTelegramAlert({
+      ...messagePayload,
+      pageCount: isPackOrder ? selectedPack.page_count : undefined,
     });
     setOrderBusy(false);
 
     setOrderResult({
       orderRef,
       notified: alertRes.ok,
+      serviceLabel: my ? activeService.my : activeService.en,
       summaryText,
       telegramUrl,
     });
@@ -158,43 +212,125 @@ export default function PaidPacksSection({ lang = 'en' }) {
     }
   }
 
+  async function handleFeedbackSubmit(event) {
+    event.preventDefault();
+    if (!fbComment.trim()) {
+      setFbStatus({ ok: false, text: my ? 'အကြံပြုစာ တိုတိုတစ်ကြောင်း ရေးပေးပါ။' : 'Please write a short comment.' });
+      return;
+    }
+    setFbBusy(true);
+    setFbStatus(null);
+    try {
+      await submitStudioFeedback({
+        serviceType: fbService,
+        rating: fbRating,
+        displayName: fbName.trim(),
+        comment: fbComment.trim(),
+        lang,
+      });
+      setFbComment('');
+      setFbStatus({
+        ok: true,
+        text: my
+          ? 'ကျေးဇူးတင်ပါတယ်။ သင့်အကြံပြုချက်ကို လက်ခံရရှိပြီးပါပြီ။'
+          : 'Thank you! Your rating and feedback were received directly by Trendy Studio.',
+      });
+    } catch (err) {
+      setFbStatus({ ok: false, text: err.message });
+    } finally {
+      setFbBusy(false);
+    }
+  }
+
+  const sheetTitle = serviceType === 'club_subscription' && selectedPlan
+    ? (my ? selectedPlan.titleMy : selectedPlan.titleEn)
+    : selectedPack && serviceType === 'paid_pack'
+      ? (my ? selectedPack.title_my : selectedPack.title_en)
+      : (my
+        ? `${(STUDIO_SERVICES[serviceType] || STUDIO_SERVICES.club_subscription).my} စုံစမ်း / မှာယူမှု`
+        : `${(STUDIO_SERVICES[serviceType] || STUDIO_SERVICES.club_subscription).en} Inquiry`);
+
   return (
-    <section id="packs" className="studio-packs-section" aria-label={my ? 'အထူးပုံနှိပ်စာအုပ်များ' : 'Deluxe Print Packs'}>
+    <section id="packs" className="studio-packs-section" aria-label={my ? 'Trendy Studio Club နှင့် အထူးစာအုပ်များ' : 'Trendy Studio Club & Print Packs'}>
       <div className="studio-collector-banner">
         <div className="studio-collector-head">
           <div className="studio-collector-title">
             <span className="studio-gold-pill">
               <Crown />
-              {my ? "COLLECTOR'S EDITION" : "COLLECTOR'S EDITION"}
+              {my ? 'TRENDY STUDIO CLUB · ALL-ACCESS VIP' : 'TRENDY STUDIO CLUB · ALL-ACCESS VIP'}
             </span>
             <h2>
               <Sparkles />
-              {my ? 'အထူး A4 ပုံနှိပ်စာအုပ်များ' : 'Deluxe A4 Print Packs'}
+              {my ? 'မွေးနေ့ကတ် + ပုံပြင် + ဆေးခြယ် အားလုံးသုံးခွင့်' : 'All-in-One Creative Membership'}
             </h2>
             <p className="studio-perks-line">
               {my
-                ? 'မထုတ်ဝေရသေးသော အထူးပုံ ၄ ပုံ · Marker အရောင်စမ်းစာရွက် · VIP ဂုဏ်ပြုလက်မှတ်'
-                : '4 Unreleased Exclusive Scenes · Marker Swatch Sheet · VIP Artist Certificate'}
+                ? 'မွေးနေ့ဗီဒီယိုကတ် + နှစ်ဘာသာပုံပြင် + အထူး A4 ဆေးခြယ်စာအုပ်အားလုံး တစ်ခုတည်းဖြင့် ရယူပါ။'
+                : 'Unlock all Birthday Card perks, Story Books, and every unreleased Collector Edition Painting PDF with one VIP pass.'}
             </p>
           </div>
-          <button
-            type="button"
-            className="studio-unlock-toggle"
-            onClick={() => {
-              setUnlockOpen(open => !open);
-              setError('');
-            }}
-          >
-            <KeyRound />
-            {my ? 'ကုဒ်ဖြင့်ဖွင့်မည်' : 'Unlock with code'}
-          </button>
+          <div className="studio-banner-actions">
+            <button
+              type="button"
+              className="studio-ask-toggle"
+              onClick={() => openOrderSheet({ defaultService: 'club_subscription', plan: selectedPlan })}
+            >
+              <Send />
+              {my ? 'Telegram မှ မေး/မှာမည်' : 'Ask on Telegram'}
+            </button>
+            <button
+              type="button"
+              className="studio-unlock-toggle"
+              onClick={() => {
+                setUnlockOpen(open => !open);
+                setError('');
+              }}
+            >
+              <KeyRound />
+              {my ? 'ကုဒ်ဖြင့်ဖွင့်မည်' : 'Unlock with code'}
+            </button>
+          </div>
+        </div>
+
+        <div className="studio-club-trio">
+          <span>🎂 {my ? 'မွေးနေ့ကတ် VIP + စိတ်ကြိုက်' : 'Birthday Cards VIP'}</span>
+          <span>📚 {my ? 'နှစ်ဘာသာ ပုံပြင်စာအုပ်များ' : 'Bilingual Story Books'}</span>
+          <span>🎨 {my ? 'အထူး A4 ဆေးခြယ်စာအုပ်အားလုံး' : 'All Deluxe Painting PDFs'}</span>
+        </div>
+
+        <div className="studio-club-plans">
+          {CLUB_PLANS.map((plan) => (
+            <div key={plan.id} className="studio-club-plan">
+              <span className="studio-plan-badge">{my ? plan.badgeMy : plan.badgeEn}</span>
+              <h3>{my ? plan.titleMy : plan.titleEn}</h3>
+              <strong>{my ? plan.priceMy : plan.priceEn}</strong>
+              <small>{my ? plan.noteMy : plan.noteEn}</small>
+              <button
+                type="button"
+                onClick={() => openOrderSheet({ plan, defaultService: 'club_subscription' })}
+              >
+                {my ? 'Trendy Club ဝင်မည်' : 'Join Trendy Club'} <ArrowRight />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <div className="studio-trust-grid">
+          <div>
+            <ShieldCheck />
+            <span>{my ? 'ကလေးနာမည်နှင့် ဓာတ်ပုံ ဖုန်းထဲတွင်သာ သိမ်းသည်' : '100% private on-device child names & photos'}</span>
+          </div>
+          <div>
+            <ShieldCheck />
+            <span>{my ? '၇ ရက် စိတ်ကျေနပ်မှု အာမခံ · အချိန်မရွေး ပယ်ဖျက်နိုင်' : '7-day satisfaction promise · Cancel anytime'}</span>
+          </div>
         </div>
       </div>
 
       {unlockOpen && (
         <form className="studio-unlock-form" onSubmit={handleRedeem}>
           <label htmlFor="pack-unlock-code">
-            {my ? 'ဝယ်ယူထားသော TRN ကုဒ်ထည့်ပါ' : 'Enter your TRN unlock code'}
+            {my ? 'CLUB-XXXX-XXXX သို့မဟုတ် TRN-XXXX-XXXX ကုဒ်ထည့်ပါ' : 'Enter your CLUB- or TRN- unlock code'}
           </label>
           <div className="studio-unlock-row">
             <input
@@ -202,7 +338,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
               type="text"
               value={code}
               onChange={e => setCode(e.target.value.toUpperCase())}
-              placeholder="TRN-XXXX-XXXX"
+              placeholder="CLUB-XXXX-XXXX or TRN-XXXX-XXXX"
               autoComplete="off"
               spellCheck="false"
             />
@@ -214,7 +350,28 @@ export default function PaidPacksSection({ lang = 'en' }) {
             </button>
           </div>
           {error && <p className="studio-unlock-error" role="alert">{error}</p>}
-          {unlocked && (
+
+          {unlocked?.membership && Array.isArray(unlocked.packs) && (
+            <div className="studio-unlock-club-list">
+              <p className="studio-unlock-member-meta">
+                🌟 {my ? 'VIP အဖွဲ့ဝင် အတည်ပြုပြီး' : 'Active Club Member'} · {unlocked.membership.planId}
+                {unlocked.membership.renewsAt
+                  ? ` · ${my ? 'သက်တမ်း' : 'Renews'} ${unlocked.membership.renewsAt.slice(0, 10)}`
+                  : ''}
+              </p>
+              {unlocked.packs.map((entry) => (
+                <div key={entry.pack.id} className="studio-unlock-ready">
+                  <span>{entry.pack?.[my ? 'title_my' : 'title_en'] || entry.pack.id}</span>
+                  <a href={entry.downloadUrl} target="_blank" rel="noreferrer" download>
+                    <Download />
+                    {my ? 'PDF ဒေါင်းလုဒ် (၅ မိနစ်)' : 'Download PDF (5 min)'}
+                  </a>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {unlocked && !unlocked.membership && unlocked.downloadUrl && (
             <div className="studio-unlock-ready">
               <span>
                 {unlocked.pack?.[my ? 'title_my' : 'title_en'] || 'Deluxe Pack'}
@@ -232,31 +389,57 @@ export default function PaidPacksSection({ lang = 'en' }) {
         </form>
       )}
 
-      {selectedPack && (
+      {sheetOpen && (
         <form className="studio-order-sheet" onSubmit={handleOrderSubmit}>
           <div className="studio-order-sheet-head">
             <div>
               <span className="studio-gold-pill">
-                {my ? 'တိုက်ရိုက် မှာယူမှုပုံစံ' : 'DIRECT ORDER & DEMAND'}
+                {my ? 'ဝန်ဆောင်မှု ရွေးချယ်မှာယူရန်' : 'DIRECT ORDER & DEMAND'}
               </span>
-              <h3>{my ? selectedPack.title_my : selectedPack.title_en}</h3>
-              <p>
-                {my
-                  ? `${toMyanmarDigits(selectedPack.page_count)} မျက်နှာ A4 · ${formatPackPrice(selectedPack, lang)}`
-                  : `${selectedPack.page_count} A4 pages · ${formatPackPrice(selectedPack, lang)}`}
-              </p>
+              <h3>{sheetTitle}</h3>
+              {serviceType === 'club_subscription' && selectedPlan && (
+                <p>{my ? selectedPlan.priceMy : selectedPlan.priceEn}</p>
+              )}
+              {selectedPack && serviceType === 'paid_pack' && (
+                <p>
+                  {my
+                    ? `${toMyanmarDigits(selectedPack.page_count)} မျက်နှာ A4 · ${formatPackPrice(selectedPack, lang)}`
+                    : `${selectedPack.page_count} A4 pages · ${formatPackPrice(selectedPack, lang)}`}
+                </p>
+              )}
             </div>
             <button
               type="button"
               className="studio-order-close"
               aria-label={my ? 'ပိတ်မည်' : 'Close order form'}
               onClick={() => {
-                setSelectedPack(null);
+                setSheetOpen(false);
                 setOrderResult(null);
               }}
             >
               <X />
             </button>
+          </div>
+
+          <div className="studio-service-selector">
+            <span>{my ? 'စိတ်ဝင်စားသည့် ဝန်ဆောင်မှု' : 'Service Interested In'}</span>
+            <div className="studio-service-pills" role="group" aria-label={my ? 'ဝန်ဆောင်မှု ရွေးရန်' : 'Choose service'}>
+              {SERVICE_OPTIONS.map((svc) => (
+                <button
+                  key={svc.id}
+                  type="button"
+                  aria-pressed={serviceType === svc.id}
+                  onClick={() => {
+                    setServiceType(svc.id);
+                    if (svc.id === 'paid_pack' && !selectedPack) {
+                      setSelectedPack(packs[0] || null);
+                    }
+                  }}
+                >
+                  {svc.emoji} {my ? svc.my : svc.en}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="studio-order-grid">
@@ -297,8 +480,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
                 value={customerDemand}
                 onChange={e => setCustomerDemand(e.target.value)}
                 placeholder={my
-                  ? 'ဥပမာ - ကလေးနာမည် ထည့်ပေးပါ / A4 PDF လိုချင်ပါသည်'
-                  : 'e.g. Child name on cover, instant PDF code, custom theme question'}
+                  ? 'ဥပမာ - Trendy Club VIP ဝင်မည် / မွေးနေ့ကတ် / ပုံပြင်စာအုပ်'
+                  : 'e.g. Monthly Club VIP pass, custom Birthday Card, or Story Books bundle'}
                 maxLength={240}
               />
             </label>
@@ -309,7 +492,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
               <Send />
               {orderBusy
                 ? (my ? 'ပေးပို့နေသည်...' : 'Sending request...')
-                : (my ? 'တောင်းဆိုချက်ပို့ပြီး Telegram ဖွင့်မည်' : 'Send Order & Open Telegram')}
+                : (my ? 'တောင်းဆိုချက်ပို့ပြီး Telegram ဖွင့်မည်' : 'Send Request & Open Telegram')}
             </button>
           </div>
 
@@ -318,11 +501,11 @@ export default function PaidPacksSection({ lang = 'en' }) {
               <p>
                 {orderResult.notified
                   ? (my
-                    ? `ပိုင်ရှင်ထံ မှာယူမှု (${orderResult.orderRef}) ပို့ပြီးပါပြီ။`
-                    : `Owner alerted in Telegram (${orderResult.orderRef}) with your selected pack and request.`)
+                    ? `ပိုင်ရှင်ထံ ${orderResult.serviceLabel} မှာယူမှု (${orderResult.orderRef}) ပို့ပြီးပါပြီ။`
+                    : `Owner alerted in Telegram for ${orderResult.serviceLabel} (${orderResult.orderRef}).`)
                   : (my
                     ? `မှာယူမှုစာ (${orderResult.orderRef}) အဆင်သင့်ဖြစ်ပါပြီ — Telegram တွင် ပေးပို့ပါ။`
-                    : `Order summary ready (${orderResult.orderRef}) — tap below to send it in Telegram.`)}
+                    : `Inquiry summary ready (${orderResult.orderRef}) — tap below to send it in Telegram.`)}
               </p>
               <div className="studio-order-confirm-actions">
                 <a href={orderResult.telegramUrl} target="_blank" rel="noreferrer">
@@ -340,6 +523,10 @@ export default function PaidPacksSection({ lang = 'en' }) {
           )}
         </form>
       )}
+
+      <div className="studio-single-packs-heading">
+        <h3>{my ? 'တစ်အုပ်ချင်း ဝယ်ယူရန် · Collector Editions' : 'Or Buy Individual Collector Print Packs'}</h3>
+      </div>
 
       <div className="studio-packs">
         {packs.map((pack) => {
@@ -377,7 +564,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
                     <button
                       type="button"
                       className="studio-pack-order-btn"
-                      onClick={() => openOrderSheet(pack)}
+                      onClick={() => openOrderSheet({ pack, defaultService: 'paid_pack' })}
                     >
                       {my ? 'Telegram မှဝယ်မည်' : 'Order via Telegram'} <ArrowRight />
                     </button>
@@ -399,6 +586,59 @@ export default function PaidPacksSection({ lang = 'en' }) {
           );
         })}
       </div>
+
+      <form className="studio-feedback-card" onSubmit={handleFeedbackSubmit}>
+        <div className="studio-feedback-head">
+          <div>
+            <strong>{my ? '⭐ သင့်စိတ်ကျေနပ်မှုကို မျှဝေပါ' : '⭐ Rate Your Trendy Studio Experience'}</strong>
+            <p>{my ? 'မွေးနေ့ကတ်၊ ပုံပြင်နှင့် ဆေးခြယ်စာအုပ်များ ပိုကောင်းအောင် အကြံပြုပေးပါ။' : 'Help us keep Trendy Studio fast, joyful, and reliable for every family.'}</p>
+          </div>
+          <div className="studio-stars" role="group" aria-label={my ? 'ကြယ်အဆင့်' : 'Rating out of 5'}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-label={`${n} stars`}
+                aria-pressed={fbRating >= n}
+                onClick={() => setFbRating(n)}
+              >
+                <Star />
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="studio-feedback-row">
+          <select value={fbService} onChange={e => setFbService(e.target.value)} aria-label={my ? 'ဝန်ဆောင်မှု' : 'Service'}>
+            {FEEDBACK_SERVICES.map(s => (
+              <option key={s.id} value={s.id}>
+                {s.emoji} {my ? s.my : s.en}
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            value={fbName}
+            onChange={e => setFbName(e.target.value)}
+            placeholder={my ? 'အမည် (ထည့်လိုက)' : 'Name (optional)'}
+            maxLength={60}
+          />
+          <input
+            type="text"
+            value={fbComment}
+            onChange={e => setFbComment(e.target.value)}
+            placeholder={my ? 'သင့်အကြံပြုချက် ရေးပါ...' : 'Share what you loved or want next...'}
+            maxLength={400}
+          />
+          <button type="submit" disabled={fbBusy}>
+            {fbBusy ? (my ? 'ပို့နေသည်...' : 'Sending...') : (my ? 'ပေးပို့မည်' : 'Send Feedback')}
+          </button>
+        </div>
+        {fbStatus && (
+          <p className={fbStatus.ok ? 'studio-feedback-ok' : 'studio-unlock-error'} role="status">
+            {fbStatus.text}
+          </p>
+        )}
+      </form>
     </section>
   );
 }

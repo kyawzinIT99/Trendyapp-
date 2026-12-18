@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Brush, Check, ChevronLeft, ChevronRight, Download, Eraser, FlipHorizontal2, Hand,
   LayoutGrid, Maximize2, Minimize2, PaintBucket, Pipette, Rainbow, Redo2, RotateCcw,
-  Sparkles, SprayCan, Undo2, X, Zap, ZoomIn, ZoomOut,
+  Send, Sparkles, SprayCan, Undo2, X, Zap, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { PICTURES, THEMES } from './catalog.js';
+import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { artThumbnail, loadArtImage } from './pageRenderer.js';
 import { fill, initPaint, paintedImage, replay, stroke } from './paint.js';
 
@@ -460,6 +461,28 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
         <button type="button" className="cs-btn cs-btn-primary" disabled={!ready} onClick={savePng}>
           <Download size={18} /> Download PNG
         </button>
+        <a
+          className="cs-btn cs-btn-telegram"
+          href={buildServiceTelegramUrl({
+            serviceType: 'painting',
+            itemId: artId,
+            itemTitle: item.en,
+            itemDetail: 'Paint Live Scene',
+            lang: language === 'my' ? 'my' : 'en',
+          })}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => submitServiceTelegramAlert({
+            serviceType: 'painting',
+            itemId: artId,
+            itemTitle: item.en,
+            itemDetail: 'Paint Live Scene',
+            lang: language === 'my' ? 'my' : 'en',
+          })}
+        >
+          <Send size={16} />
+          {language === 'my' ? 'Telegram မှ မေး/မှာမည် · Painting' : 'Ask / Order on Telegram (Painting)'}
+        </a>
         {!saved && <small role="alert">Storage unavailable. Download before leaving this page.</small>}
         {error && ready && <small role="alert">{error}</small>}
       </div>

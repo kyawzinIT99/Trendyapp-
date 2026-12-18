@@ -1,8 +1,70 @@
-import { getSupabase, isSupabaseConfigured } from '../services/supabaseClient.js';
-
 export const TELEGRAM_SHOP_URL = 'https://t.me/TrendyAppShop_bot';
 export const PACK_ORDER_WEBHOOK_URL =
   'https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-studio-pack-order';
+
+export const STUDIO_SERVICES = {
+  club_subscription: {
+    id: 'club_subscription',
+    emoji: '🌟',
+    en: 'Trendy Studio Club VIP',
+    my: 'Trendy Studio Club အဖွဲ့ဝင်',
+  },
+  story_books: {
+    id: 'story_books',
+    emoji: '📚',
+    en: 'Story Books',
+    my: 'ပုံပြင်စာအုပ်',
+  },
+  painting: {
+    id: 'painting',
+    emoji: '🎨',
+    en: 'Painting & Coloring',
+    my: 'ဆေးခြယ်စာအုပ်',
+  },
+  birthday_card: {
+    id: 'birthday_card',
+    emoji: '🎂',
+    en: 'Birthday Card',
+    my: 'မွေးနေ့ကတ်',
+  },
+  paid_pack: {
+    id: 'paid_pack',
+    emoji: '👑',
+    en: 'Deluxe Print Pack',
+    my: 'အထူးပုံနှိပ်စာအုပ်',
+  },
+  customer_feedback: {
+    id: 'customer_feedback',
+    emoji: '⭐',
+    en: 'Customer Feedback',
+    my: 'အကြံပြုချက်',
+  },
+};
+
+export const CLUB_PLANS = [
+  {
+    id: 'club-monthly',
+    badgeEn: 'MOST POPULAR',
+    badgeMy: 'လူကြိုက်အများဆုံး',
+    titleEn: 'Trendy Club Monthly',
+    titleMy: 'လစဉ် VIP အဖွဲ့ဝင်',
+    priceEn: 'A$4.99/mo · 149 THB · 15,000 MMK',
+    priceMy: 'A$4.99/လ · 149 ฿ · 15,000 ကျပ်',
+    noteEn: 'All-access pass · Cancel anytime',
+    noteMy: 'အားလုံးသုံးခွင့် · အချိန်မရွေး ပယ်ဖျက်နိုင်',
+  },
+  {
+    id: 'club-yearly',
+    badgeEn: 'SAVE 33% · BEST VALUE',
+    badgeMy: '၃၃% သက်သာ · အတန်ဆုံး',
+    titleEn: 'Trendy Club Yearly',
+    titleMy: 'နှစ်စဉ် VIP အဖွဲ့ဝင်',
+    priceEn: 'A$39.90/yr · 1,190 THB · 120,000 MMK',
+    priceMy: 'A$39.90/နှစ် · 1,190 ฿ · 120,000 ကျပ်',
+    noteEn: '12 months all-access + 2 custom requests',
+    noteMy: '၁၂ လလုံး သုံးခွင့် + စိတ်ကြိုက် ၂ ကြိမ်',
+  },
+];
 
 export const PAYMENT_METHODS = [
   { id: 'KBZPay / WavePay', en: 'KBZPay / WavePay (MMK)', my: 'KBZPay / WavePay (ကျပ်)' },
@@ -49,8 +111,9 @@ export const FALLBACK_PAID_PACKS = [
 ];
 
 function getSupabaseEnv() {
-  const url = String(import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const anonKey = String(import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
+  const env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
+  const url = String(env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const anonKey = String(env.VITE_SUPABASE_ANON_KEY || '').trim();
   return { url, anonKey };
 }
 
@@ -68,35 +131,76 @@ export function formatPackPrice(pack, lang = 'en') {
     : `A$${aud} · ${thb} THB · ${mmk} MMK`;
 }
 
-export function generatePackOrderRef() {
+export function generatePackOrderRef(prefix = 'TRN') {
   const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
   const stamp = Date.now().toString(36).slice(-4).toUpperCase();
-  return `PACK-${stamp}${rand}`;
+  return `${prefix}-${stamp}${rand}`;
 }
 
-export function formatPackOrderSummary(pack, details = {}, lang = 'en') {
-  const title = lang === 'my' ? (pack?.title_my || pack?.title_en) : (pack?.title_en || pack?.title_my);
-  const priceLabel = formatPackPrice(pack, lang);
-  const ref = String(details.orderRef || generatePackOrderRef()).trim();
-  const name = String(details.buyerName || '').trim() || (lang === 'my' ? 'မိဘ / ဝယ်သူ' : 'Parent / Buyer');
-  const contact = String(details.buyerContact || '').trim() || '-';
-  const payment = String(details.paymentMethod || 'KBZPay / WavePay').trim();
-  const demand = String(details.customerDemand || '').trim() || (
-    lang === 'my' ? 'Collector Edition PDF မှာယူလိုပါသည်' : 'Standard Collector Edition PDF'
-  );
+export function formatServiceTelegramMessage({
+  serviceType = 'paid_pack',
+  itemTitle = '',
+  itemId = '',
+  itemDetail = '',
+  priceLabel = '',
+  buyerName = '',
+  buyerContact = '',
+  paymentMethod = '',
+  customerDemand = '',
+  orderRef = '',
+  lang = 'en',
+} = {}) {
+  const svc = STUDIO_SERVICES[serviceType] || STUDIO_SERVICES.paid_pack;
+  const isMy = lang === 'my';
+  const serviceName = isMy ? `${svc.my} (${svc.en})` : svc.en;
+  const ref = String(orderRef || generatePackOrderRef('TRN')).trim();
+  const title = String(itemTitle || svc.en).trim();
+  const idPart = itemId ? ` (${String(itemId).trim()})` : '';
+  const defaultDemand = isMy
+    ? `${svc.my} ဝန်ဆောင်မှု စုံစမ်း/မှာယူလိုပါသည်`
+    : `Interested in ${svc.en}`;
 
-  return [
-    `[Trendy Studio Paid Pack Order · ${ref}]`,
-    `Service / Pack: ${title} (${pack?.id || 'pack'} · ${pack?.page_count || 16} A4 pages)`,
-    `Price: ${priceLabel}`,
-    `Customer: ${name} | Contact: ${contact}`,
-    `Payment Method: ${payment}`,
-    `Customer Demand: ${demand}`,
-  ].join('\n');
+  const lines = [
+    `[Trendy Studio · ${svc.emoji} ${svc.en} · ${ref}]`,
+    `Service: ${serviceName}`,
+    `Item / Theme: ${title}${idPart}`,
+  ];
+  if (itemDetail) lines.push(`Details: ${String(itemDetail).trim()}`);
+  if (priceLabel) lines.push(`Price: ${String(priceLabel).trim()}`);
+  if (buyerName || buyerContact) {
+    lines.push(`Customer: ${String(buyerName || '-').trim()} | Contact: ${String(buyerContact || '-').trim()}`);
+  }
+  if (paymentMethod) lines.push(`Payment Method: ${String(paymentMethod).trim()}`);
+  lines.push(`Customer Demand: ${String(customerDemand || defaultDemand).trim()}`);
+  return lines.join('\n');
 }
 
 export function buildTelegramPrefillUrl(orderSummary) {
   return `${TELEGRAM_SHOP_URL}?text=${encodeURIComponent(String(orderSummary || '').trim())}`;
+}
+
+export function buildServiceTelegramUrl(opts = {}) {
+  return buildTelegramPrefillUrl(formatServiceTelegramMessage(opts));
+}
+
+export function formatPackOrderSummary(pack, details = {}, lang = 'en') {
+  const isMy = lang === 'my';
+  const title = isMy ? (pack?.title_my || pack?.title_en) : (pack?.title_en || pack?.title_my);
+  return formatServiceTelegramMessage({
+    serviceType: details.serviceType || 'paid_pack',
+    itemTitle: title,
+    itemId: pack?.id || 'pack',
+    itemDetail: `${pack?.page_count || 16} A4 pages`,
+    priceLabel: formatPackPrice(pack, lang),
+    buyerName: details.buyerName || (isMy ? 'မိဘ / ဝယ်သူ' : 'Parent / Buyer'),
+    buyerContact: details.buyerContact || '-',
+    paymentMethod: details.paymentMethod || 'KBZPay / WavePay',
+    customerDemand: details.customerDemand || (
+      isMy ? 'Collector Edition PDF မှာယူလိုပါသည်' : 'Standard Collector Edition PDF'
+    ),
+    orderRef: details.orderRef || generatePackOrderRef('PACK'),
+    lang,
+  });
 }
 
 export function buildTelegramOrderUrl(packId) {
@@ -123,9 +227,40 @@ export async function submitPackOrderAlert(payload) {
   }
 }
 
+export function submitServiceTelegramAlert({
+  serviceType = 'paid_pack',
+  itemTitle = '',
+  itemId = '',
+  itemDetail = '',
+  priceLabel = '',
+  buyerName = '',
+  buyerContact = '',
+  paymentMethod = '',
+  customerDemand = '',
+  orderRef = '',
+  lang = 'en',
+} = {}) {
+  const svc = STUDIO_SERVICES[serviceType] || STUDIO_SERVICES.paid_pack;
+  return submitPackOrderAlert({
+    orderRef: orderRef || generatePackOrderRef('TRN'),
+    serviceType: svc.id,
+    serviceLabel: svc.en,
+    itemId: itemId || svc.id,
+    itemTitle: itemTitle || svc.en,
+    itemDetail,
+    priceLabel,
+    buyerName,
+    buyerContact,
+    paymentMethod,
+    customerDemand,
+    lang,
+  });
+}
+
 async function callPaidPacksFunction(payload) {
   const endpoint = getPaidPacksEndpoint();
   const { anonKey } = getSupabaseEnv();
+  const { isSupabaseConfigured } = await import('../services/supabaseClient.js');
   if (!endpoint || !anonKey || !isSupabaseConfigured()) {
     throw new Error('Unlock service is being connected. Submit an order request to receive your PDF code.');
   }
@@ -147,6 +282,7 @@ async function callPaidPacksFunction(payload) {
 }
 
 export async function fetchPaidPacks() {
+  const { getSupabase, isSupabaseConfigured } = await import('../services/supabaseClient.js');
   if (!isSupabaseConfigured()) return FALLBACK_PAID_PACKS;
   try {
     const data = await callPaidPacksFunction({ action: 'catalog' });
@@ -182,4 +318,33 @@ export function verifyStripePackSession(sessionId, packId = '') {
     sessionId: String(sessionId || '').trim(),
     packId: String(packId || '').trim(),
   });
+}
+
+export async function submitStudioFeedback({
+  serviceType = 'club_subscription',
+  rating = 5,
+  displayName = '',
+  comment = '',
+  lang = 'en',
+} = {}) {
+  const result = await callPaidPacksFunction({
+    action: 'submit_feedback',
+    serviceType,
+    rating: Number(rating),
+    displayName: String(displayName || '').trim(),
+    comment: String(comment || '').trim(),
+    lang: lang === 'my' ? 'my' : 'en',
+  });
+
+  const svc = STUDIO_SERVICES[serviceType] || STUDIO_SERVICES.club_subscription;
+  submitServiceTelegramAlert({
+    serviceType: 'customer_feedback',
+    itemId: svc.id,
+    itemTitle: `${Number(rating)}/5 ★ — ${svc.en}`,
+    buyerName: String(displayName || '').trim() || 'Family Member',
+    customerDemand: String(comment || '').trim(),
+    lang,
+  }).catch(() => {});
+
+  return result;
 }

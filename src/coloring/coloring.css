@@ -253,6 +253,7 @@ html, body {
 .cs-btn-primary { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; box-shadow: 0 8px 20px rgba(99, 102, 241, 0.28); }
 .cs-btn-secondary { background: #fff; color: var(--cs-ink); border: 1.5px solid var(--cs-line); }
 .cs-btn-outline { background: #fff; color: var(--cs-indigo-dark); border: 1px solid #c7d2fe; min-height: 44px; font-size: 13px; }
+.cs-btn-telegram { text-decoration: none; background: #fff; color: #065f46; border: 1.5px solid #a7f3d0; min-height: 44px; font-size: 13px; text-align: center; }
 .cs-sub-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cs-badge-free { font-size: 10px; font-weight: 800; color: #047857; background: #d1fae5; padding: 2px 7px; border-radius: 999px; }
 

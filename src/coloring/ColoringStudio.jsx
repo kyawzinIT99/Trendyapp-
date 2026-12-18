@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Palette } from 'lucide-react';
+import { BookOpen, Palette, Send } from 'lucide-react';
 import PaintStudio from './PaintStudio.jsx';
+import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { paintedImage, readPaint, savePaint } from './paint.js';
 import {
   LIMITS,
@@ -481,6 +482,31 @@ export default function ColoringStudio() {
               🖨 Print Page
             </button>
           </div>
+
+          {(() => {
+            const activeThemeObj = THEMES.find((t) => t.id === themeId) || initialTheme;
+            const inquiryOpts = {
+              serviceType: 'painting',
+              itemId: activeThemeObj.id,
+              itemTitle: activeThemeObj.label.en,
+              itemDetail: `Coloring Book (${paper.label})`,
+              lang: language === 'my' ? 'my' : 'en',
+            };
+            return (
+              <a
+                className="cs-btn cs-btn-telegram"
+                href={buildServiceTelegramUrl(inquiryOpts)}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => submitServiceTelegramAlert(inquiryOpts)}
+              >
+                <Send size={16} />
+                {language === 'my'
+                  ? 'Telegram မှ မေး/မှာမည် · Painting & Coloring'
+                  : 'Ask / Order Print on Telegram (Painting & Coloring)'}
+              </a>
+            );
+          })()}
 
           <p className="cs-privacy">
             စာအုပ်တစ်ခုလုံးကို သင့်ဖုန်းထဲမှာပဲ ဖန်တီးပါတယ်။ ကလေးနာမည်ကို ဘယ်နေရာမှ မပို့ပါ။

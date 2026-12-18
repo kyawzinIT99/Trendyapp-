@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Send } from 'lucide-react';
+import { buildServiceTelegramUrl, submitServiceTelegramAlert } from '../coloring/paidPacks.js';
 import {
   LIMITS,
   PRESET_GREETINGS,
@@ -719,6 +721,40 @@ export default function BirthdayStudio() {
               <button type="button" className="bs-link" onClick={startExport} disabled={!canExport}>Render again after edits</button>
             </div>
           )}
+
+          {(() => {
+            const activeScene = SCENES.find((s) => s.id === sceneId) || SCENES[0];
+            const activeTrack = trackId === 'silent' ? null : findSoundtrack(trackId);
+            const trackLabel = activeTrack ? activeTrack.en : 'Silent';
+            const inquiryOpts = {
+              serviceType: 'birthday_card',
+              itemId: activeScene.id,
+              itemTitle: `${activeScene.name} Birthday Card`,
+              itemDetail: `Soundtrack: ${trackLabel}`,
+              lang: language === 'my' ? 'my' : 'en',
+            };
+            return (
+              <>
+                <a
+                  className="bs-btn bs-btn-telegram"
+                  href={buildServiceTelegramUrl(inquiryOpts)}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => submitServiceTelegramAlert(inquiryOpts)}
+                >
+                  <Send size={16} />
+                  {language === 'my'
+                    ? 'Telegram မှ မွေးနေ့ကတ် မေး/မှာမည် · Birthday Card'
+                    : 'Order / Ask Birthday Card on Telegram'}
+                </a>
+                <a className="bs-club-link" href="../coloring/#packs">
+                  {language === 'my'
+                    ? '🌟 Trendy Studio Club VIP · မွေးနေ့ + ပုံပြင် + ဆေးခြယ် အားလုံးသုံးခွင့်'
+                    : '🌟 Trendy Studio Club VIP · All-Access (Birthday + Stories + Painting)'}
+                </a>
+              </>
+            );
+          })()}
 
           <p className="bs-privacy">
             Card နဲ့ ဗီဒီယိုကို သင့်ဖုန်းထဲမှာပဲ ဖန်တီးပါတယ်။ နာမည်၊ ဓာတ်ပုံနဲ့ စာတွေကို ဘယ်နေရာမှ မပို့ပါ။

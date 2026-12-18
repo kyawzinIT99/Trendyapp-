@@ -349,7 +349,7 @@ export function FloatingCustomerBot({ userName = '', catalogItems = [] }) {
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <a
-                href="https://t.me/TrendyAppShop_bot"
+                href="https://t.me/TrendyAppShop_bot?text=%5BTrendy%20Shop%20Inquiry%5D%20Hi%21%20I%20am%20interested%20in%3A%20(Story%20Books%20%2F%20Painting%20%2F%20Birthday%20Card%20%2F%20Shop%20Item)"
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{

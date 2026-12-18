@@ -9,6 +9,17 @@ const DEFAULT_ALLOWED_ORIGINS = [
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_BODY_BYTES = 16 * 1024;
 const ALLOWED_CHANNELS = new Set(['manual', 'stripe', 'telegram', 'qr']);
+const ALLOWED_CLUB_PLANS = new Map([
+  ['club-monthly', 30],
+  ['club-yearly', 365],
+]);
+const ALLOWED_FEEDBACK_SERVICES = new Set([
+  'club_subscription',
+  'birthday_card',
+  'story_books',
+  'painting',
+  'paid_pack',
+]);
 const SIGNED_URL_TTL_SECONDS = 300;
 
 export class RequestError extends Error {
@@ -31,7 +42,7 @@ export function timingSafeEqualStr(a, b) {
   return diff === 0;
 }
 
-export function generateUnlockCode(randomBytesFn = defaultRandomBytes) {
+function generatePrefixedCode(prefix, randomBytesFn = defaultRandomBytes) {
   const bytes = randomBytesFn(8);
   let part1 = '';
   let part2 = '';
@@ -39,7 +50,15 @@ export function generateUnlockCode(randomBytesFn = defaultRandomBytes) {
     part1 += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
     part2 += CODE_ALPHABET[bytes[i + 4] % CODE_ALPHABET.length];
   }
-  return `TRN-${part1}-${part2}`;
+  return `${prefix}-${part1}-${part2}`;
+}
+
+export function generateUnlockCode(randomBytesFn = defaultRandomBytes) {
+  return generatePrefixedCode('TRN', randomBytesFn);
+}
+
+export function generateClubCode(randomBytesFn = defaultRandomBytes) {
+  return generatePrefixedCode('CLUB', randomBytesFn);
 }
 
 function defaultRandomBytes(length) {
@@ -141,6 +160,16 @@ export function createPaidPacksHandler({
     });
   }
 
+  function assertAdminSecret(request) {
+    if (!adminSecret) {
+      throw new RequestError(503, 'Admin issuing secret is not configured.');
+    }
+    const provided = request.headers.get('x-trendy-admin-secret') || '';
+    if (!timingSafeEqualStr(provided, adminSecret)) {
+      throw new RequestError(401, 'Unauthorized admin request.');
+    }
+  }
+
   async function safeBumpMetric(field) {
     if (typeof store.bumpMetric !== 'function') return;
     try {
@@ -156,10 +185,67 @@ export function createPaidPacksHandler({
     return json(200, { packs: packs.map(sanitizePack) }, origin);
   }
 
+  async function handleClubRedeem(code, origin) {
+    if (typeof store.findSubscriptionByCode !== 'function') {
+      throw new RequestError(501, 'Club subscriptions are not configured on this server.');
+    }
+    const sub = await store.findSubscriptionByCode(code);
+    if (!sub) {
+      throw new RequestError(404, 'Invalid Club membership code.');
+    }
+    if (sub.status !== 'active') {
+      throw new RequestError(403, 'This Club membership is paused or cancelled.');
+    }
+    if (!sub.renews_at || new Date(sub.renews_at).getTime() <= now().getTime()) {
+      throw new RequestError(403, 'This Club membership has expired. Renew on Telegram to continue.');
+    }
+
+    const activePacks = typeof store.listActivePacksWithStorage === 'function'
+      ? await store.listActivePacksWithStorage()
+      : [];
+    const signedPacks = [];
+    for (const pack of activePacks) {
+      if (!pack?.active || !pack?.storage_path) continue;
+      const downloadUrl = await store.createSignedDownloadUrl(pack.storage_path, SIGNED_URL_TTL_SECONDS);
+      signedPacks.push({
+        pack: sanitizePack(pack),
+        downloadUrl,
+      });
+    }
+
+    if (signedPacks.length === 0) {
+      throw new RequestError(404, 'No active printable packs are currently available.');
+    }
+
+    if (typeof store.markSubscriptionUnlocked === 'function') {
+      await store.markSubscriptionUnlocked(sub.id, now().toISOString());
+    }
+    await safeBumpMetric('pack_unlocks');
+
+    return json(
+      200,
+      {
+        membership: {
+          planId: sub.plan_id,
+          memberName: String(sub.member_name || ''),
+          renewsAt: sub.renews_at,
+          status: sub.status,
+        },
+        expiresIn: SIGNED_URL_TTL_SECONDS,
+        packs: signedPacks,
+      },
+      origin,
+    );
+  }
+
   async function handleRedeem(body, origin) {
     const code = normalizeUnlockCode(body.unlockCode);
     if (!code || code.length < 6) {
-      throw new RequestError(400, 'Enter a valid unlock code.');
+      throw new RequestError(400, 'Enter a valid TRN or CLUB code.');
+    }
+
+    if (code.startsWith('CLUB-')) {
+      return handleClubRedeem(code, origin);
     }
 
     const order = await store.findOrderByCode(code);
@@ -279,13 +365,7 @@ export function createPaidPacksHandler({
   }
 
   async function handleAdminIssue(request, body, origin) {
-    if (!adminSecret) {
-      throw new RequestError(503, 'Admin issuing secret is not configured.');
-    }
-    const provided = request.headers.get('x-trendy-admin-secret') || '';
-    if (!timingSafeEqualStr(provided, adminSecret)) {
-      throw new RequestError(401, 'Unauthorized admin request.');
-    }
+    assertAdminSecret(request);
 
     const packId = cleanText(body.packId, 80);
     if (!packId) throw new RequestError(400, 'packId is required.');
@@ -331,6 +411,85 @@ export function createPaidPacksHandler({
     );
   }
 
+  async function handleAdminIssueSubscription(request, body, origin) {
+    assertAdminSecret(request);
+    if (typeof store.createSubscription !== 'function') {
+      throw new RequestError(501, 'Subscriptions store is not configured.');
+    }
+
+    const planId = cleanText(body.planId, 32) || 'club-monthly';
+    if (!ALLOWED_CLUB_PLANS.has(planId)) {
+      throw new RequestError(400, 'planId must be club-monthly or club-yearly.');
+    }
+    const defaultDays = ALLOWED_CLUB_PLANS.get(planId);
+    const durationRaw = body.durationDays == null ? defaultDays : Number(body.durationDays);
+    const durationDays = Number.isFinite(durationRaw) && durationRaw > 0 && durationRaw <= 1095
+      ? durationRaw
+      : defaultDays;
+
+    const rawChannel = cleanText(body.channel, 20) || 'telegram';
+    const channel = ALLOWED_CHANNELS.has(rawChannel) ? rawChannel : 'telegram';
+    const startedAt = now();
+    const renewsAt = new Date(startedAt.getTime() + durationDays * 86400000).toISOString();
+
+    const sub = await store.createSubscription({
+      member_code: generateClubCode(randomBytesFn),
+      plan_id: planId,
+      member_name: cleanText(body.memberName, 80),
+      buyer_email: cleanText(body.buyerEmail, 254).toLowerCase(),
+      contact: cleanText(body.contact, 80),
+      channel,
+      status: 'active',
+      started_at: startedAt.toISOString(),
+      renews_at: renewsAt,
+      last_unlocked_at: null,
+    });
+
+    return json(
+      201,
+      {
+        ok: true,
+        planId: sub.plan_id,
+        memberCode: sub.member_code,
+        renewsAt: sub.renews_at,
+      },
+      origin,
+    );
+  }
+
+  async function handleSubmitFeedback(body, origin) {
+    if (typeof store.createFeedback !== 'function') {
+      throw new RequestError(501, 'Feedback store is not configured.');
+    }
+
+    const serviceType = cleanText(body.serviceType, 32) || 'club_subscription';
+    if (!ALLOWED_FEEDBACK_SERVICES.has(serviceType)) {
+      throw new RequestError(400, 'Choose a valid service type.');
+    }
+    const rating = Number(body.rating);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      throw new RequestError(400, 'Rating must be between 1 and 5.');
+    }
+    const comment = cleanText(body.comment, 400);
+    if (!comment) {
+      throw new RequestError(400, 'Please share a short feedback comment.');
+    }
+
+    const langRaw = cleanText(body.lang, 8).toLowerCase();
+    const lang = langRaw === 'my' ? 'my' : 'en';
+
+    await store.createFeedback({
+      service_type: serviceType,
+      rating,
+      display_name: cleanText(body.displayName, 60) || 'Parent',
+      comment,
+      lang,
+      approved: false,
+    });
+
+    return json(201, { ok: true }, origin);
+  }
+
   return async function handleRequest(request) {
     const origin = request.headers.get('origin') || '';
     if (origin && !originSet.has(origin)) {
@@ -356,12 +515,16 @@ export function createPaidPacksHandler({
       }
 
       const body = await readJsonBody(request);
-      const action = cleanText(body.action, 32);
+      const action = cleanText(body.action, 40);
 
       if (action === 'catalog') return await handleCatalog(origin);
       if (action === 'redeem') return await handleRedeem(body, origin);
       if (action === 'verify_stripe') return await handleVerifyStripe(body, origin);
       if (action === 'admin_issue') return await handleAdminIssue(request, body, origin);
+      if (action === 'admin_issue_subscription') {
+        return await handleAdminIssueSubscription(request, body, origin);
+      }
+      if (action === 'submit_feedback') return await handleSubmitFeedback(body, origin);
 
       throw new RequestError(400, 'Unknown action.');
     } catch (err) {

@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPaidPacksHandler, generateUnlockCode } from '../supabase/functions/trendy-paid-packs/handler.js';
+import {
+  STUDIO_SERVICES,
+  buildServiceTelegramUrl,
+  formatServiceTelegramMessage,
+} from '../src/coloring/paidPacks.js';
 
 function makeStore(seed = {}) {
   const packs = [
@@ -210,4 +215,133 @@ test('verify_stripe verifies paid Checkout sessions idempotently and rejects unp
   assert.equal(secondData.unlockCode, firstData.unlockCode);
   assert.equal(store.orders.length, 1);
   assert.equal(store.orders[0].download_count, 2);
+});
+
+test('service-tagged Telegram messages and prefilled URLs identify all four Studio services', () => {
+  const samples = [
+    {
+      serviceType: 'story_books',
+      itemTitle: 'The Lantern Valley',
+      itemId: 'story-valley',
+      itemDetail: 'Bilingual Story Book (EN)',
+    },
+    {
+      serviceType: 'painting',
+      itemTitle: 'Cyber Pop Idol Stage',
+      itemId: 'char-kpop-idol',
+      itemDetail: 'Paint Live Scene',
+    },
+    {
+      serviceType: 'birthday_card',
+      itemTitle: 'Space Birthday Card',
+      itemId: 'space',
+      itemDetail: 'Soundtrack: Music Box',
+    },
+    {
+      serviceType: 'paid_pack',
+      itemTitle: 'Future Worlds Deluxe Print Pack',
+      itemId: 'future-worlds-deluxe',
+      itemDetail: '16 A4 pages',
+    },
+  ];
+
+  for (const sample of samples) {
+    const svc = STUDIO_SERVICES[sample.serviceType];
+    const msg = formatServiceTelegramMessage({ ...sample, orderRef: 'TRN-TEST1' });
+    assert.match(msg, new RegExp(`Trendy Studio · .* ${svc.en}`));
+    assert.match(msg, new RegExp(`Service: ${svc.en}`));
+    assert.ok(msg.includes(sample.itemTitle));
+    assert.ok(msg.includes(sample.itemId));
+
+    const url = buildServiceTelegramUrl({ ...sample, orderRef: 'TRN-TEST1' });
+    assert.ok(url.startsWith('https://t.me/TrendyAppShop_bot?text='));
+    const decoded = decodeURIComponent(url.split('?text=')[1]);
+    assert.equal(decoded, msg);
+  }
+});
+
+test('club subscription issuing, multi-pack CLUB redeem, expiry check, and feedback validation work', async () => {
+  const subs = [];
+  const feedbacks = [];
+  const packs = [
+    {
+      id: 'future-worlds-deluxe',
+      title_en: 'Future Worlds Deluxe',
+      title_my: 'Future Worlds MY',
+      summary_en: '16p',
+      summary_my: '16p',
+      price_aud_cents: 99,
+      price_thb: 35,
+      price_mmk: 3500,
+      page_count: 16,
+      cover_path: '/cover-cyber.jpg',
+      storage_path: 'packs/future-worlds-deluxe.pdf',
+      stripe_payment_link: '',
+      active: true,
+      sort_order: 1,
+    },
+    {
+      id: 'mega-bilingual-bundle',
+      title_en: 'Mega Bilingual Bundle',
+      title_my: 'Mega MY',
+      summary_en: '48p',
+      summary_my: '48p',
+      price_aud_cents: 299,
+      price_thb: 99,
+      price_mmk: 9500,
+      page_count: 48,
+      cover_path: '/cover-galaxy.jpg',
+      storage_path: 'packs/mega-bilingual-bundle.pdf',
+      stripe_payment_link: '',
+      active: true,
+      sort_order: 2,
+    },
+  ];
+  const store = {
+    async listActivePacks() { return packs; },
+    async listActivePacksWithStorage() { return packs; },
+    async getPackById(id) { return packs.find(p => p.id === id) || null; },
+    async findOrderByCode() { return null; },
+    async findOrderByPaymentRef() { return null; },
+    async createOrder(o) { return o; },
+    async markOrderDownloaded() {},
+    async createSignedDownloadUrl(p) { return `https://signed.local/${p}`; },
+    async findSubscriptionByCode(c) { return subs.find(s => s.member_code === c) || null; },
+    async createSubscription(s) { const row = { id: `sub-${subs.length + 1}`, ...s }; subs.push(row); return row; },
+    async markSubscriptionUnlocked(id, ts) { const s = subs.find(x => x.id === id); if (s) s.last_unlocked_at = ts; },
+    async createFeedback(fb) { feedbacks.push(fb); return fb; },
+  };
+  let fakeNow = new Date('2026-12-18T10:00:00Z');
+  const handler = createPaidPacksHandler({
+    store,
+    adminSecret: 'club-admin-secret',
+    now: () => fakeNow,
+    randomBytesFn: () => Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8]),
+  });
+
+  const issueRes = await handler(makeReq({
+    headers: { 'x-trendy-admin-secret': 'club-admin-secret' },
+    body: { action: 'admin_issue_subscription', planId: 'club-monthly', memberName: 'May', durationDays: 30 },
+  }));
+  assert.equal(issueRes.status, 201);
+  const issued = await issueRes.json();
+  assert.match(issued.memberCode, /^CLUB-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
+
+  const redeemClub = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode } }));
+  assert.equal(redeemClub.status, 200);
+  const clubData = await redeemClub.json();
+  assert.equal(clubData.membership.planId, 'club-monthly');
+  assert.equal(clubData.packs.length, 2);
+
+  fakeNow = new Date('2027-02-01T00:00:00Z');
+  const expiredClub = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode } }));
+  assert.equal(expiredClub.status, 403);
+
+  const badFb = await handler(makeReq({ body: { action: 'submit_feedback', serviceType: 'birthday_card', rating: 6, comment: 'Great' } }));
+  assert.equal(badFb.status, 400);
+
+  const goodFb = await handler(makeReq({ body: { action: 'submit_feedback', serviceType: 'birthday_card', rating: 5, displayName: 'Nilar', comment: 'Loved the song!' } }));
+  assert.equal(goodFb.status, 201);
+  assert.equal(feedbacks.length, 1);
+  assert.equal(feedbacks[0].approved, false);
 });

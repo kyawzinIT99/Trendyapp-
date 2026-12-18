@@ -21,6 +21,8 @@ function render(gift, lang) {
   const url = origin + storyPath(gift, lang);
   const editor = giftLink(gift, lang, origin, 'story', 'story').slice(origin.length);
   const paint = '/coloring/?paint=1&theme=story-' + gift.id + '&lang=' + lang;
+  const orderSummary = `[Trendy Studio · 📚 Story Books]\nService: ${my ? 'ပုံပြင်စာအုပ် (Story Books)' : 'Story Books'}\nItem / Theme: ${label[lang]} (story-${gift.id})\nDetails: Bilingual Story Book (${lang.toUpperCase()})\nCustomer Demand: ${my ? 'ပုံပြင်စာအုပ် ဝန်ဆောင်မှု စုံစမ်း/မှာယူလိုပါသည်' : 'Interested in Story Books'}`;
+  const orderTgUrl = 'https://t.me/TrendyAppShop_bot?text=' + encodeURIComponent(orderSummary);
   const opening = `<div class="actions">
     <a class="primary" href="/five-colouring-adventures.pdf" download>${my ? 'အခမဲ့ PDF · ၅၆ မျက်နှာ' : 'Free 56-page PDF'}</a>
     <a href="${escape(paint)}">${my ? 'ဆေးခြယ်မယ်' : 'Paint online'}</a>
@@ -113,6 +115,7 @@ function render(gift, lang) {
           ${my ? 'မိဘများအတွက် · Facebook' : 'Parents: follow on Facebook'}
         </a>
         <a class="send" href="${escape(telegramLink(url + '?via=telegram', lang))}">Telegram</a>
+        <a class="order-tg send" href="${escape(orderTgUrl)}" target="_blank" rel="noreferrer">${my ? 'Telegram မှ ပုံပြင်စာအုပ် မှာ/မေးမည်' : 'Ask / Order Story Book on Telegram'}</a>
         <button hidden type="button" id="share">${my ? 'မျှဝေမယ်' : 'Share story'}</button>
         <button type="button" id="copy">${my ? 'လင့်ခ်ကူးရန်' : 'Copy link'}</button>
       </div>
@@ -145,6 +148,27 @@ function render(gift, lang) {
         try { await navigator.share({title: document.title, url: '${url}?via=share'}); }
         catch (err) { if (err.name !== 'AbortError') copyButton.click(); }
       };
+    }
+    const orderTgBtn = document.querySelector('.order-tg');
+    if (orderTgBtn) {
+      orderTgBtn.addEventListener('click', () => {
+        try {
+          fetch('https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-studio-pack-order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            keepalive: true,
+            body: JSON.stringify({
+              serviceType: 'story_books',
+              serviceLabel: 'Story Books',
+              itemId: 'story-${gift.id}',
+              itemTitle: ${JSON.stringify(label[lang])},
+              itemDetail: 'Bilingual Story Book (${lang.toUpperCase()})',
+              lang: '${lang}',
+              customerDemand: ${JSON.stringify(my ? 'ပုံပြင်စာအုပ် ဝန်ဆောင်မှု စုံစမ်း/မှာယူလိုပါသည်' : 'Interested in Story Books')},
+            }),
+          }).catch(() => {});
+        } catch {}
+      });
     }
     const via = new URLSearchParams(location.search).get('via');
     if (${JSON.stringify(sources)}.includes(via)) {

@@ -211,7 +211,7 @@ async function main() {
     const url = new URL(BASE);
     url.searchParams.set('testFail', '1');
     await s('Page.navigate', { url: url.toString() });
-    await waitFor(`document.querySelector('.bs-preview')?.dataset.layoutIssues !== 'pending'`, 20000, 'layout');
+    await waitFor(`location.search.includes('testFail=1') && document.readyState === 'complete' && document.querySelector('.bs-preview')?.dataset.layoutIssues !== 'pending'`, 20000, 'layout');
     await typeInto('.bs-field input[type=text]', 'Nilar');
     await waitFor(`!!document.querySelector('.bs-btn-primary') && !document.querySelector('.bs-btn-primary').disabled`, 10000, 'mp4 button');
     await clickText('Create MP4');

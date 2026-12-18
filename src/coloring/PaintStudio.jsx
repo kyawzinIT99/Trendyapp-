@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Brush, Check, ChevronLeft, ChevronRight, Download, Eraser, FlipHorizontal2,
-  LayoutGrid, PaintBucket, Pipette, Rainbow, Redo2, RotateCcw, Sparkles, SprayCan, Undo2, X, Zap,
+  Brush, Check, ChevronLeft, ChevronRight, Download, Eraser, FlipHorizontal2, Hand,
+  LayoutGrid, Maximize2, Minimize2, PaintBucket, Pipette, Rainbow, Redo2, RotateCcw,
+  Sparkles, SprayCan, Undo2, X, Zap, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { PICTURES, THEMES } from './catalog.js';
 import { artThumbnail, loadArtImage } from './pageRenderer.js';
@@ -40,6 +41,7 @@ const PALETTES = {
   },
 };
 const colors = Object.values(PALETTES).flatMap(Object.entries);
+const ZOOM_STEPS = [1, 1.75, 2.5, 3.5, 4];
 
 const BRUSH_MODES = [
   { id: 'solid', text: 'Solid', label: 'Classic brush', icon: Brush },
@@ -72,8 +74,10 @@ function Tool({ label, icon: Icon, ...props }) {
 
 export default function PaintStudio({ artId, onSelect, actions, onChange, download, saved, story, language }) {
   const canvas = useRef(null);
+  const sheet = useRef(null);
   const layer = useRef(null);
   const active = useRef(null);
+  const pointers = useRef(new Map());
   const strip = useRef(null);
   const gallery = useRef(null);
   const [tool, setTool] = useState('Fill');
@@ -82,6 +86,10 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   const [palette, setPalette] = useState('Bright');
   const [color, setColor] = useState(PALETTES.Bright.Sky);
   const [picking, setPicking] = useState(false);
+  const [panning, setPanning] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [expanded, setExpanded] = useState(false);
   const [galleryFilter, setGalleryFilter] = useState('all');
   const [size, setSize] = useState(34);
   const [redo, setRedo] = useState([]);
@@ -109,6 +117,10 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     let cancelled = false;
     setRedo([]);
     setError('');
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    setPanning(false);
+    pointers.current.clear();
     active.current = null;
     layer.current = null;
     const row = strip.current;
@@ -128,6 +140,57 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [artId]);
 
+  useEffect(() => {
+    if (!expanded) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event) => {
+      if (event.key === 'Escape') setExpanded(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [expanded]);
+
+  function clampPan(x, y, nextZoom) {
+    const w = sheet.current?.clientWidth || 360;
+    const h = sheet.current?.clientHeight || 360;
+    const maxX = ((nextZoom - 1) * w) / 2;
+    const maxY = ((nextZoom - 1) * h) / 2;
+    return {
+      x: Math.max(-maxX, Math.min(maxX, x)),
+      y: Math.max(-maxY, Math.min(maxY, y)),
+    };
+  }
+
+  function applyZoom(nextZoom, nextPan = pan) {
+    const clamped = Math.max(1, Math.min(4, nextZoom));
+    setZoom(clamped);
+    if (clamped <= 1.01) {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      setPanning(false);
+    } else {
+      setPan(clampPan(nextPan.x, nextPan.y, clamped));
+    }
+  }
+
+  function zoomIn() {
+    const next = ZOOM_STEPS.find((step) => step > zoom + 0.05) || 4;
+    applyZoom(next);
+  }
+
+  function zoomOut() {
+    const next = [...ZOOM_STEPS].reverse().find((step) => step < zoom - 0.05) || 1;
+    applyZoom(next);
+  }
+
+  function resetView() {
+    applyZoom(1, { x: 0, y: 0 });
+  }
+
   function point(event) {
     const { width, height } = canvas.current;
     const box = canvas.current.getBoundingClientRect();
@@ -143,7 +206,29 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   }
 
   function begin(event) {
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.current.size === 2) {
+      if (active.current?.kind === 'stroke' && layer.current) {
+        replay(layer.current, actions);
+      }
+      const [p1, p2] = Array.from(pointers.current.values());
+      active.current = {
+        kind: 'pinch',
+        d0: Math.max(12, Math.hypot(p1.x - p2.x, p1.y - p2.y)),
+        mx0: (p1.x + p2.x) / 2,
+        my0: (p1.y + p2.y) / 2,
+        zoom0: zoom,
+        pan0: pan,
+      };
+      return;
+    }
+    if (pointers.current.size > 2) return;
     if (!ready || !layer.current || active.current || !event.isPrimary || event.button !== 0) return;
+    if (panning && zoom > 1) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      active.current = { kind: 'pan', id: event.pointerId, x0: event.clientX, y0: event.clientY, pan0: pan };
+      return;
+    }
     const [x, y] = point(event);
     const { ctx, outline } = layer.current;
     if (picking) {
@@ -169,12 +254,38 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
       ...(mode !== 'solid' ? { mode } : {}),
       ...(mirror ? { mirror: true } : {}),
     };
-    active.current = { id: event.pointerId, action };
+    active.current = { kind: 'stroke', id: event.pointerId, action };
     stroke(ctx, action);
   }
 
   function move(event) {
-    if (active.current?.id !== event.pointerId) return;
+    if (pointers.current.has(event.pointerId)) {
+      pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    }
+    if (active.current?.kind === 'pinch' && pointers.current.size >= 2) {
+      const [p1, p2] = Array.from(pointers.current.values());
+      const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      const mx = (p1.x + p2.x) / 2;
+      const my = (p1.y + p2.y) / 2;
+      const nextZoom = Math.min(4, Math.max(1, active.current.zoom0 * (d / active.current.d0)));
+      const nextPan = clampPan(
+        active.current.pan0.x + (mx - active.current.mx0),
+        active.current.pan0.y + (my - active.current.my0),
+        nextZoom,
+      );
+      setZoom(nextZoom);
+      setPan(nextZoom <= 1.01 ? { x: 0, y: 0 } : nextPan);
+      return;
+    }
+    if (active.current?.kind === 'pan' && active.current.id === event.pointerId) {
+      setPan(clampPan(
+        active.current.pan0.x + (event.clientX - active.current.x0),
+        active.current.pan0.y + (event.clientY - active.current.y0),
+        zoom,
+      ));
+      return;
+    }
+    if (active.current?.kind !== 'stroke' || active.current.id !== event.pointerId) return;
     const { action } = active.current;
     const [x, y] = point(event);
     if (action.points.at(-2) === x && action.points.at(-1) === y) return;
@@ -183,7 +294,16 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   }
 
   function finish(event) {
-    if (active.current?.id !== event.pointerId) return;
+    pointers.current.delete(event.pointerId);
+    if (active.current?.kind === 'pinch') {
+      if (pointers.current.size < 2) active.current = null;
+      return;
+    }
+    if (active.current?.kind === 'pan' && active.current.id === event.pointerId) {
+      active.current = null;
+      return;
+    }
+    if (active.current?.kind !== 'stroke' || active.current.id !== event.pointerId) return;
     const { action } = active.current;
     active.current = null;
     commit(action);
@@ -198,12 +318,14 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
 
   function choose(value) {
     setPicking(false);
+    setPanning(false);
     setColor(value);
     if (tool === 'Eraser') setTool('Brush');
   }
 
   function chooseBrushEffect(modeId) {
     setPicking(false);
+    setPanning(false);
     setBrushMode(modeId);
     setTool('Brush');
   }
@@ -221,8 +343,10 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     }, 'image/png');
   }
 
+  const zoomLabel = `${Number(zoom.toFixed(2))}×`;
+
   return (
-    <section className="paint" aria-label="Live coloring">
+    <section className={`paint ${expanded ? 'is-expanded' : ''}`} aria-label="Live coloring">
       <div className="paint-heading">
         <Tool label="Previous picture" icon={ChevronLeft} disabled={!index} onClick={() => onSelect(sequence[index - 1])} />
         <div>
@@ -233,21 +357,54 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
         </div>
         <Tool label="Next picture" icon={ChevronRight} disabled={index === sequence.length - 1} onClick={() => onSelect(sequence[index + 1])} />
       </div>
-      <div className={`paint-sheet ${cyberActive ? 'is-cyber' : ''}`}>
-        <canvas ref={canvas} aria-label={item.en} onPointerDown={begin} onPointerMove={move}
-          onPointerUp={finish} onLostPointerCapture={finish} onPointerCancel={finish}
-          onContextMenu={(event) => event.preventDefault()} />
-        {ready ? <img src={loaded.img.src} alt="" draggable="false" />
-          : <div className="cs-loading">{error || 'Loading picture…'}</div>}
-        {mirror && <span className="paint-mirror-axis" aria-hidden="true" />}
+      <div
+        className={`paint-sheet ${cyberActive ? 'is-cyber' : ''} ${zoom > 1 ? 'is-zoomed' : ''} ${panning ? 'is-panning' : ''}`}
+        ref={sheet}
+        onWheel={(event) => {
+          if (!event.ctrlKey && !event.metaKey) return;
+          event.preventDefault();
+          applyZoom(zoom * (event.deltaY < 0 ? 1.15 : 0.87));
+        }}
+      >
+        <div
+          className="paint-stage"
+          style={{ transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})` }}
+        >
+          <canvas ref={canvas} aria-label={item.en} onPointerDown={begin} onPointerMove={move}
+            onPointerUp={finish} onLostPointerCapture={finish} onPointerCancel={finish}
+            onContextMenu={(event) => event.preventDefault()} />
+          {ready ? <img src={loaded.img.src} alt="" draggable="false" />
+            : <div className="cs-loading">{error || 'Loading picture…'}</div>}
+          {mirror && <span className="paint-mirror-axis" aria-hidden="true" />}
+        </div>
+      </div>
+      <div className="paint-viewbar" role="group" aria-label="Picture zoom and view">
+        <Tool label="Zoom out" icon={ZoomOut} disabled={zoom <= 1} onClick={zoomOut} />
+        <button type="button" className="paint-zoom-readout" aria-label="Reset zoom" disabled={zoom <= 1} onClick={resetView}>
+          {zoomLabel}
+        </button>
+        <Tool label="Zoom in" icon={ZoomIn} disabled={zoom >= 4} onClick={zoomIn} />
+        <button type="button" aria-label="Move picture" disabled={zoom <= 1} aria-pressed={panning}
+          onClick={() => setPanning((p) => !p)}>
+          <Hand size={16} aria-hidden="true" />
+          <span>Move</span>
+        </button>
+        <button type="button" className="paint-expand-btn"
+          aria-label={expanded ? 'Exit expanded view' : 'Expand picture'}
+          aria-pressed={expanded}
+          onClick={() => setExpanded((e) => !e)}>
+          {expanded ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
+          <span>{expanded ? 'Done' : 'Expand'}</span>
+        </button>
       </div>
       <div className="paint-tools">
         <div className="paint-toolbar" role="group" aria-label="Painting tools">
           {Object.entries({ Fill: PaintBucket, Brush, Eraser }).map(([label, icon]) => (
-            <Tool key={label} label={label} icon={icon} aria-pressed={!picking && tool === label}
-              onClick={() => { setPicking(false); setTool(label); }} />
+            <Tool key={label} label={label} icon={icon} aria-pressed={!picking && !panning && tool === label}
+              onClick={() => { setPicking(false); setPanning(false); setTool(label); }} />
           ))}
-          <Tool label="Pick color from drawing" icon={Pipette} aria-pressed={picking} onClick={() => setPicking(!picking)} />
+          <Tool label="Pick color from drawing" icon={Pipette} aria-pressed={picking}
+            onClick={() => { setPanning(false); setPicking(!picking); }} />
           <Tool label="Undo" icon={Undo2} disabled={!ready || !actions.length}
             onClick={() => restore(actions.slice(0, -1), [...redo, actions.at(-1)])} />
           <Tool label="Redo" icon={Redo2} disabled={!ready || !redo.length}
@@ -259,7 +416,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
         <div className="paint-fx" role="group" aria-label="Brush effects">
           {BRUSH_MODES.map(({ id, text, label, icon: Icon }) => (
             <button key={id} type="button" title={label} aria-label={label}
-              aria-pressed={!picking && tool === 'Brush' && brushMode === id}
+              aria-pressed={!picking && !panning && tool === 'Brush' && brushMode === id}
               onClick={() => chooseBrushEffect(id)}>
               <Icon size={16} aria-hidden="true" />
               <span>{text}</span>

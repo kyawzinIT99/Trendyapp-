@@ -1,0 +1,374 @@
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://trendyshop.app',
+  'https://www.trendyshop.app',
+  'https://kyawzinit99.github.io',
+  'http://localhost:5173',
+  'http://127.0.0.1:4175',
+];
+
+const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const MAX_BODY_BYTES = 16 * 1024;
+const ALLOWED_CHANNELS = new Set(['manual', 'stripe', 'telegram', 'qr']);
+const SIGNED_URL_TTL_SECONDS = 300;
+
+export class RequestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export function timingSafeEqualStr(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
+  const encoder = new TextEncoder();
+  const ab = encoder.encode(a);
+  const bb = encoder.encode(b);
+  if (ab.length !== bb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ab.length; i += 1) {
+    diff |= ab[i] ^ bb[i];
+  }
+  return diff === 0;
+}
+
+export function generateUnlockCode(randomBytesFn = defaultRandomBytes) {
+  const bytes = randomBytesFn(8);
+  let part1 = '';
+  let part2 = '';
+  for (let i = 0; i < 4; i += 1) {
+    part1 += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+    part2 += CODE_ALPHABET[bytes[i + 4] % CODE_ALPHABET.length];
+  }
+  return `TRN-${part1}-${part2}`;
+}
+
+function defaultRandomBytes(length) {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return bytes;
+}
+
+function cleanText(value, maxLen) {
+  return typeof value === 'string' ? value.trim().slice(0, maxLen) : '';
+}
+
+function normalizeUnlockCode(value) {
+  return cleanText(value, 40).toUpperCase().replace(/\s+/g, '');
+}
+
+export function sanitizePack(row) {
+  if (!row || typeof row !== 'object') return null;
+  return {
+    id: String(row.id || ''),
+    title_en: String(row.title_en || ''),
+    title_my: String(row.title_my || ''),
+    summary_en: String(row.summary_en || ''),
+    summary_my: String(row.summary_my || ''),
+    price_aud_cents: Number(row.price_aud_cents ?? 0),
+    price_thb: Number(row.price_thb ?? 0),
+    price_mmk: Number(row.price_mmk ?? 0),
+    page_count: Number(row.page_count ?? 0),
+    cover_path: String(row.cover_path || ''),
+    stripe_payment_link: String(row.stripe_payment_link || ''),
+    active: Boolean(row.active),
+    sort_order: Number(row.sort_order ?? 0),
+  };
+}
+
+async function readJsonBody(request) {
+  if (!request.body) throw new RequestError(400, 'Missing request body.');
+  const declaredLength = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+    throw new RequestError(413, 'Request body is too large.');
+  }
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let total = 0;
+  let raw = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        throw new RequestError(413, 'Request body is too large.');
+      }
+      raw += decoder.decode(value, { stream: true });
+    }
+    raw += decoder.decode();
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new RequestError(400, 'Request body must be a JSON object.');
+    }
+    return parsed;
+  } catch (err) {
+    if (err instanceof RequestError) throw err;
+    throw new RequestError(400, 'Invalid JSON body.');
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+export function createPaidPacksHandler({
+  store,
+  allowedOrigins = DEFAULT_ALLOWED_ORIGINS,
+  adminSecret = '',
+  stripeSecretKey = '',
+  fetchFn = fetch,
+  now = () => new Date(),
+  randomBytesFn = defaultRandomBytes,
+}) {
+  if (!store) throw new Error('store is required');
+  const originSet = new Set(allowedOrigins);
+
+  function buildHeaders(origin) {
+    const allowedOrigin = origin && originSet.has(origin) ? origin : allowedOrigins[0];
+    return {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': allowedOrigin,
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey, x-trendy-admin-secret',
+      'Cache-Control': 'no-store',
+      Vary: 'Origin',
+    };
+  }
+
+  function json(status, payload, origin) {
+    return new Response(JSON.stringify(payload), {
+      status,
+      headers: buildHeaders(origin),
+    });
+  }
+
+  async function safeBumpMetric(field) {
+    if (typeof store.bumpMetric !== 'function') return;
+    try {
+      await store.bumpMetric(field, now().toISOString().slice(0, 10));
+    } catch {
+      // Non-blocking keep-alive counter
+    }
+  }
+
+  async function handleCatalog(origin) {
+    const packs = await store.listActivePacks();
+    await safeBumpMetric('catalog_views');
+    return json(200, { packs: packs.map(sanitizePack) }, origin);
+  }
+
+  async function handleRedeem(body, origin) {
+    const code = normalizeUnlockCode(body.unlockCode);
+    if (!code || code.length < 6) {
+      throw new RequestError(400, 'Enter a valid unlock code.');
+    }
+
+    const order = await store.findOrderByCode(code);
+    if (!order) {
+      throw new RequestError(404, 'Invalid unlock code.');
+    }
+    if (order.status !== 'paid') {
+      throw new RequestError(403, 'This unlock code is no longer active.');
+    }
+    if (order.expires_at && new Date(order.expires_at).getTime() <= now().getTime()) {
+      throw new RequestError(403, 'This unlock code has expired.');
+    }
+    if (order.download_count >= order.max_downloads) {
+      throw new RequestError(403, 'Download limit reached for this unlock code.');
+    }
+
+    const pack = await store.getPackById(order.pack_id);
+    if (!pack || !pack.active || !pack.storage_path) {
+      throw new RequestError(404, 'This pack is currently unavailable.');
+    }
+
+    const downloadUrl = await store.createSignedDownloadUrl(pack.storage_path, SIGNED_URL_TTL_SECONDS);
+    const nextCount = order.download_count + 1;
+    await store.markOrderDownloaded(order.id, nextCount, now().toISOString());
+    await safeBumpMetric('pack_unlocks');
+
+    return json(
+      200,
+      {
+        pack: sanitizePack(pack),
+        downloadUrl,
+        expiresIn: SIGNED_URL_TTL_SECONDS,
+        remainingDownloads: Math.max(0, order.max_downloads - nextCount),
+      },
+      origin,
+    );
+  }
+
+  async function handleVerifyStripe(body, origin) {
+    const sessionId = cleanText(body.sessionId, 160);
+    if (!/^cs_[a-zA-Z0-9_]{8,140}$/.test(sessionId)) {
+      throw new RequestError(400, 'Invalid Stripe Checkout session ID.');
+    }
+    if (!stripeSecretKey) {
+      throw new RequestError(503, 'Stripe verification is not configured on this server.');
+    }
+
+    const stripeRes = await fetchFn(
+      `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${stripeSecretKey}`,
+        },
+      },
+    );
+    if (!stripeRes.ok) {
+      throw new RequestError(400, 'Could not verify Stripe checkout session.');
+    }
+
+    const session = await stripeRes.json();
+    if (session.payment_status !== 'paid') {
+      throw new RequestError(402, 'Stripe payment is not completed yet.');
+    }
+
+    const requestedPackId = cleanText(body.packId, 80);
+    const resolvedPackId = cleanText(session?.metadata?.pack_id, 80) || requestedPackId;
+    if (!resolvedPackId) {
+      throw new RequestError(400, 'Unable to match checkout session to a paid pack.');
+    }
+
+    const pack = await store.getPackById(resolvedPackId);
+    if (!pack || !pack.active || !pack.storage_path) {
+      throw new RequestError(404, 'Purchased pack could not be found.');
+    }
+
+    let order = await store.findOrderByPaymentRef(session.id);
+    let nextCount;
+    if (!order) {
+      order = await store.createOrder({
+        pack_id: pack.id,
+        unlock_code: generateUnlockCode(randomBytesFn),
+        buyer_email: cleanText(session?.customer_details?.email, 254).toLowerCase(),
+        channel: 'stripe',
+        payment_ref: session.id,
+        status: 'paid',
+        download_count: 1,
+        max_downloads: 15,
+        expires_at: null,
+        last_downloaded_at: now().toISOString(),
+      });
+      nextCount = order.download_count;
+      await safeBumpMetric('pack_unlocks');
+    } else {
+      if (order.status !== 'paid') {
+        throw new RequestError(403, 'This order has been revoked.');
+      }
+      if (order.download_count >= order.max_downloads) {
+        throw new RequestError(403, 'Download limit reached for this order.');
+      }
+      nextCount = order.download_count + 1;
+      await store.markOrderDownloaded(order.id, nextCount, now().toISOString());
+    }
+
+    const downloadUrl = await store.createSignedDownloadUrl(pack.storage_path, SIGNED_URL_TTL_SECONDS);
+    return json(
+      200,
+      {
+        pack: sanitizePack(pack),
+        unlockCode: order.unlock_code,
+        downloadUrl,
+        expiresIn: SIGNED_URL_TTL_SECONDS,
+        remainingDownloads: Math.max(0, order.max_downloads - nextCount),
+      },
+      origin,
+    );
+  }
+
+  async function handleAdminIssue(request, body, origin) {
+    if (!adminSecret) {
+      throw new RequestError(503, 'Admin issuing secret is not configured.');
+    }
+    const provided = request.headers.get('x-trendy-admin-secret') || '';
+    if (!timingSafeEqualStr(provided, adminSecret)) {
+      throw new RequestError(401, 'Unauthorized admin request.');
+    }
+
+    const packId = cleanText(body.packId, 80);
+    if (!packId) throw new RequestError(400, 'packId is required.');
+    const pack = await store.getPackById(packId);
+    if (!pack || !pack.active) {
+      throw new RequestError(404, 'Active pack not found.');
+    }
+
+    const rawChannel = cleanText(body.channel, 20) || 'manual';
+    const channel = ALLOWED_CHANNELS.has(rawChannel) ? rawChannel : 'manual';
+    const maxDownloadsRaw = Number(body.maxDownloads ?? 15);
+    const maxDownloads = Number.isInteger(maxDownloadsRaw) && maxDownloadsRaw > 0 && maxDownloadsRaw <= 100
+      ? maxDownloadsRaw
+      : 15;
+    const expiresDaysRaw = body.expiresDays == null ? null : Number(body.expiresDays);
+    const expiresAt = Number.isFinite(expiresDaysRaw) && expiresDaysRaw > 0
+      ? new Date(now().getTime() + expiresDaysRaw * 86400000).toISOString()
+      : null;
+
+    const order = await store.createOrder({
+      pack_id: pack.id,
+      unlock_code: generateUnlockCode(randomBytesFn),
+      buyer_email: cleanText(body.buyerEmail, 254).toLowerCase(),
+      channel,
+      payment_ref: cleanText(body.paymentRef, 140) || null,
+      status: 'paid',
+      download_count: 0,
+      max_downloads: maxDownloads,
+      expires_at: expiresAt,
+      last_downloaded_at: null,
+    });
+
+    return json(
+      201,
+      {
+        ok: true,
+        packId: pack.id,
+        unlockCode: order.unlock_code,
+        maxDownloads: order.max_downloads,
+        expiresAt: order.expires_at,
+      },
+      origin,
+    );
+  }
+
+  return async function handleRequest(request) {
+    const origin = request.headers.get('origin') || '';
+    if (origin && !originSet.has(origin)) {
+      return json(403, { error: 'Origin not allowed.' }, origin);
+    }
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: buildHeaders(origin) });
+    }
+
+    try {
+      if (request.method === 'GET') {
+        const url = new URL(request.url);
+        const action = url.searchParams.get('action') || 'catalog';
+        if (action !== 'catalog') {
+          throw new RequestError(405, 'Use POST for unlock and verification actions.');
+        }
+        return await handleCatalog(origin);
+      }
+
+      if (request.method !== 'POST') {
+        throw new RequestError(405, 'Method not allowed.');
+      }
+
+      const body = await readJsonBody(request);
+      const action = cleanText(body.action, 32);
+
+      if (action === 'catalog') return await handleCatalog(origin);
+      if (action === 'redeem') return await handleRedeem(body, origin);
+      if (action === 'verify_stripe') return await handleVerifyStripe(body, origin);
+      if (action === 'admin_issue') return await handleAdminIssue(request, body, origin);
+
+      throw new RequestError(400, 'Unknown action.');
+    } catch (err) {
+      if (err instanceof RequestError) {
+        return json(err.status, { error: err.message }, origin);
+      }
+      return json(500, { error: 'Internal server error.' }, origin);
+    }
+  };
+}

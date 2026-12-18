@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
 import { gifts, storyPath, sources } from '../gift/offers.js';
+import PaidPacksSection from './PaidPacksSection.jsx';
 import './studio-home.css';
 
 const params = new URLSearchParams(location.search);
@@ -139,6 +140,7 @@ export default function StudioHome() {
           </a>)}
         </div>
       </section>
+      <PaidPacksSection lang={lang} />
       <ParentQuestion />
       <footer>
         <a data-activity="follow" href="https://www.facebook.com/1733566293589061" target="_blank" rel="noreferrer">

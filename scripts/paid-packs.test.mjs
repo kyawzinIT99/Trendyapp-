@@ -1,0 +1,213 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createPaidPacksHandler, generateUnlockCode } from '../supabase/functions/trendy-paid-packs/handler.js';
+
+function makeStore(seed = {}) {
+  const packs = [
+    {
+      id: 'future-worlds-deluxe',
+      title_en: 'Future Worlds Deluxe Print Pack',
+      title_my: 'အနာဂတ်ကမ္ဘာ အထူးပုံနှိပ်စာအုပ်',
+      summary_en: '16 high-res pages',
+      summary_my: 'A4 ပုံကြီး ၁၆ ပုံ',
+      price_aud_cents: 99,
+      price_thb: 35,
+      price_mmk: 3500,
+      page_count: 16,
+      cover_path: '/cover-cyber.jpg',
+      storage_path: 'packs/future-worlds-deluxe.pdf',
+      stripe_payment_link: '',
+      active: true,
+      sort_order: 1,
+    },
+    ...(seed.extraPacks || []),
+  ];
+  const orders = [...(seed.orders || [])];
+  const metrics = {};
+
+  return {
+    packs,
+    orders,
+    metrics,
+    async listActivePacks() {
+      return packs.filter(p => p.active);
+    },
+    async getPackById(id) {
+      return packs.find(p => p.id === id) || null;
+    },
+    async findOrderByCode(code) {
+      return orders.find(o => o.unlock_code === code) || null;
+    },
+    async findOrderByPaymentRef(ref) {
+      return orders.find(o => o.payment_ref === ref) || null;
+    },
+    async createOrder(order) {
+      const saved = { id: `ord-${orders.length + 1}`, ...order };
+      orders.push(saved);
+      return saved;
+    },
+    async markOrderDownloaded(orderId, nextCount, downloadedAt) {
+      const order = orders.find(o => o.id === orderId);
+      if (order) {
+        order.download_count = nextCount;
+        order.last_downloaded_at = downloadedAt;
+      }
+    },
+    async createSignedDownloadUrl(storagePath, expiresIn) {
+      return `https://example.supabase.co/storage/v1/object/sign/paid-packs/${storagePath}?token=signed&ttl=${expiresIn}`;
+    },
+    async bumpMetric(field, date) {
+      metrics[date] = metrics[date] || { catalog_views: 0, pack_unlocks: 0 };
+      metrics[date][field] += 1;
+    },
+  };
+}
+
+function makeReq({ method = 'POST', origin = 'https://trendyshop.app', headers = {}, body, url = 'https://edge.local/trendy-paid-packs' }) {
+  return new Request(url, {
+    method,
+    headers: {
+      ...(origin ? { origin } : {}),
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...headers,
+    },
+    body: body !== undefined ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined,
+  });
+}
+
+test('rejects disallowed origins and answers preflight for allowed origin', async () => {
+  const store = makeStore();
+  const handler = createPaidPacksHandler({ store });
+
+  const badRes = await handler(makeReq({ origin: 'https://evil.example', body: { action: 'catalog' } }));
+  assert.equal(badRes.status, 403);
+
+  const preflightRes = await handler(makeReq({ method: 'OPTIONS', origin: 'https://trendyshop.app' }));
+  assert.equal(preflightRes.status, 204);
+  assert.equal(preflightRes.headers.get('access-control-allow-origin'), 'https://trendyshop.app');
+});
+
+test('catalog strips storage_path and increments daily view metric', async () => {
+  const store = makeStore();
+  const handler = createPaidPacksHandler({ store, now: () => new Date('2026-12-18T10:00:00Z') });
+
+  const res = await handler(makeReq({ method: 'GET', url: 'https://edge.local/trendy-paid-packs?action=catalog' }));
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.packs.length, 1);
+  assert.equal(data.packs[0].id, 'future-worlds-deluxe');
+  assert.equal('storage_path' in data.packs[0], false);
+  assert.equal(store.metrics['2026-12-18'].catalog_views, 1);
+});
+
+test('redeem enforces code validity, expiry, download cap, and signs URL on success', async () => {
+  const store = makeStore({
+    orders: [
+      {
+        id: 'ord-valid',
+        pack_id: 'future-worlds-deluxe',
+        unlock_code: 'TRN-ABCD-2345',
+        status: 'paid',
+        download_count: 1,
+        max_downloads: 3,
+        expires_at: '2026-12-30T00:00:00Z',
+      },
+      {
+        id: 'ord-expired',
+        pack_id: 'future-worlds-deluxe',
+        unlock_code: 'TRN-EXP0-0001',
+        status: 'paid',
+        download_count: 0,
+        max_downloads: 5,
+        expires_at: '2026-12-10T00:00:00Z',
+      },
+      {
+        id: 'ord-capped',
+        pack_id: 'future-worlds-deluxe',
+        unlock_code: 'TRN-CAP0-0002',
+        status: 'paid',
+        download_count: 5,
+        max_downloads: 5,
+        expires_at: null,
+      },
+    ],
+  });
+  const handler = createPaidPacksHandler({ store, now: () => new Date('2026-12-18T10:00:00Z') });
+
+  const okRes = await handler(makeReq({ body: { action: 'redeem', unlockCode: ' trn-abcd-2345 ' } }));
+  assert.equal(okRes.status, 200);
+  const okJson = await okRes.json();
+  assert.match(okJson.downloadUrl, /packs\/future-worlds-deluxe\.pdf\?token=signed&ttl=300/);
+  assert.equal(okJson.remainingDownloads, 1);
+  assert.equal(store.orders[0].download_count, 2);
+
+  const badCodeRes = await handler(makeReq({ body: { action: 'redeem', unlockCode: 'TRN-NOPE-9999' } }));
+  assert.equal(badCodeRes.status, 404);
+
+  const expRes = await handler(makeReq({ body: { action: 'redeem', unlockCode: 'TRN-EXP0-0001' } }));
+  assert.equal(expRes.status, 403);
+
+  const capRes = await handler(makeReq({ body: { action: 'redeem', unlockCode: 'TRN-CAP0-0002' } }));
+  assert.equal(capRes.status, 403);
+});
+
+test('admin_issue requires constant-time secret and issues unlock codes', async () => {
+  const store = makeStore();
+  const handler = createPaidPacksHandler({
+    store,
+    adminSecret: 'super-secret-key',
+    randomBytesFn: () => Uint8Array.from([0, 1, 2, 3, 4, 5, 6, 7]),
+  });
+
+  const denied = await handler(makeReq({
+    headers: { 'x-trendy-admin-secret': 'wrong-secret' },
+    body: { action: 'admin_issue', packId: 'future-worlds-deluxe' },
+  }));
+  assert.equal(denied.status, 401);
+
+  const granted = await handler(makeReq({
+    headers: { 'x-trendy-admin-secret': 'super-secret-key' },
+    body: { action: 'admin_issue', packId: 'future-worlds-deluxe', channel: 'telegram', maxDownloads: 10 },
+  }));
+  assert.equal(granted.status, 201);
+  const issued = await granted.json();
+  assert.match(issued.unlockCode, /^TRN-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
+  assert.equal(issued.unlockCode, generateUnlockCode(() => Uint8Array.from([0, 1, 2, 3, 4, 5, 6, 7])));
+  assert.equal(store.orders.length, 1);
+  assert.equal(store.orders[0].channel, 'telegram');
+});
+
+test('verify_stripe verifies paid Checkout sessions idempotently and rejects unpaid ones', async () => {
+  const store = makeStore();
+  const handler = createPaidPacksHandler({
+    store,
+    stripeSecretKey: 'sk_test_mock',
+    fetchFn: async (url) => {
+      if (url.includes('cs_unpaid_123456')) {
+        return new Response(JSON.stringify({ id: 'cs_unpaid_123456', payment_status: 'unpaid', metadata: { pack_id: 'future-worlds-deluxe' } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        id: 'cs_paid_12345678',
+        payment_status: 'paid',
+        customer_details: { email: 'parent@example.com' },
+        metadata: { pack_id: 'future-worlds-deluxe' },
+      }), { status: 200 });
+    },
+  });
+
+  const unpaidRes = await handler(makeReq({ body: { action: 'verify_stripe', sessionId: 'cs_unpaid_123456' } }));
+  assert.equal(unpaidRes.status, 402);
+
+  const firstRes = await handler(makeReq({ body: { action: 'verify_stripe', sessionId: 'cs_paid_12345678' } }));
+  assert.equal(firstRes.status, 200);
+  const firstData = await firstRes.json();
+  assert.match(firstData.unlockCode, /^TRN-/);
+  assert.equal(store.orders.length, 1);
+
+  const secondRes = await handler(makeReq({ body: { action: 'verify_stripe', sessionId: 'cs_paid_12345678' } }));
+  assert.equal(secondRes.status, 200);
+  const secondData = await secondRes.json();
+  assert.equal(secondData.unlockCode, firstData.unlockCode);
+  assert.equal(store.orders.length, 1);
+  assert.equal(store.orders[0].download_count, 2);
+});

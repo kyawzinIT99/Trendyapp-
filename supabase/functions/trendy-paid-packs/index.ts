@@ -1,0 +1,129 @@
+import { createPaidPacksHandler } from './handler.js';
+
+const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').replace(/\/+$/, '');
+const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+const stripeSecretKey = Deno.env.get('STRIPE_SECRET_KEY') || '';
+const adminSecret = Deno.env.get('TRENDY_PACKS_ADMIN_SECRET') || '';
+
+function restHeaders(extra = {}) {
+  return {
+    apikey: serviceRoleKey,
+    Authorization: `Bearer ${serviceRoleKey}`,
+    'Content-Type': 'application/json',
+    ...extra,
+  };
+}
+
+async function restFetch(path, init = {}) {
+  const res = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+    ...init,
+    headers: restHeaders(init.headers),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`Supabase REST error ${res.status}: ${detail.slice(0, 180)}`);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+const store = {
+  async listActivePacks() {
+    return restFetch('paid_packs?select=id,title_en,title_my,summary_en,summary_my,price_aud_cents,price_thb,price_mmk,page_count,cover_path,stripe_payment_link,active,sort_order&active=eq.true&order=sort_order.asc');
+  },
+
+  async getPackById(packId) {
+    const rows = await restFetch(
+      `paid_packs?select=id,title_en,title_my,summary_en,summary_my,price_aud_cents,price_thb,price_mmk,page_count,cover_path,storage_path,stripe_payment_link,active,sort_order&id=eq.${encodeURIComponent(packId)}&limit=1`,
+    );
+    return rows?.[0] || null;
+  },
+
+  async findOrderByCode(unlockCode) {
+    const rows = await restFetch(
+      `pack_orders?select=*&unlock_code=eq.${encodeURIComponent(unlockCode)}&limit=1`,
+    );
+    return rows?.[0] || null;
+  },
+
+  async findOrderByPaymentRef(paymentRef) {
+    const rows = await restFetch(
+      `pack_orders?select=*&payment_ref=eq.${encodeURIComponent(paymentRef)}&limit=1`,
+    );
+    return rows?.[0] || null;
+  },
+
+  async createOrder(order) {
+    const rows = await restFetch('pack_orders', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(order),
+    });
+    return rows?.[0] || order;
+  },
+
+  async markOrderDownloaded(orderId, nextCount, downloadedAt) {
+    await restFetch(`pack_orders?id=eq.${encodeURIComponent(orderId)}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        download_count: nextCount,
+        last_downloaded_at: downloadedAt,
+      }),
+    });
+  },
+
+  async createSignedDownloadUrl(storagePath, expiresIn) {
+    const cleanPath = String(storagePath || '').replace(/^\/+/, '');
+    const encoded = cleanPath.split('/').map(encodeURIComponent).join('/');
+    const res = await fetch(`${supabaseUrl}/storage/v1/object/sign/paid-packs/${encoded}`, {
+      method: 'POST',
+      headers: restHeaders(),
+      body: JSON.stringify({ expiresIn }),
+    });
+    if (!res.ok) {
+      throw new Error(`Storage sign failed (${res.status}).`);
+    }
+    const data = await res.json();
+    const raw = data?.signedURL || data?.signedUrl || '';
+    if (!raw) throw new Error('Storage did not return a signed URL.');
+    if (/^https?:\/\//i.test(raw)) return raw;
+    if (raw.startsWith('/storage/v1/')) return `${supabaseUrl}${raw}`;
+    return `${supabaseUrl}/storage/v1${raw.startsWith('/') ? raw : `/${raw}`}`;
+  },
+
+  async bumpMetric(field, metricDate) {
+    if (field !== 'catalog_views' && field !== 'pack_unlocks') return;
+    const rows = await restFetch(
+      `studio_daily_metrics?select=*&metric_date=eq.${encodeURIComponent(metricDate)}&limit=1`,
+    );
+    const existing = rows?.[0];
+    if (!existing) {
+      await restFetch('studio_daily_metrics', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({
+          metric_date: metricDate,
+          catalog_views: field === 'catalog_views' ? 1 : 0,
+          pack_unlocks: field === 'pack_unlocks' ? 1 : 0,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      return;
+    }
+    await restFetch(`studio_daily_metrics?metric_date=eq.${encodeURIComponent(metricDate)}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        [field]: Number(existing[field] || 0) + 1,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+  },
+};
+
+Deno.serve(createPaidPacksHandler({
+  store,
+  adminSecret,
+  stripeSecretKey,
+}));

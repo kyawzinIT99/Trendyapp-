@@ -237,6 +237,7 @@ export default function ColoringStudio() {
         </div>
         {painting ? (
           <PaintStudio artId={paintId} onSelect={selectPicture} actions={paintings[paintId]}
+            story={themeId.startsWith('story-') ? activePage?.theme.pages : null} language={language}
             onChange={updatePaint} saved={saved} download={triggerDownload} />
         ) : <>
         <section className="cs-preview-wrap" aria-label="Book page preview">
@@ -356,7 +357,7 @@ export default function ColoringStudio() {
           </div>
 
           <div className="cs-field">
-            <span className="cs-label">စာအုပ်ပုံစံ · Book Collection <small>(contemporary art · ages 4–15)</small></span>
+              <span className="cs-label">စာအုပ်ပုံစံ · Book Collection <small>{PICTURES.length} pictures</small></span>
             <div className="cs-themes" role="radiogroup" aria-label="Theme">
               {THEMES.map((t) => (
                 <button

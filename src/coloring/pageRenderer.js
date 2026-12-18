@@ -55,6 +55,7 @@ export function loadArtImage(artId) {
     img.src = new URL(`../coloring-art/${artId}.png`, window.location.href).href;
   });
   ART_CACHE.set(artId, p);
+  if (ART_CACHE.size > 6) ART_CACHE.delete(ART_CACHE.keys().next().value);
   return p;
 }
 
@@ -254,7 +255,8 @@ function drawActivityPage(ctx, W, H, model, page, artMap, issues) {
   const artTop = 138;
   const maxArtH = showTracing ? Math.round(H * 0.58) : Math.round(H * 0.69);
   const maxArtW = W - 160;
-  const artSize = Math.min(maxArtW, maxArtH);
+  const storySpace = item.story ? (language === 'both' ? 250 : 160) : 0;
+  const artSize = Math.min(maxArtW, maxArtH, H - 380 - storySpace - (showTracing ? 110 : 0));
   const img = artMap?.get(page.artId) || null;
   drawArtBox(ctx, img, { x: (W - artSize) / 2, y: artTop, w: artSize, h: artSize }, 18);
 
@@ -273,9 +275,24 @@ function drawActivityPage(ctx, W, H, model, page, artMap, issues) {
   ctx.font = fontStr(800, fitCap.size);
   fitCap.lines.forEach((line, i) => ctx.fillText(line, W / 2, labelY + i * (fitCap.size * 1.3)));
 
+  let nextY = labelY + fitCap.lines.length * (fitCap.size * 1.3) + 22;
+  if (item.story) {
+    const lines = language === 'both' ? [item.story.my, item.story.en] : [item.story[language]];
+    ctx.fillStyle = '#252525';
+    for (const text of lines) {
+      const block = wrapSingleLine(ctx, text, W - 176, 500, 32, 27);
+      ctx.font = fontStr(500, block.size);
+      for (const line of block.lines) {
+        ctx.fillText(line, W / 2, nextY, W - 176);
+        nextY += 48;
+      }
+    }
+    if (nextY > H - 80) issues.push('story_overflow');
+  }
+
   // Optional tracing line for younger kids (Ages 4–7)
   if (showTracing) {
-    const ry = labelY + fitCap.lines.length * (fitCap.size * 1.3) + 22;
+    const ry = nextY;
     if (ry + 76 <= H - 102) {
       ctx.save();
       ctx.strokeStyle = '#9ca3af';

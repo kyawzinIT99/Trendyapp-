@@ -12,7 +12,7 @@ import './gift.css';
 const query = new URLSearchParams(location.search);
 const initialGift = gifts.find((g) => g.id === query.get('theme')) || gifts[0];
 
-function ParentFeedback({ gift, my }) {
+function ParentFeedback({ gift, edition, my }) {
   const [status, setStatus] = useState('');
   const [sessionId] = useState(() => 'gift_' + crypto.randomUUID());
   const choices = [['Yes', 'ဝယ်မယ်'], ['Maybe', 'စဉ်းစားမယ်'], ['No', 'မဝယ်ပါ']];
@@ -21,7 +21,7 @@ function ParentFeedback({ gift, my }) {
     try {
       const { askTrendyBotRemote } = await import('../services/n8nService.js');
       const result = await askTrendyBotRemote({
-        message: 'Feedback: Trendy gift / ' + gift.id + ' / new themed pack at AUD 0.99 / ' + answer + ' (interest only, not an order)',
+        message: 'Feedback: Trendy gift / ' + gift.id + ' / ' + edition + ' / new themed pack at AUD 0.99 / ' + answer + ' (interest only, not an order)',
         sessionId,
       });
       setStatus(result.ok && result.isFeedback ? 'sent' : 'unconfirmed');
@@ -40,6 +40,7 @@ function ParentFeedback({ gift, my }) {
 
 function Gift() {
   const [gift, setGift] = useState(initialGift);
+  const [edition, setEdition] = useState(['quick', 'all'].includes(query.get('book')) ? query.get('book') : 'story');
   const [lang, setLang] = useState(query.get('lang') === 'my' ? 'my' : 'en');
   const [name, setName] = useState('');
   const [wish, setWish] = useState('');
@@ -52,9 +53,14 @@ function Gift() {
   const [fits, setFits] = useState(true);
   const card = useRef(null);
   const my = lang === 'my';
-  const theme = THEMES.find((t) => t.id === gift.theme);
-  const defaultWish = presetText(PRESET_GREETINGS[{stars: 0, sea: 2, cake: 4}[gift.id]], lang);
-  const share = giftLink(gift, lang);
+  const books = [
+    ['quick', gift.theme, my ? 'အတို' : 'Quick gift'],
+    ['story', 'story-' + gift.id, my ? 'ပုံပြင်' : 'Storybook'],
+    ['all', 'all-pictures', my ? 'ပုံအားလုံး' : 'Full library'],
+  ].map(([id, themeId, title]) => ({ id, title, theme: THEMES.find((t) => t.id === themeId) }));
+  const theme = books.find((b) => b.id === edition).theme;
+  const defaultWish = presetText(PRESET_GREETINGS[{stars: 0, sea: 2, cake: 4, rain: 1, valley: 3}[gift.id]], lang);
+  const share = giftLink(gift, lang, undefined, edition);
   const book = validateColoringInput({ name, language: lang, themeId: theme.id, paperSize: 'a4' });
   const valid = book.ok && fits;
   const retry = my ? 'မအောင်မြင်ပါ။ ပြန်လည်ကြိုးစားပါ။' : 'Could not prepare your gift. Please retry.';
@@ -67,8 +73,8 @@ function Gift() {
   useEffect(() => {
     document.documentElement.lang = lang;
     setCopied(false);
-    history.replaceState(null, '', giftLink(gift, lang, location.origin));
-  }, [gift, lang]);
+    history.replaceState(null, '', giftLink(gift, lang, location.origin, edition));
+  }, [gift, lang, edition]);
 
   useLayoutEffect(() => {
     if (!ready) return;
@@ -101,11 +107,11 @@ function Gift() {
       }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'trendy-' + gift.id + (asPdf ? '-gift.pdf' : '-card.png');
+      a.download = 'trendy-' + gift.id + (asPdf ? '-' + edition + '.pdf' : '-card.png');
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setDownloaded(gift);
+      setDownloaded({ gift, edition: asPdf ? edition : 'card' });
       setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     } catch { setError(retry); }
     finally { setBusy(false); }
@@ -133,6 +139,13 @@ function Gift() {
             <img src={artThumbnail(g.art)} alt="" />{g[lang]}
           </button>)}
         </div>
+        <div className="editions" role="group" aria-label="Book size">
+          {books.map((b) => <button key={b.id} disabled={busy} aria-pressed={edition === b.id}
+            onClick={() => setEdition(b.id)}>
+            {b.title}<small>{b.theme.pages.length + 3} {my ? 'မျက်နှာ' : 'pages'}</small>
+          </button>)}
+        </div>
+        <div className="book-name">{theme.label[lang]} · {theme.pages.length} {my ? 'ပုံ' : 'illustrations'}</div>
         <label>{my ? 'နာမည်' : 'First name or nickname'}
           <input autoComplete="off" maxLength={160} disabled={busy} value={name} placeholder={my ? 'ဥပမာ မေ' : 'e.g. Mia'}
             onChange={(e) => { setName(e.target.value); setError(''); }} />
@@ -150,9 +163,9 @@ function Gift() {
           <a href={'../coloring/?paint=1&theme=' + theme.id + '&lang=' + lang}><Paintbrush size={16} />{my ? 'ဆေးခြယ်မယ်' : 'Paint live'}</a>
         </div>
         {error && <small role="alert">{error}</small>}
-        {downloaded === gift && <ParentFeedback my={my} gift={gift} />}
+        {downloaded?.gift === gift && <ParentFeedback my={my} gift={gift} edition={downloaded.edition} />}
         <footer>
-          <p>{my ? 'နာမည်ကို စက်ထဲမှာသာ သိမ်းထားပြီး လင့်ခ်မှာ မပါဝင်ပါ။' : 'Names stay on this device. Shared links contain only the theme and language.'}</p>
+          <p>{my ? 'နာမည်နဲ့ ဆုတောင်းစာကို လင့်ခ်မှာ မထည့်ပါ။' : 'Shared links exclude the name and birthday wish.'}</p>
           <div>
             <a href={telegramLink(share, lang)} target="_blank" rel="noreferrer"><Send size={16} />{my ? 'Telegram မှာ မျှဝေမယ်' : 'Share on Telegram'}</a>
             <button onClick={async () => {

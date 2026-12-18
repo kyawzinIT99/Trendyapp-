@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Brush, Check, ChevronLeft, ChevronRight, Download, Eraser, PaintBucket,
-  Pipette, Redo2, RotateCcw, Undo2,
+  Pipette, Redo2, RotateCcw, Undo2, LayoutGrid, X,
 } from 'lucide-react';
 import { PICTURES } from './catalog.js';
 import { artThumbnail, loadArtImage } from './pageRenderer.js';
@@ -22,19 +22,21 @@ function Tool({ label, icon: Icon, ...props }) {
   );
 }
 
-export default function PaintStudio({ artId, onSelect, actions, onChange, download, saved }) {
+export default function PaintStudio({ artId, onSelect, actions, onChange, download, saved, story, language }) {
   const canvas = useRef(null);
   const layer = useRef(null);
   const active = useRef(null);
   const strip = useRef(null);
+  const gallery = useRef(null);
   const [tool, setTool] = useState('Fill');
   const [color, setColor] = useState(COLORS.Sky);
   const [size, setSize] = useState(34);
   const [redo, setRedo] = useState([]);
   const [loaded, setLoaded] = useState(null);
   const [error, setError] = useState('');
-  const index = PICTURES.findIndex((item) => item.artId === artId);
-  const item = PICTURES[index];
+  const sequence = story?.some((pic) => pic.artId === artId) ? story : PICTURES;
+  const index = sequence.findIndex((item) => item.artId === artId);
+  const item = sequence[index];
   const ready = loaded?.id === artId && !!loaded.img;
 
   useEffect(() => {
@@ -133,12 +135,14 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   return (
     <section className="paint" aria-label="Live coloring">
       <div className="paint-heading">
-        <Tool label="Previous picture" icon={ChevronLeft} disabled={!index} onClick={() => onSelect(PICTURES[index - 1])} />
+        <Tool label="Previous picture" icon={ChevronLeft} disabled={!index} onClick={() => onSelect(sequence[index - 1])} />
         <div>
           <strong>{item.en}</strong>
-          <small>{index + 1} / {PICTURES.length} · {item.my}</small>
+          <small>{index + 1} / {sequence.length} · {item.my}</small>
+          {item.story && <span className="paint-story">{language === 'both'
+            ? item.story.my + ' ' + item.story.en : item.story[language]}</span>}
         </div>
-        <Tool label="Next picture" icon={ChevronRight} disabled={index === PICTURES.length - 1} onClick={() => onSelect(PICTURES[index + 1])} />
+        <Tool label="Next picture" icon={ChevronRight} disabled={index === sequence.length - 1} onClick={() => onSelect(sequence[index + 1])} />
       </div>
       <div className="paint-sheet">
         <canvas ref={canvas} aria-label={item.en} onPointerDown={begin} onPointerMove={move}
@@ -184,13 +188,31 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
         {!saved && <small role="alert">Storage unavailable. Download before leaving this page.</small>}
         {error && ready && <small role="alert">{error}</small>}
       </div>
+      <div className="paint-browser">
+        <Tool label="Browse pictures" icon={LayoutGrid} onClick={() => gallery.current.showModal()} />
       <div className="paint-strip" ref={strip} aria-label="Choose a picture">
-        {PICTURES.map((pic) => (
+        {sequence.map((pic) => (
           <button type="button" key={pic.artId} title={pic.en} aria-pressed={artId === pic.artId} onClick={() => onSelect(pic)}>
             <img src={artThumbnail(pic.artId)} alt={pic.en} loading="lazy" fetchPriority="low" />
           </button>
         ))}
       </div>
+      </div>
+      <dialog className="paint-gallery" ref={gallery} aria-label="Picture library">
+        <div className="gallery-top">
+          <strong>{PICTURES.length} pictures</strong>
+          <Tool label="Close gallery" icon={X} onClick={() => gallery.current.close()} />
+        </div>
+        <div className="gallery-grid">
+          {PICTURES.map((pic) => (
+            <button type="button" key={pic.artId} aria-pressed={pic.artId === artId}
+              onClick={() => { onSelect(pic); gallery.current.close(); }}>
+              <img src={artThumbnail(pic.artId)} alt="" loading="lazy" />
+              {pic.en}
+            </button>
+          ))}
+        </div>
+      </dialog>
     </section>
   );
 }

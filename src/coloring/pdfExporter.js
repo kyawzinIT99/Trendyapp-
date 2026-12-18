@@ -1,5 +1,5 @@
 // In-browser multi-page A4 / US Letter PDF builder using pdf-lib.
-// Preloads crisp print-ready line art and renders at 200 DPI directly on-device.
+// Render at 200 DPI, keeping only a few full-resolution images in memory.
 import { PDFDocument } from 'pdf-lib';
 import { PAPER_SIZES, buildBookPages } from './catalog.js';
 import { loadArtImage, renderColoringPage } from './pageRenderer.js';
@@ -10,11 +10,6 @@ export async function exportColoringPdf(model, { sampleOnly = false, onProgress,
   const paper = PAPER_SIZES[model.paperSize] || PAPER_SIZES.a4;
   const allPages = buildBookPages(model);
   const selected = sampleOnly ? allPages.slice(0, 2) : allPages;
-
-  // Preload all unique line-art images required by this book
-  const artIds = [...new Set(selected.map((p) => p.artId).filter(Boolean))];
-  const loaded = await Promise.all(artIds.map(async (id) => [id, await loadArtImage(id)]));
-  const artMap = new Map(loaded);
 
   const pdfDoc = await PDFDocument.create();
   pdfDoc.setTitle(`${model.name} - Trendy Coloring Book`);
@@ -34,21 +29,23 @@ export async function exportColoringPdf(model, { sampleOnly = false, onProgress,
   for (let i = 0; i < selected.length; i += 1) {
     if (signal?.aborted) throw new DOMException('PDF export cancelled', 'AbortError');
     const page = selected[i];
-    const source = artMap.get(page.artId);
+    for (const upcoming of selected.slice(i + 1, i + 4)) loadArtImage(upcoming.artId);
+    const source = await loadArtImage(page.artId);
+    if (signal?.aborted) throw new DOMException('PDF export cancelled', 'AbortError');
     if (page.artId && !source) throw new Error('Picture unavailable. Please retry.');
     const picture = paintedImage(source, paintings[page.artId]);
     renderColoringPage(canvas, page, model, new Map([[page.artId, picture]]));
-    const pngBlob = await new Promise((resolve, reject) => {
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to encode PDF page'))), 'image/png');
+    const pageBlob = await new Promise((resolve, reject) => {
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to encode PDF page'))), 'image/jpeg', 0.94);
     });
-    const pngBytes = await pngBlob.arrayBuffer();
-    const img = await pdfDoc.embedPng(pngBytes);
+    const img = await pdfDoc.embedJpg(await pageBlob.arrayBuffer());
     const pdfPage = pdfDoc.addPage([paper.ptW, paper.ptH]);
     pdfPage.drawImage(img, { x: 0, y: 0, width: paper.ptW, height: paper.ptH });
     onProgress?.((i + 1) / selected.length);
     await new Promise((r) => setTimeout(r, 0));
   }
 
+  if (signal?.aborted) throw new DOMException('PDF export cancelled', 'AbortError');
   const pdfBytes = await pdfDoc.save();
   const blob = new Blob([pdfBytes], { type: 'application/pdf' });
   return {

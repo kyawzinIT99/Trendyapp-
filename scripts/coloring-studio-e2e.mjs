@@ -229,7 +229,12 @@ async function main() {
   check('Gift card downloaded', giftPng.bytes > 20000);
   await evaluate('document.querySelector(".secondary a").click()');
   await waitFor('!!document.querySelector(".paint-sheet img")');
-  check('Ocean gift opens turtle painting', await evaluate('document.querySelector(".paint-sheet img").src.endsWith("ocean-turtle.png")'));
+  check('Ocean story opens turtle painting', await evaluate('document.querySelector(".paint-sheet img").src.endsWith("ocean-turtle.png")'));
+  await tool('Next picture');
+  await waitFor('document.querySelector(".paint-sheet img")?.src.endsWith("reef-bottle.png")');
+  check('Painting follows the story', await evaluate('document.querySelector(".paint-story").textContent.includes("bottle")'));
+  await tool('Browse pictures');
+  check('Gallery contains 50 unique pictures', await evaluate('new Set([...document.querySelectorAll(".gallery-grid img")].map(img => img.src)).size === 50'));
 
   // Verify storefront home drawer links to both ./birthday/ and ./coloring/
   {

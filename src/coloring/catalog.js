@@ -1,4 +1,5 @@
 // Validation & contemporary coloring book catalog (ages 4–15) for Trendy Coloring Book Studio.
+import { storyThemes } from './stories.js';
 
 export const PAPER_SIZES = {
   a4: { id: 'a4', label: 'A4', sub: '210 × 297 mm', ptW: 595.28, ptH: 841.89, pxW: 1654, pxH: 2339 },
@@ -154,7 +155,13 @@ const ART_ITEMS = {
   },
 };
 
+const storyBooks = storyThemes(ART_ITEMS);
 export const PICTURES = Object.values(ART_ITEMS);
+for (const { pages } of storyBooks) {
+  for (const { story, ...item } of pages) {
+    if (!ART_ITEMS[item.artId]) PICTURES.push(item);
+  }
+}
 
 export const THEMES = [
   {
@@ -192,6 +199,7 @@ export const THEMES = [
     coverArtId: 'ocean-whale',
     pages: PICTURES,
   },
+  ...storyBooks,
   {
     id: 'places-buildings',
     emoji: '🏯',

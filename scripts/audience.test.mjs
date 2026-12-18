@@ -4,6 +4,24 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { record } from '../n8n/audience.mjs';
 import { recordAction } from '../n8n/story-actions.mjs';
+import { recordStudio, workflow } from '../n8n/studio-actions.mjs';
+
+test('Studio interest is anonymous and separate from sales, probes and visitor counts', () => {
+  const data = {};
+  const headers = { origin: 'https://trendyshop.app' };
+  const day = '2026-12-18';
+  const body = { channel: 'store', action: 'yes', name: 'Private' };
+  assert.equal(recordStudio(data, { headers: {}, body }, day), false);
+  assert.equal(recordStudio(data, { headers, body: { ...body, action: 'sale' } }, day), false);
+  assert.equal(recordStudio(data, { headers, body: { ...body, channel: '__proto__' } }, day), false);
+  assert.equal(recordStudio(data, { headers, body: { action: 'probe', channel: 'probe' } }, day), true);
+  assert.equal(recordStudio(data, { headers, body }, day), true);
+  assert.deepEqual(data, { probe: day, days: { [day]: { store: { yes: 1 } } } });
+  const result = vm.runInNewContext(`(function(){${workflow.nodes[1].parameters.jsCode}})()`, {
+    $getWorkflowStaticData: () => data, $input: { first: () => ({ json: { headers, body } }) },
+  });
+  assert.equal(result[0].json.ok, true);
+});
 
 test('Story clicks and poll answers stay separate and discard unrelated fields', () => {
   const data = {};

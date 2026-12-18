@@ -1,0 +1,150 @@
+import { useEffect, useState } from 'react';
+import {
+  ArrowRight, BookOpen, BookPlus, CakeSlice, Check, Download, Languages,
+  MessageCircle, Palette, Paintbrush, ShoppingBag,
+} from 'lucide-react';
+import { PICTURES, THEMES } from './catalog.js';
+import { gifts, storyPath, sources } from '../gift/offers.js';
+import './studio-home.css';
+
+const params = new URLSearchParams(location.search);
+const lang = params.get('lang') === 'my' ? 'my' : 'en';
+const my = lang === 'my';
+const via = sources.includes(params.get('via')) ? params.get('via') : 'other';
+const book = './?book=1&lang=' + lang;
+const paint = './?paint=1&lang=' + lang + '&theme=all-pictures';
+const featured = ['char-pocket-fox', 'moon-rocket', 'ocean-turtle', 'char-mecha-robot', 'party-table', 'cozy-boba-panda'];
+const day = () => new Date().toISOString().slice(0, 10);
+const pending = new Set();
+
+function counted(key) {
+  try { return localStorage.getItem('trendy:studio:' + key) === day(); }
+  catch { return false; }
+}
+
+async function record(action, key = action) {
+  if (location.hostname !== 'trendyshop.app' || pending.has(key)) return false;
+  if (key !== 'vote' && (navigator.webdriver || navigator.doNotTrack === '1' || navigator.globalPrivacyControl)) return false;
+  if (counted(key)) return true;
+  pending.add(key);
+  try {
+    const response = await fetch('https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-studio-actions', {
+      method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
+      body: new URLSearchParams({ action, channel: via }), signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok || !(await response.json()).ok) return false;
+    try { localStorage.setItem('trendy:studio:' + key, day()); }
+    catch { /* Storage can be unavailable in private windows. */ }
+    return true;
+  } catch { return false; }
+  finally { pending.delete(key); }
+}
+
+function ParentQuestion() {
+  const [status, setStatus] = useState(() => counted('vote') ? 'sent' : '');
+  async function respond(value) {
+    setStatus('sending');
+    setStatus(await record(value, 'vote') ? 'sent' : 'error');
+  }
+  return <section id="parents" className="studio-parents">
+    <div>
+      <strong><MessageCircle size={18} />{my ? 'မိဘနှင့် ဆရာ၊ ဆရာမများအတွက်' : 'For parents and teachers'}</strong>
+      <h2>{my ? 'ပုံအသစ် ၁၀ ပုံပါတဲ့ စာအုပ်ကို A$0.99 နဲ့ ဝယ်ချင်ပါသလား။' : 'Would you pay A$0.99 for 10 new colouring pages?'}</h2>
+      <small>{my ? 'ဆန္ဒအလျောက် ဖြေဆိုနိုင်ပါတယ်။ ငွေမကောက်ပါ။' : 'Optional poll. No order or charge.'}</small>
+    </div>
+    <div aria-live="polite">
+      {status === 'sent' ? <strong><Check size={18} />{my ? 'ကျေးဇူးတင်ပါတယ်။' : 'Thanks for your feedback.'}</strong> :
+        <div className="studio-votes">
+          {[['yes', 'Yes', 'ဝယ်မယ်'], ['maybe', 'Maybe', 'စဉ်းစားမယ်'], ['no', 'No', 'မဝယ်ပါ']].map(([value, en, mm]) =>
+            <button type="button" key={value} disabled={status === 'sending'} onClick={() => respond(value)}>{my ? mm : en}</button>)}
+        </div>}
+      {status === 'error' && <small role="alert">{my ? 'ပြန်စမ်းပါ။' : 'Response not confirmed. Please retry.'}</small>}
+    </div>
+  </section>;
+}
+
+export default function StudioHome() {
+  const [expanded, setExpanded] = useState(false);
+  const [requested, setRequested] = useState(false);
+  const pics = expanded ? PICTURES : featured.map(id => PICTURES.find(p => p.artId === id));
+  const other = new URLSearchParams({ lang: my ? 'en' : 'my' });
+  if (via !== 'other') other.set('via', via);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, []);
+
+  return <div className="studio-home" lang={lang} onClick={event => {
+    const action = event.target.closest('a')?.dataset.activity;
+    if (action && event.isTrusted) void record(action);
+  }}>
+    <header className="studio-top">
+      <div className="studio-width">
+        <a className="studio-brand" href={my ? './?lang=my' : './'}><Palette size={30} strokeWidth={2.4} />Trendy</a>
+        <nav aria-label="Studio">
+          <a href={paint} data-activity="paint"><Paintbrush />{my ? 'ဆေးခြယ်မယ်' : 'Paint Live'}</a>
+          <a href="#books"><BookOpen />{my ? 'ပုံပြင်များ' : 'Storybooks'}</a>
+          <a href={book} data-activity="book"><BookPlus />{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create a Book'}</a>
+          <a href="../birthday/" data-activity="birthday"><CakeSlice />{my ? 'မွေးနေ့ကတ်' : 'Birthday Studio'}</a>
+        </nav>
+        <div className="studio-links">
+          <a href={'./?' + other} lang={my ? 'en' : 'my'}><Languages />{my ? 'English' : 'မြန်မာ'}</a>
+          <a href="../" title="Trendy shop" aria-label="Trendy shop"><ShoppingBag /></a>
+        </div>
+      </div>
+    </header>
+    <main className="studio-width">
+      <section className="studio-banner">
+        <div className="studio-intro">
+          <h1>{my ? 'ဆေးရောင်ခြယ်ခန်း' : 'Coloring Studio'}</h1>
+          <p>{my ? 'ပုံ ၆၀ · အရောင် ၆၄ ရောင် · နှစ်ဘာသာ ပုံပြင် ၅ ပုဒ်' :
+            PICTURES.length + ' pictures, 64 colours and 5 stories in English and Burmese.'}</p>
+          <div className="studio-actions">
+            <a href={paint} data-activity="paint"><Paintbrush />{my ? 'ဆေးခြယ်မယ်' : 'Start Painting'}</a>
+            <a href="/five-colouring-adventures.pdf" download data-activity="pdf" onClick={() => setRequested(true)}>
+              <Download />{my ? 'အခမဲ့ PDF · ၅၆ မျက်နှာ' : 'Free 56-page PDF'}
+            </a>
+          </div>
+          <small>{my ? 'A4 · 17 MB · အကောင့်ဖွင့်စရာမလိုပါ' : 'Printable A4 · 17 MB · No sign-up'}</small>
+        </div>
+      </section>
+      {requested && <div className="studio-invite"><a href="#parents">{my ? 'မိဘများအတွက် မေးခွန်း' : 'Parents: help choose our next pack'} <ArrowRight /></a></div>}
+      <section id="books" className="studio-section">
+        <div className="studio-section-title">
+          <h2>{my ? 'အခမဲ့ ပုံပြင်စာအုပ်များ' : 'Free storybooks'}</h2>
+          <a href={book} data-activity="book"><BookPlus />{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create your book'}</a>
+        </div>
+        <div className="studio-books">
+          {gifts.map(gift => {
+            const theme = THEMES.find(t => t.id === 'story-' + gift.id);
+            return <a key={gift.id} href={storyPath(gift, lang) + '?via=story'} data-activity="read">
+              <img src={'/cover-' + gift.id + '.jpg'} alt="" width="762" height="506" />
+              <strong>{theme.label[lang]}<ArrowRight /></strong>
+              <small lang={my ? 'en' : 'my'}>{theme.label[my ? 'en' : 'my']}</small>
+            </a>;
+          })}
+        </div>
+      </section>
+      <section className="studio-section" id="pictures">
+        <div className="studio-section-title">
+          <h2>{my ? 'ဆေးခြယ်မယ့်ပုံ ရွေးပါ' : 'Pick a picture to paint'}</h2>
+          <button type="button" aria-expanded={expanded} aria-controls="picture-list" onClick={() => setExpanded(!expanded)}>
+            {expanded ? (my ? 'အနည်းငယ်သာ' : 'Show fewer') : (my ? 'အားလုံးကြည့်ရန်' : 'View all ' + PICTURES.length)}<ArrowRight />
+          </button>
+        </div>
+        <div id="picture-list" className="studio-pictures">
+          {pics.map(pic => <a key={pic.artId} data-activity="paint" href={paint + '&scene=' + (PICTURES.indexOf(pic) + 1)}>
+            <img loading="lazy" src={'/coloring-art/thumbs/' + pic.artId + '.webp'} alt="" width="160" height="160" />
+            {pic[lang]}
+          </a>)}
+        </div>
+      </section>
+      <ParentQuestion />
+      <footer>
+        <a data-activity="follow" href="https://www.facebook.com/1733566293589061" target="_blank" rel="noreferrer">
+          {my ? 'မိဘများအတွက် · Facebook' : 'Parents: follow itsolutions.mm on Facebook'} <ArrowRight />
+        </a>
+      </footer>
+    </main>
+  </div>;
+}

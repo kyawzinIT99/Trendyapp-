@@ -1,10 +1,16 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import './coloring.css';
-import ColoringStudio from './ColoringStudio.jsx';
+import StudioHome from './StudioHome.jsx';
+
+const params = new URLSearchParams(location.search);
+const editor = ['book', 'paint', 'theme', 'scene'].some(key => params.has(key));
+const Page = editor ? lazy(() => import('./ColoringStudio.jsx')) : StudioHome;
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <ColoringStudio />
+    <Suspense fallback={<progress aria-label="Loading studio" />}>
+      <Page />
+    </Suspense>
   </StrictMode>,
 );

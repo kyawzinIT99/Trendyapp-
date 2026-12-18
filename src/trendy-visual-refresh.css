@@ -212,7 +212,7 @@ body {
   margin: 6px 16px 10px; color: #123a30; background: #dcf4e7;
   text-decoration: none; border-radius: 8px; text-align: left;
 }
-.trendy-gift-link img { mix-blend-mode: multiply; }
+.trendy-gift-link img { object-fit: cover; border-radius: 6px; }
 .trendy-gift-link div { flex: 1; display: grid; font-size: 14px; }
 .trendy-gift-link div span { font-size: 12px; }
 .trendy-gift-link > span { font-size: 21px; }

@@ -129,8 +129,13 @@ async function main() {
     { id: 'mega-bilingual-noage', name: 'Aung Kyaw Zin Htet Naing Oo Lwin', age: '', lang: 'Both', theme: 'mega-allstars', paper: 'a4', tracing: 'on', checkIdx: [0, 1, 7, 11], sample: false, full: true, png: false },
   ];
 
+  await s('Page.navigate', { url: BASE });
+  await waitFor(`document.querySelectorAll('.studio-books a').length === 5 && !!document.querySelector('a[download][href="/five-colouring-adventures.pdf"]')`, 20000, 'studio library');
+  await evaluate(`document.querySelector('#pictures button').click()`);
+  await waitFor(`document.querySelectorAll('.studio-pictures a').length === 60 && document.documentElement.scrollWidth <= innerWidth`, 5000, 'mobile picture library');
+
   for (const sc of scenarios) {
-    await s('Page.navigate', { url: BASE });
+    await s('Page.navigate', { url: new URL('?book=1', BASE).href });
     await waitFor(`document.readyState === 'complete' && !!document.querySelector('.cs-canvas')`, 20000, 'page load');
     await waitFor(`document.querySelector('.cs-paper').dataset.artReady === 'true' && document.querySelector('.cs-paper').dataset.layoutIssues !== 'pending'`, 20000, 'fonts + art');
 

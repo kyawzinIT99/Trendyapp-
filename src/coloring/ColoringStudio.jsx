@@ -211,7 +211,7 @@ export default function ColoringStudio() {
   return (
     <div className={painting ? 'cs-page is-painting' : 'cs-page'}>
       <header className="cs-header">
-        <a className="cs-back" href="../">← Trendy</a>
+        <a className="cs-back" href={language === 'my' ? './?lang=my' : './'}>← Studio</a>
         <div className="cs-title">
           <h1>Coloring Book Studio</h1>
           <p>ဆေးရောင်ခြယ်စာအုပ် · Ages 4–15 · Print-ready {paper.label} PDF</p>

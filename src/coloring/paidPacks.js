@@ -383,6 +383,29 @@ export async function submitStudioFeedback({
   return result;
 }
 
+export function normalizeAdminSecret(raw = '') {
+  let cleaned = String(raw || '').trim();
+  cleaned = cleaned.replace(/^TRENDY_PACKS_ADMIN_SECRET\s*=\s*/i, '').trim();
+  if (
+    (cleaned.startsWith('"') && cleaned.endsWith('"'))
+    || (cleaned.startsWith("'") && cleaned.endsWith("'"))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  return cleaned.replace(/\s+/g, '');
+}
+
+export function buildVipMagicLink(memberCode = '', baseUrl = STUDIO_CANONICAL_BASE) {
+  const fallbackBase = typeof window !== 'undefined' && window.location?.href
+    ? window.location.href
+    : STUDIO_CANONICAL_BASE;
+  const url = new URL(baseUrl || STUDIO_CANONICAL_BASE, fallbackBase);
+  url.search = '';
+  url.searchParams.set('vip', String(memberCode || '').trim().toUpperCase());
+  url.hash = 'packs';
+  return url.toString();
+}
+
 export function adminIssueClubSubscription({
   adminSecret = '',
   planId = 'club-monthly',
@@ -391,7 +414,7 @@ export function adminIssueClubSubscription({
   channel = 'telegram',
   durationDays,
 } = {}) {
-  const secret = String(adminSecret || '').trim();
+  const secret = normalizeAdminSecret(adminSecret);
   if (!secret) throw new Error('Admin secret is required.');
   const payload = {
     action: 'admin_issue_subscription',
@@ -414,7 +437,7 @@ export function adminIssuePackOrder({
   channel = 'telegram',
   maxDownloads = 15,
 } = {}) {
-  const secret = String(adminSecret || '').trim();
+  const secret = normalizeAdminSecret(adminSecret);
   if (!secret) throw new Error('Admin secret is required.');
   return callPaidPacksFunction(
     {
@@ -425,6 +448,28 @@ export function adminIssuePackOrder({
       channel,
       maxDownloads: Number(maxDownloads || 15),
     },
+    { 'x-trendy-admin-secret': secret },
+  );
+}
+
+export function adminListSubscriptions({ adminSecret = '', query = '' } = {}) {
+  const secret = normalizeAdminSecret(adminSecret);
+  if (!secret) throw new Error('Admin secret is required.');
+  return callPaidPacksFunction(
+    { action: 'admin_list_subscriptions', query: String(query || '').trim() },
+    { 'x-trendy-admin-secret': secret },
+  );
+}
+
+export function adminSetSubscriptionStatus({
+  adminSecret = '',
+  subscriptionId = '',
+  status = 'active',
+} = {}) {
+  const secret = normalizeAdminSecret(adminSecret);
+  if (!secret) throw new Error('Admin secret is required.');
+  return callPaidPacksFunction(
+    { action: 'admin_set_subscription_status', subscriptionId, status },
     { 'x-trendy-admin-secret': secret },
   );
 }

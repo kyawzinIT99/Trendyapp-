@@ -355,19 +355,27 @@ async function main() {
     check('[storefront] menu drawer links to ./coloring/', cLabel.includes('Coloring Book') || cLabel.includes('ဆေးရောင်ခြယ်'), cLabel);
   }
 
-  // Verify Owner Admin Code Issuer pre-fills from URL and fits phone width cleanly
+  // Verify Owner Admin Code Issuer pre-fills from URL, normalizes secret paste, & fits phone width cleanly
   {
     const adminUrl = new URL('?admin=1&mode=club&plan=club-yearly&name=Khin%20May&ref=CLUB-TEST', BASE).href;
     await s('Page.navigate', { url: adminUrl });
     await waitFor(`document.readyState === 'complete' && !!document.querySelector('[data-testid="admin-issue-submit"]')`, 15000, 'admin issuer load');
+    const hex64 = '0123456789abcdef'.repeat(4);
+    await typeInto('[data-testid="admin-secret-input"]', `TRENDY_PACKS_ADMIN_SECRET=${hex64}`);
+    await waitFor(`document.querySelector('[data-testid="admin-secret-hint"]')?.textContent.includes('64 / 64')`, 5000, 'admin secret normalization');
+    await evaluate(`document.querySelector('[data-testid="admin-secret-toggle"]').click()`);
     const adminOk = await evaluate(`(() => {
       const plan = document.querySelector('[data-testid="admin-plan-select"]')?.value;
       const name = document.querySelector('[data-testid="admin-name-input"]')?.value;
       const ref = document.querySelector('[data-testid="admin-ref-input"]')?.value;
+      const secType = document.querySelector('[data-testid="admin-secret-input"]')?.type;
+      const secVal = document.querySelector('[data-testid="admin-secret-input"]')?.value;
+      const hasLookup = !!document.querySelector('[data-testid="admin-member-lookup"]');
       const fits = document.documentElement.scrollWidth <= window.innerWidth;
-      return plan === 'club-yearly' && name === 'Khin May' && ref === 'CLUB-TEST' && fits;
+      return plan === 'club-yearly' && name === 'Khin May' && ref === 'CLUB-TEST'
+        && secType === 'text' && secVal.length === 64 && hasLookup && fits;
     })()`);
-    check('[admin-issuer] pre-fills Club plan/name/ref & fits phone width', adminOk);
+    check('[admin-issuer] pre-fills, normalizes pasted secret, renders lookup & fits phone', adminOk);
   }
 
   check('no page errors', consoleErrors.length === 0, consoleErrors.join(' | '));

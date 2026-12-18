@@ -1,11 +1,17 @@
 import { useState } from 'react';
-import { Check, Copy, Crown, KeyRound, Send, ShieldCheck, Trash2 } from 'lucide-react';
+import {
+  Check, Copy, Crown, Eye, EyeOff, KeyRound, RefreshCw, Search, Send, ShieldCheck, Trash2,
+} from 'lucide-react';
 import {
   CLUB_PLANS,
   FALLBACK_PAID_PACKS,
   adminIssueClubSubscription,
   adminIssuePackOrder,
+  adminListSubscriptions,
+  adminSetSubscriptionStatus,
   buildTelegramPrefillUrl,
+  buildVipMagicLink,
+  normalizeAdminSecret,
 } from './paidPacks.js';
 
 const ADMIN_SECRET_STORAGE_KEY = 'trendy_admin_secret_session';
@@ -21,24 +27,26 @@ function hasDeviceSecret() {
 
 function readStoredSecret() {
   try {
-    return localStorage.getItem(ADMIN_SECRET_LOCAL_KEY) || sessionStorage.getItem(ADMIN_SECRET_STORAGE_KEY) || '';
+    const raw = localStorage.getItem(ADMIN_SECRET_LOCAL_KEY) || sessionStorage.getItem(ADMIN_SECRET_STORAGE_KEY) || '';
+    return normalizeAdminSecret(raw);
   } catch {
     return '';
   }
 }
 
 function saveStoredSecret(value, persistDevice = false) {
+  const clean = normalizeAdminSecret(value);
   try {
-    if (!value) {
+    if (!clean) {
       localStorage.removeItem(ADMIN_SECRET_LOCAL_KEY);
       sessionStorage.removeItem(ADMIN_SECRET_STORAGE_KEY);
       return;
     }
     if (persistDevice) {
-      localStorage.setItem(ADMIN_SECRET_LOCAL_KEY, value);
+      localStorage.setItem(ADMIN_SECRET_LOCAL_KEY, clean);
       sessionStorage.removeItem(ADMIN_SECRET_STORAGE_KEY);
     } else {
-      sessionStorage.setItem(ADMIN_SECRET_STORAGE_KEY, value);
+      sessionStorage.setItem(ADMIN_SECRET_STORAGE_KEY, clean);
       localStorage.removeItem(ADMIN_SECRET_LOCAL_KEY);
     }
   } catch {
@@ -46,12 +54,19 @@ function saveStoredSecret(value, persistDevice = false) {
   }
 }
 
+function getPlanTitle(planId) {
+  return CLUB_PLANS.find((p) => p.id === planId)?.titleEn || 'Trendy Club VIP';
+}
+
 function buildCustomerReplyMessage({ code, isClubMode, planLabel, packLabel, renewsAt }) {
   if (isClubMode) {
+    const magicLink = buildVipMagicLink(code);
     return [
       '🌟 Payment confirmed! Welcome to Trendy Studio Club VIP.',
-      `Plan: ${planLabel}${renewsAt ? ` (Valid until ${renewsAt.slice(0, 10)})` : ''}`,
-      `VIP Code: ${code}`,
+      `Plan: ${planLabel || 'Trendy Club VIP'}${renewsAt ? ` (Valid until ${renewsAt.slice(0, 10)})` : ''}`,
+      '',
+      `👉 1-Tap Auto-Unlock Link: ${magicLink}`,
+      `🔑 Backup VIP Code: ${code}`,
       '',
       'Unlocks ALL services, ALL new features & ALL 66 paintings:',
       '• Custom Book Full PDF & 66 Painting Scenes',
@@ -59,12 +74,10 @@ function buildCustomerReplyMessage({ code, isClubMode, planLabel, packLabel, ren
       '• Birthday Studio 30s MP4 + 6 Soundtracks & Themes',
       '• Private Collector Edition Print PDFs',
       '',
-      'Unlock steps:',
-      '1. Open https://trendyshop.app/coloring/#packs',
-      '2. Tap "Unlock with code" -> paste your VIP code',
-      '3. Enjoy every VIP feature right away!',
+      '💡 Pin this message in Telegram — tap the 1-tap link anytime if you clear your browser history or switch phones!',
       '',
-      `မင်္ဂလာပါ — ငွေလွှဲလက်ခံရရှိပါပြီ။ VIP ကုဒ် (${code}) ကို https://trendyshop.app/coloring/#packs တွင် ထည့်သွင်းပြီး ဝန်ဆောင်မှုအားလုံး၊ Feature အသစ်များနှင့် ဆေးခြယ်ပုံ ၆၆ ပုံလုံးကို ဖွင့်နိုင်ပါပြီ။`,
+      'မင်္ဂလာပါ — ငွေလွှဲလက်ခံရရှိပါပြီ။ အောက်ပါ 1-Tap Link ကို နှိပ်ရုံဖြင့် ဝန်ဆောင်မှုအားလုံး၊ Feature အသစ်များနှင့် ဆေးခြယ်ပုံ ၆၆ ပုံလုံး အလိုအလျောက် ဖွင့်ပေးပါမည် (Browser ဖျက်မိပါက ဤစာကို Pin လုပ်ထားပြီး ပြန်နှိပ်နိုင်ပါသည်):',
+      magicLink,
     ].join('\n');
   }
 
@@ -88,6 +101,7 @@ export default function AdminIssuer() {
     : FALLBACK_PAID_PACKS[0].id;
 
   const [adminSecret, setAdminSecret] = useState(readStoredSecret);
+  const [showSecret, setShowSecret] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(hasDeviceSecret);
   const [mode, setMode] = useState(initialMode);
   const [planId, setPlanId] = useState(initialPlan);
@@ -101,16 +115,31 @@ export default function AdminIssuer() {
   const [issued, setIssued] = useState(null);
   const [copiedField, setCopiedField] = useState('');
 
+  const [memberQuery, setMemberQuery] = useState('');
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [lookupError, setLookupError] = useState('');
+  const [members, setMembers] = useState(null);
+  const [statusBusyId, setStatusBusyId] = useState('');
+
+  function handleSecretChange(rawValue) {
+    const clean = normalizeAdminSecret(rawValue);
+    setAdminSecret(clean);
+    if (rememberDevice || clean) {
+      saveStoredSecret(clean, rememberDevice);
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
-    const secret = adminSecret.trim();
+    const secret = normalizeAdminSecret(adminSecret);
     if (!secret) {
-      setError('Enter your TRENDY_PACKS_ADMIN_SECRET first.');
+      setError('Enter your 64-character TRENDY_PACKS_ADMIN_SECRET from line 19 of .env first.');
       return;
     }
 
     setBusy(true);
     setError('');
+    setAdminSecret(secret);
     saveStoredSecret(secret, rememberDevice);
 
     try {
@@ -163,6 +192,49 @@ export default function AdminIssuer() {
     }
   }
 
+  async function handleMemberLookup(event) {
+    event.preventDefault();
+    const secret = normalizeAdminSecret(adminSecret);
+    if (!secret) {
+      setLookupError('Enter your 64-character Admin Secret above first.');
+      return;
+    }
+
+    setLookupBusy(true);
+    setLookupError('');
+    saveStoredSecret(secret, rememberDevice);
+    try {
+      const res = await adminListSubscriptions({ adminSecret: secret, query: memberQuery });
+      setMembers(Array.isArray(res?.subscriptions) ? res.subscriptions : []);
+    } catch (err) {
+      setLookupError(err.message || 'Could not look up members.');
+    } finally {
+      setLookupBusy(false);
+    }
+  }
+
+  async function handleToggleStatus(sub) {
+    const secret = normalizeAdminSecret(adminSecret);
+    if (!secret || !sub?.id) return;
+    const nextStatus = sub.status === 'active' ? 'paused' : 'active';
+    setStatusBusyId(sub.id);
+    setLookupError('');
+    try {
+      const res = await adminSetSubscriptionStatus({
+        adminSecret: secret,
+        subscriptionId: sub.id,
+        status: nextStatus,
+      });
+      if (res?.subscription) {
+        setMembers((prev) => (prev || []).map((row) => (row.id === sub.id ? res.subscription : row)));
+      }
+    } catch (err) {
+      setLookupError(err.message || 'Could not update member status.');
+    } finally {
+      setStatusBusyId('');
+    }
+  }
+
   async function copyText(field, text) {
     if (!text || !navigator.clipboard?.writeText) return;
     try {
@@ -172,6 +244,8 @@ export default function AdminIssuer() {
       setCopiedField('');
     }
   }
+
+  const secretLen = adminSecret.length;
 
   return (
     <div className="cs-page">
@@ -209,7 +283,7 @@ export default function AdminIssuer() {
             </button>
           </div>
 
-          <label className="cs-field">
+          <div className="cs-field">
             <span className="cs-label">
               Admin Secret <em>*</em>
               {adminSecret && (
@@ -226,14 +300,35 @@ export default function AdminIssuer() {
                 </button>
               )}
             </span>
-            <input
-              type="password"
-              data-testid="admin-secret-input"
-              value={adminSecret}
-              onChange={(e) => setAdminSecret(e.target.value)}
-              placeholder="Paste TRENDY_PACKS_ADMIN_SECRET"
-              autoComplete="off"
-            />
+            <div className="admin-secret-row">
+              <input
+                type={showSecret ? 'text' : 'password'}
+                name="trendy-owner-secret"
+                data-testid="admin-secret-input"
+                value={adminSecret}
+                onChange={(e) => handleSecretChange(e.target.value)}
+                placeholder="Paste TRENDY_PACKS_ADMIN_SECRET (line 19 of .env)"
+                autoComplete="new-password"
+                spellCheck="false"
+              />
+              <button
+                type="button"
+                className="admin-eye-btn"
+                data-testid="admin-secret-toggle"
+                aria-label={showSecret ? 'Hide admin secret' : 'Show admin secret'}
+                onClick={() => setShowSecret((s) => !s)}
+              >
+                {showSecret ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+            <small
+              data-testid="admin-secret-hint"
+              className={`admin-secret-hint ${secretLen === 64 ? 'is-ok' : secretLen > 0 ? 'is-warn' : ''}`}
+            >
+              {secretLen === 0 && 'Copy line 19 (TRENDY_PACKS_ADMIN_SECRET) from .env — 64 chars (key prefix is auto-stripped).'}
+              {secretLen === 64 && 'Secret length: 64 / 64 chars ✓'}
+              {secretLen > 0 && secretLen !== 64 && `Secret length: ${secretLen} chars — copy line 19 (TRENDY_PACKS_ADMIN_SECRET) from .env (expected 64 chars).`}
+            </small>
             <label className="cs-color-option admin-remember">
               <input
                 type="checkbox"
@@ -242,16 +337,12 @@ export default function AdminIssuer() {
                 onChange={(e) => {
                   const next = e.target.checked;
                   setRememberDevice(next);
-                  if (adminSecret.trim()) {
-                    saveStoredSecret(adminSecret.trim(), next);
-                  } else if (!next) {
-                    saveStoredSecret('', false);
-                  }
+                  saveStoredSecret(adminSecret, next);
                 }}
               />
               Remember secret on this phone/browser (for 1-tap approvals from Telegram)
             </label>
-          </label>
+          </div>
 
           {mode === 'club' ? (
             <label className="cs-field">
@@ -358,7 +449,7 @@ export default function AdminIssuer() {
                 onClick={() => copyText('reply', issued.replyText)}
               >
                 {copiedField === 'reply' ? <Check size={15} /> : <Copy size={15} />}
-                {copiedField === 'reply' ? 'Reply Copied' : 'Copy Customer Reply'}
+                {copiedField === 'reply' ? 'Reply Copied' : 'Copy 1-Tap Reply'}
               </button>
               <a
                 className="cs-btn cs-btn-telegram"
@@ -374,12 +465,93 @@ export default function AdminIssuer() {
             <textarea
               className="admin-reply-preview"
               readOnly
-              rows={8}
+              rows={9}
               value={issued.replyText}
               aria-label="Customer confirmation message"
             />
           </section>
         )}
+
+        <form className="admin-card" onSubmit={handleMemberLookup} data-testid="admin-member-lookup">
+          <div className="admin-lookup-head">
+            <div>
+              <strong>Find / Recover Member (Lost Code Support)</strong>
+              <small>Search customer name, @telegram, phone, or CLUB- code to resend a 1-tap login link or pause abuse.</small>
+            </div>
+          </div>
+
+          <div className="admin-lookup-row">
+            <input
+              type="text"
+              data-testid="admin-lookup-input"
+              value={memberQuery}
+              onChange={(e) => setMemberQuery(e.target.value)}
+              placeholder="Name, @telegram, phone, or CLUB-..."
+              maxLength={80}
+            />
+            <button type="submit" className="cs-btn cs-btn-secondary" disabled={lookupBusy} data-testid="admin-lookup-submit">
+              {lookupBusy ? <RefreshCw size={15} /> : <Search size={15} />}
+              {lookupBusy ? 'Searching…' : 'Find Members'}
+            </button>
+          </div>
+
+          {lookupError && (
+            <div className="cs-failed" role="alert">
+              <p>{lookupError}</p>
+            </div>
+          )}
+
+          {Array.isArray(members) && (
+            <div className="admin-member-list">
+              {members.length === 0 ? (
+                <small className="admin-note">No matching VIP subscriptions found.</small>
+              ) : (
+                members.map((sub) => {
+                  const recoveryMsg = buildCustomerReplyMessage({
+                    code: sub.memberCode,
+                    isClubMode: true,
+                    planLabel: getPlanTitle(sub.planId),
+                    renewsAt: sub.renewsAt,
+                  });
+                  const copyKey = `member-${sub.id}`;
+                  return (
+                    <article key={sub.id} className="admin-member-item">
+                      <div className="admin-member-top">
+                        <code>{sub.memberCode}</code>
+                        <span className={`admin-status is-${sub.status}`}>{sub.status}</span>
+                      </div>
+                      <p className="admin-member-meta">
+                        <strong>{sub.memberName || 'Member'}</strong>
+                        {sub.contact ? ` · ${sub.contact}` : ''}
+                        {sub.renewsAt ? ` · Renews ${String(sub.renewsAt).slice(0, 10)}` : ''}
+                      </p>
+                      <div className="admin-member-actions">
+                        <button
+                          type="button"
+                          className="cs-btn cs-btn-outline"
+                          onClick={() => copyText(copyKey, recoveryMsg)}
+                        >
+                          {copiedField === copyKey ? <Check size={14} /> : <Copy size={14} />}
+                          {copiedField === copyKey ? 'Copied Recovery Link' : 'Copy 1-Tap Recovery Reply'}
+                        </button>
+                        <button
+                          type="button"
+                          className="cs-btn cs-btn-secondary"
+                          disabled={statusBusyId === sub.id}
+                          onClick={() => handleToggleStatus(sub)}
+                        >
+                          {statusBusyId === sub.id
+                            ? 'Updating…'
+                            : (sub.status === 'active' ? 'Pause Code' : 'Reactivate')}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </form>
       </main>
     </div>
   );

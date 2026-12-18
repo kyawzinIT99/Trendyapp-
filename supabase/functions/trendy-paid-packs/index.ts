@@ -103,6 +103,23 @@ const store = {
     });
   },
 
+  async listSubscriptions(limit = 100) {
+    const safeLimit = Math.min(200, Math.max(1, Number(limit) || 100));
+    return restFetch(`studio_subscriptions?select=*&order=created_at.desc&limit=${safeLimit}`);
+  },
+
+  async updateSubscriptionStatus(subscriptionId, status) {
+    const rows = await restFetch(
+      `studio_subscriptions?id=eq.${encodeURIComponent(subscriptionId)}`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ status }),
+      },
+    );
+    return rows?.[0] || null;
+  },
+
   async createFeedback(feedback) {
     const rows = await restFetch('studio_feedback', {
       method: 'POST',

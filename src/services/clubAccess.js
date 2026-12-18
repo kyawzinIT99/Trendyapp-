@@ -2,6 +2,31 @@ import { useEffect, useState } from 'react';
 import { redeemPackCode } from '../coloring/paidPacks.js';
 
 export const CLUB_STORAGE_KEY = 'trendy_club_member_v1';
+const inFlightVipCodes = new Set();
+
+export function extractVipCodeFromSearch(search = '') {
+  try {
+    const params = new URLSearchParams(String(search || ''));
+    const raw = params.get('vip') || params.get('code') || '';
+    const cleaned = raw.trim().toUpperCase().replace(/\s+/g, '');
+    return cleaned.startsWith('CLUB-') && cleaned.length >= 10 ? cleaned : '';
+  } catch {
+    return '';
+  }
+}
+
+export function stripVipParamFromUrl() {
+  if (typeof window === 'undefined' || !window.location || !window.history?.replaceState) return;
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('vip') && !url.searchParams.has('code')) return;
+    url.searchParams.delete('vip');
+    url.searchParams.delete('code');
+    window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+  } catch {
+    // Ignore history restrictions
+  }
+}
 
 export const FREE_STORY_IDS = new Set(['valley', 'sea', 'stars', 'cake', 'rain']);
 export const FREE_BIRTHDAY_SCENES = new Set(['space', 'balloons']);
@@ -108,6 +133,7 @@ export function isClubActive() {
 export function useClubAccess() {
   const [session, setSession] = useState(() => readClubSession());
   const [previewActive, setPreviewActive] = useState(() => isLocalClubPreview());
+  const [autoUnlockState, setAutoUnlockState] = useState({ status: 'idle', error: '' });
 
   useEffect(() => {
     const sync = () => {
@@ -119,6 +145,43 @@ export function useClubAccess() {
     return () => {
       window.removeEventListener('trendy-club-changed', sync);
       window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location) return undefined;
+    const vipCode = extractVipCodeFromSearch(window.location.search);
+    if (!vipCode) return undefined;
+
+    stripVipParamFromUrl();
+    if (inFlightVipCodes.has(vipCode)) return undefined;
+    inFlightVipCodes.add(vipCode);
+
+    let active = true;
+    setAutoUnlockState({ status: 'unlocking', error: '' });
+
+    redeemPackCode(vipCode)
+      .then((result) => {
+        if (!result?.membership) {
+          throw new Error('Unable to activate Trendy Studio Club for this code.');
+        }
+        const saved = saveClubSession(result.membership, vipCode);
+        if (active) {
+          setSession(saved);
+          setAutoUnlockState({ status: 'unlocked', error: '' });
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setAutoUnlockState({ status: 'error', error: err.message || 'Could not activate VIP link.' });
+        }
+      })
+      .finally(() => {
+        inFlightVipCodes.delete(vipCode);
+      });
+
+    return () => {
+      active = false;
     };
   }, []);
 
@@ -139,6 +202,7 @@ export function useClubAccess() {
   return {
     isClub: previewActive || isSessionValid(session),
     session,
+    autoUnlockState,
     unlockWithCode,
     signOutClub: clearClubSession,
   };

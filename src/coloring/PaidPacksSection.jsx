@@ -8,6 +8,7 @@ import {
   saveClubSession,
 } from '../services/clubAccess.js';
 import {
+  buildServiceTelegramUrl,
   buildTelegramPrefillUrl,
   CLUB_PLANS,
   FALLBACK_PAID_PACKS,
@@ -41,8 +42,9 @@ const FEEDBACK_SERVICES = [
 
 export default function PaidPacksSection({ lang = 'en' }) {
   const my = lang === 'my';
-  const { isClub, session, signOutClub } = useClubAccess();
+  const { isClub, session, autoUnlockState, signOutClub } = useClubAccess();
   const [packs, setPacks] = useState(FALLBACK_PAID_PACKS);
+  const [copiedClubCode, setCopiedClubCode] = useState(false);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -300,17 +302,46 @@ export default function PaidPacksSection({ lang = 'en' }) {
           </div>
         </div>
 
+        {autoUnlockState?.status && autoUnlockState.status !== 'idle' && (
+          <div
+            className={autoUnlockState.status === 'error' ? 'studio-unlock-error-bar' : 'studio-club-active-bar'}
+            data-testid="vip-auto-unlock-status"
+            role="status"
+          >
+            <span>
+              {autoUnlockState.status === 'unlocking' && (my ? '⏳ VIP အဖွဲ့ဝင် ဖွင့်နေပါသည်...' : '⏳ Activating your 1-tap VIP link...')}
+              {autoUnlockState.status === 'unlocked' && (my ? '✅ VIP အဖွဲ့ဝင် အလိုအလျောက် ဖွင့်ပြီးပါပြီ!' : '✅ VIP unlocked! Enjoy all 66 paintings, Story Books, Birthday MP4 & Custom Books.')}
+              {autoUnlockState.status === 'error' && autoUnlockState.error}
+            </span>
+          </div>
+        )}
+
         {isClub && (
           <div className="studio-club-active-bar">
             <span>
               🌟 {my ? 'Club VIP အဖွဲ့ဝင် အသုံးပြုခွင့် ဖွင့်ပြီးပါပြီ' : 'Club VIP Active'}
+              {session?.memberCode ? ` · ${session.memberCode}` : ''}
               {session?.renewsAt ? ` · ${session.renewsAt.slice(0, 10)}` : ''}
             </span>
-            {session?.memberCode && (
-              <button type="button" onClick={signOutClub}>
-                {my ? 'ထွက်မည်' : 'Sign out'}
-              </button>
-            )}
+            <div className="studio-club-bar-actions">
+              {session?.memberCode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (navigator.clipboard?.writeText) {
+                      navigator.clipboard.writeText(session.memberCode).then(() => setCopiedClubCode(true)).catch(() => {});
+                    }
+                  }}
+                >
+                  {copiedClubCode ? (my ? 'ကူးယူပြီး' : 'Code Copied') : (my ? 'VIP ကုဒ်ကူးမည်' : 'Copy My VIP Code')}
+                </button>
+              )}
+              {session?.memberCode && (
+                <button type="button" onClick={signOutClub}>
+                  {my ? 'ထွက်မည်' : 'Sign out'}
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -372,6 +403,24 @@ export default function PaidPacksSection({ lang = 'en' }) {
             </button>
           </div>
           {error && <p className="studio-unlock-error" role="alert">{error}</p>}
+
+          <p className="studio-unlock-help">
+            <a
+              href={buildServiceTelegramUrl({
+                serviceType: 'club_subscription',
+                itemId: 'vip-recovery',
+                itemTitle: 'VIP Code Recovery',
+                customerDemand: 'I already paid for Club VIP and cleared my browser / lost my code. Please resend my 1-tap VIP link.',
+                lang,
+              })}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {my
+                ? 'ငွေလွှဲပြီးသား (သို့) Browser ဖျက်မိ၍ ကုဒ်ပျောက်နေပါသလား? Telegram မှ ပြန်တောင်းမည်'
+                : 'Already paid or cleared browser? Recover your 1-tap VIP link on Telegram →'}
+            </a>
+          </p>
 
           {unlocked?.membership && Array.isArray(unlocked.packs) && (
             <div className="studio-unlock-club-list">

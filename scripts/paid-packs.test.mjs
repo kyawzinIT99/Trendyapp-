@@ -7,13 +7,16 @@ import {
   adminIssuePackOrder,
   buildOwnerAdminUrl,
   buildServiceTelegramUrl,
+  buildVipMagicLink,
   formatServiceTelegramMessage,
+  normalizeAdminSecret,
 } from '../src/coloring/paidPacks.js';
 import {
   FREE_BIRTHDAY_SCENES,
   FREE_BIRTHDAY_TRACKS,
   FREE_PAINT_IDS,
   FREE_STORY_IDS,
+  extractVipCodeFromSearch,
   isBirthdaySceneFree,
   isBirthdayTrackFree,
   isPictureFree,
@@ -321,8 +324,15 @@ test('club subscription issuing, multi-pack CLUB redeem, expiry check, and feedb
     async markOrderDownloaded() {},
     async createSignedDownloadUrl(p) { return `https://signed.local/${p}`; },
     async findSubscriptionByCode(c) { return subs.find(s => s.member_code === c) || null; },
+    async listSubscriptions() { return [...subs].reverse(); },
     async createSubscription(s) { const row = { id: `sub-${subs.length + 1}`, ...s }; subs.push(row); return row; },
     async markSubscriptionUnlocked(id, ts) { const s = subs.find(x => x.id === id); if (s) s.last_unlocked_at = ts; },
+    async updateSubscriptionStatus(id, status) {
+      const s = subs.find(x => x.id === id);
+      if (!s) return null;
+      s.status = status;
+      return s;
+    },
     async createFeedback(fb) { feedbacks.push(fb); return fb; },
   };
   let fakeNow = new Date('2026-12-18T10:00:00Z');
@@ -346,6 +356,31 @@ test('club subscription issuing, multi-pack CLUB redeem, expiry check, and feedb
   const clubData = await redeemClub.json();
   assert.equal(clubData.membership.planId, 'club-monthly');
   assert.equal(clubData.packs.length, 2);
+
+  const listAll = await handler(makeReq({
+    headers: { 'x-trendy-admin-secret': 'club-admin-secret' },
+    body: { action: 'admin_list_subscriptions', query: 'may' },
+  }));
+  assert.equal(listAll.status, 200);
+  const listed = await listAll.json();
+  assert.equal(listed.subscriptions.length, 1);
+  assert.equal(listed.subscriptions[0].memberCode, issued.memberCode);
+
+  const pauseRes = await handler(makeReq({
+    headers: { 'x-trendy-admin-secret': 'club-admin-secret' },
+    body: { action: 'admin_set_subscription_status', subscriptionId: listed.subscriptions[0].id, status: 'paused' },
+  }));
+  assert.equal(pauseRes.status, 200);
+  const blockedRedeem = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode } }));
+  assert.equal(blockedRedeem.status, 403);
+
+  const reactivateRes = await handler(makeReq({
+    headers: { 'x-trendy-admin-secret': 'club-admin-secret' },
+    body: { action: 'admin_set_subscription_status', subscriptionId: listed.subscriptions[0].id, status: 'active' },
+  }));
+  assert.equal(reactivateRes.status, 200);
+  const restoredRedeem = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode } }));
+  assert.equal(restoredRedeem.status, 200);
 
   fakeNow = new Date('2027-02-01T00:00:00Z');
   const expiredClub = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode } }));
@@ -406,4 +441,13 @@ test('buildOwnerAdminUrl pre-fills club and pack approval URLs and issuer helper
 
   assert.throws(() => adminIssueClubSubscription({ adminSecret: '' }), /Admin secret is required/);
   assert.throws(() => adminIssuePackOrder({ adminSecret: '   ' }), /Admin secret is required/);
+
+  const hex64 = '0123456789abcdef'.repeat(4);
+  assert.equal(normalizeAdminSecret(`  TRENDY_PACKS_ADMIN_SECRET="${hex64}" \n`), hex64);
+  assert.equal(normalizeAdminSecret(`'${hex64}'`), hex64);
+
+  const magic = buildVipMagicLink('club-abcd-2345');
+  assert.equal(magic, 'https://trendyshop.app/coloring/?vip=CLUB-ABCD-2345#packs');
+  assert.equal(extractVipCodeFromSearch('?vip= club-abcd-2345 '), 'CLUB-ABCD-2345');
+  assert.equal(extractVipCodeFromSearch('?code=TRN-ABCD-2345'), '');
 });

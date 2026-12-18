@@ -126,8 +126,12 @@
 .studio-feedback-row select, .studio-feedback-row input { min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; min-height: 40px; padding: 7px 10px; border-radius: 8px; border: 1px solid #b8cbc2; background: white; font: inherit; font-size: 13px; color: var(--ink); }
 .studio-feedback-row button { min-height: 40px; padding: 7px 14px; border-radius: 8px; border: 0; background: var(--green); color: white; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .studio-feedback-ok { margin: 0; font-size: 13px; font-weight: 700; color: #065f46; }
-.studio-club-active-bar { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(217, 164, 65, 0.65); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 700; color: #ffffff; }
-.studio-club-active-bar button { padding: 4px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.35); background: transparent; color: #ffffff; font-size: 12px; }
+.studio-club-active-bar { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(217, 164, 65, 0.65); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px; font-weight: 700; color: #ffffff; }
+.studio-club-bar-actions { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.studio-club-active-bar button { padding: 4px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.35); background: transparent; color: #ffffff; font-size: 12px; cursor: pointer; }
+.studio-unlock-error-bar { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(180, 35, 24, 0.85); border: 1px solid #fecaca; font-size: 13px; font-weight: 700; color: #ffffff; }
+.studio-unlock-help { margin: 2px 0 0; font-size: 12.5px; }
+.studio-unlock-help a { color: var(--green); font-weight: 700; text-decoration: underline; }
 .studio-books a, .studio-pictures a { position: relative; }
 .studio-tier-vip, .studio-tier-free, .studio-pic-vip { position: absolute; top: 7px; left: 7px; padding: 2px 6px; border-radius: 6px; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; line-height: 1.3; }
 .studio-tier-vip, .studio-pic-vip { background: #d9a441; color: #0d1f23; }

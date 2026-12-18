@@ -9,6 +9,7 @@ const DEFAULT_ALLOWED_ORIGINS = [
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_BODY_BYTES = 16 * 1024;
 const ALLOWED_CHANNELS = new Set(['manual', 'stripe', 'telegram', 'qr']);
+const ALLOWED_SUB_STATUSES = new Set(['active', 'paused', 'cancelled']);
 const ALLOWED_CLUB_PLANS = new Map([
   ['club-monthly', 30],
   ['club-yearly', 365],
@@ -457,6 +458,78 @@ export function createPaidPacksHandler({
     );
   }
 
+  function sanitizeSubscription(row) {
+    return {
+      id: String(row.id || ''),
+      memberCode: String(row.member_code || ''),
+      planId: String(row.plan_id || ''),
+      memberName: String(row.member_name || ''),
+      contact: String(row.contact || ''),
+      buyerEmail: String(row.buyer_email || ''),
+      channel: String(row.channel || ''),
+      status: String(row.status || ''),
+      startedAt: row.started_at || null,
+      renewsAt: row.renews_at || null,
+      lastUnlockedAt: row.last_unlocked_at || null,
+    };
+  }
+
+  async function handleAdminListSubscriptions(request, body, origin) {
+    assertAdminSecret(request);
+    if (typeof store.listSubscriptions !== 'function') {
+      throw new RequestError(501, 'Subscription listing is not configured.');
+    }
+
+    const rows = await store.listSubscriptions(100);
+    const query = cleanText(body.query, 80).toLowerCase();
+    const filtered = query
+      ? (rows || []).filter((row) => [
+          row.member_code,
+          row.member_name,
+          row.contact,
+          row.buyer_email,
+        ].some((field) => String(field || '').toLowerCase().includes(query)))
+      : (rows || []);
+
+    return json(
+      200,
+      {
+        ok: true,
+        subscriptions: filtered.slice(0, 25).map(sanitizeSubscription),
+      },
+      origin,
+    );
+  }
+
+  async function handleAdminSetSubscriptionStatus(request, body, origin) {
+    assertAdminSecret(request);
+    const subscriptionId = cleanText(body.subscriptionId, 80);
+    if (!subscriptionId) {
+      throw new RequestError(400, 'subscriptionId is required.');
+    }
+    const status = cleanText(body.status, 20).toLowerCase();
+    if (!ALLOWED_SUB_STATUSES.has(status)) {
+      throw new RequestError(400, 'status must be active, paused, or cancelled.');
+    }
+    if (typeof store.updateSubscriptionStatus !== 'function') {
+      throw new RequestError(501, 'Subscription updates are not configured.');
+    }
+
+    const updated = await store.updateSubscriptionStatus(subscriptionId, status);
+    if (!updated) {
+      throw new RequestError(404, 'Subscription not found.');
+    }
+
+    return json(
+      200,
+      {
+        ok: true,
+        subscription: sanitizeSubscription(updated),
+      },
+      origin,
+    );
+  }
+
   async function handleSubmitFeedback(body, origin) {
     if (typeof store.createFeedback !== 'function') {
       throw new RequestError(501, 'Feedback store is not configured.');
@@ -523,6 +596,12 @@ export function createPaidPacksHandler({
       if (action === 'admin_issue') return await handleAdminIssue(request, body, origin);
       if (action === 'admin_issue_subscription') {
         return await handleAdminIssueSubscription(request, body, origin);
+      }
+      if (action === 'admin_list_subscriptions') {
+        return await handleAdminListSubscriptions(request, body, origin);
+      }
+      if (action === 'admin_set_subscription_status') {
+        return await handleAdminSetSubscriptionStatus(request, body, origin);
       }
       if (action === 'submit_feedback') return await handleSubmitFeedback(body, origin);
 

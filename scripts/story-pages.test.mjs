@@ -23,6 +23,9 @@ test('Public story links and sitemap point to complete localized books', () => {
       assert.ok(existsSync('public/colour-together-' + lang + '.pdf'));
       assert.ok(html.includes('href="/colour-together-' + lang + '.pdf" download'));
       assert.ok(html.includes('id="activity"'));
+      assert.ok(html.includes('id="parent-poll" hidden'));
+      assert.equal(html.match(/data-vote=/g).length, 3);
+      assert.ok(html.includes('href="https://www.facebook.com/1733566293589061"'));
       for (const [, src] of html.matchAll(/src="(\/coloring-art\/[^"]+)"/g)) {
         assert.ok(existsSync('public' + src), src);
         if (src.endsWith('.png')) art.add(src);

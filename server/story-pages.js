@@ -45,8 +45,9 @@ function render(gift, lang) {
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/stories.css">
 </head>
-<body>
+<body data-story="${gift.id}">
   <script defer src="/trendy-count.js"></script>
+  <script defer src="/story-actions.js"></script>
   <header><a href="/">Trendy</a><nav>${languages.map(id =>
     `<a data-language lang="${id}" href="${storyPath(gift, id)}" ${lang === id ? 'aria-current="page"' : ''}>${id === 'en' ? 'English' : 'မြန်မာ'}</a>`).join('')}</nav></header>
   <main>
@@ -76,10 +77,27 @@ function render(gift, lang) {
       </div>
       <img loading="lazy" width="480" height="480" src="/coloring-art/${scene.artId}.png" alt="${escape(scene[lang])}">
     </section>
+    <aside id="parent-poll" hidden data-thanks="${my ? 'ကျေးဇူးတင်ပါတယ်။' : 'Thank you for your feedback.'}"
+      data-error="${my ? 'အဖြေ မရောက်ပါ။ ပြန်စမ်းပါ။' : 'Response not confirmed. Please retry.'}">
+      <div class="question">
+        <strong>${my ? 'မိဘများအတွက်' : 'For parents and teachers'}</strong>
+        <p>${my ? 'ပုံအသစ် ၁၀ ပုံပါတဲ့ စာအုပ်ကို A$0.99 နဲ့ ဝယ်ချင်ပါသလား။' : 'Would you pay A$0.99 for a new pack of 10 colouring pages?'}</p>
+        <small>${my ? 'ဖြေဆိုရန် မလိုအပ်ပါ။ ငွေမကောက်ပါ။' : 'Optional poll only. No order or charge.'}</small>
+        <div class="votes">${[['yes','Yes','ဝယ်မယ်'],['maybe','Maybe','စဉ်းစားမယ်'],['no','No','မဝယ်ပါ']].map(([id,en,mm]) =>
+          `<button data-vote="${id}">${my ? mm : en}</button>`).join('')}</div>
+      </div>
+      <div role="status"></div>
+      <a data-follow href="https://www.facebook.com/1733566293589061" target="_blank" rel="noreferrer">
+        ${my ? 'ပုံပြင်အသစ်တွေအတွက် Facebook မှာ Follow လုပ်ပါ' : 'Follow itsolutions.mm on Facebook for new stories'}
+      </a>
+    </aside>
     <section class="finish">
       <h2>${my ? 'ပုံပြင် ၅ ပုဒ်နဲ့ လေ့ကျင့်ခန်းများ' : 'Five story starters and drawing activities'}</h2>
       ${action}
       <div class="sharing">
+        <a data-follow href="https://www.facebook.com/1733566293589061" target="_blank" rel="noreferrer">
+          ${my ? 'မိဘများအတွက် · Facebook' : 'Parents: follow on Facebook'}
+        </a>
         <a class="send" href="${escape(telegramLink(url + '?via=telegram', lang))}">Telegram</a>
         <button hidden type="button" id="share">${my ? 'မျှဝေမယ်' : 'Share story'}</button>
         <button type="button" id="copy">${my ? 'လင့်ခ်ကူးရန်' : 'Copy link'}</button>

@@ -35,6 +35,17 @@ figcaption span { display: block; margin-bottom: 6px; font: 700 13px/1.5 system-
 .finish { background: #ecf8f2; padding: 24px 16px; text-align: center; margin-bottom: 40px; }
 .finish h2 { margin-top: 0; }
 .finish .actions { justify-content: center; }
+#parent-poll { border-block: 1px solid #bdd7ce; padding: 14px 0 6px; margin-top: 12px; font-size: 15px; }
+#parent-poll p { margin: 6px auto 0; font-size: 16px; }
+.opening #parent-poll p { margin-left: 0; }
+.votes { display: flex; justify-content: center; gap: 8px; margin: 10px 0 4px; }
+.votes button { background: white; color: #10684e; font: inherit; font-weight: 650; border: 1px solid #10684e; border-radius: 6px; min-height: 44px; padding: 5px 12px; cursor: pointer; }
+.votes button:hover { background: #dcf7ec; }
+.votes button:disabled { opacity: .6; cursor: wait; }
+[data-follow] { color: #10684e; text-decoration: underline; }
+@media (min-width: 641px) {
+  .opening .votes { justify-content: flex-start; }
+}
 .sharing { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: 14px; }
 .sharing button { padding: 0; border: 0; font: inherit; font-weight: 650; cursor: pointer; background: none; color: #10684e; min-height: 44px; }
 .sharing button:hover { text-decoration: underline; }

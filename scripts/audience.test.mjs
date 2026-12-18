@@ -3,6 +3,21 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { record } from '../n8n/audience.mjs';
+import { recordAction } from '../n8n/story-actions.mjs';
+
+test('Story clicks and poll answers stay separate and discard unrelated fields', () => {
+  const data = {};
+  const headers = { origin: 'https://trendyshop.app' };
+  const day = '2026-12-18';
+  const body = { action: 'pdf', story: 'stars', name: 'Private' };
+  assert.equal(recordAction(data, { headers: {}, body }, day), false);
+  for (const action of ['pdf', 'follow', 'yes', 'maybe', 'no']) {
+    assert.equal(recordAction(data, { headers, body: { ...body, action } }, day), true);
+  }
+  assert.equal(recordAction(data, { headers, body: { ...body, action: 'sale' } }, day), false);
+  assert.equal(recordAction(data, { headers, body: { ...body, story: '__proto__' } }, day), false);
+  assert.deepEqual(data, { days: { [day]: { stars: { pdf: 1, follow: 1, yes: 1, maybe: 1, no: 1 } } } });
+});
 
 test('Only one event per browser per day without any private values', () => {
   const source = readFileSync('public/trendy-count.js', 'utf8');

@@ -19,6 +19,10 @@ test('Public story links and sitemap point to complete localized books', () => {
       assert.ok(html.includes('rel="canonical" href="' + url + '"'));
       assert.ok(html.includes('theme=' + gift.id + '&amp;lang=' + lang));
       assert.equal(html.match(/<figure>/g).length, 10);
+      assert.ok(existsSync('public/cover-' + gift.id + '.jpg'));
+      assert.ok(existsSync('public/colour-together-' + lang + '.pdf'));
+      assert.ok(html.includes('href="/colour-together-' + lang + '.pdf" download'));
+      assert.ok(html.includes('id="activity"'));
       for (const [, src] of html.matchAll(/src="(\/coloring-art\/[^"]+)"/g)) {
         assert.ok(existsSync('public' + src), src);
         if (src.endsWith('.png')) art.add(src);

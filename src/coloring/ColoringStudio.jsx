@@ -50,6 +50,8 @@ function triggerDownload(blob, filename) {
 const initialParams = new URLSearchParams(window.location.search);
 const initialTheme = THEMES.find((t) => t.id === initialParams.get('theme')) || THEMES[0];
 const startPainting = initialParams.get('paint') === '1';
+const scene = Number(initialParams.get('scene'));
+const firstPage = Number.isInteger(scene) && scene >= 1 && scene <= initialTheme.pages.length ? scene : 1;
 
 export default function ColoringStudio() {
   const [painting, setPainting] = useState(startPainting);
@@ -64,7 +66,7 @@ export default function ColoringStudio() {
   const [themeId, setThemeId] = useState(initialTheme.id);
   const [paperSize, setPaperSize] = useState('a4');
   const [showTracing, setShowTracing] = useState(false);
-  const [pageIdx, setPageIdx] = useState(startPainting ? 1 : 0);
+  const [pageIdx, setPageIdx] = useState(startPainting ? firstPage : 0);
   const [fontsReady, setFontsReady] = useState(false);
   const [fontError, setFontError] = useState(false);
   const [loadedArt, setLoadedArt] = useState({ id: null, img: null });

@@ -17,13 +17,21 @@ p { max-width: 38ch; margin: 16px 0 24px; font-size: 19px; color: #445c58; }
 .actions .primary { background: #10684e; color: white; }
 figure { margin: 0; }
 img { display: block; width: 100%; height: auto; object-fit: contain; }
-.opening img { max-width: 410px; margin: auto; }
+.cover, .more img { border-radius: 8px; }
+.extras { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.jump { margin-top: 8px; font-size: 15px; text-decoration: underline; color: #10684e; }
+#activity { display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: 32px; border-top: 1px solid #d6e6e2; padding: 32px 0; }
+#activity h2 { margin: 6px 0; }
+#activity ol { padding-left: 24px; }
+#activity li { margin-bottom: 12px; line-height: 1.7; }
+#print { background: white; border: 1px solid #10684e; border-radius: 8px; font: inherit; font-weight: 650; color: #10684e; padding: 11px 15px; cursor: pointer; }
 figcaption { margin-top: 16px; font: 600 21px/1.42 Georgia, serif; text-align: center; text-wrap: balance; }
 figcaption span { display: block; margin-bottom: 6px; font: 700 13px/1.5 system-ui; color: #a34a32; }
-.scenes, .more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 50px 40px; padding: 42px 0; border-top: 1px solid #d6e6e2; }
+.scenes, .more { display: grid; grid-template-columns: repeat(2, 1fr); gap: 50px 40px; padding: 42px 0; border-top: 1px solid #d6e6e2; }
+.scenes img { max-width: 366px; margin: auto; }
 .more { grid-template-columns: repeat(4, 1fr); padding: 20px 0 60px; }
 .more a { flex-direction: column; gap: 12px; text-align: center; }
-.more img { max-width: 150px; }
+.more img { max-width: 225px; }
 .finish { background: #ecf8f2; padding: 24px 16px; text-align: center; margin-bottom: 40px; }
 .finish h2 { margin-top: 0; }
 .finish .actions { justify-content: center; }
@@ -39,6 +47,9 @@ figcaption span { display: block; margin-bottom: 6px; font: 700 13px/1.5 system-
   figcaption { font-size: 19px; }
 }
 @media (max-width: 640px) {
+  .extras { justify-content: center; }
+  #activity { grid-template-columns: 1fr; }
+  #activity img { max-width: 310px; margin: auto; }
   main { max-width: 420px; }
   .opening, .scenes { grid-template-columns: 1fr; padding: 26px 0; text-align: center; }
   h1 { font-size: 32px; margin: 6px 0; }
@@ -47,4 +58,11 @@ figcaption span { display: block; margin-bottom: 6px; font: 700 13px/1.5 system-
   figure img { max-width: 330px; margin: auto; }
   .more { grid-template-columns: repeat(2, 1fr); gap: 20px; }
   .scenes figure + figure { border-top: 1px solid #d6e6e2; padding-top: 30px; }
+}
+@media print {
+  @page { margin: 12mm; }
+  header, main > :not(#activity), #activity .actions { display: none; }
+  main { width: 100%; max-width: none; }
+  #activity { display: grid; grid-template-columns: 1.3fr 1fr; gap: 6mm; padding: 0; border: none; font-size: 11pt; }
+  #activity::after { content: ''; grid-column: 1/-1; height: 112mm; border: 1px dashed #888; }
 }

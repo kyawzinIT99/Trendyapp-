@@ -1,4 +1,5 @@
 import { THEMES } from '../src/coloring/catalog.js';
+import { activities } from './activities.js';
 import { gifts, giftLink, sources, storyPath, telegramLink } from '../src/gift/offers.js';
 
 const origin = 'https://trendyshop.app';
@@ -7,7 +8,10 @@ const story = (gift) => THEMES.find((t) => t.id === 'story-' + gift.id);
 
 function render(gift, lang) {
   const my = lang === 'my';
-  const { label, pages, coverArtId } = story(gift);
+  const { label, pages } = story(gift);
+  const activity = activities[gift.id];
+  const prompts = activity[lang];
+  const scene = pages[activity.scene - 1];
   const title = escape(label[lang] + (my ? ' | အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင် | Trendy' : ' | Free Printable Coloring Story | Trendy'));
   const description = escape(pages[0].story[lang] + (my
     ? ' ပုံပြင်ဖတ်ပြီး ပုံ ၁၀ ပုံကို ဆေးရောင်ခြယ်ပါ။ မွေးနေ့ကတ်နဲ့ PDF စာအုပ် အခမဲ့ ရယူနိုင်ပါတယ်။'
@@ -15,8 +19,8 @@ function render(gift, lang) {
   const url = origin + storyPath(gift, lang);
   const editor = giftLink(gift, lang, origin, 'story', 'story').slice(origin.length);
   const paint = '/coloring/?paint=1&theme=story-' + gift.id + '&lang=' + lang;
-  const action = '<div class="actions"><a class="primary" data-editor href="' + escape(editor) + '">' +
-    (my ? 'မွေးနေ့ကတ်နဲ့ PDF ရယူရန်' : 'Make my free PDF') + '</a><a href="' + escape(paint) + '">' +
+  const action = '<div class="actions"><a class="primary" href="/colour-together-' + lang + '.pdf" download>' +
+    (my ? 'အခမဲ့ PDF · ၁၂ မျက်နှာ' : 'Free 12-page PDF') + '</a><a href="' + escape(paint) + '">' +
     (my ? 'ဆေးခြယ်မယ်' : 'Paint online') + '</a></div>';
   const languages = ['en', 'my'];
   const pictures = pages.map((p, i) => `<figure>
@@ -37,7 +41,7 @@ function render(gift, lang) {
   <meta property="og:description" content="${description}">
   <meta property="og:url" content="${url}">
   <meta property="og:type" content="article">
-  <meta property="og:image" content="${origin}/coloring-art/${coverArtId}.png">
+  <meta property="og:image" content="${origin}/cover-${gift.id}.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/stories.css">
 </head>
@@ -50,14 +54,30 @@ function render(gift, lang) {
       <div>
         <strong>${my ? 'အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင်' : 'Free coloring story'}</strong>
         <h1>${escape(label[lang])}</h1>
-        <p>${my ? 'ဆေးရောင်ခြယ်ပုံ ၁၀ ပုံ၊ မွေးနေ့ကတ်၊ မျက်နှာဖုံးနဲ့ ဂုဏ်ပြုလက်မှတ်' : '10 coloring pages, a birthday card, a book cover and an artist certificate.'}</p>
+        <p>${prompts[0]}</p>
         ${action}
+        <div class="extras">
+          <a class="jump" href="#activity">${my ? 'မိသားစုလှုပ်ရှားမှု' : 'Family activity sheet'}</a>
+          <a class="jump" data-editor href="${escape(editor)}">${my ? 'မွေးနေ့လက်ဆောင်' : 'Personalise a birthday gift'}</a>
+        </div>
       </div>
-      ${pictures[0]}
+      <img class="cover" fetchpriority="high" src="/cover-${gift.id}.jpg" width="762" height="506" alt="${escape(label[lang])}">
     </section>
-    <section class="scenes">${pictures.slice(1).join('')}</section>
+    <section class="scenes">${pictures.join('')}</section>
+    <section id="activity">
+      <div>
+        <strong>Trendy · ${escape(label[lang])}</strong>
+        <h2>${my ? 'အတူတူ စမ်းကြည့်မယ်' : 'Try it together'}</h2>
+        <ol>${prompts.map(prompt => '<li>' + escape(prompt) + '</li>').join('')}</ol>
+        <div class="actions">
+          <a class="primary" href="${escape(paint)}&amp;scene=${activity.scene}">${my ? 'ဒီပုံကို ဆေးခြယ်မယ်' : 'Paint this scene'}</a>
+          <button id="print">${my ? 'စာရွက်ထုတ်မယ်' : 'Print activity'}</button>
+        </div>
+      </div>
+      <img loading="lazy" width="480" height="480" src="/coloring-art/${scene.artId}.png" alt="${escape(scene[lang])}">
+    </section>
     <section class="finish">
-      <h2>${my ? 'ကိုယ်ပိုင်ပုံပြင်စာအုပ်' : 'Your own copy of ' + escape(label.en)}</h2>
+      <h2>${my ? 'ပုံပြင် ၅ ပုဒ်နဲ့ လေ့ကျင့်ခန်းများ' : 'Five story starters and drawing activities'}</h2>
       ${action}
       <div class="sharing">
         <a class="send" href="${escape(telegramLink(url + '?via=telegram', lang))}">Telegram</a>
@@ -67,10 +87,11 @@ function render(gift, lang) {
     </section>
     <h2>${my ? 'နောက်ထပ်ပုံပြင်များ' : 'More stories'}</h2>
     <nav class="more">${gifts.filter(g => g !== gift).map(g => `<a href="${storyPath(g, lang)}?via=story">
-      <img width="150" height="150" loading="lazy" alt="" src="/coloring-art/thumbs/${story(g).coverArtId}.webp">
+      <img width="225" height="150" loading="lazy" alt="" src="/cover-${g.id}.jpg">
       ${escape(story(g).label[lang])}</a>`).join('')}</nav>
   </main>
   <script>
+    document.getElementById('print').onclick = () => window.print();
     const copyButton = document.getElementById('copy');
     const shareButton = document.getElementById('share');
     copyButton.onclick = async () => {

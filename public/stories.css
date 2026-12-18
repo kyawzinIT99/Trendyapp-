@@ -1,0 +1,50 @@
+* { box-sizing: border-box; }
+body { margin: 0; color: #172e2b; background: #fff; font: 16px/1.5 system-ui, sans-serif; }
+header, main { width: min(1100px, 92%); margin: auto; }
+header, header nav, .actions { display: flex; align-items: center; gap: 8px; }
+header { justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #d6e6e2; }
+header > a { font-size: 23px; font-weight: 850; color: #10684e; }
+a { display: inline-flex; align-items: center; justify-content: center; color: inherit; font-weight: 650; text-decoration: none; min-height: 44px; }
+a:hover { text-decoration: underline; }
+header nav a { padding: 5px 12px; font-size: 14px; border-radius: 6px; }
+[aria-current] { background: #dcf7ec; color: #105942; }
+.opening { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 40px; padding: 44px 0; }
+strong, .send { color: #10684e; }
+h1 { margin: 12px 0; font-size: 54px; line-height: 1.06; text-wrap: balance; }
+p { max-width: 38ch; margin: 16px 0 24px; font-size: 19px; color: #445c58; }
+.actions { flex-wrap: wrap; }
+.actions a { padding: 12px 18px; border: 1px solid #10684e; color: #10684e; border-radius: 8px; }
+.actions .primary { background: #10684e; color: white; }
+figure { margin: 0; }
+img { display: block; width: 100%; height: auto; object-fit: contain; }
+.opening img { max-width: 410px; margin: auto; }
+figcaption { margin-top: 16px; font: 600 21px/1.42 Georgia, serif; text-align: center; text-wrap: balance; }
+figcaption span { display: block; margin-bottom: 6px; font: 700 13px/1.5 system-ui; color: #a34a32; }
+.scenes, .more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 50px 40px; padding: 42px 0; border-top: 1px solid #d6e6e2; }
+.more { grid-template-columns: repeat(4, 1fr); padding: 20px 0 60px; }
+.more a { flex-direction: column; gap: 12px; text-align: center; }
+.more img { max-width: 150px; }
+.finish { background: #ecf8f2; padding: 24px 16px; text-align: center; margin-bottom: 40px; }
+.finish h2 { margin-top: 0; }
+.finish .actions { justify-content: center; }
+.sharing { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: 14px; }
+.sharing button { padding: 0; border: 0; font: inherit; font-weight: 650; cursor: pointer; background: none; color: #10684e; min-height: 44px; }
+.sharing button:hover { text-decoration: underline; }
+:lang(my) :is(h1, h2, p, figcaption, a) { line-height: 1.85; overflow-wrap: anywhere; }
+@media (max-width: 800px) {
+  h1 { font-size: 36px; }
+  .actions a { padding: 10px; font-size: 14px; }
+  .opening, .scenes { gap: 30px 18px; }
+  .scenes { grid-template-columns: repeat(2, 1fr); }
+  figcaption { font-size: 19px; }
+}
+@media (max-width: 640px) {
+  main { max-width: 420px; }
+  .opening, .scenes { grid-template-columns: 1fr; padding: 26px 0; text-align: center; }
+  h1 { font-size: 32px; margin: 6px 0; }
+  p { font-size: 16px; margin: 10px auto 16px; }
+  .actions { justify-content: center; }
+  figure img { max-width: 330px; margin: auto; }
+  .more { grid-template-columns: repeat(2, 1fr); gap: 20px; }
+  .scenes figure + figure { border-top: 1px solid #d6e6e2; padding-top: 30px; }
+}

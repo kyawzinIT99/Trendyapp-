@@ -218,7 +218,7 @@ async function main() {
   await waitFor('!document.querySelector(".primary").disabled');
   check('Telegram shares only the public theme link', await evaluate(`(() => {
     const link = new URL(document.querySelector('footer a').href);
-    return link.searchParams.get('url') === 'https://trendyshop.app/gift/?theme=sea&lang=en'
+    return link.searchParams.get('url') === 'https://trendyshop.app/stories/en/sea/?via=telegram'
       && !/TestNickname|TestMessage/.test(link.href);
   })()`));
   await clickText('Download gift PDF');

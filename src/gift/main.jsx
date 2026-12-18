@@ -1,16 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowLeft, Check, Copy, Download, Paintbrush, Send } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, Copy, Download, Paintbrush, Send, Share2 } from 'lucide-react';
 import { buildModel, presetText, PRESET_GREETINGS, STAGE, validateInput } from '../birthday/template.js';
 import { resolveStyle, hashSeed } from '../birthday/themes.js';
 import { computeLayout, drawFrame, loadFonts, PNG_TIME } from '../birthday/renderer.js';
 import { THEMES, validateColoringInput } from '../coloring/catalog.js';
 import { artThumbnail, loadColoringFonts } from '../coloring/pageRenderer.js';
-import { gifts, giftLink, telegramLink } from './offers.js';
+import { gifts, giftLink, publicLink, sources, storyPath, telegramLink } from './offers.js';
 import './gift.css';
 
 const query = new URLSearchParams(location.search);
 const initialGift = gifts.find((g) => g.id === query.get('theme')) || gifts[0];
+const source = sources.includes(query.get('via')) ? query.get('via') : 'unknown';
 
 function ParentFeedback({ gift, edition, my }) {
   const [status, setStatus] = useState('');
@@ -21,7 +22,7 @@ function ParentFeedback({ gift, edition, my }) {
     try {
       const { askTrendyBotRemote } = await import('../services/n8nService.js');
       const result = await askTrendyBotRemote({
-        message: 'Feedback: Trendy gift / ' + gift.id + ' / ' + edition + ' / new themed pack at AUD 0.99 / ' + answer + ' (interest only, not an order)',
+        message: 'Feedback: Trendy gift / ' + gift.id + ' / ' + edition + ' / new themed pack at AUD 0.99 / ' + answer + ' (interest only, not an order) / via ' + source,
         sessionId,
       });
       setStatus(result.ok && result.isFeedback ? 'sent' : 'unconfirmed');
@@ -60,7 +61,7 @@ function Gift() {
   ].map(([id, themeId, title]) => ({ id, title, theme: THEMES.find((t) => t.id === themeId) }));
   const theme = books.find((b) => b.id === edition).theme;
   const defaultWish = presetText(PRESET_GREETINGS[{stars: 0, sea: 2, cake: 4, rain: 1, valley: 3}[gift.id]], lang);
-  const share = giftLink(gift, lang, undefined, edition);
+  const share = (channel) => publicLink(gift, lang, edition, channel);
   const book = validateColoringInput({ name, language: lang, themeId: theme.id, paperSize: 'a4' });
   const valid = book.ok && fits;
   const retry = my ? 'မအောင်မြင်ပါ။ ပြန်လည်ကြိုးစားပါ။' : 'Could not prepare your gift. Please retry.';
@@ -73,7 +74,7 @@ function Gift() {
   useEffect(() => {
     document.documentElement.lang = lang;
     setCopied(false);
-    history.replaceState(null, '', giftLink(gift, lang, location.origin, edition));
+    history.replaceState(null, '', giftLink(gift, lang, location.origin, edition, source));
   }, [gift, lang, edition]);
 
   useLayoutEffect(() => {
@@ -145,7 +146,11 @@ function Gift() {
             {b.title}<small>{b.theme.pages.length + 3} {my ? 'မျက်နှာ' : 'pages'}</small>
           </button>)}
         </div>
-        <div className="book-name">{theme.label[lang]} · {theme.pages.length} {my ? 'ပုံ' : 'illustrations'}</div>
+        <div className="book-name">{theme.label[lang]} · {theme.pages.length} {my ? 'ပုံ' : 'illustrations'}
+          {edition === 'story' && <a href={storyPath(gift, lang)} target="_blank" rel="noreferrer">
+            <BookOpen size={16} />{my ? 'ဖတ်မယ်' : 'Read story'}
+          </a>}
+        </div>
         <label>{my ? 'နာမည်' : 'First name or nickname'}
           <input autoComplete="off" maxLength={160} disabled={busy} value={name} placeholder={my ? 'ဥပမာ မေ' : 'e.g. Mia'}
             onChange={(e) => { setName(e.target.value); setError(''); }} />
@@ -163,14 +168,18 @@ function Gift() {
           <a href={'../coloring/?paint=1&theme=' + theme.id + '&lang=' + lang}><Paintbrush size={16} />{my ? 'ဆေးခြယ်မယ်' : 'Paint live'}</a>
         </div>
         {error && <small role="alert">{error}</small>}
-        {downloaded?.gift === gift && <ParentFeedback my={my} gift={gift} edition={downloaded.edition} />}
+        {downloaded?.gift === gift && <ParentFeedback key={gift.id + downloaded.edition} my={my} gift={gift} edition={downloaded.edition} />}
         <footer>
           <p>{my ? 'နာမည်နဲ့ ဆုတောင်းစာကို လင့်ခ်မှာ မထည့်ပါ။' : 'Shared links exclude the name and birthday wish.'}</p>
           <div>
-            <a href={telegramLink(share, lang)} target="_blank" rel="noreferrer"><Send size={16} />{my ? 'Telegram မှာ မျှဝေမယ်' : 'Share on Telegram'}</a>
+            <a href={telegramLink(share('telegram'), lang)} target="_blank" rel="noreferrer"><Send size={16} />Telegram</a>
+            {navigator.share && <button onClick={async () => {
+              try { await navigator.share({ title: theme.label[lang], url: share('share') }); }
+              catch (err) { if (err.name !== 'AbortError') window.prompt('Copy link', share('copy')); }
+            }}><Share2 size={16} />{my ? 'မျှဝေမယ်' : 'Share'}</button>}
             <button onClick={async () => {
-              try { await navigator.clipboard.writeText(share); setCopied(true); }
-              catch { window.prompt('Copy link', share); }
+              try { await navigator.clipboard.writeText(share('copy')); setCopied(true); }
+              catch { window.prompt('Copy link', share('copy')); }
             }}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? (my ? 'ကူးပြီးပြီ' : 'Copied') : (my ? 'လင့်ခ်ကူးရန်' : 'Copy link')}</button>
           </div>
         </footer>

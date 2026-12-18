@@ -951,11 +951,11 @@ export default function App() {
         {activeTab === 'home' && (
           <div className="editorial-home">
             {!activeShopKey && !query && (
-              <a className="trendy-gift-link" href={lang === 'my' ? './gift/?lang=my' : './gift/'}>
+              <a className="trendy-gift-link" href={lang === 'my' ? './stories/my/stars/?via=store' : './stories/en/stars/?via=store'}>
                 <img src="./coloring-art/thumbs/fantasy-luna-squid.webp" alt="" width="46" height="46" />
                 <div>
-                  <b>{lang === 'my' ? 'အခမဲ့ မွေးနေ့လက်ဆောင်' : 'Free birthday gift'}</b>
-                  <span>{lang === 'my' ? 'မွေးနေ့ကတ်နဲ့ ဆေးရောင်ခြယ်စာအုပ်' : 'Make a card and coloring book'}</span>
+                  <b>{lang === 'my' ? 'အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင်များ' : 'Free coloring stories'}</b>
+                  <span>{lang === 'my' ? 'ပုံပြင် ၅ ပုဒ်နဲ့ မွေးနေ့ကတ်' : 'Read 5 stories or make a birthday gift'}</span>
                 </div>
                 <span aria-hidden="true">→</span>
               </a>

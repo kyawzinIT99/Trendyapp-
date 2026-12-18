@@ -6,11 +6,25 @@ export const gifts = [
   { id: 'valley', en: 'Lanterns', my: 'မီးပုံး', scene: 'lanterns', theme: 'places-buildings', art: 'valley-lantern' },
 ];
 
-export function giftLink(gift, lang, origin = 'https://trendyshop.app', edition = 'story') {
+export const sources = ['store', 'telegram', 'copy', 'share', 'print', 'story', 'seller', 'facebook', 'whatsapp'];
+
+export function storyPath(gift, lang) {
+  return '/stories/' + (lang === 'my' ? 'my' : 'en') + '/' + gift.id + '/';
+}
+
+export function publicLink(gift, lang, edition, source) {
+  if (edition !== 'story') return giftLink(gift, lang, undefined, edition, source);
+  const url = new URL(storyPath(gift, lang), 'https://trendyshop.app');
+  if (sources.includes(source)) url.searchParams.set('via', source);
+  return url.href;
+}
+
+export function giftLink(gift, lang, origin = 'https://trendyshop.app', edition = 'story', source) {
   const url = new URL('/gift/', origin);
   url.searchParams.set('theme', gift.id);
   url.searchParams.set('lang', lang === 'my' ? 'my' : 'en');
   if (edition === 'quick' || edition === 'all') url.searchParams.set('book', edition);
+  if (sources.includes(source)) url.searchParams.set('via', source);
   return url.href;
 }
 

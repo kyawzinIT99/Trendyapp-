@@ -2,6 +2,8 @@
 // Uses normalized coordinates (width = 1000) so preview and printed PDF match identically.
 import { PAPER_SIZES, toMyanmarDigits } from './catalog.js';
 import { drawIllustration } from './illustrations.js';
+import qrcode from 'qrcode-generator';
+import { gifts, publicLink } from '../gift/offers.js';
 import outfitUrl from '../birthday/fonts/Outfit-Variable.ttf?url';
 import myanmarUrl from '../birthday/fonts/NotoSansMyanmar-Variable.ttf?url';
 
@@ -324,6 +326,27 @@ function drawActivityPage(ctx, W, H, model, page, artMap, issues) {
   ctx.fillText('Trendy Coloring Studio · trendyshop.app', W / 2, H - 74);
 }
 
+function drawNextStory(ctx, model, x, y) {
+  const index = gifts.findIndex((gift) => model.themeId === 'story-' + gift.id);
+  const next = gifts[(index + 1) % gifts.length];
+  const qr = qrcode(0, 'M');
+  qr.addData(publicLink(next, model.language, 'story', 'print'));
+  qr.make();
+  const count = qr.getModuleCount();
+  const size = Math.floor(120 / count);
+  const offset = Math.floor(count * size / 2);
+  ctx.save();
+  ctx.fillStyle = '#000';
+  for (let row = 0; row < count; row++) {
+    for (let col = 0; col < count; col++) {
+      if (qr.isDark(row, col)) ctx.fillRect(x - offset + col * size, y - offset + row * size, size + 0.25, size + 0.25);
+    }
+  }
+  ctx.font = fontStr(600, 16);
+  ctx.fillText(model.language === 'my' ? 'နောက်ပုံပြင်' : 'Next story', x, y + offset + 30);
+  ctx.restore();
+}
+
 function drawCertificate(ctx, W, H, model, issues) {
   const m = 52;
   ctx.save();
@@ -379,6 +402,7 @@ function drawCertificate(ctx, W, H, model, issues) {
   fitPraise.lines.forEach((line, i) => ctx.fillText(line, W / 2, ruleY + 64 + i * 40));
 
   const sigY = H - 200;
+  drawNextStory(ctx, model, W / 2, sigY);
   ctx.save();
   ctx.strokeStyle = '#000000';
   ctx.lineWidth = 2.5;

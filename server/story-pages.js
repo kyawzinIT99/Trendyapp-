@@ -1,0 +1,129 @@
+import { THEMES } from '../src/coloring/catalog.js';
+import { gifts, giftLink, sources, storyPath, telegramLink } from '../src/gift/offers.js';
+
+const origin = 'https://trendyshop.app';
+const escape = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
+const story = (gift) => THEMES.find((t) => t.id === 'story-' + gift.id);
+
+function render(gift, lang) {
+  const my = lang === 'my';
+  const { label, pages, coverArtId } = story(gift);
+  const title = escape(label[lang] + (my ? ' | အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင် | Trendy' : ' | Free Printable Coloring Story | Trendy'));
+  const description = escape(pages[0].story[lang] + (my
+    ? ' ပုံပြင်ဖတ်ပြီး ပုံ ၁၀ ပုံကို ဆေးရောင်ခြယ်ပါ။ မွေးနေ့ကတ်နဲ့ PDF စာအုပ် အခမဲ့ ရယူနိုင်ပါတယ်။'
+    : ' Read the story, color 10 illustrations online or print a free 13-page PDF with a birthday card.'));
+  const url = origin + storyPath(gift, lang);
+  const editor = giftLink(gift, lang, origin, 'story', 'story').slice(origin.length);
+  const paint = '/coloring/?paint=1&theme=story-' + gift.id + '&lang=' + lang;
+  const action = '<div class="actions"><a class="primary" data-editor href="' + escape(editor) + '">' +
+    (my ? 'မွေးနေ့ကတ်နဲ့ PDF ရယူရန်' : 'Make my free PDF') + '</a><a href="' + escape(paint) + '">' +
+    (my ? 'ဆေးခြယ်မယ်' : 'Paint online') + '</a></div>';
+  const languages = ['en', 'my'];
+  const pictures = pages.map((p, i) => `<figure>
+    <img width="480" height="480" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} src="/coloring-art/${p.artId}.png" alt="${escape(p[lang])}">
+    <figcaption><span>${i + 1} / ${pages.length}</span>${escape(p.story[lang])}</figcaption>
+  </figure>`);
+  return `<!doctype html>
+<html lang="${lang}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>${title}</title>
+  <meta name="description" content="${description}">
+  <link rel="canonical" href="${url}">
+  ${languages.map((id) => `<link rel="alternate" hreflang="${id}" href="${origin + storyPath(gift, id)}">`).join('\n  ')}
+  <meta property="og:title" content="${title}">
+  <meta property="og:description" content="${description}">
+  <meta property="og:url" content="${url}">
+  <meta property="og:type" content="article">
+  <meta property="og:image" content="${origin}/coloring-art/${coverArtId}.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/stories.css">
+</head>
+<body>
+  <header><a href="/">Trendy</a><nav>${languages.map(id =>
+    `<a data-language lang="${id}" href="${storyPath(gift, id)}" ${lang === id ? 'aria-current="page"' : ''}>${id === 'en' ? 'English' : 'မြန်မာ'}</a>`).join('')}</nav></header>
+  <main>
+    <section class="opening">
+      <div>
+        <strong>${my ? 'အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင်' : 'Free coloring story'}</strong>
+        <h1>${escape(label[lang])}</h1>
+        <p>${my ? 'ဆေးရောင်ခြယ်ပုံ ၁၀ ပုံ၊ မွေးနေ့ကတ်၊ မျက်နှာဖုံးနဲ့ ဂုဏ်ပြုလက်မှတ်' : '10 coloring pages, a birthday card, a book cover and an artist certificate.'}</p>
+        ${action}
+      </div>
+      ${pictures[0]}
+    </section>
+    <section class="scenes">${pictures.slice(1).join('')}</section>
+    <section class="finish">
+      <h2>${my ? 'ကိုယ်ပိုင်ပုံပြင်စာအုပ်' : 'Your own copy of ' + escape(label.en)}</h2>
+      ${action}
+      <div class="sharing">
+        <a class="send" href="${escape(telegramLink(url + '?via=telegram', lang))}">Telegram</a>
+        <button hidden type="button" id="share">${my ? 'မျှဝေမယ်' : 'Share story'}</button>
+        <button type="button" id="copy">${my ? 'လင့်ခ်ကူးရန်' : 'Copy link'}</button>
+      </div>
+    </section>
+    <h2>${my ? 'နောက်ထပ်ပုံပြင်များ' : 'More stories'}</h2>
+    <nav class="more">${gifts.filter(g => g !== gift).map(g => `<a href="${storyPath(g, lang)}?via=story">
+      <img width="150" height="150" loading="lazy" alt="" src="/coloring-art/thumbs/${story(g).coverArtId}.webp">
+      ${escape(story(g).label[lang])}</a>`).join('')}</nav>
+  </main>
+  <script>
+    const copyButton = document.getElementById('copy');
+    const shareButton = document.getElementById('share');
+    copyButton.onclick = async () => {
+      const link = '${url}?via=copy';
+      try {
+        await navigator.clipboard.writeText(link);
+        copyButton.textContent = '${my ? 'ကူးပြီးပြီ' : 'Copied'}';
+      } catch { window.prompt('Copy link', link); }
+    };
+    if (navigator.share) {
+      shareButton.hidden = false;
+      shareButton.onclick = async () => {
+        try { await navigator.share({title: document.title, url: '${url}?via=share'}); }
+        catch (err) { if (err.name !== 'AbortError') copyButton.click(); }
+      };
+    }
+    const via = new URLSearchParams(location.search).get('via');
+    if (${JSON.stringify(sources)}.includes(via)) {
+      for (const a of document.querySelectorAll('[data-language], [data-editor], .more a')) {
+        const link = new URL(a.href);
+        link.searchParams.set('via', via);
+        a.href = link.href;
+      }
+    }
+  </script>
+</body>
+</html>`;
+}
+
+export function storyPages() {
+  const pages = new Map();
+  for (const gift of gifts) {
+    for (const lang of ['en', 'my']) pages.set(storyPath(gift, lang), render(gift, lang));
+  }
+  const paths = ['/', '/gift/', '/coloring/', '/birthday/', ...pages.keys()];
+  pages.set('/sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    paths.map((path) => '  <url><loc>' + origin + path + '</loc></url>').join('\n') + '\n</urlset>');
+  pages.set('/robots.txt', 'User-agent: *\nAllow: /\nSitemap: ' + origin + '/sitemap.xml\n');
+  return {
+    name: 'trendy-story-pages',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = req.url.split('?')[0];
+        if (!pages.has(path)) return next();
+        const mime = path.endsWith('/') ? 'text/html' : path.endsWith('.xml') ? 'application/xml' : 'text/plain';
+        res.setHeader('Content-Type', mime + '; charset=utf-8');
+        res.end(pages.get(path));
+      });
+    },
+    generateBundle() {
+      for (const [path, source] of pages) {
+        const fileName = path.slice(1) + (path.endsWith('/') ? 'index.html' : '');
+        this.emitFile({ type: 'asset', fileName, source });
+      }
+    },
+  };
+}

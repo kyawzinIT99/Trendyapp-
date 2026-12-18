@@ -41,6 +41,7 @@ h1 { font-size: 36px; margin: -6px 0 4px; font-weight: 700; line-height: 1.12; }
 .editions button[aria-pressed=true] { background: white; box-shadow: 0 1px 4px #12352b22; }
 .editions small { font-weight: 400; color: #426258; }
 .book-name { text-align: center; font-size: 14px; font-weight: 600; color: #10684e; }
+.book-name a { vertical-align: middle; text-decoration: underline; margin-left: 6px; }
 label { display: grid; gap: 6px; font-weight: 600; }
 input, textarea { border: 1px solid #b2c6be; font: inherit; font-weight: 400; min-width: 0; width: 100%; padding: 10px 12px; border-radius: 8px; }
 textarea { resize: vertical; }

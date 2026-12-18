@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { storyPages } from '../server/story-pages.js';
+import { gifts, publicLink, storyPath } from '../src/gift/offers.js';
+
+const files = new Map();
+storyPages().generateBundle.call({ emitFile: ({ fileName, source }) => files.set(fileName, source) });
+
+test('Public story links and sitemap point to complete localized books', () => {
+  const art = new Set();
+  for (const lang of ['en', 'my']) {
+    for (const gift of gifts) {
+      const path = storyPath(gift, lang);
+      const url = 'https://trendyshop.app' + path;
+      const html = files.get(path.slice(1) + 'index.html');
+      assert.ok(files.get('sitemap.xml').includes('<loc>' + url + '</loc>'));
+      assert.ok(html.includes('<html lang="' + lang + '">'));
+      assert.ok(html.includes('rel="canonical" href="' + url + '"'));
+      assert.ok(html.includes('theme=' + gift.id + '&amp;lang=' + lang));
+      assert.equal(html.match(/<figure>/g).length, 10);
+      for (const [, src] of html.matchAll(/src="(\/coloring-art\/[^"]+)"/g)) {
+        assert.ok(existsSync('public' + src), src);
+        if (src.endsWith('.png')) art.add(src);
+      }
+      assert.equal(publicLink(gift, lang, 'story', 'telegram'), url + '?via=telegram');
+      assert.equal(publicLink(gift, lang, 'story', 'other&name=test'), url);
+    }
+  }
+  assert.equal(art.size, 50);
+});
+
+test('Non-story shares keep the requested edition and only the public parameters', () => {
+  const url = publicLink({ ...gifts[0], name: 'Private', wish: 'Private' }, 'my', 'all', 'copy');
+  assert.equal(url, 'https://trendyshop.app/gift/?theme=stars&lang=my&book=all&via=copy');
+});

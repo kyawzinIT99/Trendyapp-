@@ -383,8 +383,24 @@ html, body {
   border: 1px solid #ded6ff;
   border-radius: 18px;
 }
-.bs-music { display: flex; align-items: center; gap: 9px; font-size: 14px; cursor: pointer; min-height: 36px; }
+.bs-music { display: flex; align-items: center; gap: 9px; font-size: 13px; cursor: pointer; min-height: 36px; font-weight: 600; }
 .bs-music input { width: 20px; height: 20px; accent-color: var(--bs-indigo-dark); margin: 0; flex: none; }
+.bs-tracks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.bs-track-btn {
+  display: grid; gap: 2px; text-align: left; padding: 8px 10px;
+  border-radius: 12px; border: 1.5px solid #d9d1fa; background: #fff;
+  color: var(--bs-ink); font: inherit; cursor: pointer; min-width: 0;
+}
+.bs-track-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.bs-track-btn[aria-pressed="true"] {
+  border-color: var(--bs-indigo-dark); background: #eef2ff;
+  box-shadow: inset 0 0 0 1px var(--bs-indigo-dark);
+}
+.bs-track-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; font-size: 12.5px; font-weight: 700; min-width: 0; }
+.bs-track-head span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bs-track-head em { font-style: normal; font-size: 10px; font-weight: 700; color: var(--bs-indigo-dark); background: #e0e7ff; padding: 1px 6px; border-radius: 999px; flex: none; }
+.bs-track-btn small { font-size: 11px; color: var(--bs-muted); }
+@media (max-width: 360px) { .bs-tracks { grid-template-columns: 1fr; } }
 .bs-voice .bs-label:not(:first-child) { border-top: 1px solid #d9d1fa; padding-top: 14px; margin-top: 4px; }
 .bs-voice p { margin: 0; font-size: 13px; line-height: 1.55; }
 .bs-voice p:last-child:not(.bs-note) { color: #555272; font-size: 12px; }

@@ -269,9 +269,13 @@ const ART_ITEMS = {
 
 const storyBooks = storyThemes(ART_ITEMS);
 export const PICTURES = Object.values(ART_ITEMS);
+const seenArt = new Set(PICTURES.map((item) => item.artId));
 for (const { pages } of storyBooks) {
   for (const { story, ...item } of pages) {
-    if (!ART_ITEMS[item.artId]) PICTURES.push(item);
+    if (!seenArt.has(item.artId)) {
+      seenArt.add(item.artId);
+      PICTURES.push(item);
+    }
   }
 }
 

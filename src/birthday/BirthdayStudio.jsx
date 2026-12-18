@@ -12,8 +12,7 @@ import {
 import { FRAMES, PALETTES, SCENES, hashSeed, resolveStyle } from './themes.js';
 import { PNG_TIME, computeLayout, drawFrame, loadFonts } from './renderer.js';
 import { VoiceGreeting } from './VoiceGreeting.jsx';
-import birthdayTune from './birthday-chimes.mp3';
-import { loadBirthdaySong } from './voice.js';
+import { findSoundtrack, loadSoundtrack, mixVoiceWithMusic } from './soundtracks.js';
 import { canExportMp4, exportMp4, voiceCodec } from './encoder.js';
 
 const PHASES = [
@@ -85,9 +84,11 @@ export default function BirthdayStudio() {
   const [exportState, setExportState] = useState({ status: 'idle' });
   const [pngBusy, setPngBusy] = useState(false);
   const [voice, setVoice] = useState(null);
-  const [music, setMusic] = useState(true);
+  const [trackId, setTrackId] = useState('chimes');
+  const [mixMusic, setMixMusic] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(null);
+  const mixedUrlRef = useRef(null);
 
   const canvasRef = useRef(null);
   const photoInputRef = useRef(null);
@@ -134,17 +135,52 @@ export default function BirthdayStudio() {
 
   const renderOpts = useMemo(() => ({ style, seed, photoImg: photo?.img || null }), [style, seed, photo]);
 
-  // A single player follows the card. Choosing a recording unloads the song.
+  // Keep preview audio synced with the chosen soundtrack and optional family voice.
   useEffect(() => {
     const audio = soundRef.current;
-    const url = voice ? URL.createObjectURL(voice.blob) : null;
-    if (url || music) audio.src = url || birthdayTune;
-    else audio.removeAttribute('src');
+    let cancelled = false;
+    let localUrl = null;
+    if (mixedUrlRef.current) {
+      URL.revokeObjectURL(mixedUrlRef.current);
+      mixedUrlRef.current = null;
+    }
+    audio.pause();
+    audio.removeAttribute('src');
+
+    async function syncPreviewAudio() {
+      try {
+        if (voice) {
+          if (mixMusic && trackId !== 'silent') {
+            const track = await loadSoundtrack(trackId);
+            if (cancelled || !track) return;
+            const mixed = mixVoiceWithMusic(voice.buffer, track.buffer);
+            mixedUrlRef.current = mixed.url;
+            audio.src = mixed.url;
+          } else {
+            localUrl = URL.createObjectURL(voice.blob);
+            audio.src = localUrl;
+          }
+          return;
+        }
+        if (trackId !== 'silent') {
+          const track = await loadSoundtrack(trackId);
+          if (!cancelled && track?.url) audio.src = track.url;
+        }
+      } catch {
+        // Silent fallback if browser audio synthesis fails
+      }
+    }
+    syncPreviewAudio();
     return () => {
+      cancelled = true;
       audio.pause();
-      if (url) URL.revokeObjectURL(url);
+      if (localUrl) URL.revokeObjectURL(localUrl);
+      if (mixedUrlRef.current) {
+        URL.revokeObjectURL(mixedUrlRef.current);
+        mixedUrlRef.current = null;
+      }
     };
-  }, [voice, music]);
+  }, [voice, trackId, mixMusic]);
 
   const currentTime = useCallback(() => {
     const clock = clockRef.current;
@@ -198,7 +234,7 @@ export default function BirthdayStudio() {
     clock.start = performance.now() - start * 1000;
     const audio = soundRef.current;
     setPlayError(false);
-    if (music || voice) {
+    if ((trackId !== 'silent' || voice) && audio.src) {
       audio.currentTime = start;
       if (start < (voice?.duration ?? TIMELINE.duration)) {
         audio.play().catch(err => {
@@ -296,11 +332,12 @@ export default function BirthdayStudio() {
     }
   };
 
-  const changeSound = (nextVoice, nextMusic) => {
+  const changeSound = (nextVoice, nextTrackId, nextMix = mixMusic) => {
     jumpTo(PNG_TIME, true);
     setPlayError(false);
     setVoice(nextVoice);
-    setMusic(nextMusic);
+    setTrackId(nextTrackId);
+    setMixMusic(nextMix);
     if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
     videoUrlRef.current = null;
     setExportState({ status: 'idle' });
@@ -324,7 +361,23 @@ export default function BirthdayStudio() {
     if (failForTest) testFailUsedRef.current = true;
     setExportState({ status: 'rendering', progress: 0 });
     try {
-      const soundtrack = voice?.buffer ?? (music && voiceSupported ? await loadBirthdaySong() : null);
+      let soundtrack = null;
+      let soundLabel = 'Silent';
+      const activeTrack = trackId !== 'silent' ? findSoundtrack(trackId) : null;
+      if (voice && voiceSupported) {
+        if (mixMusic && activeTrack) {
+          const musicTrack = await loadSoundtrack(activeTrack.id);
+          soundtrack = mixVoiceWithMusic(voice.buffer, musicTrack.buffer).buffer;
+          soundLabel = `Family voice + ${activeTrack.en}`;
+        } else {
+          soundtrack = voice.buffer;
+          soundLabel = 'Family voice';
+        }
+      } else if (activeTrack && voiceSupported) {
+        const musicTrack = await loadSoundtrack(activeTrack.id);
+        soundtrack = musicTrack?.buffer || null;
+        if (soundtrack) soundLabel = activeTrack.en;
+      }
       const result = await exportMp4(ctxObj.layout, {
         renderOpts: ctxObj.renderOpts,
         soundtrack,
@@ -337,7 +390,7 @@ export default function BirthdayStudio() {
       setExportState({
         status: 'ready',
         layoutAtExport: layout,
-        soundLabel: voice ? 'Family voice' : soundtrack ? 'Happy Birthday to You' : 'Silent',
+        soundLabel,
         url,
         blob: result.blob,
         ms: result.ms,
@@ -396,7 +449,7 @@ export default function BirthdayStudio() {
           <audio ref={soundRef} preload="auto" />
           <div className="bs-play-row">
             <button type="button" className="bs-play" onClick={togglePlay} disabled={voiceBusy || rendering || !layout}>
-              {playing ? 'Ⅱ  Pause' : voice ? '▶  Play with family voice' : music ? '▶  Play with music' : '▶  Play silently'}
+              {playing ? 'Ⅱ  Pause' : voice ? '▶  Play with family voice' : trackId !== 'silent' ? '▶  Play with music' : '▶  Play silently'}
             </button>
             <button type="button" className="bs-replay" onClick={() => playCard(true)} disabled={voiceBusy || rendering || !layout}>↻ Replay</button>
           </div>
@@ -594,13 +647,21 @@ export default function BirthdayStudio() {
         </section>
 
         {voiceSupported !== null && (
-          <VoiceGreeting voice={voice} music={music} onChange={next => changeSound(next, music)}
-            onMusic={enabled => changeSound(null, enabled)} locked={rendering} onBusy={beginVoiceEdit}
+          <VoiceGreeting
+            voice={voice}
+            trackId={trackId}
+            onTrack={nextId => changeSound(mixMusic ? voice : null, nextId, mixMusic)}
+            mixMusic={mixMusic}
+            onMixMusic={nextMix => changeSound(voice, trackId, nextMix)}
+            onChange={next => changeSound(next, trackId, mixMusic)}
+            locked={rendering}
+            onBusy={beginVoiceEdit}
             onPreview={() => {
               playCard(true);
               canvasRef.current?.scrollIntoView({ block: 'center' });
             }}
-            supported={voiceSupported && mp4Support !== false} />
+            supported={voiceSupported && mp4Support !== false}
+          />
         )}
 
         <section className="bs-actions" aria-label="Download">

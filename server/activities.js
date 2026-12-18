@@ -25,4 +25,34 @@ export const activities = {
     en: ['What could open the valley gate?', 'Put yellow beside white, then beside navy. Which pairing looks more like light?', 'Draw a floating lantern and its reflection in the pond.'],
     my: ['ချိုင့်ဝှမ်းတံခါးကို ဘာနဲ့ ဖွင့်မလဲ။', 'အဝါဘေးမှာ အဖြူနဲ့ အပြာရင့်ကို တစ်လှည့်စီ ခြယ်ပါ။ ဘယ်အတွဲက ပိုလင်းသလို ထင်ရသလဲ။', 'ရေပေါ်မီးပုံးနဲ့ ရေထဲက အရိပ်ကို ဆွဲပါ။'],
   },
+  cyber: {
+    scene: 4,
+    en: ['How will they rescue the glowing crystal?', 'Use Neon Cyan and Electric Purple on the sky-train windows.', 'Design your own flying vehicle crossing the glass cloud bridge.'],
+    my: ['လင်းနေတဲ့ စွမ်းအင်ကျောက်ကို သူတို့ ဘယ်လို ကယ်တင်မလဲ။', 'မိုးပျံရထား ပြတင်းပေါက်တွေကို အပြာနုနဲ့ ခရမ်းရောင် တောက်တောက် ခြယ်ကြည့်ပါ။', 'မှန်တံတားပေါ် ပျံသန်းနိုင်တဲ့ ကိုယ်ပိုင်ယာဉ်တစ်စီး ဆွဲကြည့်ပါ။'],
+  },
+  toys: {
+    scene: 3,
+    en: ['What surprise is hiding inside the claw machine?', 'Pair pastel pink with bright mint to make the arcade glow.', 'Draw a shelf of three tiny toys waiting for a secret party.'],
+    my: ['အရုပ်ကောက်စက်ထဲမှာ ဘယ်အရုပ်လေးတွေ ပုန်းနေမလဲ။', 'ပန်းရောင်နုနဲ့ စိမ်းပြာရောင်ကို တွဲခြယ်ပြီး ဆိုင်ကို လင်းစေပါ။', 'ပါတီပွဲအတွက် စောင့်နေတဲ့ အရုပ်သေးသေးလေး သုံးခု ဆွဲကြည့်ပါ။'],
+  },
+  galaxy: {
+    scene: 5,
+    en: ['What sparkles across the stars tonight?', 'Try Mirror symmetry with Sparkle brush around the crystal wings.', 'Draw a new planet with three rings and a moon cafe on top.'],
+    my: ['ဒီည ကောင်းကင်မှာ ဘယ်အရာတွေ တလက်လက် တောက်နေသလဲ။', 'ဖန်တောင်ပံတွေဘေးမှာ Mirror နဲ့ Sparkle brush ကို စမ်းခြယ်ကြည့်ပါ။', 'ကွင်းသုံးကွင်းနဲ့ လပေါ်က ကဖေးလေးပါတဲ့ ဂြိုဟ်အသစ်တစ်လုံး ဆွဲပါ။'],
+  },
+  dino: {
+    scene: 1,
+    en: ['What song is echoing from the crystal cave?', 'Blend emerald and warm gold across the ferns and crystal arches.', 'Draw your own singing crystal gem hidden behind a waterfall.'],
+    my: ['ဖန်ဂူထဲက ဘယ်ဂီတသံ ပဲ့တင်ထပ်နေသလဲ။', 'သစ်ပင်တွေနဲ့ ဖန်မုခ်ဦးတွေကို အစိမ်းနဲ့ ရွှေရောင် တွဲခြယ်ကြည့်ပါ။', 'ရေတံခွန်နောက်မှာ ပုန်းနေတဲ့ ကိုယ်ပိုင်ကြယ်ကျောက်လေး ဆွဲကြည့်ပါ။'],
+  },
+  boba: {
+    scene: 1,
+    en: ['Who ordered the hottest bowl at the night market?', 'Paint warm lantern amber outside and soft pastel cups on the bar.', 'Draw your dream midnight snack stall with three tasty toppings.'],
+    my: ['ညဈေးတန်းမှာ အပူဆုံး ခေါက်ဆွဲပွဲကို ဘယ်သူ မှာထားသလဲ။', 'အပြင်မီးပုံးတွေကို ရွှေဝါရောင်၊ ဘိုဘာခွက်တွေကို အရောင်နုလေးတွေ ခြယ်ပါ။', 'ကိုယ်ကြိုက်တဲ့ အစားအစာ ၃ မျိုးပါတဲ့ ညဈေးဆိုင်လေး ဆွဲကြည့်ပါ။'],
+  },
+  reef: {
+    scene: 1,
+    en: ['What glowing creatures will you spot under the coral arch?', 'Try Neon glow brush on the submarine dome and manta ray wings.', 'Draw a secret underwater garden lit up by pearl lanterns.'],
+    my: ['သန္တာမုခ်ဦးအောက်မှာ ဘယ်လို လင်းနေတဲ့ ရေသတ္တဝါလေးတွေ တွေ့မလဲ။', 'ရေငုပ်ယာဉ်မှန်လုံးနဲ့ ငါးလိပ်ကျောက်တောင်ပံတွေကို Neon brush နဲ့ ခြယ်ကြည့်ပါ။', 'ပုလဲမီးပုံးလေးတွေနဲ့ လင်းနေတဲ့ ရေအောက်ဥယျာဉ်လေး ဆွဲပါ။'],
+  },
 };

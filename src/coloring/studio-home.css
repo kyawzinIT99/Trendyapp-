@@ -62,7 +62,7 @@
 .studio-home h2:lang(my) { font-size: 23px; line-height: 1.8; }
 .studio-section-title :is(a,button), .studio-home footer a, .studio-invite a { font-size: 15px; color: var(--green); }
 .studio-section-title :is(a,button):hover, .studio-home footer a:hover, .studio-invite a:hover { text-decoration: underline; }
-.studio-books, .studio-pictures { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 20px; }
+.studio-books, .studio-pictures { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 20px; }
 .studio-books img, .studio-pictures img { display: block; width: 100%; height: auto; border-radius: 8px; object-fit: cover; }
 .studio-books img { aspect-ratio: 1.42; }
 .studio-books strong { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 2px; font-size: 18px; line-height: 1.25; }

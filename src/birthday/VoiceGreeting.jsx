@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Mic, Square, Upload } from 'lucide-react';
+import { findSoundtrack, SOUNDTRACKS } from './soundtracks.js';
 import { decodeTrack } from './voice.js';
 import { TIMELINE } from './template.js';
 
 const limit = TIMELINE.duration;
 const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
 
-export function VoiceGreeting({ voice, music, onMusic, onChange, locked, onBusy, onPreview, supported }) {
+export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, onChange, locked, onBusy, onPreview, supported }) {
   const [phase, setPhase] = useState('idle');
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState('');
   const fileInput = useRef(null);
   const session = useRef(null);
   const canRecord = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+  const activeTrack = trackId !== 'silent' ? findSoundtrack(trackId) : null;
 
   const finish = useCallback((current, message = '') => {
     if (!current) return;
@@ -105,19 +107,54 @@ export function VoiceGreeting({ voice, music, onMusic, onChange, locked, onBusy,
     }
   }
 
+  const previewLabel = voice
+    ? (mixMusic && activeTrack ? `with voice + ${activeTrack.en}` : 'with family voice')
+    : (activeTrack ? `with ${activeTrack.en}` : 'silently');
+
   return (
-    <section className="bs-voice" aria-label="Family voice greeting">
-      <div className="bs-label">မွေးနေ့သီချင်း · Birthday soundtrack</div>
+    <section className="bs-voice" aria-label="Birthday soundtrack and family voice">
+      <div className="bs-label">မွေးနေ့သီချင်း · Birthday soundtrack <small>({SOUNDTRACKS.length} styles)</small></div>
       {!supported ? <p className="bs-note">Audio unavailable here. Open Birthday Studio in Chrome or Safari to export with sound.</p> : (
         <>
-          <label className="bs-music">
-            <input type="checkbox" checked={!voice && music} disabled={locked || Boolean(voice) || phase !== 'idle'}
-              onChange={event => onMusic(event.target.checked)} />
-            Happy Birthday to You · Music box
-          </label>
-          {voice && <p role="status">Family voice only. The birthday song is muted for the entire video.</p>}
+          <div className="bs-tracks" role="group" aria-label="Birthday soundtrack">
+            {SOUNDTRACKS.map(track => (
+              <button
+                key={track.id}
+                type="button"
+                data-track={track.id}
+                className="bs-track-btn"
+                aria-pressed={trackId === track.id}
+                disabled={locked || phase !== 'idle'}
+                onClick={() => onTrack(track.id)}
+              >
+                <span className="bs-track-head"><span>{track.emoji} {track.en}</span><em>{track.mood}</em></span>
+                <small>{track.my}</small>
+              </button>
+            ))}
+            <button
+              type="button"
+              data-track="silent"
+              className="bs-track-btn"
+              aria-pressed={trackId === 'silent'}
+              disabled={locked || phase !== 'idle'}
+              onClick={() => onTrack('silent')}
+            >
+              <span className="bs-track-head"><span>🔇 Silent video</span><em>Mute</em></span>
+              <small>အသံမပါ</small>
+            </button>
+          </div>
+
+          {voice && activeTrack && (
+            <label className="bs-music">
+              <input type="checkbox" checked={mixMusic} disabled={locked || phase !== 'idle'}
+                onChange={event => onMixMusic(event.target.checked)} />
+              Keep soft {activeTrack.en} behind voice · နောက်ခံတီးလုံး တိုးတိုးထည့်မယ်
+            </label>
+          )}
+          {voice && !mixMusic && <p role="status">Family voice only. Tick above to add soft background music.</p>}
+
           <div className="bs-label">မိသားစုအသံ · Family voice <small>(optional)</small></div>
-          <p>Record a wish or choose a voice note up to 30 seconds. It replaces the song in the MP4.</p>
+          <p>Record a wish or choose a voice note up to 30 seconds.</p>
           <div className="bs-voice-actions">
             {phase === 'idle' && (
               <>
@@ -146,7 +183,7 @@ export function VoiceGreeting({ voice, music, onMusic, onChange, locked, onBusy,
           </div>}
           {phase === 'idle' && (
             <button className="bs-btn bs-btn-secondary" disabled={locked} type="button" onClick={onPreview}>
-              ▶ Preview card {voice ? 'with family voice' : music ? 'with music' : 'silently'}
+              ▶ Preview card {previewLabel}
             </button>
           )}
           {error && <p className="bs-error" role="alert">{error}</p>}

@@ -4,6 +4,12 @@ export const gifts = [
   { id: 'cake', en: 'Cake day', my: 'ကိတ်မုန့်နေ့', scene: 'cake', theme: 'town', art: 'town-bakery' },
   { id: 'rain', en: 'Rainy day', my: 'မိုးနေ့', scene: 'blossom', theme: 'cozy-adventure', art: 'cozy-cat-room' },
   { id: 'valley', en: 'Lanterns', my: 'မီးပုံး', scene: 'lanterns', theme: 'places-buildings', art: 'valley-lantern' },
+  { id: 'cyber', en: 'Sky-Train Rescue', my: 'မိုးပျံရထား', scene: 'space', theme: 'future-worlds', art: 'future-hover-board' },
+  { id: 'toys', en: 'Toy Arcade', my: 'အရုပ်ဆိုင်', scene: 'balloons', theme: 'toys-cartoons', art: 'char-plush-monster' },
+  { id: 'galaxy', en: 'Starlight Quest', my: 'ကြယ်ခရီး', scene: 'fireworks', theme: 'future-worlds', art: 'char-astro-cat' },
+  { id: 'dino', en: 'Dino Crystal Cave', my: 'ဒိုင်နိုဆော ဖန်ဂူ', scene: 'rainbow', theme: 'cozy-adventure', art: 'fantasy-dino-jungle' },
+  { id: 'boba', en: 'Midnight Ramen', my: 'ညလယ်ခေါက်ဆွဲ', scene: 'cake', theme: 'cozy-adventure', art: 'cozy-ramen-shop' },
+  { id: 'reef', en: 'Neon Reef', my: 'နီယွန် သန္တာ', scene: 'ocean', theme: 'ocean', art: 'future-holo-sub' },
 ];
 
 export const sources = ['store', 'telegram', 'copy', 'share', 'print', 'story', 'seller', 'facebook', 'whatsapp'];

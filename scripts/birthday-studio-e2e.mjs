@@ -125,18 +125,23 @@ async function main() {
     }
   };
   const layoutIssues = () => evaluate(`document.querySelector('.bs-preview').dataset.layoutIssues`);
-  const pickDesign = async ({ scene, palette, frame }) => {
+  const pickDesign = async ({ scene, palette, frame, track }) => {
     if (scene) await evaluate(`document.querySelector('[data-scene=${JSON.stringify(scene)}]').click()`);
     if (palette) await evaluate(`document.querySelector('[data-palette=${JSON.stringify(palette)}]').click()`);
     if (frame) await evaluate(`document.querySelector('[data-frame=${JSON.stringify(frame)}]').click()`);
+    if (track) await evaluate(`document.querySelector('[data-track=${JSON.stringify(track)}]').click()`);
   };
 
   const scenarios = [
-    { id: 'mm', name: 'မောင်ဇော်ဝင်း', age: '7', lang: 'မြန်မာ', preset: 'Preset 1', scene: 'lanterns', palette: 'royal-gold', frame: 'ornate', mp4: true },
-    { id: 'en', name: 'Mia Thompson', age: '5', lang: 'English', preset: 'Preset 2', scene: 'balloons', palette: 'sunset-coral', frame: 'scallop', mp4: true },
+    { id: 'mm', name: 'မောင်ဇော်ဝင်း', age: '7', lang: 'မြန်မာ', preset: 'Preset 1', scene: 'lanterns', palette: 'royal-gold', frame: 'ornate', track: 'golden-lanterns', mp4: true },
+    { id: 'en', name: 'Mia Thompson', age: '5', lang: 'English', preset: 'Preset 2', scene: 'balloons', palette: 'sunset-coral', frame: 'scallop', track: 'pop-party', mp4: true },
     { id: 'both-long-noage', name: 'Aung Kyaw Zin Htet Naing Oo Lwin', age: '', lang: 'Both', preset: 'Preset 6', scene: 'fireworks', palette: 'emerald-jade', frame: 'ribbon', mp4: true },
     { id: 'blossom-elder', name: 'ဒေါ်ခင်မေ', age: '60', lang: 'မြန်မာ', preset: 'Preset 4', scene: 'blossom', palette: 'rose-blush', frame: 'minimal', mp4: false },
   ];
+
+  await s('Page.navigate', { url: BASE });
+  await waitFor(`document.querySelectorAll('[data-track]').length === 7`, 20000, '7 soundtrack tiles');
+  check('[soundtracks] 6 styles + silent rendered cleanly', await evaluate(`document.querySelectorAll('[data-track]').length === 7 && document.documentElement.scrollWidth <= window.innerWidth`));
 
   for (const sc of scenarios) {
     const url = new URL(BASE);

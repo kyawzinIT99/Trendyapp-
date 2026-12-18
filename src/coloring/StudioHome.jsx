@@ -97,8 +97,8 @@ export default function StudioHome() {
       <section className="studio-banner">
         <div className="studio-intro">
           <h1>{my ? 'ဆေးရောင်ခြယ်ခန်း' : 'Coloring Studio'}</h1>
-          <p>{my ? `ပုံ ${toMyanmarDigits(PICTURES.length)} · အရောင် ၈၀ ရောင် · နှစ်ဘာသာ ပုံပြင် ၅ ပုဒ်` :
-            PICTURES.length + ' pictures, 80 colours and 5 stories in English and Burmese.'}</p>
+          <p>{my ? `ပုံ ${toMyanmarDigits(PICTURES.length)} · အရောင် ၈၀ ရောင် · နှစ်ဘာသာ ပုံပြင် ${toMyanmarDigits(gifts.length)} ပုဒ်` :
+            `${PICTURES.length} pictures, 80 colours and ${gifts.length} stories in English and Burmese.`}</p>
           <div className="studio-actions">
             <a href={paint} data-activity="paint"><Paintbrush />{my ? 'ဆေးခြယ်မယ်' : 'Start Painting'}</a>
             <a href="/five-colouring-adventures.pdf" download data-activity="pdf" onClick={() => setRequested(true)}>

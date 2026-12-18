@@ -131,7 +131,7 @@ async function main() {
   ];
 
   await s('Page.navigate', { url: BASE });
-  await waitFor(`document.querySelectorAll('.studio-books a').length === 5 && !!document.querySelector('a[download][href="/five-colouring-adventures.pdf"]')`, 20000, 'studio library');
+  await waitFor(`document.querySelectorAll('.studio-books a').length === 11 && !!document.querySelector('a[download][href="/five-colouring-adventures.pdf"]')`, 20000, 'studio library');
   await evaluate(`document.querySelector('#pictures button').click()`);
   await waitFor(`document.querySelectorAll('.studio-pictures a').length === 66 && document.documentElement.scrollWidth <= innerWidth`, 5000, 'mobile picture library');
 

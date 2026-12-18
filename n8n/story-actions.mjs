@@ -9,7 +9,7 @@ export function recordAction(data, request, day) {
     return true;
   }
   if (!['pdf', 'follow', 'yes', 'maybe', 'no'].includes(action)) return false;
-  if (!['stars', 'sea', 'rain', 'valley', 'cake'].includes(story)) return false;
+  if (!['stars', 'sea', 'rain', 'valley', 'cake', 'cyber', 'toys', 'galaxy', 'dino', 'boba', 'reef'].includes(story)) return false;
   const days = data.days ||= {};
   const row = days[day] ||= {};
   const counts = row[story] ||= {};

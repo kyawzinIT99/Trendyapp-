@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, Download, Eraser, Image as ImageIcon, Pencil, RotateCcw, Sparkles, Trash2,
+  ArrowLeft, Download, Eraser, Image as ImageIcon, Maximize2, Minimize2, Pencil, RotateCcw, Sparkles, Trash2,
 } from 'lucide-react';
 import { PICTURES } from './catalog.js';
 import ScratchFactsCard from './ScratchFactsCard.jsx';
@@ -41,6 +41,8 @@ export default function DrawStudio() {
   const [traceArtId, setTraceArtId] = useState(PICTURES[0]?.artId || 'ocean-turtle');
   const [uploadedUrl, setUploadedUrl] = useState('');
   const [showOverlayPhoto, setShowOverlayPhoto] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+  const [cursorPt, setCursorPt] = useState(null); // { x, y } in % for desktop preview ring
 
   const canvasRef = useRef(null);
   const drawingRef = useRef(false);
@@ -90,12 +92,32 @@ export default function DrawStudio() {
     if (undoStackRef.current.length > 15) undoStackRef.current.shift();
   }
 
-  function handleUndo() {
+  const handleUndo = useCallback(() => {
     const canvas = canvasRef.current;
     const prev = undoStackRef.current.pop();
     if (!canvas || !prev) return;
     canvas.getContext('2d').putImageData(prev, 0, 0);
-  }
+  }, []);
+
+  useEffect(() => {
+    function onKeyDown(e) {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        handleUndo();
+      } else if (e.key.toLowerCase() === 'e') {
+        setErasing(true);
+      } else if (e.key.toLowerCase() === 'b') {
+        setErasing(false);
+      } else if (e.key === '[') {
+        setSize((s) => Math.max(3, s - 4));
+      } else if (e.key === ']') {
+        setSize((s) => Math.min(54, s + 4));
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleUndo]);
 
   function handlePointerDown(e) {
     const canvas = canvasRef.current;
@@ -105,16 +127,17 @@ export default function DrawStudio() {
     const pt = getPoint(e);
     lastPtRef.current = pt;
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    drawSegment(pt, pt);
+    const pressure = e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 1;
+    drawSegment(pt, pt, pressure);
   }
 
-  function drawSegment(from, to) {
+  function drawSegment(from, to, pressure = 1) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = size;
+    ctx.lineWidth = Math.max(2, size * (0.45 + pressure * 0.75));
 
     if (mode === 'scratch') {
       if (erasing) {
@@ -139,15 +162,30 @@ export default function DrawStudio() {
   }
 
   function handlePointerMove(e) {
+    const canvas = canvasRef.current;
+    if (canvas && e.pointerType === 'mouse') {
+      const rect = canvas.getBoundingClientRect();
+      setCursorPt({
+        x: ((e.clientX - rect.left) / rect.width) * 100,
+        y: ((e.clientY - rect.top) / rect.height) * 100,
+      });
+    }
     if (!drawingRef.current) return;
     const pt = getPoint(e);
-    if (lastPtRef.current) drawSegment(lastPtRef.current, pt);
+    const pressure = e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 1;
+    if (lastPtRef.current) drawSegment(lastPtRef.current, pt, pressure);
     lastPtRef.current = pt;
   }
 
   function handlePointerUp() {
     drawingRef.current = false;
     lastPtRef.current = null;
+  }
+
+  function handlePointerLeave() {
+    drawingRef.current = false;
+    lastPtRef.current = null;
+    setCursorPt(null);
   }
 
   function handleUploadPhoto(e) {
@@ -198,7 +236,7 @@ export default function DrawStudio() {
   const currentPic = PICTURES.find((p) => p.artId === traceArtId) || PICTURES[0];
 
   return (
-    <div className="draw-studio" lang={lang}>
+    <div className={`draw-studio ${expanded ? 'is-expanded' : ''}`} lang={lang}>
       <InAppBrowserBanner lang={lang} />
       <header className="draw-header">
         <a href={my ? './?lang=my' : './'} className="draw-back">
@@ -208,9 +246,19 @@ export default function DrawStudio() {
           <h1>{my ? '✏️ ပုံဆွဲနှင့် ရောင်စုံခြစ်ခန်း' : '✏️ Drawing & Scratchboard'}</h1>
           <p>{my ? 'ခြစ်ဆွဲ · ပုံပေါ်ခြစ် · လွတ်လပ်စွာဆွဲ' : 'Scratch Rainbow Foil · Trace Any Photo · Free Draw'}</p>
         </div>
-        <button type="button" className="draw-dl-btn" onClick={handleDownload}>
-          <Download size={16} /> PNG
-        </button>
+        <div className="draw-header-actions">
+          <button
+            type="button"
+            className="draw-back draw-expand-btn"
+            onClick={() => setExpanded((v) => !v)}
+            aria-label={expanded ? 'Exit full canvas' : 'Expand canvas'}
+          >
+            {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          </button>
+          <button type="button" className="draw-dl-btn" onClick={handleDownload}>
+            <Download size={16} /> PNG
+          </button>
+        </div>
       </header>
 
       <main className="draw-main">
@@ -229,37 +277,51 @@ export default function DrawStudio() {
           ))}
         </div>
 
-        <div className="draw-stage-wrap">
-          <div
-            className="draw-stage"
-            style={{
-              background: mode === 'scratch' ? foilCss : '#ffffff',
-            }}
-          >
-            {mode === 'trace' && showOverlayPhoto && (
-              <img
-                src={traceSrc}
-                alt=""
-                className="draw-trace-bg"
-                style={{ opacity: traceOpacity }}
-                draggable={false}
+        <div className="draw-workspace">
+          <div className="draw-stage-wrap">
+            <div
+              className="draw-stage"
+              style={{
+                background: mode === 'scratch' ? foilCss : '#ffffff',
+              }}
+            >
+              {mode === 'trace' && showOverlayPhoto && (
+                <img
+                  src={traceSrc}
+                  alt=""
+                  className="draw-trace-bg"
+                  style={{ opacity: traceOpacity }}
+                  draggable={false}
+                />
+              )}
+              <canvas
+                ref={canvasRef}
+                width={CANVAS_W}
+                height={CANVAS_H}
+                className="draw-canvas"
+                data-testid="draw-canvas"
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerCancel={handlePointerUp}
+                onPointerLeave={handlePointerLeave}
               />
-            )}
-            <canvas
-              ref={canvasRef}
-              width={CANVAS_W}
-              height={CANVAS_H}
-              className="draw-canvas"
-              data-testid="draw-canvas"
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerUp}
-            />
+              {cursorPt && (
+                <span
+                  aria-hidden="true"
+                  className="draw-cursor-ring"
+                  style={{
+                    left: `${cursorPt.x}%`,
+                    top: `${cursorPt.y}%`,
+                    width: `${Math.max(8, size * 0.9)}px`,
+                    height: `${Math.max(8, size * 0.9)}px`,
+                  }}
+                />
+              )}
+            </div>
           </div>
-        </div>
 
-        <div className="draw-controls">
+          <div className="draw-controls">
           {mode === 'scratch' ? (
             <div className="draw-row">
               {FOIL_THEMES.map((t) => (
@@ -375,6 +437,10 @@ export default function DrawStudio() {
             title={my ? currentPic?.my : currentPic?.en}
             language={lang}
           />
+          <p className="draw-shortcut-hint">
+            Desktop: <b>⌘/Ctrl+Z</b> Undo · <b>B</b> Draw · <b>E</b> Erase · <b>[ / ]</b> Size · Tablet Pen pressure supported
+          </p>
+        </div>
         </div>
       </main>
     </div>

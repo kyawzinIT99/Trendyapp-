@@ -2,7 +2,18 @@ import { useEffect, useState } from 'react';
 import { redeemPackCode } from '../coloring/paidPacks.js';
 
 export const CLUB_STORAGE_KEY = 'trendy_club_member_v1';
+export const CLUB_LAST_CODE_KEY = 'trendy_club_last_code_v1';
 const inFlightVipCodes = new Set();
+
+export function readLastClubCode() {
+  if (typeof window === 'undefined' || !window.localStorage) return '';
+  try {
+    const raw = String(window.localStorage.getItem(CLUB_LAST_CODE_KEY) || '').trim().toUpperCase();
+    return raw.startsWith('CLUB-') && raw.length >= 10 ? raw : '';
+  } catch {
+    return '';
+  }
+}
 
 export function extractVipCodeFromSearch(search = '') {
   try {
@@ -111,6 +122,9 @@ export function saveClubSession(membership, memberCode) {
   };
   try {
     window.localStorage.setItem(CLUB_STORAGE_KEY, JSON.stringify(record));
+    if (record.memberCode.startsWith('CLUB-')) {
+      window.localStorage.setItem(CLUB_LAST_CODE_KEY, record.memberCode);
+    }
     notifyClubChange();
   } catch {
     // Ignore storage quota / private mode failures
@@ -134,12 +148,14 @@ export function isClubActive() {
 
 export function useClubAccess() {
   const [session, setSession] = useState(() => readClubSession());
+  const [lastCode, setLastCode] = useState(() => readLastClubCode());
   const [previewActive, setPreviewActive] = useState(() => isLocalClubPreview());
   const [autoUnlockState, setAutoUnlockState] = useState({ status: 'idle', error: '' });
 
   useEffect(() => {
     const sync = () => {
       setSession(readClubSession());
+      setLastCode(readLastClubCode());
       setPreviewActive(isLocalClubPreview());
     };
     window.addEventListener('trendy-club-changed', sync);
@@ -204,6 +220,7 @@ export function useClubAccess() {
   return {
     isClub: previewActive || isSessionValid(session),
     session,
+    lastCode,
     autoUnlockState,
     unlockWithCode,
     signOutClub: clearClubSession,

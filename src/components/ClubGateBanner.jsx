@@ -11,14 +11,13 @@ export default function ClubGateBanner({
   openInNewTab = false,
 }) {
   const my = lang === 'my';
-  const { unlockWithCode } = useClubAccess();
-  const [code, setCode] = useState('');
+  const { unlockWithCode, lastCode } = useClubAccess();
+  const [code, setCode] = useState(() => lastCode || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    const trimmed = code.trim();
+  async function doUnlock(rawCode) {
+    const trimmed = String(rawCode || '').trim();
     if (!trimmed) {
       setError(my ? 'CLUB-XXXX-XXXX ကုဒ် ထည့်ပါ။' : 'Enter your CLUB-XXXX-XXXX code.');
       return;
@@ -34,6 +33,11 @@ export default function ClubGateBanner({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    await doUnlock(code);
   }
 
   return (
@@ -76,13 +80,13 @@ export default function ClubGateBanner({
           </span>
           <strong style={{ fontSize: '14.5px', lineHeight: 1.35, color: '#ffffff' }}>
             {my
-              ? `${featureLabel} — Trendy Studio Club ဖြင့် ဖွင့်ပါ`
-              : `Unlock ${featureLabel} with Trendy Studio Club`}
+              ? `${featureLabel} — ကုဒ်တစ်ခုတည်းဖြင့် အားလုံးဖွင့်ပါ`
+              : `1 Key Unlocks ALL — ${featureLabel}`}
           </strong>
           <small style={{ fontSize: '12px', lineHeight: 1.45, color: '#cbe9df' }}>
             {my
-              ? 'အခမဲ့ Demo တွင် ပုံ ၁၆ ပုံ၊ ပုံပြင် ၅ ပုဒ်နှင့် မွေးနေ့ PNG အခမဲ့သုံးနိုင်ပါသည်။ VIP ဖြင့် အားလုံးဖွင့်နိုင်ပါပြီ။'
-              : 'Free Demo includes 16 starter scenes, 5 Story Books & Birthday PNG. Club VIP unlocks all 66+ scenes, 30s MP4 & 6 soundtracks.'}
+              ? 'CLUB-XXXX-XXXX တစ်ခုတည်းဖြင့် ဆေးခြယ်ပုံ (၇၀) + ပုံပြင် (၁၃) + မွေးနေ့ (၁၀ ပုံစံ · ၈ သီချင်း · 30s MP4) အားလုံးပွင့်ပါပြီ။'
+              : 'One CLUB-XXXX-XXXX key unlocks Painting (70), Stories (13), and Birthday (10 themes · 8 songs · 30s MP4).'}
           </small>
         </div>
         {onClose && (
@@ -108,6 +112,31 @@ export default function ClubGateBanner({
           </button>
         )}
       </div>
+
+      {lastCode && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setCode(lastCode);
+            void doUnlock(lastCode);
+          }}
+          style={{
+            width: 'fit-content',
+            minHeight: '34px',
+            padding: '5px 11px',
+            borderRadius: '999px',
+            border: '1px solid rgba(243, 200, 109, 0.7)',
+            background: 'rgba(243, 200, 109, 0.16)',
+            color: '#f3c86d',
+            fontSize: '12px',
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          {my ? `⚡ ပြန်ဖွင့်မည် · ${lastCode}` : `⚡ Quick Re-unlock · ${lastCode}`}
+        </button>
+      )}
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         <input

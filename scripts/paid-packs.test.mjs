@@ -12,6 +12,7 @@ import {
   normalizeAdminSecret,
 } from '../src/coloring/paidPacks.js';
 import {
+  CLUB_LAST_CODE_KEY,
   FREE_BIRTHDAY_SCENES,
   FREE_BIRTHDAY_TRACKS,
   FREE_PAINT_IDS,
@@ -420,6 +421,7 @@ test('Hybrid Freemium allowances and Club session expiry behave accurately', () 
   const nowMs = Date.parse('2026-12-18T12:00:00Z');
   assert.equal(isSessionValid({ memberCode: 'CLUB-ABCD-2345', renewsAt: '2027-01-18T12:00:00Z' }, nowMs), true);
   assert.equal(isSessionValid({ memberCode: 'CLUB-ABCD-2345', renewsAt: '2026-12-10T12:00:00Z' }, nowMs), false);
+  assert.equal(CLUB_LAST_CODE_KEY, 'trendy_club_last_code_v1');
 });
 
 test('buildOwnerAdminUrl pre-fills club and pack approval URLs and issuer helpers guard missing secrets', () => {

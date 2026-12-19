@@ -42,7 +42,7 @@ const FEEDBACK_SERVICES = [
 
 export default function PaidPacksSection({ lang = 'en' }) {
   const my = lang === 'my';
-  const { isClub, session, autoUnlockState, signOutClub } = useClubAccess();
+  const { isClub, session, lastCode, autoUnlockState, signOutClub } = useClubAccess();
   const [packs, setPacks] = useState(FALLBACK_PAID_PACKS);
   const [copiedClubCode, setCopiedClubCode] = useState(false);
   const [unlockOpen, setUnlockOpen] = useState(false);
@@ -395,15 +395,40 @@ export default function PaidPacksSection({ lang = 'en' }) {
       {unlockOpen && (
         <form className="studio-unlock-form" onSubmit={handleRedeem}>
           <label htmlFor="pack-unlock-code">
-            {my ? 'CLUB-XXXX-XXXX သို့မဟုတ် TRN-XXXX-XXXX ကုဒ်ထည့်ပါ' : 'Enter your CLUB- or TRN- unlock code'}
+            {my
+              ? 'ကုဒ်တစ်ခုတည်းဖြင့် အားလုံးဖွင့်မည် (Painting 70 + Stories 13 + Birthday 30s MP4)'
+              : '1 Key Unlocks ALL: Painting (70) + Stories (13) + Birthday (10 themes · 8 songs · 30s MP4)'}
           </label>
+          {!isClub && lastCode && (
+            <button
+              type="button"
+              className="studio-reunlock-btn"
+              disabled={busy}
+              onClick={async () => {
+                setCode(lastCode);
+                setBusy(true);
+                setError('');
+                try {
+                  const result = await redeemPackCode(lastCode);
+                  setUnlocked(result);
+                  if (result?.membership) saveClubSession(result.membership, lastCode);
+                } catch (err) {
+                  setError(err.message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {my ? `⚡ ပြန်ဖွင့်မည် · ${lastCode}` : `⚡ Quick Re-unlock · ${lastCode}`}
+            </button>
+          )}
           <div className="studio-unlock-row">
             <input
               id="pack-unlock-code"
               type="text"
               value={code}
               onChange={e => setCode(e.target.value.toUpperCase())}
-              placeholder="CLUB-XXXX-XXXX or TRN-XXXX-XXXX"
+              placeholder={lastCode || 'CLUB-XXXX-XXXX (or TRN- for single PDF)'}
               autoComplete="off"
               spellCheck="false"
             />
@@ -411,7 +436,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
               <LockOpen />
               {busy
                 ? (my ? 'စစ်ဆေးနေသည်...' : 'Checking...')
-                : (my ? 'PDF ဖွင့်မည်' : 'Unlock PDF')}
+                : (my ? 'အားလုံးဖွင့်မည်' : 'Unlock All')}
             </button>
           </div>
           {error && <p className="studio-unlock-error" role="alert">{error}</p>}

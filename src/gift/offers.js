@@ -19,6 +19,16 @@ export const gifts = [
   { id: 'dragon', en: 'Mech Dragon Skies', my: 'မိုးပျံနဂါးကမ္ဘာ', scene: 'fireworks', theme: 'future-worlds', art: 'future-mech-dragon' },
   { id: 'axolotl', en: 'Gamer Axolotl', my: 'ဂိမ်းဆော့အာဆိုလိုတယ်', scene: 'neon', theme: 'toys-cartoons', art: 'char-bubble-axolotl' },
   { id: 'panda', en: 'Boba Panda Night', my: 'ဘိုဘာပန်ဒါညခင်း', scene: 'lanterns', theme: 'cozy-adventure', art: 'cozy-boba-panda' },
+  { id: 'puppy', en: 'Robo Puppy Patrol', my: 'စက်ရုပ်ခွေးလေးကင်း', scene: 'space', theme: 'future-worlds', art: 'future-robo-puppy' },
+  { id: 'picnic', en: 'Kawaii Bear Picnic', my: 'ဝက်ဝံပျော်ပွဲစား', scene: 'blossom', theme: 'cozy-adventure', art: 'cozy-picnic-bear' },
+  { id: 'fox', en: 'Lightning Fox Dash', my: 'လျှပ်စီးမြေခွေးလေး', scene: 'neon', theme: 'toys-cartoons', art: 'char-pocket-fox' },
+  { id: 'idol', en: 'Cyber Idol Concert', my: 'ဆိုင်ဘာဂီတဖျော်ဖြေပွဲ', scene: 'fireworks', theme: 'future-worlds', art: 'future-space-cafe' },
+  { id: 'mermaid', en: 'Coral Mermaid Song', my: 'သန္တာရေသူမတေး', scene: 'ocean', theme: 'ocean', art: 'ocean-turtle' },
+  { id: 'castle', en: 'Unicorn Castle', my: 'ယူနီကွန်းရဲတိုက်', scene: 'pastel-clouds', theme: 'trendy-vibes', art: 'fantasy-unicorn-castle' },
+  { id: 'ecocity', en: 'Eco City Tomorrow', my: 'အနာဂတ်အစိမ်းရောင်မြို့', scene: 'golden-aurora', theme: 'future-worlds', art: 'future-crystal-train' },
+  { id: 'sneaker', en: 'Cloud Sneaker Race', my: 'တိမ်ဖိနပ်ပြိုင်ပွဲ', scene: 'balloons', theme: 'toys-cartoons', art: 'char-skate-shiba' },
+  { id: 'claw', en: 'Claw Machine Luck', my: 'အရုပ်ညှပ်စက်လေး', scene: 'cake', theme: 'toys-cartoons', art: 'char-plush-monster' },
+  { id: 'monorail', en: 'Moon Monorail Ride', my: 'လမင်းမိုနိုရထား', scene: 'space', theme: 'future-worlds', art: 'moon-rocket' },
 ];
 
 export const sources = ['store', 'telegram', 'copy', 'share', 'print', 'story', 'seller', 'facebook', 'whatsapp'];

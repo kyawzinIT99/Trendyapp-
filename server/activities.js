@@ -100,4 +100,54 @@ export const activities = {
     en: ['What new boba tea flavor would you invent for Panda’s stall?', 'Blend warm amber lantern light with soft lavender and mango gold.', 'Draw a cute smiling boba cup with your favorite fruit topping.'],
     my: ['ပန်ဒါလေးရဲ့ ဆိုင်အတွက် ဘယ်ဘိုဘာအရသာသစ် ဖန်တီးချင်သလဲ။', 'မီးပုံးရွှေဝါရောင်နဲ့ ခရမ်းနု၊ သရက်ရောင်လေးတွေ တွဲခြယ်ကြည့်ပါ။', 'သစ်သီးလေးတွေပါတဲ့ ပြုံးနေတဲ့ ဘိုဘာခွက်လေး ဆွဲကြည့်ပါ။'],
   },
+  puppy: {
+    scene: 1,
+    en: ['How would you help a neighbor with Robo Puppy today?', 'Paint bright silver, sky blue, and sunny yellow on the solar collar.', 'Draw your own friendly helper robot pet!'],
+    my: ['စက်ရုပ်ခွေးလေးနဲ့ အိမ်နီးချင်းကို ဘာကူညီပေးချင်သလဲ။', 'ငွေရောင်၊ ကောင်းကင်ပြာနဲ့ အဝါရောင်လေးတွေ ခြယ်ကြည့်ပါ။', 'ကိုယ်ပိုင် ကူညီတတ်တဲ့ စက်ရုပ်အိမ်မွေးတိရစ္ဆာန်လေး ဆွဲပါ။'],
+  },
+  picnic: {
+    scene: 1,
+    en: ['What snack would you pack first for a sunny picnic?', 'Try soft mint green grass, pastel pink ribbons, and warm honey gold.', 'Draw your favorite picnic basket filled with three fruits.'],
+    my: ['နေသာတဲ့ ပျော်ပွဲစားအတွက် ဘယ်မုန့်ကို အရင်ထည့်မလဲ။', 'စိမ်းနုရောင်မြက်ခင်း၊ ပန်းရောင်ဖဲကြိုးနဲ့ ပျားရည်ရောင်လေးတွေ ခြယ်ပါ။', 'သစ်သီး ၃ မျိုးပါတဲ့ ပျော်ပွဲစားခြင်းလေး ဆွဲကြည့်ပါ။'],
+  },
+  fox: {
+    scene: 1,
+    en: ['Why did Pocket Fox stop to help a friend during the race?', 'Use bright orange, electric yellow, and sky blue streaks.', 'Draw shiny lightning sneakers with your lucky color!'],
+    my: ['ပြိုင်ပွဲအတွင်း မြေခွေးလေး ဘာကြောင့် သူငယ်ချင်းကို ကူညီဖို့ ရပ်ပေးသလဲ။', 'လိမ္မော်ရောင်၊ အဝါတောက်တောက်နဲ့ ကောင်းကင်ပြာလေးတွေ သုံးခြယ်ပါ။', 'ကိုယ်ကြိုက်တဲ့အရောင်နဲ့ လျှပ်စီးဖိနပ်လေး ဆွဲကြည့်ပါ။'],
+  },
+  idol: {
+    scene: 1,
+    en: ['What song would your band play on the starry rooftop stage?', 'Blend neon pink, purple, and glowing cyan spotlights.', 'Draw your own shiny star microphone on a stage.'],
+    my: ['ကြယ်ရောင်စင်မြင့်ပေါ်မှာ ဘယ်သီချင်းလေး တီးဆိုချင်သလဲ။', 'ပန်းရောင်တောက်တောက်၊ ခရမ်းနဲ့ စိမ်းပြာမီးရောင်လေးတွေ တွဲခြယ်ပါ။', 'ကြယ်ပုံ မိုက်ခရိုဖုန်းလေးတစ်လုံး ဆွဲကြည့်ပါ။'],
+  },
+  mermaid: {
+    scene: 1,
+    en: ['What gentle melody echoes through the glowing coral reef?', 'Use ocean teal, pearl white, and shimmering coral pink.', 'Draw a friendly seahorse singing beside a glowing pearl.'],
+    my: ['သန္တာကျောက်တန်းကြားမှာ ဘယ်သံစဉ်လေး ပဲ့တင်ထပ်နေသလဲ။', 'ပင်လယ်စိမ်းပြာ၊ ပုလဲဖြူနဲ့ သန္တာပန်းရောင်လေးတွေ ခြယ်ပါ။', 'ပုလဲလုံးဘေး သီချင်းဆိုနေတဲ့ ရေမြင်းလေး ဆွဲကြည့်ပါ။'],
+  },
+  castle: {
+    scene: 1,
+    en: ['What kind wish would you write inside Unicorn Castle?', 'Try soft lavender, sky blue, blush pink, and pale gold.', 'Draw a castle tower standing softly on fluffy rainbow clouds.'],
+    my: ['ယူနီကွန်းရဲတိုက်ထဲမှာ ဘယ်ဆုတောင်းလေး ရေးချင်သလဲ။', 'ခရမ်းနု၊ ကောင်းကင်ပြာ၊ ပန်းရောင်နုနဲ့ ရွှေဖျော့ရောင် ခြယ်ကြည့်ပါ။', 'သက်တံတိမ်လေးတွေပေါ်က ရဲတိုက်မျှော်စင်လေး ဆွဲပါ။'],
+  },
+  ecocity: {
+    scene: 1,
+    en: ['What one green habit keeps our city clean and bright?', 'Paint fresh leaf green, clean sky blue, and warm solar gold.', 'Draw a solar bicycle parked beside a leafy garden balcony.'],
+    my: ['မြို့လေးသန့်ရှင်းဖို့ ဘယ်အလေ့အကျင့်ကောင်းလေး လုပ်ကြမလဲ။', 'သစ်ရွက်စိမ်း၊ ကောင်းကင်ပြာနဲ့ နေရောင်ရွှေဝါရောင်လေးတွေ ခြယ်ပါ။', 'ပန်းခြံဝရန်တာဘေးက နေစွမ်းအင်စက်ဘီးလေး ဆွဲကြည့်ပါ။'],
+  },
+  sneaker: {
+    scene: 1,
+    en: ['How do your dream cloud sneakers feel when you jump?', 'Mix mint green, bright coral, sunny yellow, and crisp white.', 'Design your own pair of colorful cloud sneakers!'],
+    my: ['တိမ်ဖိနပ်လေးနဲ့ ခုန်လိုက်ရင် ဘယ်လိုခံစားရမလဲ။', 'စိမ်းနု၊ သန္တာရောင်၊ အဝါနဲ့ အဖြူရောင်လေးတွေ ရောခြယ်ပါ။', 'ကိုယ်ပိုင် ရောင်စုံတိမ်ဖိနပ်လေး ဒီဇိုင်းဆွဲကြည့်ပါ။'],
+  },
+  claw: {
+    scene: 1,
+    en: ['Which plush friend would you share with your best buddy?', 'Use bright arcade pink, turquoise, butter yellow, and soft lilac.', 'Draw a cute smiling plush toy inside a sparkling capsule.'],
+    my: ['ဘယ်အရုပ်လေးကို သူငယ်ချင်းနဲ့ မျှဝေကစားချင်သလဲ။', 'ပန်းရောင်၊ စိမ်းပြာ၊ အဝါနုနဲ့ ခရမ်းဖျော့လေးတွေ သုံးခြယ်ပါ။', 'တောက်ပတဲ့ ဘောလုံးလေးထဲက ပြုံးနေတဲ့ အရုပ်လေး ဆွဲကြည့်ပါ။'],
+  },
+  monorail: {
+    scene: 1,
+    en: ['Which planet would you wave to from the Moon Monorail?', 'Blend midnight indigo, silver glow, and golden starlight.', 'Draw the view from a round train window looking at the moon.'],
+    my: ['လမင်းမိုနိုရထားပေါ်ကနေ ဘယ်ဂြိုဟ်ကို လက်ပြနှုတ်ဆက်မလဲ။', 'အပြာရင့်၊ ငွေရောင်နဲ့ ရွှေကြယ်ရောင်လေးတွေ တွဲခြယ်ကြည့်ပါ။', 'လမင်းကို မြင်ရတဲ့ ရထားပြတင်းပေါက်လေး ဆွဲကြည့်ပါ။'],
+  },
 };

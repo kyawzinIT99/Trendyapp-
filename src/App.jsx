@@ -961,8 +961,8 @@ export default function App() {
                     <b>{lang === 'my' ? 'Trendy ဖန်တီးမှုစတူဒီယို' : 'Trendy Creative Studio'}</b>
                     <span>
                       {lang === 'my'
-                        ? 'ပုံ ၇၀ · ပုံပြင် ၂၀ · မွေးနေ့ 30s ဗီဒီယို · AI အသံ'
-                        : '70 Pictures · 20 Stories · 30s Birthday MP4 · Live AI Voice'}
+                        ? 'ပုံ ၇၀ · ပုံပြင် ၃၀ · မွေးနေ့ 30s ဗီဒီယို · AI အသံ'
+                        : '70 Pictures · 30 Stories · 30s Birthday MP4 · Live AI Voice'}
                     </span>
                   </div>
                 </div>

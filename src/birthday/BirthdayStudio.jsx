@@ -16,6 +16,7 @@ import {
 import { FRAMES, PALETTES, SCENES, hashSeed, resolveStyle } from './themes.js';
 import { PNG_TIME, computeLayout, drawFrame, loadFonts } from './renderer.js';
 import { VoiceGreeting } from './VoiceGreeting.jsx';
+import LiveVoiceCardHelper from './LiveVoiceCardHelper.jsx';
 import { findSoundtrack, loadSoundtrack, mixVoiceWithMusic } from './soundtracks.js';
 import { canExportMp4, exportMp4, voiceCodec } from './encoder.js';
 
@@ -68,7 +69,7 @@ async function shareFile(blob, filename, title) {
 }
 
 export default function BirthdayStudio() {
-  const { isClub } = useClubAccess();
+  const { isClub, session: clubSession } = useClubAccess();
   const [vipFeature, setVipFeature] = useState('');
   const [sceneId, setSceneId] = useState(SCENES[0].id);
   const [paletteId, setPaletteId] = useState(PALETTES[0].id);
@@ -115,6 +116,30 @@ export default function BirthdayStudio() {
   useEffect(() => () => {
     if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
     if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
+  }, []);
+
+  const handleVoiceApplyCard = useCallback((args = {}) => {
+    if (typeof args.name === 'string' && args.name.trim()) {
+      setName(args.name.trim().slice(0, LIMITS.nameMaxGraphemes * 2));
+    }
+    if (args.age !== undefined && args.age !== null && String(args.age).trim() !== '') {
+      const digits = String(args.age).replace(/\D+/g, '').slice(0, 3);
+      if (digits) setAge(digits);
+    }
+    if (args.language === 'my' || args.language === 'en' || args.language === 'both') {
+      setLanguage(args.language);
+    }
+    if (typeof args.greeting === 'string' && args.greeting.trim()) {
+      setPresetId('custom');
+      setGreeting(args.greeting.trim().slice(0, 140));
+    }
+    if (args.sceneId && SCENES.some((s) => s.id === args.sceneId)) {
+      setSceneId(args.sceneId);
+    }
+    if (args.trackId && (args.trackId === 'silent' || findSoundtrack(args.trackId)?.id === args.trackId)) {
+      setTrackId(args.trackId);
+      setMixMusic(args.trackId !== 'silent');
+    }
   }, []);
 
   const input = { templateId: sceneId, paletteId, frameId, name, age, language, greeting };
@@ -597,6 +622,14 @@ export default function BirthdayStudio() {
         </section>
 
         <section className="bs-form" aria-label="Edit card">
+          <LiveVoiceCardHelper
+            isClub={isClub}
+            session={clubSession}
+            disabled={editsLocked}
+            onApplyCard={handleVoiceApplyCard}
+            onRequireVip={() => setVipFeature('Live AI Voice Card Helper')}
+          />
+
           <label className="bs-field">
             <span className="bs-label">နာမည် · Name <em>*</em></span>
             <input

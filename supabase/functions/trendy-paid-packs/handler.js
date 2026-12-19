@@ -14,6 +14,13 @@ const ALLOWED_CLUB_PLANS = new Map([
   ['club-monthly', 30],
   ['club-yearly', 365],
 ]);
+const ALLOWED_VOICE_FEATURES = new Set(['birthday_helper', 'story_buddy']);
+const VOICE_MAX_SESSION_SECONDS = 180;
+const VOICE_SILENCE_TIMEOUT_SECONDS = 25;
+const VOICE_DAILY_SESSION_LIMIT = 5;
+const VOICE_GLOBAL_DAILY_LIMIT = 20;
+const VOICE_GLOBAL_BUCKET = '__GLOBAL__';
+const VOICE_MODEL = 'models/gemini-2.5-flash-native-audio-latest';
 const ALLOWED_FEEDBACK_SERVICES = new Set([
   'club_subscription',
   'birthday_card',
@@ -135,6 +142,8 @@ export function createPaidPacksHandler({
   allowedOrigins = DEFAULT_ALLOWED_ORIGINS,
   adminSecret = '',
   stripeSecretKey = '',
+  geminiApiKey = '',
+  voiceGlobalDailyLimit = VOICE_GLOBAL_DAILY_LIMIT,
   fetchFn = fetch,
   now = () => new Date(),
   randomBytesFn = defaultRandomBytes,
@@ -530,6 +539,105 @@ export function createPaidPacksHandler({
     );
   }
 
+  async function handleLiveVoiceToken(body, origin) {
+    if (!geminiApiKey) {
+      throw new RequestError(503, 'Live voice service is not configured yet.');
+    }
+
+    const memberCode = normalizeUnlockCode(body.memberCode);
+    if (!memberCode || !memberCode.startsWith('CLUB-')) {
+      throw new RequestError(403, 'An active CLUB- VIP membership code is required for Live Voice.');
+    }
+
+    const rawFeature = cleanText(body.feature, 32) || 'birthday_helper';
+    const feature = ALLOWED_VOICE_FEATURES.has(rawFeature) ? rawFeature : 'birthday_helper';
+
+    if (typeof store.findSubscriptionByCode !== 'function') {
+      throw new RequestError(501, 'Subscription lookup is not configured.');
+    }
+    const sub = await store.findSubscriptionByCode(memberCode);
+    if (!sub || sub.status !== 'active') {
+      throw new RequestError(403, 'Active Club VIP membership required for Live Voice.');
+    }
+    const currentDate = now();
+    const renewsMs = new Date(sub.renews_at).getTime();
+    if (!Number.isFinite(renewsMs) || renewsMs <= currentDate.getTime()) {
+      throw new RequestError(403, 'Your Club VIP membership has expired. Renew to use Live Voice.');
+    }
+
+    const today = currentDate.toISOString().slice(0, 10);
+    const globalLimit = Math.max(0, Number(voiceGlobalDailyLimit));
+    let currentSessions = 0;
+    let globalSessions = 0;
+    if (typeof store.getVoiceUsage === 'function') {
+      const globalUsage = await store.getVoiceUsage(VOICE_GLOBAL_BUCKET, today);
+      globalSessions = Number(globalUsage?.sessions_used || 0);
+      if (globalSessions >= globalLimit) {
+        throw new RequestError(
+          429,
+          'Live voice is temporarily paused for today to protect service quality. Please try again tomorrow.',
+        );
+      }
+
+      const usage = await store.getVoiceUsage(memberCode, today);
+      currentSessions = Number(usage?.sessions_used || 0);
+      if (currentSessions >= VOICE_DAILY_SESSION_LIMIT) {
+        throw new RequestError(
+          429,
+          `Daily VIP voice limit reached (${VOICE_DAILY_SESSION_LIMIT} sessions / 15 min). Please try again tomorrow.`,
+        );
+      }
+    }
+
+    const expireTime = new Date(currentDate.getTime() + (VOICE_MAX_SESSION_SECONDS + 60) * 1000).toISOString();
+    const newSessionExpireTime = new Date(currentDate.getTime() + 60 * 1000).toISOString();
+    const tokenRes = await fetchFn('https://generativelanguage.googleapis.com/v1beta/auth_tokens', {
+      method: 'POST',
+      headers: {
+        'x-goog-api-key': geminiApiKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        uses: 1,
+        expireTime,
+        newSessionExpireTime,
+      }),
+    });
+
+    if (!tokenRes.ok) {
+      throw new RequestError(502, 'Could not start a live voice session right now. Please try again.');
+    }
+    const tokenData = await tokenRes.json().catch(() => null);
+    const token = cleanText(tokenData?.name, 2048);
+    if (!token) {
+      throw new RequestError(502, 'Live voice service did not return a session token.');
+    }
+
+    const nextSessions = currentSessions + 1;
+    const nextGlobalSessions = globalSessions + 1;
+    if (typeof store.bumpVoiceUsage === 'function') {
+      await Promise.all([
+        store.bumpVoiceUsage(memberCode, today, nextSessions, nextSessions * VOICE_MAX_SESSION_SECONDS),
+        store.bumpVoiceUsage(VOICE_GLOBAL_BUCKET, today, nextGlobalSessions, nextGlobalSessions * VOICE_MAX_SESSION_SECONDS),
+      ]).catch(() => {});
+    }
+
+    return json(
+      200,
+      {
+        ok: true,
+        token,
+        model: VOICE_MODEL,
+        feature,
+        maxSessionSeconds: VOICE_MAX_SESSION_SECONDS,
+        silenceTimeoutSeconds: VOICE_SILENCE_TIMEOUT_SECONDS,
+        sessionsUsedToday: nextSessions,
+        dailySessionLimit: VOICE_DAILY_SESSION_LIMIT,
+      },
+      origin,
+    );
+  }
+
   async function handleSubmitFeedback(body, origin) {
     if (typeof store.createFeedback !== 'function') {
       throw new RequestError(501, 'Feedback store is not configured.');
@@ -603,6 +711,7 @@ export function createPaidPacksHandler({
       if (action === 'admin_set_subscription_status') {
         return await handleAdminSetSubscriptionStatus(request, body, origin);
       }
+      if (action === 'live_voice_token') return await handleLiveVoiceToken(body, origin);
       if (action === 'submit_feedback') return await handleSubmitFeedback(body, origin);
 
       throw new RequestError(400, 'Unknown action.');

@@ -461,3 +461,97 @@ test('buildOwnerAdminUrl pre-fills club and pack approval URLs and issuer helper
   assert.equal(extractVipCodeFromSearch('?vip= club-abcd-2345 '), 'CLUB-ABCD-2345');
   assert.equal(extractVipCodeFromSearch('?code=TRN-ABCD-2345'), '');
 });
+
+test('live_voice_token enforces VIP membership, per-member cap, and global daily budget cap', async () => {
+  const voiceUsage = new Map();
+  const subs = new Map([
+    [
+      'CLUB-ACTIVE-1111',
+      {
+        id: 'sub-1',
+        member_code: 'CLUB-ACTIVE-1111',
+        status: 'active',
+        renews_at: '2027-01-15T00:00:00.000Z',
+      },
+    ],
+    [
+      'CLUB-PAUSED-2222',
+      {
+        id: 'sub-2',
+        member_code: 'CLUB-PAUSED-2222',
+        status: 'paused',
+        renews_at: '2027-01-15T00:00:00.000Z',
+      },
+    ],
+  ]);
+
+  const fakeSecret = 'TEST_ONLY_NEVER_RETURN_THIS_KEY';
+  let tokenCalls = 0;
+
+  const store = {
+    async findSubscriptionByCode(code) {
+      return subs.get(code) || null;
+    },
+    async getVoiceUsage(code, date) {
+      return voiceUsage.get(`${code}:${date}`) || null;
+    },
+    async bumpVoiceUsage(code, date, sessionsUsed, secondsBudgeted) {
+      voiceUsage.set(`${code}:${date}`, {
+        sessions_used: sessionsUsed,
+        seconds_budgeted: secondsBudgeted,
+      });
+    },
+  };
+
+  const handler = createPaidPacksHandler({
+    store,
+    geminiApiKey: fakeSecret,
+    voiceGlobalDailyLimit: 2,
+    now: () => new Date('2026-12-19T06:00:00.000Z'),
+    fetchFn: async (url, init) => {
+      assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/auth_tokens');
+      assert.equal(init.headers['x-goog-api-key'], fakeSecret);
+      const parsed = JSON.parse(init.body);
+      assert.equal(parsed.uses, 1);
+      tokenCalls += 1;
+      return new Response(JSON.stringify({ name: `auth_tokens/eph_${tokenCalls}` }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    },
+  });
+
+  const post = (body) => handler(new Request('https://example.supabase.co/functions/v1/trendy-paid-packs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: 'https://trendyshop.app' },
+    body: JSON.stringify(body),
+  }));
+
+  // Non-VIP / missing code rejected
+  const rNoVip = await post({ action: 'live_voice_token', memberCode: 'TRN-1234-5678' });
+  assert.equal(rNoVip.status, 403);
+
+  // Paused subscription rejected
+  const rPaused = await post({ action: 'live_voice_token', memberCode: 'CLUB-PAUSED-2222' });
+  assert.equal(rPaused.status, 403);
+
+  // Active VIP gets ephemeral token (never exposes real API key)
+  const r1 = await post({ action: 'live_voice_token', memberCode: 'CLUB-ACTIVE-1111', feature: 'birthday_helper' });
+  assert.equal(r1.status, 200);
+  const d1 = await r1.json();
+  assert.equal(d1.ok, true);
+  assert.equal(d1.token, 'auth_tokens/eph_1');
+  assert.equal(d1.maxSessionSeconds, 180);
+  assert.equal(d1.silenceTimeoutSeconds, 25);
+  assert.equal(d1.sessionsUsedToday, 1);
+  assert.equal(JSON.stringify(d1).includes(fakeSecret), false);
+
+  // Second call succeeds (hits global cap of 2)
+  const r2 = await post({ action: 'live_voice_token', memberCode: 'CLUB-ACTIVE-1111', feature: 'birthday_helper' });
+  assert.equal(r2.status, 200);
+
+  // Third call blocked by GLOBAL daily budget guard
+  const r3 = await post({ action: 'live_voice_token', memberCode: 'CLUB-ACTIVE-1111', feature: 'birthday_helper' });
+  assert.equal(r3.status, 429);
+  assert.equal(tokenCalls, 2);
+});

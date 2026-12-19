@@ -4,6 +4,11 @@ const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').replace(/\/+$/, '');
 const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 const stripeSecretKey = Deno.env.get('STRIPE_SECRET_KEY') || '';
 const adminSecret = Deno.env.get('TRENDY_PACKS_ADMIN_SECRET') || '';
+const geminiApiKey = Deno.env.get('GEMINI_API_VOICE') || '';
+const rawVoiceGlobalLimit = Deno.env.get('VOICE_GLOBAL_DAILY_LIMIT');
+const voiceGlobalDailyLimit = rawVoiceGlobalLimit !== undefined && rawVoiceGlobalLimit !== ''
+  ? Math.max(0, Number(rawVoiceGlobalLimit) || 0)
+  : 20;
 
 function restHeaders(extra = {}) {
   return {
@@ -120,6 +125,27 @@ const store = {
     return rows?.[0] || null;
   },
 
+  async getVoiceUsage(memberCode, usageDate) {
+    const rows = await restFetch(
+      `studio_voice_usage?select=sessions_used,seconds_budgeted&member_code=eq.${encodeURIComponent(memberCode)}&usage_date=eq.${encodeURIComponent(usageDate)}&limit=1`,
+    );
+    return rows?.[0] || null;
+  },
+
+  async bumpVoiceUsage(memberCode, usageDate, sessionsUsed, secondsBudgeted) {
+    await restFetch('studio_voice_usage', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({
+        member_code: memberCode,
+        usage_date: usageDate,
+        sessions_used: Number(sessionsUsed || 1),
+        seconds_budgeted: Number(secondsBudgeted || 180),
+        updated_at: new Date().toISOString(),
+      }),
+    });
+  },
+
   async createFeedback(feedback) {
     const rows = await restFetch('studio_feedback', {
       method: 'POST',
@@ -182,4 +208,6 @@ Deno.serve(createPaidPacksHandler({
   store,
   adminSecret,
   stripeSecretKey,
+  geminiApiKey,
+  voiceGlobalDailyLimit,
 }));

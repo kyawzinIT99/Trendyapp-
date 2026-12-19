@@ -700,6 +700,13 @@ export default function BirthdayStudio() {
         )}
 
         <section className="bs-actions" aria-label="Download">
+          {fieldErrors.name === 'required' && (
+            <p className="bs-note" role="status" data-testid="bs-name-required-hint">
+              {isClub ? '🌟 Club VIP ဖွင့်ပြီးပါပြီ! ' : ''}
+              နာမည်ထည့်ပြီးမှ PNG နှင့် 30s ဗီဒီယို ထုတ်နိုင်ပါမည်။
+              <br />Type a birthday name above to enable your PNG &amp; 30s MP4 video.
+            </p>
+          )}
           <button type="button" className="bs-btn bs-btn-secondary" onClick={downloadPng} disabled={!canExport || pngBusy || rendering}>
             {pngBusy ? '…' : 'PNG ဓာတ်ပုံ ဒေါင်းရန် · Download PNG'} <span className="bs-free">FREE</span>
           </button>

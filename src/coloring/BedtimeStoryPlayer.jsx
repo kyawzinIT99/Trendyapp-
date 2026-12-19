@@ -192,6 +192,19 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     }
   }, []);
 
+  const ensureUnlockedAudio = useCallback(() => {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+    if (!voiceAudioRef.current) {
+      const a = new Audio();
+      a.preload = 'auto';
+      a.playsInline = true;
+      a.setAttribute('playsinline', '');
+      a.setAttribute('webkit-playsinline', '');
+      voiceAudioRef.current = a;
+    }
+    return voiceAudioRef.current;
+  }, []);
+
   const stopSpeech = useCallback(() => {
     clearAdvanceTimers();
     setIsSpeaking(false);
@@ -199,9 +212,7 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     if (voiceAudioRef.current) {
       try {
         voiceAudioRef.current.pause();
-        voiceAudioRef.current.src = '';
       } catch { /* ignore */ }
-      voiceAudioRef.current = null;
     }
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
@@ -294,6 +305,11 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     let wordTimer = null;
     let fallbackSafety = null;
     let localAudio = null;
+    let onLoadedMeta = null;
+    let onPlaying = null;
+    let onTimeUpdate = null;
+    let onEnded = null;
+    let onError = null;
 
     const clearBeatTimers = () => {
       if (beatTimer) { clearTimeout(beatTimer); beatTimer = null; }
@@ -405,41 +421,80 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     };
 
     if (hasAiMp3) {
-      // Exact studio-quality mother voice MP3 with locked timeupdate karaoke highlight
+      // Reuse ONE unlocked HTMLAudioElement across all scenes so iOS Safari / Android Chrome never block scene 2+
       try {
         if (typeof window !== 'undefined' && window.speechSynthesis) {
           try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
         }
-        const audio = new Audio(mp3Url);
-        localAudio = audio;
-        voiceAudioRef.current = audio;
-        audio.playbackRate = voiceSpeed.id === 'sleepy' ? 0.90 : voiceSpeed.id === 'gentle' ? 1.08 : 1.0;
-        audio.preload = 'auto';
+        const audio = ensureUnlockedAudio();
+        if (!audio) {
+          startSpeechSynthesisFallback();
+        } else {
+          localAudio = audio;
+          let handledEnd = false;
+          const finishOnce = () => {
+            if (handledEnd || cancelled) return;
+            handledEnd = true;
+            finishScene();
+          };
 
-        audio.addEventListener('loadedmetadata', () => {
-          if (cancelled || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
-          if (startWord > 0) {
-            audio.currentTime = (startWord / Math.max(1, totalWords)) * audio.duration;
-          }
-        });
-        audio.addEventListener('playing', () => {
-          if (cancelled) return;
+          onLoadedMeta = () => {
+            if (cancelled || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+            if (startWord > 0) {
+              audio.currentTime = (startWord / Math.max(1, totalWords)) * audio.duration;
+            }
+          };
+          onPlaying = () => {
+            if (cancelled) return;
+            setUsingAiVoice(true);
+            setIsSpeaking(true);
+          };
+          onTimeUpdate = () => {
+            if (cancelled || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+            const ratio = Math.min(1, Math.max(0, audio.currentTime / audio.duration));
+            const idx = Math.min(totalWords - 1, Math.floor(ratio * totalWords));
+            setActiveWordIdx(idx);
+            setBeatProgress(Math.round(ratio * 100));
+          };
+          onEnded = finishOnce;
+          onError = () => {
+            if (!handledEnd && !cancelled) {
+              handledEnd = true;
+              startSpeechSynthesisFallback();
+            }
+          };
+
+          audio.addEventListener('loadedmetadata', onLoadedMeta);
+          audio.addEventListener('playing', onPlaying);
+          audio.addEventListener('timeupdate', onTimeUpdate);
+          audio.addEventListener('ended', onEnded);
+          audio.addEventListener('error', onError);
+
+          audio.pause();
+          audio.src = mp3Url;
+          audio.currentTime = 0;
+          audio.playbackRate = voiceSpeed.id === 'sleepy' ? 0.90 : voiceSpeed.id === 'gentle' ? 1.08 : 1.0;
+          audio.load();
+
           setUsingAiVoice(true);
-          setIsSpeaking(true);
-        });
-        audio.addEventListener('timeupdate', () => {
-          if (cancelled || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
-          const ratio = Math.min(1, Math.max(0, audio.currentTime / audio.duration));
-          const idx = Math.min(totalWords - 1, Math.floor(ratio * totalWords));
-          setActiveWordIdx(idx);
-          setBeatProgress(Math.round(ratio * 100));
-        });
-        audio.addEventListener('ended', finishScene);
-        audio.addEventListener('error', startSpeechSynthesisFallback);
+          setActiveWordIdx(startWord);
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+              if (!handledEnd && !cancelled) {
+                handledEnd = true;
+                startSpeechSynthesisFallback();
+              }
+            });
+          }
 
-        setUsingAiVoice(true);
-        setActiveWordIdx(startWord);
-        audio.play().catch(startSpeechSynthesisFallback);
+          // Preload next scene's MP3 silently so transitions are instant on mobile
+          const nextIdx = sceneIdx + 1;
+          if (nextIdx < pages.length && Array.isArray(audioManifest[storyId]) && audioManifest[storyId].includes(nextIdx)) {
+            const nextUrl = `/bedtime-audio/${storyId}/${String(nextIdx + 1).padStart(2, '0')}.mp3`;
+            fetch(nextUrl, { cache: 'force-cache' }).catch(() => {});
+          }
+        }
       } catch {
         startSpeechSynthesisFallback();
       }
@@ -454,11 +509,14 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
       setIsSpeaking(false);
       setUsingAiVoice(false);
       if (localAudio) {
+        if (onLoadedMeta) localAudio.removeEventListener('loadedmetadata', onLoadedMeta);
+        if (onPlaying) localAudio.removeEventListener('playing', onPlaying);
+        if (onTimeUpdate) localAudio.removeEventListener('timeupdate', onTimeUpdate);
+        if (onEnded) localAudio.removeEventListener('ended', onEnded);
+        if (onError) localAudio.removeEventListener('error', onError);
         try {
           localAudio.pause();
-          localAudio.src = '';
         } catch { /* ignore */ }
-        if (voiceAudioRef.current === localAudio) voiceAudioRef.current = null;
       }
       if (typeof window !== 'undefined' && window.speechSynthesis) {
         try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
@@ -480,6 +538,8 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     voiceSpeed.beatPauseMs,
     syncMode.pauseMs,
     audioManifest,
+    ensureUnlockedAudio,
+    pages.length,
     advanceScene,
     stopSpeech,
     clearAdvanceTimers,
@@ -578,6 +638,14 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
   }
 
   function openPlayer(targetId = storyId) {
+    // Unlock the single persistent Audio element right inside the user tap gesture (iOS/Android autoplay fix)
+    const audio = ensureUnlockedAudio();
+    if (audio && Array.isArray(audioManifest[targetId]) && audioManifest[targetId].includes(0)) {
+      try {
+        audio.src = `/bedtime-audio/${targetId}/01.mp3`;
+        audio.play().catch(() => {});
+      } catch { /* ignore */ }
+    }
     setStoryId(targetId);
     setSceneIdx(0);
     setActiveWordIdx(0);

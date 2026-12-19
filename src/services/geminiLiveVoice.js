@@ -2,7 +2,7 @@
 // Audio format: 16kHz mono PCM16 input, 24kHz mono PCM16 output.
 
 const LIVE_WS_BASE =
-  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
 
 function base64FromInt16(int16) {
   const bytes = new Uint8Array(int16.buffer, int16.byteOffset, int16.byteLength);
@@ -161,6 +161,12 @@ export function createGeminiLiveSession({
     }
 
     onStatus('connecting');
+    // Create & unlock AudioContexts before async mic prompt so iOS/Safari/Chrome never mute playback.
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    outputCtx = new AudioCtx({ sampleRate: 24000 });
+    outputCtx.resume().catch(() => {});
+    nextPlayTime = outputCtx.currentTime;
+
     micStream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,
@@ -169,10 +175,8 @@ export function createGeminiLiveSession({
       },
     });
 
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
     inputCtx = new AudioCtx();
-    outputCtx = new AudioCtx({ sampleRate: 24000 });
-    nextPlayTime = outputCtx.currentTime;
+    inputCtx.resume().catch(() => {});
 
     const url = `${LIVE_WS_BASE}?access_token=${encodeURIComponent(token)}`;
     ws = new WebSocket(url);
@@ -318,8 +322,13 @@ export function createGeminiLiveSession({
       }
     };
 
-    ws.onclose = () => {
-      if (!closed) cleanup('closed');
+    ws.onclose = (event) => {
+      if (!closed) {
+        if (event && event.code !== 1000 && event.code !== 1005) {
+          onError(event.reason ? `Voice closed (${event.code}): ${event.reason}` : `Voice connection closed (${event.code}).`);
+        }
+        cleanup('closed');
+      }
     };
   }
 

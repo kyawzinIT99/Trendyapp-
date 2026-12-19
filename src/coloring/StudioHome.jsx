@@ -7,6 +7,7 @@ import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
 import { gifts, storyPath, sources } from '../gift/offers.js';
 import { isPictureFree, isStoryFree, useClubAccess } from '../services/clubAccess.js';
 import PaidPacksSection from './PaidPacksSection.jsx';
+import LiveStoryBuddy from './LiveStoryBuddy.jsx';
 import './studio-home.css';
 
 const params = new URLSearchParams(location.search);
@@ -125,6 +126,7 @@ export default function StudioHome() {
           <h2>{my ? 'အခမဲ့ ပုံပြင်စာအုပ်များ' : 'Free storybooks'}</h2>
           <a href={book} data-activity="book"><BookPlus />{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create your book'}</a>
         </div>
+        <LiveStoryBuddy lang={lang} />
         <div className="studio-books">
           {gifts.map(gift => {
             const theme = THEMES.find(t => t.id === 'story-' + gift.id);

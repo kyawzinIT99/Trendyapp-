@@ -256,3 +256,125 @@
   .studio-section-title { flex-wrap: wrap; }
   .studio-books strong { font-size: 14px; }
 }
+
+/* ── Live AI Voice Story Buddy (English Practice · Club VIP) ── */
+.studio-story-buddy {
+  margin-bottom: 18px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1.5px solid #d9a441;
+  background: linear-gradient(135deg, #0d1f23 0%, #1b1340 58%, #0a3c35 100%);
+  color: #f8fafc;
+  display: grid;
+  gap: 12px;
+}
+.studio-story-buddy.is-live {
+  border-color: #06d6a0;
+  box-shadow: 0 0 0 4px rgba(6, 214, 160, 0.18);
+}
+.studio-story-buddy-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.studio-story-buddy-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 209, 102, 0.18);
+  color: #ffd166;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.studio-story-buddy h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 4px;
+  font-size: 1.08rem;
+  color: #fff6db;
+}
+.studio-story-buddy p {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.48;
+  color: rgba(248, 250, 252, 0.86);
+}
+.studio-story-buddy-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.studio-story-buddy-select {
+  flex: 1 1 210px;
+  display: grid;
+  gap: 4px;
+}
+.studio-story-buddy-select span {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: rgba(248, 250, 252, 0.78);
+}
+.studio-story-buddy-select select {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(10, 15, 34, 0.72);
+  color: #ffffff;
+  font-size: 0.86rem;
+}
+.studio-story-buddy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 0.86rem;
+  cursor: pointer;
+  color: #1b1340;
+  background: linear-gradient(135deg, #ffd166, #ffb703);
+}
+.studio-story-buddy-btn.is-stop {
+  color: #ffffff;
+  background: linear-gradient(135deg, #ef476f, #c9184a);
+}
+.studio-story-buddy-status {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #7ef9d4;
+}
+.studio-story-buddy-quota {
+  font-size: 0.76rem;
+  color: rgba(248, 250, 252, 0.78);
+}
+.studio-story-buddy-subtitle {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(10, 12, 34, 0.56);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.studio-story-buddy-error {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #ff8fa3;
+}
+.studio-story-buddy-trust {
+  font-size: 0.74rem;
+  color: rgba(248, 250, 252, 0.72);
+}
+.studio-story-buddy-trust a {
+  color: #ffd166;
+  text-decoration: underline;
+}

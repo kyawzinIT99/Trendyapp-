@@ -265,6 +265,34 @@ const ART_ITEMS = {
     en: 'Deep-Sea Holo Sub',
     traceEn: 'HOLO SUB',
   },
+  'cozy-cloud-cafe': {
+    id: 'cozy-cloud-cafe',
+    artId: 'cozy-cloud-cafe',
+    my: 'တိမ်ပေါ်က ကော်ဂီ ကဖေး',
+    en: 'Cloud Cafe Corgi',
+    traceEn: 'CLOUD CAFE',
+  },
+  'char-bubble-axolotl': {
+    id: 'char-bubble-axolotl',
+    artId: 'char-bubble-axolotl',
+    my: 'ဂိမ်းကစားနေတဲ့ အာဆိုလိုတယ်',
+    en: 'Gamer Axolotl',
+    traceEn: 'AXOLOTL',
+  },
+  'future-crystal-train': {
+    id: 'future-crystal-train',
+    artId: 'future-crystal-train',
+    my: 'ရောင်နီ မိုးပျံရထား',
+    en: 'Aurora Sky Express',
+    traceEn: 'AURORA',
+  },
+  'festival-lantern-parade': {
+    id: 'festival-lantern-parade',
+    artId: 'festival-lantern-parade',
+    my: 'သီတင်းကျွတ် ကြယ်စီတန်းပွဲ',
+    en: 'Star Lantern Parade',
+    traceEn: 'LANTERN',
+  },
 };
 
 const storyBooks = storyThemes(ART_ITEMS);
@@ -321,6 +349,7 @@ export const THEMES = [
       ART_ITEMS['future-hover-board'],
       ART_ITEMS['future-robo-puppy'],
       ART_ITEMS['future-sky-train'],
+      ART_ITEMS['future-crystal-train'],
       ART_ITEMS['future-mech-dragon'],
       ART_ITEMS['future-space-cafe'],
       ART_ITEMS['future-holo-sub'],
@@ -373,9 +402,12 @@ export const THEMES = [
     coverArtId: 'cozy-boba-panda',
     pages: [
       ART_ITEMS['cozy-boba-panda'],
+      ART_ITEMS['cozy-cloud-cafe'],
+      ART_ITEMS['char-bubble-axolotl'],
       ART_ITEMS['cozy-picnic-bear'],
       ART_ITEMS['fantasy-dino-jungle'],
       ART_ITEMS['cozy-ramen-shop'],
+      ART_ITEMS['festival-lantern-parade'],
     ],
   },
   {

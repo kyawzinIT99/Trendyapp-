@@ -130,6 +130,38 @@ export const SCENES = [
       particles: ['#ffd166', '#ff5d8f', '#06d6a0', '#38bdf8', '#f97316', '#e879f9'],
     },
   },
+  {
+    id: 'pastel-clouds',
+    emoji: '☁️',
+    label: { en: 'Pastel Dream', my: 'တိမ်ရောင်စုံ' },
+    defaultPalette: {
+      sky: ['#3b2f6b', '#6d4c8f', '#b56e91'],
+      accent: '#ffe8a3',
+      text: '#ffffff',
+      soft: '#fff6fa',
+      pillBg: '#ffe8a3',
+      pillText: '#31204f',
+      panelBg: 'rgba(46, 28, 72, 0.56)',
+      border: 'rgba(255, 232, 163, 0.68)',
+      particles: ['#ffe8a3', '#ffb3d9', '#a0f0ed', '#d8bbff', '#ffffff'],
+    },
+  },
+  {
+    id: 'golden-aurora',
+    emoji: '🌌',
+    label: { en: 'Aurora VIP', my: 'ရောင်နီ နဂါးငွေ့' },
+    defaultPalette: {
+      sky: ['#041326', '#0a2d47', '#134e4a'],
+      accent: '#6ee7b7',
+      text: '#f8fafc',
+      soft: '#d1fae5',
+      pillBg: '#ffd166',
+      pillText: '#081b26',
+      panelBg: 'rgba(4, 24, 38, 0.62)',
+      border: 'rgba(110, 231, 183, 0.68)',
+      particles: ['#6ee7b7', '#38bdf8', '#c084fc', '#ffd166', '#ffffff'],
+    },
+  },
 ];
 
 export const PALETTES = [

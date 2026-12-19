@@ -764,6 +764,108 @@ function drawFireworksScene(ctx, t, W, H, style, seed) {
   }
 }
 
+// ── Scene 9: Pastel Dream Clouds (Free bonus) ──────────────────────────────
+function drawPastelCloudsScene(ctx, t, W, H, style, seed) {
+  const { colors } = style;
+  const pack = getPack('pastel-clouds', seed);
+  drawSky(ctx, W, H, colors);
+  drawTwinklingStars(ctx, W, H, t, pack, '#fff8e7', 0.2);
+
+  // Soft pastel rainbow arc across the upper sky
+  const rx = W * 0.5;
+  const ry = H * 0.34;
+  const baseR = W * 0.48;
+  const rainbowCols = ['#ffb3d9', '#ffe8a3', '#a0f0ed', '#d8bbff'];
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  rainbowCols.forEach((c, idx) => {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.arc(rx, ry, baseR - idx * 15, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.stroke();
+  });
+  ctx.restore();
+
+  // Drifting fluffy clouds near top & bottom edges
+  const clouds = [
+    { x: 0.18, y: 0.14, s: 1.0, spd: 8 },
+    { x: 0.78, y: 0.20, s: 0.85, spd: -6 },
+    { x: 0.25, y: 0.88, s: 1.15, spd: 7 },
+    { x: 0.74, y: 0.85, s: 1.05, spd: -5 },
+  ];
+  for (let i = 0; i < clouds.length; i += 1) {
+    const cl = clouds[i];
+    const cx = ((cl.x * W + t * cl.spd) % (W + 180) + (W + 180)) % (W + 180) - 90;
+    const cy = cl.y * H + Math.sin(t * 0.5 + i) * 6;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(cl.s, cl.s);
+    ctx.fillStyle = hexToRgba('#fff5fa', 0.28);
+    [[-34, 6, 26], [0, -8, 36], [36, 6, 28], [-12, 12, 24], [18, 12, 24]].forEach(([ox, oy, rr]) => {
+      ctx.beginPath();
+      ctx.arc(ox, oy, rr, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  for (let i = 0; i < 18; i += 1) {
+    const p = pack.confetti[i];
+    const x = p.x * W + Math.sin(t * 0.9 + p.ph) * 14;
+    const y = ((p.y * H + t * p.fall * 0.5) % H + H) % H;
+    ctx.fillStyle = hexToRgba(colors.particles[i % colors.particles.length], 0.65);
+    drawStar5(ctx, x, y, p.s * 0.95, t * 0.5 + p.ph);
+  }
+}
+
+// ── Scene 10: Aurora Galaxy (VIP) ──────────────────────────────────────────
+function drawGoldenAuroraScene(ctx, t, W, H, style, seed) {
+  const { colors } = style;
+  const pack = getPack('golden-aurora', seed);
+  drawSky(ctx, W, H, colors);
+  drawTwinklingStars(ctx, W, H, t, pack, '#e0f2fe', 0.35);
+
+  const ribbons = [
+    { y: 0.19, amp: 34, freq: 2.1, spd: 0.7, col: colors.particles[0] || '#6ee7b7', h: 120 },
+    { y: 0.30, amp: 28, freq: 2.6, spd: -0.55, col: colors.particles[1] || '#38bdf8', h: 105 },
+    { y: 0.78, amp: 26, freq: 1.9, spd: 0.5, col: colors.particles[2] || '#c084fc', h: 130 },
+  ];
+  ribbons.forEach((rb, idx) => {
+    ctx.save();
+    const grad = ctx.createLinearGradient(0, rb.y * H - rb.h * 0.5, 0, rb.y * H + rb.h * 0.8);
+    grad.addColorStop(0, hexToRgba(rb.col, 0));
+    grad.addColorStop(0.35, hexToRgba(rb.col, 0.28));
+    grad.addColorStop(0.65, hexToRgba(colors.particles[3] || '#ffd166', 0.12));
+    grad.addColorStop(1, hexToRgba(rb.col, 0));
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, rb.y * H + rb.h);
+    for (let x = 0; x <= W; x += 24) {
+      const wave = Math.sin((x / W) * Math.PI * rb.freq + t * rb.spd + idx) * rb.amp;
+      ctx.lineTo(x, rb.y * H + wave);
+    }
+    ctx.lineTo(W, rb.y * H + rb.h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+
+  for (let i = 0; i < 14; i += 1) {
+    const b = pack.bokeh[i];
+    const x = b.x * W + Math.sin(t * 0.4 + b.ph) * 18;
+    const y = b.y * H + Math.cos(t * 0.35 + b.ph) * 14;
+    drawGlow(ctx, x, y, b.r * 0.8, colors.particles[i % colors.particles.length], 0.16);
+  }
+  for (let i = 0; i < 16; i += 1) {
+    const s = pack.stars[i];
+    const x = s.x * W + Math.sin(t * 0.6 + s.ph) * 10;
+    const y = ((s.y * H + t * s.speed * 0.8) % H + H) % H;
+    ctx.fillStyle = hexToRgba('#ffd166', 0.5 + 0.4 * Math.sin(t * 2 + s.ph));
+    drawStar5(ctx, x, y, 5 + (i % 4) * 1.5, t * 0.6 + s.ph);
+  }
+}
+
 const SCENE_DRAWERS = {
   space: drawSpace,
   lanterns: drawLanternsScene,
@@ -773,6 +875,8 @@ const SCENE_DRAWERS = {
   neon: drawNeonScene,
   ocean: drawOceanScene,
   fireworks: drawFireworksScene,
+  'pastel-clouds': drawPastelCloudsScene,
+  'golden-aurora': drawGoldenAuroraScene,
 };
 
 export function drawScene(ctx, t, W, H, style = resolveStyle(), seed = 20261211) {

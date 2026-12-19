@@ -28,9 +28,9 @@ export function stripVipParamFromUrl() {
   }
 }
 
-export const FREE_STORY_IDS = new Set(['valley', 'sea', 'stars', 'cake', 'rain']);
-export const FREE_BIRTHDAY_SCENES = new Set(['space', 'balloons']);
-export const FREE_BIRTHDAY_TRACKS = new Set(['chimes', 'silent']);
+export const FREE_STORY_IDS = new Set(['valley', 'sea', 'stars', 'cake', 'rain', 'festival']);
+export const FREE_BIRTHDAY_SCENES = new Set(['space', 'balloons', 'pastel-clouds']);
+export const FREE_BIRTHDAY_TRACKS = new Set(['chimes', 'lullaby-harp', 'silent']);
 export const FREE_PAINT_IDS = new Set([
   'ocean-turtle',
   'valley-balloon',
@@ -38,7 +38,9 @@ export const FREE_PAINT_IDS = new Set([
   'future-robo-puppy',
   'char-astro-cat',
   'char-chill-capybara',
+  'char-skate-shiba',
   'cozy-boba-panda',
+  'cozy-cloud-cafe',
   'cozy-ramen-shop',
   'fantasy-unicorn-castle',
   'fantasy-dino-jungle',

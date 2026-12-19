@@ -13,6 +13,8 @@ export const SOUNDTRACKS = [
   { id: 'cyber-arcade', emoji: '🚀', en: 'Cyber Space Synth', my: 'အာကာသ ဆင့်သ်', mood: 'Futuristic' },
   { id: 'golden-lanterns', emoji: '🏮', en: 'Golden Lanterns', my: 'ရွှေမီးပုံး တီးလုံး', mood: 'Myanmar Festive' },
   { id: 'lullaby-harp', emoji: '✨', en: 'Starlight Harp', my: 'ကြယ်ရောင် စောင်းသံ', mood: 'Gentle' },
+  { id: 'kpop-sparkle', emoji: '💖', en: 'K-Pop Sparkle', my: 'ခေတ်သစ် ပေါ့ပ်', mood: 'Trendy Pop' },
+  { id: 'acoustic-sunny', emoji: '🎸', en: 'Sunny Acoustic', my: 'ဂစ်တာ နွေးနွေး', mood: 'Warm Cozy' },
 ];
 
 export function findSoundtrack(id) {
@@ -241,6 +243,58 @@ function scheduleTrack(ctx, dest, trackId) {
           type: 'sine', peak: 0.14, attack: 0.015, overtone: 0.15,
         });
       });
+    }
+    return;
+  }
+
+  if (trackId === 'kpop-sparkle') {
+    const beat = 60 / 122;
+    const noise = createNoiseBuffer(ctx);
+    for (let rep = 0; rep < 3; rep += 1) {
+      const offset = rep * 24 * beat;
+      for (let b = 0; b < 24; b += 1) {
+        const t = offset + b * beat;
+        playKick(ctx, dest, t);
+        if (b % 2 === 1) playHat(ctx, dest, noise, t, 0.1, 0.05);
+        playHat(ctx, dest, noise, t + beat * 0.5, 0.06, 0.04);
+      }
+      for (const [midi, start, dur] of HB_MELODY) {
+        playTone(ctx, dest, midiToHz(midi + 12), offset + start * beat, dur * beat * 0.85, {
+          type: 'triangle', peak: 0.16, attack: 0.005, cutoff: 4800, overtone: 0.45,
+        });
+      }
+      for (const [bass, notes, start, dur] of HB_CHORDS) {
+        playTone(ctx, dest, midiToHz(bass - 12), offset + start * beat, dur * beat * 0.7, {
+          type: 'sine', peak: 0.18, attack: 0.008, overtone: 0.1,
+        });
+        notes.forEach((n, i) => {
+          playTone(ctx, dest, midiToHz(n + 12), offset + (start + i * 0.25) * beat, beat * 0.55, {
+            type: 'sine', peak: 0.065, attack: 0.004, overtone: 0.25,
+          });
+        });
+      }
+    }
+    return;
+  }
+
+  if (trackId === 'acoustic-sunny') {
+    const beat = 60 / 98;
+    for (let rep = 0; rep < 2; rep += 1) {
+      const offset = rep * 24 * beat;
+      for (const [midi, start, dur] of HB_MELODY) {
+        playTone(ctx, dest, midiToHz(midi), offset + start * beat, dur * beat * 1.15, {
+          type: 'triangle', peak: 0.21, attack: 0.004, cutoff: 2900, overtone: 0.28,
+        });
+      }
+      for (const [bass, notes, start, dur] of HB_CHORDS) {
+        const steps = Math.max(2, Math.round(dur));
+        for (let s = 0; s < steps; s += 1) {
+          const t = offset + (start + s) * beat;
+          playTone(ctx, dest, midiToHz(s % 2 === 0 ? bass : notes[s % notes.length]), t, beat * 0.9, {
+            type: 'triangle', peak: 0.095, attack: 0.004, cutoff: 1800, overtone: 0.15,
+          });
+        }
+      }
     }
     return;
   }

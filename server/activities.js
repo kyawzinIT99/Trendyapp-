@@ -55,4 +55,14 @@ export const activities = {
     en: ['What glowing creatures will you spot under the coral arch?', 'Try Neon glow brush on the submarine dome and manta ray wings.', 'Draw a secret underwater garden lit up by pearl lanterns.'],
     my: ['သန္တာမုခ်ဦးအောက်မှာ ဘယ်လို လင်းနေတဲ့ ရေသတ္တဝါလေးတွေ တွေ့မလဲ။', 'ရေငုပ်ယာဉ်မှန်လုံးနဲ့ ငါးလိပ်ကျောက်တောင်ပံတွေကို Neon brush နဲ့ ခြယ်ကြည့်ပါ။', 'ပုလဲမီးပုံးလေးတွေနဲ့ လင်းနေတဲ့ ရေအောက်ဥယျာဉ်လေး ဆွဲပါ။'],
   },
+  skycafe: {
+    scene: 1,
+    en: ['What cozy drink would you order at the Cloud Cafe?', 'Blend soft peach, sky blue, and warm cream across the fluffy clouds.', 'Draw your own floating pet enjoying a cookie on a soft cloud cushion.'],
+    my: ['တိမ်ပေါ်ကဖေးမှာ ဘယ်ဖျော်ရည်လေး မှာသောက်ချင်သလဲ။', 'တိမ်လေးတွေပေါ်မှာ မက်မွန်ရောင်နု၊ ကောင်းကင်ပြာနဲ့ နို့နှစ်ရောင်ကို တွဲခြယ်ကြည့်ပါ။', 'တိမ်ခေါင်းအုံးပေါ်မှာ မုန့်စားနေတဲ့ ချစ်စရာ အိမ်မွေးတိရစ္ဆာန်လေး ဆွဲကြည့်ပါ။'],
+  },
+  festival: {
+    scene: 1,
+    en: ['What wish will you make when the star lanterns rise?', 'Colour the lanterns bright gold and coral against a deep indigo night sky.', 'Draw a star lantern and lotus candle glowing together on a calm pond.'],
+    my: ['ကြယ်မီးပုံးလေးတွေ တက်သွားချိန်မှာ ဘာဆုတောင်းမလဲ။', 'မီးပုံးလေးတွေကို ရွှေဝါရောင်၊ ကောင်းကင်ကို အပြာရင့်ရောင်နဲ့ လင်းအောင် ခြယ်ပါ။', 'ရေကန်ထဲမှာ အတူလင်းနေတဲ့ ကြယ်မီးပုံးနဲ့ ကြာဖယောင်းတိုင်လေး ဆွဲကြည့်ပါ။'],
+  },
 };

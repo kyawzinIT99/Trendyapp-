@@ -42,7 +42,7 @@ test('Public story links and sitemap point to complete localized books', () => {
       assert.equal(publicLink(gift, lang, 'story', 'other&name=test'), url);
     }
   }
-  assert.equal(art.size, 66);
+  assert.equal(art.size, 70);
 });
 
 test('Non-story shares keep the requested edition and only the public parameters', () => {

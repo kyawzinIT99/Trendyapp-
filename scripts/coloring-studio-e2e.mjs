@@ -131,9 +131,9 @@ async function main() {
   ];
 
   await s('Page.navigate', { url: BASE });
-  await waitFor(`document.querySelectorAll('.studio-books a').length === 11 && !!document.querySelector('a[download][href="/five-colouring-adventures.pdf"]')`, 20000, 'studio library');
+  await waitFor(`document.querySelectorAll('.studio-books a').length === 13 && !!document.querySelector('a[download][href="/five-colouring-adventures.pdf"]')`, 20000, 'studio library');
   await evaluate(`document.querySelector('#pictures button').click()`);
-  await waitFor(`document.querySelectorAll('.studio-pictures a').length === 66 && document.documentElement.scrollWidth <= innerWidth`, 5000, 'mobile picture library');
+  await waitFor(`document.querySelectorAll('.studio-pictures a').length === 70 && document.documentElement.scrollWidth <= innerWidth`, 5000, 'mobile picture library');
   await waitFor(`document.querySelectorAll('.studio-pack-card').length === 2`, 5000, 'starter paid packs');
   await evaluate(`document.querySelector('[data-testid="header-vip-btn"]').click()`);
   await waitFor(`!!document.querySelector('#pack-unlock-code') && document.documentElement.scrollWidth <= innerWidth`, 5000, 'header vip unlock code form on phone');
@@ -343,7 +343,7 @@ async function main() {
   await waitFor('document.querySelector(".paint-sheet img")?.src.endsWith("reef-bottle.png")');
   check('Painting follows the story', await evaluate('document.querySelector(".paint-story").textContent.includes("bottle")'));
   await tool('Browse pictures');
-  check('Gallery contains 66 unique pictures', await evaluate('new Set([...document.querySelectorAll(".gallery-grid img")].map(img => img.src)).size === 66'));
+  check('Gallery contains 70 unique pictures', await evaluate('new Set([...document.querySelectorAll(".gallery-grid img")].map(img => img.src)).size === 70'));
 
   // Verify storefront home drawer links to both ./birthday/ and ./coloring/
   {

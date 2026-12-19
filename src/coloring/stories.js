@@ -132,6 +132,30 @@ const stories = [
     ['ocean-whale', 'Rainbow Whale rose gently through the waves with a joyful splash.', 'သက်တံဝေလငါးလေးက ပျော်ရွှင်စွာ ရေလှိုင်းကြားကနေ ခုန်တက်လာတယ်။'],
     ['reef-light', 'Above the bay, the lighthouse beamed back to welcome the reef explorers home.', 'ကမ်းခြေက မီးပြတိုက်က ပင်လယ်စွန့်စားသူတွေကို အိမ်ပြန်ကြိုဆိုဖို့ မီးထိုးပြလိုက်တယ်။', 'Lighthouse', 'မီးပြတိုက်'],
   ]],
+  ['skycafe', 'Cloud Cafe & Floating Pets', 'တိမ်ပေါ်က ကဖေးလေး', [
+    ['cozy-cloud-cafe', 'Above the sunrise clouds, Corgi opened the floating Cloud Cafe.', 'နေထွက်ချိန် တိမ်တွေအထက်မှာ ကော်ဂီလေးက တိမ်ပေါ်ကဖေးကို ဖွင့်လိုက်တယ်။'],
+    ['future-crystal-train', 'Guests arrived gliding along the glowing Aurora Sky Express.', 'ဧည့်သည်တွေက လင်းနေတဲ့ ရောင်နီမိုးပျံရထားလေး စီးပြီး ရောက်လာကြတယ်။'],
+    ['char-bubble-axolotl', 'Gamer Axolotl brought a sparkling console and giant bubble tea.', 'ဂိမ်းကစားတဲ့ အာဆိုလိုတယ်လေးက ဂိမ်းစက်နဲ့ ဘိုဘာခွက်ကြီး ယူလာတယ်။'],
+    ['cozy-boba-panda', 'Panda whipped fluffy cloud foam onto every warm mug.', 'ပန်ဒါလေးက ခွက်တိုင်းပေါ်မှာ တိမ်လိုနူးညံ့တဲ့ အမြှုပ်လေးတွေ တင်ပေးတယ်။'],
+    ['future-space-cafe', 'A tiny robot waiter zipped between tables on silver rollers.', 'စက်ရုပ်စားပွဲထိုးလေးက ငွေရောင်ဘီးတွေနဲ့ စားပွဲတွေကြား ပြေးလွှားနေတယ်။'],
+    ['char-astro-cat', 'Astro Cat shared star-shaped sugar cookies from the moon.', 'အာကာသကြောင်လေးက လပေါ်က ကြယ်ပုံကွတ်ကီးတွေ မျှဝေပေးတယ်။'],
+    ['char-pocket-fox', 'Pocket Fox balanced three floating teacups without spilling a drop.', 'မြေခွေးလေးက ရေတစ်စက်မှ မဖိတ်ဘဲ လေပေါ်မျောနေတဲ့ လက်ဖက်ရည်ခွက် သုံးခွက်ကို ထိန်းလိုက်တယ်။'],
+    ['cozy-picnic-bear', 'Bear spread a rainbow blanket on the softest sunset cloud.', 'ဝက်ဝံလေးက အနူးညံ့ဆုံး တိမ်ပေါ်မှာ သက်တံရောင်ဖျာလေး ခင်းလိုက်တယ်။'],
+    ['moon-garden', 'Tiny star petals drifted gently past every round window.', 'ပြတင်းပေါက်တိုင်းနားမှာ ကြယ်ပန်းပွင့်ဖတ်လေးတွေ ညင်သာစွာ လွင့်မျောနေတယ်။', 'Star garden', 'ကြယ်ပန်းဥယျာဉ်'],
+    ['moon-home', 'As the first stars blinked on, every cloud window glowed warm gold.', 'ကြယ်လေးတွေ ထွက်လာတော့ တိမ်ကဖေးပြတင်းပေါက်တိုင်း ရွှေရောင်လင်းနေတော့တယ်။', 'Star house', 'ကြယ်အိမ်လေး'],
+  ]],
+  ['festival', 'Thadingyut Star Parade', 'သီတင်းကျွတ် ကြယ်စီတန်းပွဲ', [
+    ['festival-lantern-parade', 'As dusk turned indigo, children gathered with glowing star lanterns.', 'ညနေခင်း မှောင်စပျိုးချိန်မှာ ကလေးတွေ ကြယ်ပုံမီးပုံးလေးတွေ ကိုင်ပြီး စုဝေးလာကြတယ်။'],
+    ['valley-gate', 'Golden paper banners sparkled above the open village archway.', 'ရွာမုခ်ဦးပေါ်မှာ ရွှေရောင်စက္ကူတံခွန်လေးတွေ တဖျပ်ဖျပ် လင်းနေတယ်။', 'Garden gate', 'ဥယျာဉ်တံခါး'],
+    ['town-bakery', 'Bunny handed out warm honey cakes before the parade began.', 'စီတန်းပွဲ မစခင် ယုန်လေးက ပျားရည်ကိတ် ပူပူနွေးနွေးလေးတွေ ဝေပေးတယ်။'],
+    ['party-market', 'At the flower stall, everyone picked fresh yellow blossoms.', 'ပန်းဆိုင်မှာ အားလုံး လတ်ဆတ်တဲ့ အဝါရောင်ပန်းလေးတွေ ရွေးကြတယ်။', 'Flower stall', 'ပန်းဆိုင်'],
+    ['party-band', 'Soft drums and bright bells filled the lane with joyful rhythm.', 'ဗုံသံနဲ့ ခေါင်းလောင်းသံလေးတွေက လမ်းလေးတစ်လျှောက် ပျော်ရွှင်စွာ ပျံ့လွင့်နေတယ်။', 'Parade', 'တီးဝိုင်း'],
+    ['valley-bridge', 'Families walked together across the bridge reflected in the pond.', 'မိသားစုတွေ ရေကန်ထဲ အရိပ်ထင်နေတဲ့ တံတားလေးပေါ် အတူဖြတ်လျှောက်ကြတယ်။', 'Bridge', 'တံတားလေး'],
+    ['valley-boat', 'One by one, kids floated tiny lotus candles onto the calm water.', 'ကလေးတွေက ကြာပန်းဖယောင်းတိုင်လေးတွေကို ရေပြင်ပေါ် တစ်ခုပြီးတစ်ခု မျှောလိုက်ကြတယ်။', 'Paper boat', 'စက္ကူလှေ'],
+    ['valley-peacock', 'Peacock twirled beneath the festival lights like a painted fan.', 'ဒေါင်းလေးက မီးရောင်အောက်မှာ ပန်းချီကားတစ်ချပ်လို လှလှပပ ကခုန်နေတယ်။', 'Peacock', 'ဒေါင်းလေး'],
+    ['valley-balloon', 'Above the treetops, warm sky lanterns drifted toward the moon.', 'သစ်ပင်ထိပ်တွေအထက်မှာ မီးပုံးပျံလေးတွေ လမင်းဆီ ညင်သာစွာ တက်သွားကြတယ်။', 'Balloon ride', 'မီးပုံးပျံ'],
+    ['valley-lantern', 'A hundred golden reflections danced across the peaceful night.', 'ရွှေရောင်မီးအလင်းတစ်ရာက ငြိမ်းချမ်းတဲ့ ညရေပြင်ပေါ်မှာ လင်းထိန်နေတော့တယ်။', 'Lotus light', 'ကြာမီးခွက်'],
+  ]],
 ];
 
 export function storyThemes(catalog) {

@@ -396,18 +396,26 @@ test('club subscription issuing, multi-pack CLUB redeem, expiry check, and feedb
 });
 
 test('Hybrid Freemium allowances and Club session expiry behave accurately', () => {
-  assert.equal(FREE_PAINT_IDS.size, 16);
+  assert.equal(FREE_PAINT_IDS.size, 18);
   assert.equal(isPictureFree('ocean-turtle'), true);
+  assert.equal(isPictureFree('cozy-cloud-cafe'), true);
   assert.equal(isPictureFree('bldg-future-city'), false);
-  assert.equal(FREE_STORY_IDS.size, 5);
+  assert.equal(isPictureFree('char-bubble-axolotl'), false);
+  assert.equal(FREE_STORY_IDS.size, 6);
   assert.equal(isStoryFree('valley'), true);
+  assert.equal(isStoryFree('festival'), true);
   assert.equal(isStoryFree('cyber'), false);
-  assert.equal(FREE_BIRTHDAY_SCENES.size, 2);
+  assert.equal(isStoryFree('skycafe'), false);
+  assert.equal(FREE_BIRTHDAY_SCENES.size, 3);
   assert.equal(isBirthdaySceneFree('space'), true);
+  assert.equal(isBirthdaySceneFree('pastel-clouds'), true);
   assert.equal(isBirthdaySceneFree('lanterns'), false);
-  assert.equal(FREE_BIRTHDAY_TRACKS.size, 2);
+  assert.equal(isBirthdaySceneFree('golden-aurora'), false);
+  assert.equal(FREE_BIRTHDAY_TRACKS.size, 3);
   assert.equal(isBirthdayTrackFree('chimes'), true);
+  assert.equal(isBirthdayTrackFree('lullaby-harp'), true);
   assert.equal(isBirthdayTrackFree('golden-lanterns'), false);
+  assert.equal(isBirthdayTrackFree('kpop-sparkle'), false);
 
   const nowMs = Date.parse('2026-12-18T12:00:00Z');
   assert.equal(isSessionValid({ memberCode: 'CLUB-ABCD-2345', renewsAt: '2027-01-18T12:00:00Z' }, nowMs), true);

@@ -10,6 +10,8 @@ export const gifts = [
   { id: 'dino', en: 'Dino Crystal Cave', my: 'ဒိုင်နိုဆော ဖန်ဂူ', scene: 'rainbow', theme: 'cozy-adventure', art: 'fantasy-dino-jungle' },
   { id: 'boba', en: 'Midnight Ramen', my: 'ညလယ်ခေါက်ဆွဲ', scene: 'cake', theme: 'cozy-adventure', art: 'cozy-ramen-shop' },
   { id: 'reef', en: 'Neon Reef', my: 'နီယွန် သန္တာ', scene: 'ocean', theme: 'ocean', art: 'future-holo-sub' },
+  { id: 'skycafe', en: 'Cloud Cafe', my: 'တိမ်ပေါ်က ကဖေး', scene: 'pastel-clouds', theme: 'cozy-adventure', art: 'cozy-cloud-cafe' },
+  { id: 'festival', en: 'Star Parade', my: 'ကြယ်စီတန်းပွဲ', scene: 'lanterns', theme: 'places-buildings', art: 'festival-lantern-parade' },
 ];
 
 export const sources = ['store', 'telegram', 'copy', 'share', 'print', 'story', 'seller', 'facebook', 'whatsapp'];

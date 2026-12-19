@@ -65,4 +65,39 @@ export const activities = {
     en: ['What wish will you make when the star lanterns rise?', 'Colour the lanterns bright gold and coral against a deep indigo night sky.', 'Draw a star lantern and lotus candle glowing together on a calm pond.'],
     my: ['ကြယ်မီးပုံးလေးတွေ တက်သွားချိန်မှာ ဘာဆုတောင်းမလဲ။', 'မီးပုံးလေးတွေကို ရွှေဝါရောင်၊ ကောင်းကင်ကို အပြာရင့်ရောင်နဲ့ လင်းအောင် ခြယ်ပါ။', 'ရေကန်ထဲမှာ အတူလင်းနေတဲ့ ကြယ်မီးပုံးနဲ့ ကြာဖယောင်းတိုင်လေး ဆွဲကြည့်ပါ။'],
   },
+  shiba: {
+    scene: 1,
+    en: ['What cool color would you paint Shiba’s skateboard?', 'Try sunny yellow, soft pink, and mint green for the park path.', 'Draw your favorite pet wearing a funny hat on wheels!'],
+    my: ['ရှီဘာလေးရဲ့ စကိတ်ဘုတ်ကို ဘယ်အရောင်ခြယ်ချင်သလဲ။', 'ပန်းခြံလမ်းလေးအတွက် အဝါနု၊ ပန်းရောင်နဲ့ စိမ်းနုရောင်လေးတွေ သုံးကြည့်ပါ။', 'ကိုယ်ချစ်တဲ့ အိမ်မွေးတိရစ္ဆာန်လေး ဦးထုပ်ဆောင်းပြီး စကိတ်စီးနေပုံ ဆွဲကြည့်ပါ။'],
+  },
+  aurora: {
+    scene: 1,
+    en: ['Where would you ride the glowing Aurora Sky Express?', 'Blend teal, emerald green, and warm gold across the night sky.', 'Draw your own glass train window looking out at floating clouds.'],
+    my: ['ရောင်နီမိုးပျံရထားကြီးနဲ့ ဘယ်နေရာကို ခရီးသွားချင်သလဲ။', 'ညကောင်းကင်ပေါ်မှာ စိမ်းပြာရောင်၊ အစိမ်းနဲ့ ရွှေရောင်ကို တွဲခြယ်ကြည့်ပါ။', 'တိမ်လေးတွေကို ကြည့်နေရတဲ့ ကိုယ်ပိုင်မှန်ရထား ပြတင်းပေါက်လေး ဆွဲကြည့်ပါ။'],
+  },
+  capy: {
+    scene: 1,
+    en: ['What relaxing sound would you hear at the hot-spring lagoon?', 'Use soft turquoise for the water and sunny orange for the floating yuzu fruit.', 'Draw a funny towel hat on your favorite calm animal!'],
+    my: ['ရေပူစမ်းကန်လေးမှာ ဘယ်လို အေးချမ်းတဲ့ အသံတွေ ကြားရမလဲ။', 'ရေအတွက် စိမ်းပြာနုနဲ့ လိမ္မော်သီးအတွက် လိမ္မော်ရောင် သုံးခြယ်ကြည့်ပါ။', 'ကိုယ်ကြိုက်တဲ့ တိရစ္ဆာန်လေး ခေါင်းပေါ် တဘက်လေးတင်ထားပုံ ဆွဲပါ။'],
+  },
+  bakery: {
+    scene: 1,
+    en: ['Which cupcake flavor would you bake first at Sunny Bakery?', 'Paint warm cream, berry pink, and golden crust tones.', 'Design a smiling birthday cupcake with three colorful toppings.'],
+    my: ['နေသာမုန့်ဆိုင်မှာ ဘယ်အရသာ ကိတ်မုန့်လေး အရင်ဖုတ်ချင်သလဲ။', 'ခရင်မ်ရောင်၊ ပန်းရောင်နဲ့ ရွှေဝါရောင်လေးတွေ တွဲခြယ်ကြည့်ပါ။', 'အပေါ်မှာ ၃ မျိုးဆင်ထားတဲ့ ပြုံးနေတဲ့ ကိတ်မုန့်လေး ဆွဲကြည့်ပါ။'],
+  },
+  dragon: {
+    scene: 1,
+    en: ['What treasure does the gentle Mech Dragon guard in the clouds?', 'Combine metallic teal, sky blue, and bright gold along the wings.', 'Draw your own friendly sky dragon flying past a floating island.'],
+    my: ['စက်ရုပ်နဂါးလေးက တိမ်တွေကြားမှာ ဘယ်လိုရတနာ စောင့်ရှောက်နေသလဲ။', 'တောင်ပံတွေကို စိမ်းပြာရောင်၊ ကောင်းကင်ပြာနဲ့ ရွှေရောင် တွဲခြယ်ပါ။', 'တိမ်ကျွန်းလေးဘေး ပျံသန်းနေတဲ့ ကိုယ်ပိုင်နဂါးလေး ဆွဲကြည့်ပါ။'],
+  },
+  axolotl: {
+    scene: 1,
+    en: ['What teamwork rule helped Axolotl win the final castle level?', 'Try bright pastel pink, electric cyan, and soft purple glow colors.', 'Draw your own cozy dream game controller with star buttons.'],
+    my: ['ဘယ်လို စုပေါင်းအားကြောင့် အာဆိုလိုတယ်လေး အနိုင်ရသွားသလဲ။', 'ပန်းရောင်နု၊ စိမ်းပြာနဲ့ ခရမ်းရောင်တောက်တောက်လေးတွေ သုံးကြည့်ပါ။', 'ကြယ်ခလုတ်လေးတွေပါတဲ့ ကိုယ်ပိုင် ဂိမ်းစက်လေး ဆွဲကြည့်ပါ။'],
+  },
+  panda: {
+    scene: 1,
+    en: ['What new boba tea flavor would you invent for Panda’s stall?', 'Blend warm amber lantern light with soft lavender and mango gold.', 'Draw a cute smiling boba cup with your favorite fruit topping.'],
+    my: ['ပန်ဒါလေးရဲ့ ဆိုင်အတွက် ဘယ်ဘိုဘာအရသာသစ် ဖန်တီးချင်သလဲ။', 'မီးပုံးရွှေဝါရောင်နဲ့ ခရမ်းနု၊ သရက်ရောင်လေးတွေ တွဲခြယ်ကြည့်ပါ။', 'သစ်သီးလေးတွေပါတဲ့ ပြုံးနေတဲ့ ဘိုဘာခွက်လေး ဆွဲကြည့်ပါ။'],
+  },
 };

@@ -12,6 +12,13 @@ export const gifts = [
   { id: 'reef', en: 'Neon Reef', my: 'နီယွန် သန္တာ', scene: 'ocean', theme: 'ocean', art: 'future-holo-sub' },
   { id: 'skycafe', en: 'Cloud Cafe', my: 'တိမ်ပေါ်က ကဖေး', scene: 'pastel-clouds', theme: 'cozy-adventure', art: 'cozy-cloud-cafe' },
   { id: 'festival', en: 'Star Parade', my: 'ကြယ်စီတန်းပွဲ', scene: 'lanterns', theme: 'places-buildings', art: 'festival-lantern-parade' },
+  { id: 'shiba', en: 'Skate Shiba Day', my: 'စကိတ်ရှီဘာနေ့', scene: 'balloons', theme: 'toys-cartoons', art: 'char-skate-shiba' },
+  { id: 'aurora', en: 'Aurora Express', my: 'ရောင်နီမိုးပျံရထား', scene: 'golden-aurora', theme: 'future-worlds', art: 'future-crystal-train' },
+  { id: 'capy', en: 'Capybara Spa', my: 'ကပီဘာရာ ရေပူစမ်း', scene: 'ocean', theme: 'toys-cartoons', art: 'char-chill-capybara' },
+  { id: 'bakery', en: 'Sunny Bakery', my: 'နေသာမုန့်ဆိုင်', scene: 'cake', theme: 'town', art: 'town-bakery' },
+  { id: 'dragon', en: 'Mech Dragon Skies', my: 'မိုးပျံနဂါးကမ္ဘာ', scene: 'fireworks', theme: 'future-worlds', art: 'future-mech-dragon' },
+  { id: 'axolotl', en: 'Gamer Axolotl', my: 'ဂိမ်းဆော့အာဆိုလိုတယ်', scene: 'neon', theme: 'toys-cartoons', art: 'char-bubble-axolotl' },
+  { id: 'panda', en: 'Boba Panda Night', my: 'ဘိုဘာပန်ဒါညခင်း', scene: 'lanterns', theme: 'cozy-adventure', art: 'cozy-boba-panda' },
 ];
 
 export const sources = ['store', 'telegram', 'copy', 'share', 'print', 'story', 'seller', 'facebook', 'whatsapp'];

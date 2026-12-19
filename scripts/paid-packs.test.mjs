@@ -402,7 +402,7 @@ test('Hybrid Freemium allowances and Club session expiry behave accurately', () 
   assert.equal(isPictureFree('cozy-cloud-cafe'), true);
   assert.equal(isPictureFree('bldg-future-city'), false);
   assert.equal(isPictureFree('char-bubble-axolotl'), false);
-  assert.equal(FREE_STORY_IDS.size, 6);
+  assert.equal(FREE_STORY_IDS.size, 9);
   assert.equal(isStoryFree('valley'), true);
   assert.equal(isStoryFree('festival'), true);
   assert.equal(isStoryFree('cyber'), false);

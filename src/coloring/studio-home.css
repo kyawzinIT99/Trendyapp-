@@ -378,3 +378,28 @@
   color: #ffd166;
   text-decoration: underline;
 }
+.studio-story-buddy-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.studio-story-buddy-mode button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(248, 250, 252, 0.9);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.studio-story-buddy-mode button.is-active {
+  border-color: #ffd166;
+  background: rgba(255, 209, 102, 0.22);
+  color: #fff6db;
+}
+.studio-story-buddy-mode button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

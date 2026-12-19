@@ -13,15 +13,16 @@ function formatTimer(sec) {
   return `${m}:${rem}`;
 }
 
-function buildStorySystemPrompt(storyTitleEn, storyTitleMy, my) {
+function buildStorySystemPrompt(storyTitleEn, storyTitleMy, voiceMode) {
+  const burmeseRule = voiceMode === 'both'
+    ? 'Speak mainly in clear, simple English (1–3 short sentences per turn). Only when the child asks or seems stuck, give a brief, gentle Burmese hint, then return to English.'
+    : 'CRITICAL: Speak in ENGLISH ONLY. Do NOT speak Burmese unless the child explicitly asks for a Burmese translation. Keep every sentence simple, warm, slow, and crystal-clear for English learners.';
   return [
-    'You are Trendy Studio’s friendly, encouraging AI English Story Buddy for Burmese-speaking kids (ages 5–14) and parents.',
+    'You are Trendy Studio’s friendly, encouraging AI English Story Buddy for children (ages 5–14) and English learners.',
     `Today’s featured storybook is "${storyTitleEn}" (${storyTitleMy}).`,
-    'Speak warmly in clear, simple English (1–3 short sentences per turn) so the child easily follows and improves their English speaking and listening.',
-    'If the child seems stuck or asks in Burmese, give a very short helpful Burmese hint, then gently guide them back to an easy English word or sentence.',
+    burmeseRule,
     'Start by greeting the child, briefly introducing the story, teaching 1 fun English word from the story, and asking them to say it or answer an easy question.',
     'Always keep every word kid-safe, positive, and fun.',
-    my ? 'Include brief Burmese encouragement when helpful.' : 'Keep explanations simple and easy for beginners.',
   ].join(' ');
 }
 
@@ -29,6 +30,7 @@ export default function LiveStoryBuddy({ lang = 'en' }) {
   const my = lang === 'my';
   const { isClub, session } = useClubAccess();
   const [selectedId, setSelectedId] = useState(gifts[0]?.id || 'stars');
+  const [voiceMode, setVoiceMode] = useState('en'); // 'en' (English only default) | 'both' (Optional Burmese hints)
   const [status, setStatus] = useState('idle'); // idle | fetching | connecting | listening | speaking
   const [secondsLeft, setSecondsLeft] = useState(180);
   const [quota, setQuota] = useState(null);
@@ -74,8 +76,10 @@ export default function LiveStoryBuddy({ lang = 'en' }) {
       const live = createGeminiLiveSession({
         token: tokenResp.token,
         model: tokenResp.model,
-        systemInstruction: buildStorySystemPrompt(titleEn, titleMy, my),
-        greetingPrompt: `Greet the child warmly in simple English, introduce the story "${titleEn}" (${titleMy}) in 1–2 short sentences, teach 1 easy English word from it, and ask the child to say that word out loud.`,
+        systemInstruction: buildStorySystemPrompt(titleEn, titleMy, voiceMode),
+        greetingPrompt: voiceMode === 'both'
+          ? `Greet the child warmly in simple English, introduce the story "${titleEn}" in 1–2 short sentences, teach 1 easy English word with a short Burmese meaning, and ask the child to say the English word out loud.`
+          : `Speak in ENGLISH ONLY. Greet the child warmly in simple English, introduce the story "${titleEn}" in 1–2 short sentences, teach 1 easy English word from it, and ask the child to say that English word out loud.`,
         maxSessionSeconds: maxSec,
         silenceTimeoutSeconds: Number(tokenResp.silenceTimeoutSeconds || 25),
         onStatus: (next) => setStatus(next),
@@ -145,6 +149,31 @@ export default function LiveStoryBuddy({ lang = 'en' }) {
           </p>
         </div>
         {!isClub && <span className="studio-tier-vip">VIP</span>}
+      </div>
+
+      <div className="studio-story-buddy-mode" role="radiogroup" aria-label={my ? 'AI အသံ ဘာသာစကား' : 'AI voice language'}>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={voiceMode === 'en'}
+          className={voiceMode === 'en' ? 'is-active' : ''}
+          disabled={busy}
+          onClick={() => setVoiceMode('en')}
+          data-testid="story-buddy-mode-en"
+        >
+          🇬🇧 English Only (Best Practice)
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={voiceMode === 'both'}
+          className={voiceMode === 'both' ? 'is-active' : ''}
+          disabled={busy}
+          onClick={() => setVoiceMode('both')}
+          data-testid="story-buddy-mode-both"
+        >
+          🇲🇲 + Optional Burmese Hints
+        </button>
       </div>
 
       <div className="studio-story-buddy-controls">

@@ -1,4 +1,5 @@
 export const TELEGRAM_SHOP_URL = 'https://t.me/TrendyAppShop_bot';
+export const WHATSAPP_SHOP_URL = 'https://wa.me/66825674570';
 export const STUDIO_CANONICAL_BASE = 'https://trendyshop.app/coloring/';
 export const PACK_ORDER_WEBHOOK_URL =
   'https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-studio-pack-order';
@@ -214,6 +215,10 @@ export function buildTelegramPrefillUrl(orderSummary) {
 
 export function buildServiceTelegramUrl(opts = {}) {
   return buildTelegramPrefillUrl(formatServiceTelegramMessage(opts));
+}
+
+export function buildServiceWhatsAppUrl(opts = {}) {
+  return `${WHATSAPP_SHOP_URL}?text=${encodeURIComponent(formatServiceTelegramMessage(opts).trim())}`;
 }
 
 export function formatPackOrderSummary(pack, details = {}, lang = 'en') {

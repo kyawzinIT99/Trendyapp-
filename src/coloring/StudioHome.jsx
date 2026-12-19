@@ -169,6 +169,10 @@ export default function StudioHome() {
           {my ? 'မိဘများအတွက် · Facebook' : 'Parents: follow itsolutions.mm on Facebook'} <ArrowRight />
         </a>
         {' · '}
+        <a href="https://wa.me/66825674570" target="_blank" rel="noreferrer">
+          {my ? '💬 WhatsApp Business' : 'WhatsApp Business'}
+        </a>
+        {' · '}
         <a href="/privacy/">{my ? 'လုံခြုံရေးနှင့် စည်းကမ်းချက်များ' : 'Privacy, Terms & Kid-Safety'}</a>
       </footer>
     </main>

@@ -11,6 +11,7 @@ import {
 } from '../services/clubAccess.js';
 import {
   buildServiceTelegramUrl,
+  buildServiceWhatsAppUrl,
   buildTelegramPrefillUrl,
   CLUB_PLANS,
   FALLBACK_PAID_PACKS,
@@ -485,6 +486,20 @@ export default function PaidPacksSection({ lang = 'en' }) {
               {my
                 ? 'ငွေလွှဲပြီးသား (သို့) Browser ဖျက်မိ၍ ကုဒ်ပျောက်နေပါသလား? Telegram မှ ပြန်တောင်းမည်'
                 : 'Already paid or cleared browser? Recover your 1-tap VIP link on Telegram →'}
+            </a>
+            {' · '}
+            <a
+              href={buildServiceWhatsAppUrl({
+                serviceType: 'club_subscription',
+                itemId: 'vip-recovery',
+                itemTitle: 'VIP Code Recovery',
+                customerDemand: 'I already paid for Club VIP and cleared my browser / lost my code. Please resend my 1-tap VIP link.',
+                lang,
+              })}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {my ? '💬 WhatsApp မှ ဆက်သွယ်မည်' : 'WhatsApp Business →'}
             </a>
           </p>
 

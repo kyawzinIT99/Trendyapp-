@@ -545,3 +545,13 @@ html, body {
   overflow-x: clip;
   touch-action: pan-y;
 }
+.bs-btn-whatsapp {
+  background: #25d366;
+  color: #0b2d18;
+  font-weight: 800;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}

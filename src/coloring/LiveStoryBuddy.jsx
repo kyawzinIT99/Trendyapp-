@@ -75,14 +75,18 @@ export default function LiveStoryBuddy({ lang = 'en' }) {
         token: tokenResp.token,
         model: tokenResp.model,
         systemInstruction: buildStorySystemPrompt(titleEn, titleMy, my),
+        greetingPrompt: `Greet the child warmly in simple English, introduce the story "${titleEn}" (${titleMy}) in 1–2 short sentences, teach 1 easy English word from it, and ask the child to say that word out loud.`,
         maxSessionSeconds: maxSec,
         silenceTimeoutSeconds: Number(tokenResp.silenceTimeoutSeconds || 25),
         onStatus: (next) => setStatus(next),
         onTick: (sec) => setSecondsLeft(sec),
         onTranscript: ({ role, text }) => {
-          const clean = String(text || '').trim();
-          if (!clean) return;
-          setSubtitle(`${role === 'ai' ? 'Buddy: ' : 'You: '}${clean}`.slice(0, 180));
+          if (!text) return;
+          setSubtitle((prev) => {
+            const label = role === 'ai' ? 'Buddy: ' : 'You: ';
+            if (prev.startsWith(label)) return (prev + text).slice(-180);
+            return (label + String(text).trimStart()).slice(-180);
+          });
         },
         onError: (msg) => setError(msg),
         onClose: (reason) => {

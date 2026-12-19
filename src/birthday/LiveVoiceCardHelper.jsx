@@ -104,6 +104,7 @@ export default function LiveVoiceCardHelper({
         token: tokenResp.token,
         model: tokenResp.model,
         systemInstruction: SYSTEM_INSTRUCTION,
+        greetingPrompt: 'Greet the parent briefly and ask who the birthday card is for (name, age, Burmese or English, theme).',
         tools: TOOLS,
         maxSessionSeconds: maxSec,
         silenceTimeoutSeconds: Number(tokenResp.silenceTimeoutSeconds || 25),
@@ -112,10 +113,9 @@ export default function LiveVoiceCardHelper({
         onTranscript: ({ role, text }) => {
           if (!text) return;
           setSubtitle((prev) => {
-            const prefix = role === 'ai' ? 'AI: ' : 'You: ';
-            const clean = String(text).trim();
-            if (!clean) return prev;
-            return `${prefix}${clean}`.slice(0, 180);
+            const label = role === 'ai' ? 'AI: ' : 'You: ';
+            if (prev.startsWith(label)) return (prev + text).slice(-180);
+            return (label + String(text).trimStart()).slice(-180);
           });
         },
         onToolCall: (name, args) => {

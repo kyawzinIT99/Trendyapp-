@@ -56,6 +56,7 @@ export function createGeminiLiveSession({
   token,
   model = 'models/gemini-2.5-flash-native-audio-latest',
   systemInstruction = '',
+  greetingPrompt = 'Greet the user warmly in one short friendly sentence and ask how you can help.',
   tools = [],
   maxSessionSeconds = 180,
   silenceTimeoutSeconds = 25,
@@ -164,7 +165,14 @@ export function createGeminiLiveSession({
     // Create & unlock AudioContexts before async mic prompt so iOS/Safari/Chrome never mute playback.
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     outputCtx = new AudioCtx({ sampleRate: 24000 });
-    outputCtx.resume().catch(() => {});
+    try {
+      await outputCtx.resume();
+      const unlockBuf = outputCtx.createBuffer(1, 1, 24000);
+      const unlockSrc = outputCtx.createBufferSource();
+      unlockSrc.buffer = unlockBuf;
+      unlockSrc.connect(outputCtx.destination);
+      unlockSrc.start(0);
+    } catch { /* ignore unlock failures */ }
     nextPlayTime = outputCtx.currentTime;
 
     micStream = await navigator.mediaDevices.getUserMedia({
@@ -244,10 +252,10 @@ export function createGeminiLiveSession({
         sourceNode.connect(processor);
         processor.connect(inputCtx.destination);
 
-        // Gentle opening prompt so the assistant greets immediately.
+        // Gentle opening prompt tailored to the active studio feature.
         sendJson({
           clientContent: {
-            turns: [{ role: 'user', parts: [{ text: 'Greet the parent briefly and ask who the birthday card is for (name, age, Burmese or English, theme).' }] }],
+            turns: [{ role: 'user', parts: [{ text: greetingPrompt }] }],
             turnComplete: true,
           },
         });

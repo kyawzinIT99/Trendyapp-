@@ -1,0 +1,23 @@
+# Trendy Creative Studio (trendyshop.app)
+
+> Bilingual (English + Burmese) creative studio for children, parents, and teachers. No ads, no sign-up required to try free, installable PWA.
+
+## Core Services (1 Key Club VIP unlocks all)
+- **Live Painting & Printable Coloring** (`https://trendyshop.app/coloring/?paint=1`): 70 modern illustrations (18 free, 52 VIP) plus a free 56-page printable A4 PDF (`https://trendyshop.app/five-colouring-adventures.pdf`).
+- **Bilingual Storybooks** (`https://trendyshop.app/coloring/#books`): 30 complete 10-scene storybooks in English and Burmese (12 free, 18 VIP — 60 localized pages).
+- **Birthday Video Studio** (`https://trendyshop.app/birthday/`): 10 animated themes, 8 soundtracks + silent mode, 30-second MP4 & PNG exports (free with small `trendyshop.app` footer; watermark-free for Club VIP).
+- **Live AI Voice** (`CLUB-` VIP): Real-time voice Story Buddy (English Only default with optional Burmese hints for speaking practice) and Birthday Card Voice Helper.
+
+## Pricing
+- Free tier available with no signup.
+- Trendy Club VIP: A$4.99/mo · 149 THB/mo · 15,000 MMK/mo (or Yearly: A$39.90/yr · 1,190 THB/yr · 120,000 MMK/yr).
+
+## Official Links
+- Website: https://trendyshop.app/
+- Coloring & Storybooks: https://trendyshop.app/coloring/
+- Birthday Studio: https://trendyshop.app/birthday/
+- Privacy & Kid-Safety: https://trendyshop.app/privacy/
+- Sitemap: https://trendyshop.app/sitemap.xml
+- Telegram Support: https://t.me/TrendyAppShop_bot
+- WhatsApp Business: https://wa.me/66825674570
+- Facebook Page: https://www.facebook.com/1733566293589061

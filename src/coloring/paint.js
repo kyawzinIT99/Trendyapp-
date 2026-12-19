@@ -278,23 +278,28 @@ export function stroke(ctx, action, start = 0) {
   }
 }
 
-export function replayStrokeInRegion(ctx, outline, action, maskCanvas = null, baseCanvas = null) {
+export function replayStrokeInRegion(ctx, outline, action, maskCanvas = null, baseCanvas = null, scratchCanvas = null, startIndex = 0) {
   const { width, height } = ctx.canvas;
   const mask = maskCanvas || buildRegionMask(outline, width, height, action.points[0], action.points[1]);
   if (!mask) {
-    stroke(ctx, action);
+    stroke(ctx, action, startIndex);
     return;
   }
-  const tmp = document.createElement('canvas');
-  tmp.width = width;
-  tmp.height = height;
+  const tmp = scratchCanvas || document.createElement('canvas');
+  if (tmp.width !== width || tmp.height !== height) {
+    tmp.width = width;
+    tmp.height = height;
+  }
   const tctx = tmp.getContext('2d');
-  stroke(tctx, action);
+  // During live dragging with a pre-allocated scratchCanvas, only draw the newest segment.
+  tctx.globalCompositeOperation = 'source-over';
+  if (!scratchCanvas) tctx.clearRect(0, 0, width, height);
+  stroke(tctx, action, startIndex);
   tctx.globalCompositeOperation = 'destination-in';
   tctx.drawImage(mask, 0, 0);
+  tctx.globalCompositeOperation = 'source-over';
 
   if (baseCanvas) {
-    ctx.clearRect(0, 0, width, height);
     ctx.drawImage(baseCanvas, 0, 0);
   }
   ctx.drawImage(tmp, 0, 0);

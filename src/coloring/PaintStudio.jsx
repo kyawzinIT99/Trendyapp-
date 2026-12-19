@@ -279,8 +279,11 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
       baseCanvas.width = ctx.canvas.width;
       baseCanvas.height = ctx.canvas.height;
       baseCanvas.getContext('2d').drawImage(ctx.canvas, 0, 0);
-      active.current = { kind: 'stroke', id: event.pointerId, action, maskCanvas, baseCanvas };
-      replayStrokeInRegion(ctx, outline, action, maskCanvas, baseCanvas);
+      const scratchCanvas = document.createElement('canvas');
+      scratchCanvas.width = ctx.canvas.width;
+      scratchCanvas.height = ctx.canvas.height;
+      active.current = { kind: 'stroke', id: event.pointerId, action, maskCanvas, baseCanvas, scratchCanvas };
+      replayStrokeInRegion(ctx, outline, action, maskCanvas, baseCanvas, scratchCanvas, 0);
       return;
     }
     active.current = { kind: 'stroke', id: event.pointerId, action };
@@ -315,12 +318,12 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
       return;
     }
     if (active.current?.kind !== 'stroke' || active.current.id !== event.pointerId) return;
-    const { action, maskCanvas, baseCanvas } = active.current;
+    const { action, maskCanvas, baseCanvas, scratchCanvas } = active.current;
     const [x, y] = point(event);
     if (action.points.at(-2) === x && action.points.at(-1) === y) return;
     action.points.push(x, y);
     if (action.inside) {
-      replayStrokeInRegion(layer.current.ctx, layer.current.outline, action, maskCanvas, baseCanvas);
+      replayStrokeInRegion(layer.current.ctx, layer.current.outline, action, maskCanvas, baseCanvas, scratchCanvas, action.points.length - 4);
     } else {
       stroke(layer.current.ctx, action, action.points.length - 4);
     }
@@ -378,17 +381,36 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
 
   const zoomLabel = `${Number(zoom.toFixed(2))}×`;
 
+  const accessibleIndices = useMemo(() => (
+    sequence
+      .map((pic, i) => (isClub || isPictureFree(pic.artId) ? i : -1))
+      .filter((i) => i >= 0)
+  ), [sequence, isClub]);
+  const accessiblePos = accessibleIndices.indexOf(index);
+  function stepPicture(dir) {
+    if (!accessibleIndices.length) return;
+    const nextPos = accessiblePos >= 0
+      ? (accessiblePos + dir + accessibleIndices.length) % accessibleIndices.length
+      : 0;
+    choosePicture(sequence[accessibleIndices[nextPos]]);
+  }
+
   return (
     <section className={`paint ${expanded ? 'is-expanded' : ''}`} aria-label="Live coloring">
       <div className="paint-heading">
-        <Tool label="Previous picture" icon={ChevronLeft} disabled={!index} onClick={() => choosePicture(sequence[index - 1])} />
+        <Tool label="Previous picture" icon={ChevronLeft} disabled={accessibleIndices.length <= 1} onClick={() => stepPicture(-1)} />
         <div>
           <strong>{item.en}</strong>
-          <small>{index + 1} / {sequence.length} · {item.my}</small>
+          <small>
+            {isClub
+              ? `${index + 1} / ${sequence.length}`
+              : `${Math.max(1, accessiblePos + 1)} / ${accessibleIndices.length} free (${sequence.length} total)`}
+            {' · '}{item.my}
+          </small>
           {item.story && <span className="paint-story">{language === 'both'
             ? item.story.my + ' ' + item.story.en : item.story[language]}</span>}
         </div>
-        <Tool label="Next picture" icon={ChevronRight} disabled={index === sequence.length - 1} onClick={() => choosePicture(sequence[index + 1])} />
+        <Tool label="Next picture" icon={ChevronRight} disabled={accessibleIndices.length <= 1} onClick={() => stepPicture(1)} />
       </div>
       <div
         className={`paint-sheet ${cyberActive ? 'is-cyber' : ''} ${zoom > 1 ? 'is-zoomed' : ''} ${panning ? 'is-panning' : ''}`}

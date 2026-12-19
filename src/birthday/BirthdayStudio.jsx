@@ -17,6 +17,7 @@ import { FRAMES, PALETTES, SCENES, hashSeed, resolveStyle } from './themes.js';
 import { PNG_TIME, computeLayout, drawFrame, loadFonts } from './renderer.js';
 import { VoiceGreeting } from './VoiceGreeting.jsx';
 import LiveVoiceCardHelper from './LiveVoiceCardHelper.jsx';
+import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import { findSoundtrack, loadSoundtrack, mixVoiceWithMusic } from './soundtracks.js';
 import { canExportMp4, exportMp4, voiceCodec } from './encoder.js';
 
@@ -460,6 +461,7 @@ export default function BirthdayStudio() {
 
   return (
     <div className="bs-page">
+      <InAppBrowserBanner lang={language === 'my' ? 'my' : 'en'} />
       <header className="bs-header">
         <a className="bs-back" href="../">← Trendy</a>
         <div>

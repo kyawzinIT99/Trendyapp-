@@ -535,3 +535,13 @@ html, body {
   color: #ffd166;
   text-decoration: underline;
 }
+
+/* ── Smooth Facebook / In-App WebView Scrolling ── */
+html, body {
+  overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
+}
+.bs-page {
+  overflow-x: clip;
+  touch-action: pan-y;
+}

@@ -403,3 +403,13 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* ── Smooth Facebook / In-App WebView Scrolling ── */
+html, body {
+  overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
+}
+.studio-home {
+  overflow-x: clip;
+  touch-action: pan-y;
+}

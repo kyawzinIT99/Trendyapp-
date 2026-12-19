@@ -13,6 +13,7 @@ import { OrderConfirmation } from './components/OrderConfirmation';
 import { OrdersTab } from './components/OrdersTab';
 import { SignInScreen } from './components/SignInScreen';
 import { FloatingCustomerBot } from './components/SupportBotWidget';
+import InAppBrowserBanner from './components/InAppBrowserBanner.jsx';
 import { useCatalogSearch } from './services/useCatalogSearch';
 import { getStoredItems, saveStoredItems, CATEGORIES } from './services/api';
 import { hydrateCatalog, catalogNeedsRewrite, isUploadedImageRef, catalogPhotoFor } from './services/catalogImages';
@@ -869,6 +870,7 @@ export default function App() {
 
   return (
     <DeviceFrame>
+      <InAppBrowserBanner lang={lang} />
       <div className="screen-scroll-view">
         {/* Customer Header + Top Hamburger Navigation Drawer */}
         <MobileHeader

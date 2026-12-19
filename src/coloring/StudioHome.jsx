@@ -8,6 +8,7 @@ import { gifts, storyPath, sources } from '../gift/offers.js';
 import { isPictureFree, isStoryFree, useClubAccess } from '../services/clubAccess.js';
 import PaidPacksSection from './PaidPacksSection.jsx';
 import LiveStoryBuddy from './LiveStoryBuddy.jsx';
+import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import './studio-home.css';
 
 const params = new URLSearchParams(location.search);
@@ -82,6 +83,7 @@ export default function StudioHome() {
     const action = event.target.closest('a')?.dataset.activity;
     if (action && event.isTrusted) void record(action);
   }}>
+    <InAppBrowserBanner lang={lang} />
     <header className="studio-top">
       <div className="studio-width">
         <a className="studio-brand" href={my ? './?lang=my' : './'}><Palette size={30} strokeWidth={2.4} />Trendy</a>

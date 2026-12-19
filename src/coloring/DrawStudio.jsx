@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { drawPoint, readDrawing, replayDrawing, saveDrawing } from './drawing.js';
+import { BRUSH_TOOLS, drawPoint, readDrawing, replayDrawing, saveDrawing } from './drawing.js';
 import {
   ArrowLeft, Download, Eraser, Image as ImageIcon, Maximize2, Minimize2, Pencil, RotateCcw, Sparkles, Trash2,
 } from 'lucide-react';
@@ -22,8 +22,10 @@ const FOIL_THEMES = [
 ];
 
 const BRUSH_COLORS = [
-  '#1b1340', '#ef476f', '#ff9f1c', '#ffd166', '#06d6a0',
-  '#118ab2', '#7209b7', '#ffffff', '#f472b6', '#64748b',
+  '#1b1340', '#64748b', '#92400e', '#ef476f', '#fb7185',
+  '#ff6b35', '#ff9f1c', '#ffd166', '#a3e635', '#06d6a0',
+  '#10b981', '#0ea5e9', '#118ab2', '#6366f1', '#7209b7',
+  '#c084fc', '#f472b6', '#fde68a', '#fbcfe8', '#ffffff',
 ];
 
 const CANVAS_W = 900;
@@ -47,7 +49,8 @@ export default function DrawStudio() {
   const [mode, setMode] = useState(() => readSetting('mode', id => MODES.some(m => m.id === id), 'scratch'));
   const [foilTheme, setFoilTheme] = useState(() => readSetting('foil', id => FOIL_THEMES.some(t => t.id === id), 'rainbow'));
   const [color, setColor] = useState('#1b1340');
-  const [size, setSize] = useState(14);
+  const [brush, setBrush] = useState('crayon');
+  const [size, setSize] = useState(16);
   const [erasing, setErasing] = useState(false);
   const [traceOpacity, setTraceOpacity] = useState(0.45);
   const [traceArtId, setTraceArtId] = useState(() =>
@@ -168,7 +171,7 @@ export default function DrawStudio() {
 
   function handlePointerDown(e) {
     if (activeStroke.current || !e.isPrimary || e.button !== 0) return;
-    activeStroke.current = { id: e.pointerId, stroke: { color, erase: erasing, points: [] } };
+    activeStroke.current = { id: e.pointerId, stroke: { color, brush, erase: erasing, points: [] } };
     e.currentTarget.setPointerCapture?.(e.pointerId);
     appendPoint(e);
   }
@@ -341,7 +344,23 @@ export default function DrawStudio() {
               ))}
             </div>
           ) : (
-            <div className="draw-row draw-swatches">
+            <>
+              <div className="draw-row draw-brushes" role="radiogroup" aria-label="Brush style">
+                {BRUSH_TOOLS.map((tool) => (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={!erasing && brush === tool.id}
+                    className={`draw-brush-btn ${!erasing && brush === tool.id ? 'is-active' : ''}`}
+                    onClick={() => { setBrush(tool.id); setErasing(false); }}
+                    data-testid={`draw-brush-${tool.id}`}
+                  >
+                    <span aria-hidden="true">{tool.icon}</span> {my ? tool.my : tool.en}
+                  </button>
+                ))}
+              </div>
+              <div className="draw-row draw-swatches">
               {BRUSH_COLORS.map((hex) => (
                 <button
                   key={hex}
@@ -360,7 +379,8 @@ export default function DrawStudio() {
                   onChange={(e) => { setColor(e.target.value); setErasing(false); }}
                 />
               </label>
-            </div>
+              </div>
+            </>
           )}
 
           {mode === 'trace' && (

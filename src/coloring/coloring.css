@@ -1885,3 +1885,39 @@ body {
   .draw-modes button { overflow-wrap: anywhere; }
   .draw-header h1 { overflow-wrap: anywhere; }
 }
+
+.draw-brushes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.draw-brush-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 38px;
+  padding: 5px 6px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #1b1340;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.draw-brush-btn.is-active {
+  border-color: #1b1340;
+  background: #1b1340;
+  color: #ffd166;
+}
+@media (max-width: 599px) {
+  .draw-brushes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .draw-brush-btn {
+    min-height: 42px;
+    font-size: 0.76rem;
+  }
+}

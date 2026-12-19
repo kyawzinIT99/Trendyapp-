@@ -14,11 +14,6 @@ const Page = admin
       ? lazy(() => import('./ColoringStudio.jsx'))
       : lazy(() => import('./StudioHome.jsx'));
 
-const retry = document.getElementById('studio-retry');
-window.addEventListener('vite:preloadError', () => {
-  retry.hidden = false;
-});
-
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <Suspense fallback={<progress aria-label="Loading studio" />}>

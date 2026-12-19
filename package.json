@@ -11,6 +11,8 @@
     "trigger:dev": "trigger dev"
   },
   "dependencies": {
+    "@fontsource-variable/noto-sans-myanmar": "^5.3.1",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
     "@trigger.dev/sdk": "^4.6.3",
     "firebase": "^12.19.0",
@@ -27,6 +29,7 @@
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
     "oxlint": "^1.81.0",
+    "sharp": "^0.34.5",
     "trigger.dev": "^4.6.3",
     "vite": "^8.3.0"
   }

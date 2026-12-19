@@ -2,6 +2,41 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      (() => {
+        const params = new URLSearchParams(location.search);
+        const drawing = params.has('draw') && !params.has('admin');
+        const key = 'trendy-draw-start-retry';
+        let recovering = false;
+        function recover() {
+          if (recovering) return;
+          const retry = document.getElementById('studio-retry');
+          if (drawing && !document.querySelector('.draw-canvas')) {
+            try {
+              // One automatic retry during startup only. Never reload an active drawing.
+              if (Date.now() - Number(sessionStorage.getItem(key)) > 60000) {
+                sessionStorage.setItem(key, String(Date.now()));
+                recovering = true;
+                setTimeout(() => location.reload(), 450);
+                return;
+              }
+            } catch { /* Storage disabled: keep manual retry available. */ }
+          }
+          if (retry) retry.hidden = false;
+        }
+        window.addEventListener('error', event => {
+          const el = event.target;
+          if (el?.type === 'module' && !document.querySelector('#root > *')) recover();
+          if (drawing && el?.rel === 'stylesheet' && !el.dataset.retried) {
+            el.dataset.retried = 'true';
+            const url = new URL(el.href);
+            url.searchParams.set('retry', '1');
+            el.href = url.href;
+          }
+        }, true);
+        window.addEventListener('vite:preloadError', recover);
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#fffefa" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -31,9 +66,6 @@
         "description": "Kid-safe bilingual English and Burmese coloring studio with 70 illustrations, 30 storybooks, free 56-page printable PDF, and Live AI Voice Story Buddy."
       }
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
     <title>Coloring Studio · Trendy</title>
   </head>
@@ -44,14 +76,6 @@
       <p>Studio could not load. / စတူဒီယို ဖွင့်မရပါ။</p>
       <button type="button" onclick="location.reload()" style="padding:12px 24px">Retry / ပြန်ကြိုးစားပါ</button>
     </div>
-    <script>
-      // The entry bundle itself may be unavailable before React can mount.
-      window.addEventListener('error', event => {
-        if (event.target?.type === 'module' && !document.querySelector('#root > *')) {
-          document.getElementById('studio-retry').hidden = false;
-        }
-      }, true);
-    </script>
     <script type="module" src="/src/coloring/main.jsx"></script>
   </body>
 </html>

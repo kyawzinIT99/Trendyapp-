@@ -418,6 +418,43 @@ async function main() {
     await s('Page.navigate', { url: new URL('?draw=1&lang=my', BASE).href });
     await waitFor(`location.search.includes('lang=my') && !!document.querySelector('.draw-canvas')`, 15000, 'drawing reload');
     check('Draft survives reopening in Burmese', await pixel() === ink);
+    if (['127.0.0.1', 'localhost'].includes(new URL(BASE).hostname)) {
+      await press('.draw-modes button', 1);
+      const guide = "document.querySelector('.draw-trace-bg')";
+      await waitFor(`${guide}?.naturalWidth > 0`);
+      check('First tracing guide is embedded', await evaluate(`${guide}.src.startsWith('data:')`));
+      const selectGuide = index => evaluate(`(() => {
+        const el = document.querySelector('.draw-trace-bar select');
+        el.selectedIndex = ${index};
+        el.dispatchEvent(new Event('change', {bubbles:true}));
+      })()`);
+      await evaluate(`window.guideAttempts = 0;
+        const original = window.fetch;
+        window.fetch = (url, opts) => {
+          if (String(url).includes('ocean-submarine') && ++window.guideAttempts === 1) {
+            return Promise.reject(new Error('Simulated connection loss'));
+          }
+          return original(url, opts);
+        };`);
+      await selectGuide(1);
+      await waitFor(`${guide}?.src.startsWith('blob:') && ${guide}.naturalWidth > 0`, 6000, 'guide retry');
+      check('Tracing recovers from a failed download', await evaluate('window.guideAttempts === 2'));
+      await tapCenter('.draw-canvas');
+      const stroke = await pixel();
+      await press('.draw-trace-bar button', 1);
+      await evaluate('window.fetch = () => Promise.reject(new Error("Offline"))');
+      await press('.draw-trace-bar button', 1);
+      await waitFor(`${guide}?.naturalWidth > 0`, 5000, 'cached guide offline');
+      check('Offline guide keeps its strokes', await pixel() === stroke);
+      await selectGuide(2);
+      await waitFor(`!!document.querySelector('button.draw-guide-status')`, 5000, 'missing guide recovery');
+      await tapCenter('.draw-canvas');
+      const offlineStroke = await pixel();
+      await evaluate('window.fetch = original');
+      await press('button.draw-guide-status');
+      await waitFor(`${guide}?.naturalWidth > 0`, 5000, 'manual picture retry');
+      check('Retry preserves work drawn while offline', offlineStroke !== '0,0,0,0' && await pixel() === offlineStroke);
+    }
   }
 
   // Simulate checkout and clipboard denial in a fresh local browser, without contacting Stripe.

@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { PICTURES } from './catalog.js';
 import ScratchFactsCard from './ScratchFactsCard.jsx';
+import TraceGuide from './TraceGuide.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 
 const MODES = [
@@ -230,7 +231,7 @@ export default function DrawStudio() {
 
   const activeFoil = FOIL_THEMES.find((t) => t.id === foilTheme) || FOIL_THEMES[0];
   const foilCss = `linear-gradient(135deg, ${activeFoil.stops.join(', ')})`;
-  const traceSrc = traceArtId === 'photo' ? uploadedUrl : `/coloring-art/${traceArtId}.png`;
+  const tracingPhoto = traceArtId === 'photo';
   const currentPic = PICTURES.find((p) => p.artId === traceArtId) || PICTURES[0];
 
   return (
@@ -284,9 +285,12 @@ export default function DrawStudio() {
                 background: mode === 'scratch' ? foilCss : '#ffffff',
               }}
             >
-              {mode === 'trace' && traceSrc && showOverlayPhoto && (
+              {mode === 'trace' && showOverlayPhoto && !tracingPhoto && (
+                <TraceGuide key={traceArtId} artId={traceArtId} opacity={traceOpacity} my={my} />
+              )}
+              {mode === 'trace' && showOverlayPhoto && tracingPhoto && uploadedUrl && (
                 <img
-                  src={traceSrc}
+                  src={uploadedUrl}
                   alt=""
                   className="draw-trace-bg"
                   style={{ opacity: traceOpacity }}
@@ -436,7 +440,7 @@ export default function DrawStudio() {
           </div>
 
           {unsaved && <p role="status">{my ? 'ပုံကို မသိမ်းနိုင်ပါ။ PNG ဒေါင်းလုဒ်လုပ်ပါ။' : 'Not saved on this device. Download a PNG before leaving.'}</p>}
-          {mode === 'trace' && !traceSrc && <p role="status">{my ? 'ကိုယ်ပိုင်ဓာတ်ပုံကို ပြန်ရွေးပါ။' : 'Tracing restored. Choose the original photo again to see it underneath.'}</p>}
+          {mode === 'trace' && tracingPhoto && !uploadedUrl && <p role="status">{my ? 'ကိုယ်ပိုင်ဓာတ်ပုံကို ပြန်ရွေးပါ။' : 'Tracing restored. Choose the original photo again to see it underneath.'}</p>}
           <ScratchFactsCard
             artId={traceArtId}
             title={my ? currentPic?.my : currentPic?.en}

@@ -6,10 +6,16 @@ import { THEMES } from './catalog.js';
 import { gifts } from '../gift/offers.js';
 import { isStoryFree, useClubAccess } from '../services/clubAccess.js';
 
+const VOICE_SPEEDS = [
+  { id: 'sleepy', rate: 0.62, msPerWord: 760, beatPauseMs: 950, en: 'Speed: Very Slow (0.62×)', my: 'အသံ: အလွန်ဖြည်းဖြည်း (0.62×)' },
+  { id: 'story', rate: 0.72, msPerWord: 640, beatPauseMs: 750, en: 'Speed: Storyteller (0.72×)', my: 'အသံ: ပုံပြင်ပြောနှုန်း (0.72×)' },
+  { id: 'gentle', rate: 0.82, msPerWord: 540, beatPauseMs: 550, en: 'Speed: Gentle (0.82×)', my: 'အသံ: ပုံမှန်နူးညံ့ (0.82×)' },
+];
+
 const SYNC_MODES = [
-  { id: 'sync', pauseMs: 1100, fallbackSec: 12, en: 'Sync: Natural (1s gap)', my: 'အသံနှင့်ကိုက် (1s နား)' },
-  { id: 'calm', pauseMs: 2600, fallbackSec: 16, en: 'Sync: Calm (2.5s gap)', my: 'အေးအေးဆေးဆေး (2.5s နား)' },
-  { id: 'sleepy', pauseMs: 5000, fallbackSec: 22, en: 'Sync: Sleepy (5s gap)', my: 'အိပ်ငိုက်ချိန် (5s နား)' },
+  { id: 'natural', pauseMs: 2200, en: 'Pause: 2s between scenes', my: 'နားချိန်: 2s' },
+  { id: 'calm', pauseMs: 3400, en: 'Pause: 3.4s between scenes', my: 'နားချိန်: 3.4s' },
+  { id: 'sleepy', pauseMs: 5500, en: 'Pause: 5.5s between scenes', my: 'နားချိန်: 5.5s' },
 ];
 
 const SLEEP_TIMERS = [
@@ -64,6 +70,21 @@ function findWordIndexByChar(tokens, charIndex) {
   return tokens.length - 1;
 }
 
+// Split a scene into natural storyteller sentence beats so pauses after . ! ? feel human & calm
+function splitIntoBeats(tokens, startWord = 0) {
+  const beats = [];
+  let current = [];
+  for (let i = startWord; i < tokens.length; i += 1) {
+    current.push({ ...tokens[i], wordIndex: i });
+    if (/[.!?…”"]$/.test(tokens[i].word) && i < tokens.length - 1) {
+      beats.push(current);
+      current = [];
+    }
+  }
+  if (current.length) beats.push(current);
+  return beats;
+}
+
 function pickBestEnglishVoice() {
   if (typeof window === 'undefined' || !window.speechSynthesis) return null;
   const voices = window.speechSynthesis.getVoices() || [];
@@ -94,7 +115,8 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
   const [storyId, setStoryId] = useState(gifts[0]?.id || 'stars');
   const [sceneIdx, setSceneIdx] = useState(0);
   const [playing, setPlaying] = useState(true);
-  const [syncModeId, setSyncModeId] = useState('sync');
+  const [voiceSpeedId, setVoiceSpeedId] = useState('story');
+  const [syncModeId, setSyncModeId] = useState('calm');
   const [captionMode, setCaptionMode] = useState(my ? 'both' : 'en'); // en | my | both
   const [narrate, setNarrate] = useState(true);
   const [lullaby, setLullaby] = useState(true);
@@ -113,7 +135,8 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
   const boundarySeenRef = useRef(false);
   const filmstripRef = useRef(null);
 
-  const syncMode = SYNC_MODES.find((m) => m.id === syncModeId) || SYNC_MODES[0];
+  const voiceSpeed = VOICE_SPEEDS.find((s) => s.id === voiceSpeedId) || VOICE_SPEEDS[1];
+  const syncMode = SYNC_MODES.find((m) => m.id === syncModeId) || SYNC_MODES[1];
 
   const storyThemesList = useMemo(
     () => gifts
@@ -227,112 +250,136 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     return stopLullaby;
   }, [open, playing, lullaby, stopLullaby]);
 
-  // Voice-synced narration + real-time karaoke word index + seamless scene transition
+  // Slow phrase-by-phrase storytelling narration with natural breath pauses & karaoke word sync
   useEffect(() => {
-    if (!open || !playing || !page?.story?.en) {
+    if (!open || !playing || !page?.story?.en || !wordTokens.length) {
       stopSpeech();
       return undefined;
     }
 
-    const startWord = Math.min(Math.max(0, speechSeed.startWord), Math.max(0, wordTokens.length - 1));
-    const slicedText = wordTokens.slice(startWord).map((t) => t.word).join(' ');
-    const startCharOffset = wordTokens[startWord]?.start || 0;
-    const totalWordsToRead = Math.max(1, wordTokens.length - startWord);
-    const estReadMs = Math.max(2600, totalWordsToRead * 430); // ~2.3 words/sec at calm rate 0.85
+    const startWord = Math.min(Math.max(0, speechSeed.startWord), wordTokens.length - 1);
+    const beats = splitIntoBeats(wordTokens, startWord);
+    const totalWords = wordTokens.length;
+    const msPerWord = voiceSpeed.msPerWord;
+    const beatPauseMs = voiceSpeed.beatPauseMs;
+    const canSpeak = narrate && typeof window !== 'undefined' && window.speechSynthesis;
 
-    let fallbackInterval = null;
-    let progressInterval = null;
     let cancelled = false;
-    let finished = false;
-    const startedAt = Date.now();
-    boundarySeenRef.current = false;
+    let beatTimer = null;
+    let wordTimer = null;
+    let fallbackSafety = null;
 
-    const scheduleNextScene = (delayMs) => {
-      if (cancelled || finished) return;
-      finished = true;
-      setIsSpeaking(false);
-      setActiveWordIdx(wordTokens.length - 1);
-      setBeatProgress(100);
-      if (fallbackInterval) clearInterval(fallbackInterval);
-      if (progressInterval) clearInterval(progressInterval);
-      advanceTimerRef.current = setTimeout(() => {
-        if (!cancelled) advanceScene();
-      }, delayMs);
+    const clearBeatTimers = () => {
+      if (beatTimer) { clearTimeout(beatTimer); beatTimer = null; }
+      if (wordTimer) { clearInterval(wordTimer); wordTimer = null; }
+      if (fallbackSafety) { clearTimeout(fallbackSafety); fallbackSafety = null; }
     };
 
-    // Smooth visual progress bar calibrated to voice duration (no dead gap!)
-    setActiveWordIdx(startWord);
-    setBeatProgress(Math.round((startWord / Math.max(1, wordTokens.length)) * 100));
-    progressInterval = setInterval(() => {
-      if (cancelled || finished) return;
-      const elapsed = Date.now() - startedAt;
-      const pct = Math.min(98, Math.round(((startWord / Math.max(1, wordTokens.length)) + (elapsed / estReadMs) * (totalWordsToRead / Math.max(1, wordTokens.length))) * 100));
-      setBeatProgress(pct);
-    }, 120);
+    const finishScene = () => {
+      if (cancelled) return;
+      clearBeatTimers();
+      setIsSpeaking(false);
+      setActiveWordIdx(totalWords - 1);
+      setBeatProgress(100);
+      advanceTimerRef.current = setTimeout(() => {
+        if (!cancelled) advanceScene();
+      }, syncMode.pauseMs);
+    };
 
-    // Fallback word ticker in case mobile browser doesn't emit SpeechSynthesis boundary events
-    const msPerWord = Math.max(280, Math.round(estReadMs / totalWordsToRead));
-    let estStep = startWord;
-    fallbackInterval = setInterval(() => {
-      if (cancelled || finished || boundarySeenRef.current) return;
-      estStep = Math.min(wordTokens.length - 1, estStep + 1);
-      setActiveWordIdx(estStep);
-    }, msPerWord);
-
-    const canSpeak = narrate && typeof window !== 'undefined' && window.speechSynthesis && slicedText;
-    if (canSpeak) {
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(slicedText);
-        const voice = pickBestEnglishVoice();
-        if (voice) utter.voice = voice;
-        utter.lang = voice?.lang || 'en-US';
-        utter.rate = 0.85;
-        utter.pitch = 1.03;
-
-        utter.onstart = () => {
-          if (!cancelled) setIsSpeaking(true);
-        };
-        utter.onboundary = (event) => {
-          if (cancelled || finished) return;
-          if (typeof event.charIndex === 'number') {
-            boundarySeenRef.current = true;
-            const globalChar = startCharOffset + event.charIndex;
-            const idx = findWordIndexByChar(wordTokens, globalChar);
-            if (idx >= 0) {
-              setActiveWordIdx(idx);
-              setBeatProgress(Math.min(99, Math.round(((idx + 1) / Math.max(1, wordTokens.length)) * 100)));
-            }
-          }
-        };
-        utter.onend = () => {
-          scheduleNextScene(syncMode.pauseMs);
-        };
-        utter.onerror = () => {
-          scheduleNextScene(syncMode.pauseMs);
-        };
-
-        setIsSpeaking(true);
-        window.speechSynthesis.speak(utter);
-
-        // Safety net if a mobile WebView swallows onend
-        safetyTimerRef.current = setTimeout(() => {
-          scheduleNextScene(syncMode.pauseMs);
-        }, Math.max(syncMode.fallbackSec * 1000, estReadMs + 5000));
-      } catch {
-        safetyTimerRef.current = setTimeout(() => scheduleNextScene(syncMode.pauseMs), estReadMs);
+    const playBeat = (beatIdx) => {
+      if (cancelled) return;
+      clearBeatTimers();
+      const beat = beats[beatIdx];
+      if (!beat || !beat.length) {
+        finishScene();
+        return;
       }
-    } else {
-      // Muted / reading mode: advance smoothly right after estimated reading time + calm pause
-      safetyTimerRef.current = setTimeout(() => {
-        scheduleNextScene(syncMode.pauseMs);
-      }, estReadMs);
-    }
+
+      const firstWordIdx = beat[0].wordIndex;
+      const lastWordIdx = beat[beat.length - 1].wordIndex;
+      const beatText = beat.map((t) => t.word).join(' ');
+      const beatStartChar = beat[0].start;
+      const estBeatMs = Math.max(1800, beat.length * msPerWord);
+
+      boundarySeenRef.current = false;
+      setActiveWordIdx(firstWordIdx);
+      setBeatProgress(Math.round(((firstWordIdx + 0.3) / Math.max(1, totalWords)) * 100));
+
+      // Calibrated fallback word stepper in case mobile browser skips onboundary events
+      let stepIdx = firstWordIdx;
+      wordTimer = setInterval(() => {
+        if (cancelled || boundarySeenRef.current) return;
+        stepIdx = Math.min(lastWordIdx, stepIdx + 1);
+        setActiveWordIdx(stepIdx);
+        setBeatProgress(Math.min(97, Math.round(((stepIdx + 1) / Math.max(1, totalWords)) * 100)));
+      }, msPerWord);
+
+      const moveAfterBeat = () => {
+        if (cancelled) return;
+        clearBeatTimers();
+        setIsSpeaking(false);
+        setActiveWordIdx(lastWordIdx);
+        setBeatProgress(Math.min(98, Math.round(((lastWordIdx + 1) / Math.max(1, totalWords)) * 100)));
+        if (beatIdx + 1 < beats.length) {
+          // Gentle breath pause between sentences in the same scene
+          beatTimer = setTimeout(() => playBeat(beatIdx + 1), beatPauseMs);
+        } else {
+          finishScene();
+        }
+      };
+
+      if (canSpeak) {
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(beatText);
+          const voice = pickBestEnglishVoice();
+          if (voice) utter.voice = voice;
+          utter.lang = voice?.lang || 'en-US';
+          utter.rate = voiceSpeed.rate;
+          utter.pitch = 1.0;
+
+          utter.onstart = () => {
+            if (!cancelled) setIsSpeaking(true);
+          };
+          utter.onboundary = (event) => {
+            if (cancelled) return;
+            if (typeof event.charIndex === 'number') {
+              boundarySeenRef.current = true;
+              const globalChar = beatStartChar + event.charIndex;
+              const idx = findWordIndexByChar(wordTokens, globalChar);
+              if (idx >= firstWordIdx && idx <= lastWordIdx) {
+                setActiveWordIdx(idx);
+                setBeatProgress(Math.min(97, Math.round(((idx + 1) / Math.max(1, totalWords)) * 100)));
+              }
+            }
+          };
+          let beatDone = false;
+          const onceDone = () => {
+            if (beatDone) return;
+            beatDone = true;
+            moveAfterBeat();
+          };
+          utter.onend = onceDone;
+          utter.onerror = onceDone;
+
+          setIsSpeaking(true);
+          window.speechSynthesis.speak(utter);
+
+          // Generous safety net scaled to slow storytelling speed so narration never cuts off
+          fallbackSafety = setTimeout(onceDone, estBeatMs + 7000);
+        } catch {
+          fallbackSafety = setTimeout(moveAfterBeat, estBeatMs);
+        }
+      } else {
+        fallbackSafety = setTimeout(moveAfterBeat, estBeatMs);
+      }
+    };
+
+    playBeat(0);
 
     return () => {
       cancelled = true;
-      if (fallbackInterval) clearInterval(fallbackInterval);
-      if (progressInterval) clearInterval(progressInterval);
+      clearBeatTimers();
       clearAdvanceTimers();
       setIsSpeaking(false);
       if (typeof window !== 'undefined' && window.speechSynthesis) {
@@ -349,8 +396,10 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     speechSeed.startWord,
     page?.story?.en,
     wordTokens,
+    voiceSpeed.rate,
+    voiceSpeed.msPerWord,
+    voiceSpeed.beatPauseMs,
     syncMode.pauseMs,
-    syncMode.fallbackSec,
     advanceScene,
     stopSpeech,
     clearAdvanceTimers,
@@ -687,7 +736,13 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
             ))}
           </select>
 
-          <select value={syncModeId} onChange={(e) => setSyncModeId(e.target.value)} aria-label="Voice sync pacing">
+          <select value={voiceSpeedId} onChange={(e) => setVoiceSpeedId(e.target.value)} aria-label="Voice speed">
+            {VOICE_SPEEDS.map((s) => (
+              <option key={s.id} value={s.id}>{my ? s.my : s.en}</option>
+            ))}
+          </select>
+
+          <select value={syncModeId} onChange={(e) => setSyncModeId(e.target.value)} aria-label="Pause between scenes">
             {SYNC_MODES.map((m) => (
               <option key={m.id} value={m.id}>{my ? m.my : m.en}</option>
             ))}

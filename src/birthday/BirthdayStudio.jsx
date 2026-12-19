@@ -27,10 +27,18 @@ const PHASES = [
   { id: 'hold', t: PNG_TIME, my: 'အဆုံး', en: 'Final' },
 ];
 const LANG_OPTIONS = [
-  { id: 'my', label: 'မြန်မာ' },
+  { id: 'both', label: 'EN + မြန်မာ' },
   { id: 'en', label: 'English' },
-  { id: 'both', label: 'နှစ်မျိုးလုံး · Both' },
+  { id: 'my', label: 'မြန်မာ' },
 ];
+
+function getInitialBirthdayLang() {
+  try {
+    const raw = new URLSearchParams(window.location.search).get('lang');
+    if (raw === 'en' || raw === 'my' || raw === 'both') return raw;
+  } catch { /* ignore */ }
+  return 'both';
+}
 const ERROR_TEXT = {
   required: 'နာမည် ထည့်ပါ · Please enter a name',
   too_long: 'စာလုံးရေ များနေပါတယ် · Too long',
@@ -78,9 +86,9 @@ export default function BirthdayStudio() {
   const [photo, setPhoto] = useState(null); // { url, img }
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
-  const [language, setLanguage] = useState('my');
+  const [language, setLanguage] = useState(getInitialBirthdayLang);
   const [presetId, setPresetId] = useState(PRESET_GREETINGS[0].id);
-  const [greeting, setGreeting] = useState(presetText(PRESET_GREETINGS[0], 'my'));
+  const [greeting, setGreeting] = useState(() => presetText(PRESET_GREETINGS[0], getInitialBirthdayLang()));
   const [fontsReady, setFontsReady] = useState(false);
   const [fontError, setFontError] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -151,7 +159,7 @@ export default function BirthdayStudio() {
 
   // Preview uses a placeholder name until one is typed; exports require a valid entry.
   const previewValue = useMemo(() => {
-    const v = validateInput({ ...input, name: name.trim() ? name : (language === 'en' ? 'Your Star' : 'ချစ်ရတဲ့ သားသမီး') });
+    const v = validateInput({ ...input, name: name.trim() ? name : (language === 'my' ? 'ချစ်ရတဲ့ သားသမီး' : 'Your Star') });
     return v.ok ? v.value : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sceneId, paletteId, frameId, name, age, language, greeting]);
@@ -694,7 +702,7 @@ export default function BirthdayStudio() {
                   onClick={() => { setGreeting(''); setPresetId(null); }}
                   disabled={editsLocked}
                 >
-                  {language === 'en' ? 'Clear' : 'ဖျက်မယ်'}
+                  {language === 'en' ? 'Clear' : language === 'my' ? 'ဖျက်မယ်' : 'Clear · ဖျက်မယ်'}
                 </button>
               )}
             </div>
@@ -711,7 +719,9 @@ export default function BirthdayStudio() {
                     disabled={editsLocked}
                   >
                     <span className="bs-preset-tag">{active ? '✓ ' : ''}Wish {i + 1}</span>
-                    <span className="bs-preset-text">{language === 'en' ? preset.en : preset.my}</span>
+                    <span className="bs-preset-text">
+                      {language === 'en' ? preset.en : language === 'my' ? preset.my : `${preset.en} · ${preset.my}`}
+                    </span>
                   </button>
                 );
               })}
@@ -720,7 +730,11 @@ export default function BirthdayStudio() {
               className="bs-greeting-input"
               rows={3}
               value={greeting}
-              placeholder={language === 'en' ? 'Write a warm birthday wish…' : 'မွေးနေ့ဆုတောင်းစာ ရေးပါ…'}
+              placeholder={language === 'en'
+                ? 'Write a warm birthday wish…'
+                : language === 'my'
+                  ? 'မွေးနေ့ဆုတောင်းစာ ရေးပါ…'
+                  : 'Write a birthday wish… · မွေးနေ့ဆုတောင်းစာ ရေးပါ…'}
               onChange={(e) => editGreeting(e.target.value)}
               disabled={editsLocked}
               aria-invalid={Boolean(fieldErrors.greeting)}
@@ -728,7 +742,11 @@ export default function BirthdayStudio() {
             <span className="bs-meta bs-greeting-meta">
               {fieldErrors.greeting
                 ? <b className="bs-error">{ERROR_TEXT[fieldErrors.greeting]}</b>
-                : <span className="bs-hint">{language === 'en' ? 'Tap a wish above or type your own.' : 'အပေါ်က ဆုတောင်းကိုရွေးပါ (သို့) ကိုယ်တိုင်ရေးပါ။'}</span>}
+                : <span className="bs-hint">{language === 'en'
+                  ? 'Tap a wish above or type your own.'
+                  : language === 'my'
+                    ? 'အပေါ်က ဆုတောင်းကိုရွေးပါ (သို့) ကိုယ်တိုင်ရေးပါ။'
+                    : 'Tap a wish or type your own · အပေါ်ကရွေးပါ (သို့) ရေးပါ'}</span>}
               <span className={`bs-count-pill ${greetingCount > LIMITS.greetingMaxGraphemes ? 'is-over' : ''}`}>
                 {greetingCount}/{LIMITS.greetingMaxGraphemes}
               </span>

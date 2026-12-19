@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { PICTURES, THEMES } from './catalog.js';
 import ClubGateBanner from '../components/ClubGateBanner.jsx';
+import ScratchFactsCard from './ScratchFactsCard.jsx';
 import { isPictureFree } from '../services/clubAccess.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { artThumbnail, loadArtImage } from './pageRenderer.js';
@@ -475,6 +476,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
         <button type="button" className="cs-btn cs-btn-primary" disabled={!ready} onClick={savePng}>
           <Download size={18} /> Download PNG
         </button>
+        <ScratchFactsCard artId={artId} title={item.en} language={language} />
         {vipPrompt && !isClub && (
           <ClubGateBanner
             featureLabel={`${vipPrompt} (50+ VIP Scenes)`}

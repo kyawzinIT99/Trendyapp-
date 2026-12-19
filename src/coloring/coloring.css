@@ -1419,3 +1419,347 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Scratch & Reveal 5 Fun Facts Card (Paint Live) ── */
+.scratch-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 14px;
+  border: 1.5px solid #d9a441;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fff8e1 0%, #fce7f3 100%);
+  color: #1b1340;
+  font-weight: 800;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.scratch-panel {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1.5px solid #d9a441;
+  background: #fffdf7;
+  display: grid;
+  gap: 10px;
+}
+.scratch-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.scratch-panel-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.86rem;
+  color: #1b1340;
+}
+.scratch-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.scratch-close-btn {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #334155;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.scratch-card {
+  position: relative;
+  width: 100%;
+  min-height: 136px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #fde68a;
+  background: linear-gradient(135deg, #fef9c3 0%, #e0f2fe 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.scratch-fact-text {
+  padding: 12px 14px;
+  text-align: center;
+}
+.scratch-fact-num {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #1b1340;
+  color: #ffd166;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+.scratch-fact-text p {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.42;
+  color: #1e293b;
+  font-weight: 600;
+}
+.scratch-fact-my {
+  font-size: 0.8rem !important;
+  color: #0f766e !important;
+}
+.scratch-foil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.scratch-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.scratch-nav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #1e293b;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.scratch-reveal-btn {
+  border-color: #d9a441 !important;
+  background: #ffd166 !important;
+  color: #1b1340 !important;
+}
+.scratch-done-pill {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #0f766e;
+}
+
+/* ── Drawing & Scratchboard Studio (?draw=1) ── */
+.draw-studio {
+  min-height: 100vh;
+  background: #f5f3fa;
+  color: #1b1340;
+  overflow-x: clip;
+  touch-action: pan-y;
+}
+.draw-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: #1b1340;
+  color: #fff;
+}
+.draw-header h1 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+}
+.draw-header p {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  opacity: 0.82;
+}
+.draw-back,
+.draw-dl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.draw-back {
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+}
+.draw-dl-btn {
+  border: 0;
+  color: #1b1340;
+  background: #ffd166;
+}
+.draw-main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 12px 14px 36px;
+  display: grid;
+  gap: 12px;
+}
+.draw-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.draw-modes button {
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 1.5px solid #cbd5e1;
+  background: #fff;
+  color: #1b1340;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.draw-modes button.is-active {
+  border-color: #1b1340;
+  background: #1b1340;
+  color: #ffd166;
+}
+.draw-stage-wrap {
+  width: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid #cbd5e1;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+}
+.draw-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 900 / 680;
+}
+.draw-trace-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+.draw-canvas {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.draw-controls {
+  display: grid;
+  gap: 10px;
+}
+.draw-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.draw-foil-chip {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  color: #1b1340;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.draw-foil-chip.is-active {
+  border-color: #1b1340;
+  box-shadow: 0 0 0 2px #ffd166;
+}
+.draw-swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #cbd5e1;
+  cursor: pointer;
+}
+.draw-swatch.is-active {
+  border-color: #1b1340;
+  transform: scale(1.12);
+  box-shadow: 0 0 0 2px #ffd166;
+}
+.draw-color-picker {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px dashed #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  cursor: pointer;
+  overflow: hidden;
+  position: relative;
+}
+.draw-color-picker input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.draw-trace-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+}
+.draw-trace-bar select {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.82rem;
+}
+.draw-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #1b1340;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.draw-tool-btn.is-active {
+  border-color: #1b1340;
+  background: #1b1340;
+  color: #ffd166;
+}
+.draw-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.draw-range input {
+  width: 90px;
+}

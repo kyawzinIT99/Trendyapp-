@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowRight, BookOpen, BookPlus, CakeSlice, Check, Download, Languages,
-  MessageCircle, Palette, Paintbrush, ShoppingBag,
+  MessageCircle, Palette, Paintbrush, Pencil, ShoppingBag,
 } from 'lucide-react';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
 import { gifts, storyPath, sources } from '../gift/offers.js';
@@ -89,6 +89,7 @@ export default function StudioHome() {
         <a className="studio-brand" href={my ? './?lang=my' : './'}><Palette size={30} strokeWidth={2.4} />Trendy</a>
         <nav aria-label="Studio">
           <a href={paint} data-activity="paint"><Paintbrush />{my ? 'ဆေးခြယ်မယ်' : 'Paint Live'}</a>
+          <a href={'./?draw=1&lang=' + lang} data-activity="paint"><Pencil />{my ? 'ခြစ်ဆွဲခန်း' : 'Draw & Scratch'}</a>
           <a href="#books"><BookOpen />{my ? 'ပုံပြင်များ' : 'Storybooks'}</a>
           <a href={book} data-activity="book"><BookPlus />{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create a Book'}</a>
           <a href="../birthday/" data-activity="birthday"><CakeSlice />{my ? 'မွေးနေ့ကတ်' : 'Birthday Studio'}</a>

@@ -1,0 +1,382 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft, Download, Eraser, Image as ImageIcon, Pencil, RotateCcw, Sparkles, Trash2,
+} from 'lucide-react';
+import { PICTURES } from './catalog.js';
+import ScratchFactsCard from './ScratchFactsCard.jsx';
+import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
+
+const MODES = [
+  { id: 'scratch', en: '🌈 Scratch Foil', my: '🌈 ရောင်စုံခြစ်ဆွဲ' },
+  { id: 'trace', en: '📷 Trace Photo', my: '📷 ပုံပေါ်ခြစ်ဆွဲ' },
+  { id: 'draw', en: '✏️ Free Draw', my: '✏️ လွတ်လပ်စွာဆွဲ' },
+];
+
+const FOIL_THEMES = [
+  { id: 'rainbow', label: 'Rainbow', stops: ['#ff5c8a', '#ffb703', '#ffe066', '#06d6a0', '#4cc9f0', '#b5179e'] },
+  { id: 'galaxy', label: 'Galaxy', stops: ['#38bdf8', '#818cf8', '#c084fc', '#f472b6', '#fde047'] },
+  { id: 'sunset', label: 'Sunset', stops: ['#ff595e', '#ff924c', '#ffca3a', '#f72585'] },
+  { id: 'neon', label: 'Neon', stops: ['#00f5d4', '#00bbf9', '#fee440', '#f15bb5'] },
+];
+
+const BRUSH_COLORS = [
+  '#1b1340', '#ef476f', '#ff9f1c', '#ffd166', '#06d6a0',
+  '#118ab2', '#7209b7', '#ffffff', '#f472b6', '#64748b',
+];
+
+const CANVAS_W = 900;
+const CANVAS_H = 680;
+
+export default function DrawStudio() {
+  const params = new URLSearchParams(location.search);
+  const lang = params.get('lang') === 'my' ? 'my' : 'en';
+  const my = lang === 'my';
+
+  const [mode, setMode] = useState('scratch'); // scratch | trace | draw
+  const [foilTheme, setFoilTheme] = useState(FOIL_THEMES[0].id);
+  const [color, setColor] = useState('#1b1340');
+  const [size, setSize] = useState(14);
+  const [erasing, setErasing] = useState(false);
+  const [traceOpacity, setTraceOpacity] = useState(0.45);
+  const [traceArtId, setTraceArtId] = useState(PICTURES[0]?.artId || 'ocean-turtle');
+  const [uploadedUrl, setUploadedUrl] = useState('');
+  const [showOverlayPhoto, setShowOverlayPhoto] = useState(true);
+
+  const canvasRef = useRef(null);
+  const drawingRef = useRef(false);
+  const lastPtRef = useRef(null);
+  const undoStackRef = useRef([]);
+  const fileInputRef = useRef(null);
+
+  const paintBackground = useCallback((nextMode = mode, nextFoil = foilTheme) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    if (nextMode === 'scratch') {
+      ctx.fillStyle = '#0f1021';
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    } else if (nextMode === 'draw') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    }
+    undoStackRef.current = [];
+  }, [mode, foilTheme]);
+
+  useEffect(() => {
+    paintBackground(mode, foilTheme);
+  }, [mode, foilTheme, paintBackground]);
+
+  useEffect(() => () => {
+    if (uploadedUrl) URL.revokeObjectURL(uploadedUrl);
+  }, [uploadedUrl]);
+
+  function getPoint(e) {
+    const canvas = canvasRef.current;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * CANVAS_W,
+      y: ((e.clientY - rect.top) / rect.height) * CANVAS_H,
+    };
+  }
+
+  function pushUndo() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const snap = ctx.getImageData(0, 0, CANVAS_W, CANVAS_H);
+    undoStackRef.current.push(snap);
+    if (undoStackRef.current.length > 15) undoStackRef.current.shift();
+  }
+
+  function handleUndo() {
+    const canvas = canvasRef.current;
+    const prev = undoStackRef.current.pop();
+    if (!canvas || !prev) return;
+    canvas.getContext('2d').putImageData(prev, 0, 0);
+  }
+
+  function handlePointerDown(e) {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    pushUndo();
+    drawingRef.current = true;
+    const pt = getPoint(e);
+    lastPtRef.current = pt;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    drawSegment(pt, pt);
+  }
+
+  function drawSegment(from, to) {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = size;
+
+    if (mode === 'scratch') {
+      if (erasing) {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = '#0f1021';
+      } else {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.strokeStyle = 'rgba(0,0,0,1)';
+      }
+    } else if (erasing) {
+      ctx.globalCompositeOperation = mode === 'trace' ? 'destination-out' : 'source-over';
+      ctx.strokeStyle = mode === 'trace' ? 'rgba(0,0,0,1)' : '#ffffff';
+    } else {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = color;
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+  }
+
+  function handlePointerMove(e) {
+    if (!drawingRef.current) return;
+    const pt = getPoint(e);
+    if (lastPtRef.current) drawSegment(lastPtRef.current, pt);
+    lastPtRef.current = pt;
+  }
+
+  function handlePointerUp() {
+    drawingRef.current = false;
+    lastPtRef.current = null;
+  }
+
+  function handleUploadPhoto(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (uploadedUrl) URL.revokeObjectURL(uploadedUrl);
+    const url = URL.createObjectURL(file);
+    setUploadedUrl(url);
+    setMode('trace');
+    setShowOverlayPhoto(true);
+  }
+
+  function handleDownload() {
+    const out = document.createElement('canvas');
+    out.width = CANVAS_W;
+    out.height = CANVAS_H;
+    const octx = out.getContext('2d');
+
+    if (mode === 'scratch') {
+      const theme = FOIL_THEMES.find((t) => t.id === foilTheme) || FOIL_THEMES[0];
+      const grad = octx.createLinearGradient(0, 0, CANVAS_W, CANVAS_H);
+      theme.stops.forEach((c, i) => grad.addColorStop(i / (theme.stops.length - 1), c));
+      octx.fillStyle = grad;
+      octx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    } else {
+      octx.fillStyle = '#ffffff';
+      octx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    }
+
+    if (canvasRef.current) octx.drawImage(canvasRef.current, 0, 0);
+
+    out.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `trendy-drawing-${mode}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }, 'image/png');
+  }
+
+  const activeFoil = FOIL_THEMES.find((t) => t.id === foilTheme) || FOIL_THEMES[0];
+  const foilCss = `linear-gradient(135deg, ${activeFoil.stops.join(', ')})`;
+  const traceSrc = uploadedUrl || `/coloring-art/${traceArtId}.png`;
+  const currentPic = PICTURES.find((p) => p.artId === traceArtId) || PICTURES[0];
+
+  return (
+    <div className="draw-studio" lang={lang}>
+      <InAppBrowserBanner lang={lang} />
+      <header className="draw-header">
+        <a href={my ? './?lang=my' : './'} className="draw-back">
+          <ArrowLeft size={18} /> {my ? 'ပြန်သွားမယ်' : 'Studio'}
+        </a>
+        <div>
+          <h1>{my ? '✏️ ပုံဆွဲနှင့် ရောင်စုံခြစ်ခန်း' : '✏️ Drawing & Scratchboard'}</h1>
+          <p>{my ? 'ခြစ်ဆွဲ · ပုံပေါ်ခြစ် · လွတ်လပ်စွာဆွဲ' : 'Scratch Rainbow Foil · Trace Any Photo · Free Draw'}</p>
+        </div>
+        <button type="button" className="draw-dl-btn" onClick={handleDownload}>
+          <Download size={16} /> PNG
+        </button>
+      </header>
+
+      <main className="draw-main">
+        <div className="draw-modes" role="tablist" aria-label="Drawing mode">
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="tab"
+              aria-selected={mode === m.id}
+              className={mode === m.id ? 'is-active' : ''}
+              onClick={() => { setMode(m.id); setErasing(false); }}
+            >
+              {my ? m.my : m.en}
+            </button>
+          ))}
+        </div>
+
+        <div className="draw-stage-wrap">
+          <div
+            className="draw-stage"
+            style={{
+              background: mode === 'scratch' ? foilCss : '#ffffff',
+            }}
+          >
+            {mode === 'trace' && showOverlayPhoto && (
+              <img
+                src={traceSrc}
+                alt=""
+                className="draw-trace-bg"
+                style={{ opacity: traceOpacity }}
+                draggable={false}
+              />
+            )}
+            <canvas
+              ref={canvasRef}
+              width={CANVAS_W}
+              height={CANVAS_H}
+              className="draw-canvas"
+              data-testid="draw-canvas"
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+            />
+          </div>
+        </div>
+
+        <div className="draw-controls">
+          {mode === 'scratch' ? (
+            <div className="draw-row">
+              {FOIL_THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`draw-foil-chip ${foilTheme === t.id ? 'is-active' : ''}`}
+                  style={{ background: `linear-gradient(135deg, ${t.stops.join(', ')})` }}
+                  onClick={() => { setFoilTheme(t.id); setErasing(false); }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="draw-row draw-swatches">
+              {BRUSH_COLORS.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  aria-label={`Color ${hex}`}
+                  className={`draw-swatch ${!erasing && color === hex ? 'is-active' : ''}`}
+                  style={{ background: hex }}
+                  onClick={() => { setColor(hex); setErasing(false); }}
+                />
+              ))}
+              <label className="draw-color-picker" title="Custom color">
+                +
+                <input
+                  type="color"
+                  value={color}
+                  onChange={(e) => { setColor(e.target.value); setErasing(false); }}
+                />
+              </label>
+            </div>
+          )}
+
+          {mode === 'trace' && (
+            <div className="draw-trace-bar">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={handleUploadPhoto}
+              />
+              <button type="button" className="draw-tool-btn" onClick={() => fileInputRef.current?.click()}>
+                <ImageIcon size={16} /> {my ? 'ကိုယ်ပိုင်ဓာတ်ပုံ ရွေးမယ်' : 'Upload My Photo'}
+              </button>
+              <select
+                value={traceArtId}
+                onChange={(e) => { setUploadedUrl(''); setTraceArtId(e.target.value); setShowOverlayPhoto(true); }}
+                aria-label="Pick Trendy picture to trace"
+              >
+                {PICTURES.map((p) => (
+                  <option key={p.artId} value={p.artId}>{my ? p.my : p.en}</option>
+                ))}
+              </select>
+              <label className="draw-range">
+                {my ? 'ပုံထင်ရှားမှု' : 'Photo'}
+                <input
+                  type="range"
+                  min="0.15"
+                  max="0.85"
+                  step="0.05"
+                  value={traceOpacity}
+                  onChange={(e) => setTraceOpacity(Number(e.target.value))}
+                />
+              </label>
+              <button type="button" className="draw-tool-btn" onClick={() => setShowOverlayPhoto((v) => !v)}>
+                {showOverlayPhoto ? (my ? 'ပုံဖျောက်' : 'Hide Photo') : (my ? 'ပုံပြ' : 'Show Photo')}
+              </button>
+            </div>
+          )}
+
+          <div className="draw-row draw-actions">
+            <button
+              type="button"
+              className={`draw-tool-btn ${!erasing ? 'is-active' : ''}`}
+              onClick={() => setErasing(false)}
+            >
+              {mode === 'scratch' ? <Sparkles size={16} /> : <Pencil size={16} />}
+              {mode === 'scratch' ? (my ? 'ခြစ်တံ' : 'Scratch') : (my ? 'ခဲတံ' : 'Draw')}
+            </button>
+            <button
+              type="button"
+              className={`draw-tool-btn ${erasing ? 'is-active' : ''}`}
+              onClick={() => setErasing(true)}
+            >
+              <Eraser size={16} /> {my ? 'ဖျက်' : 'Erase'}
+            </button>
+            <label className="draw-range">
+              {my ? 'အရွယ်' : 'Size'}
+              <input
+                type="range"
+                min="3"
+                max="54"
+                value={size}
+                onChange={(e) => setSize(Number(e.target.value))}
+              />
+              <span>{size}</span>
+            </label>
+            <button type="button" className="draw-tool-btn" onClick={handleUndo}>
+              <RotateCcw size={16} /> {my ? 'နောက်ပြန်' : 'Undo'}
+            </button>
+            <button type="button" className="draw-tool-btn" onClick={() => paintBackground(mode, foilTheme)}>
+              <Trash2 size={16} /> {my ? 'ရှင်း' : 'Clear'}
+            </button>
+          </div>
+
+          <ScratchFactsCard
+            artId={traceArtId}
+            title={my ? currentPic?.my : currentPic?.en}
+            language={lang}
+          />
+        </div>
+      </main>
+    </div>
+  );
+}

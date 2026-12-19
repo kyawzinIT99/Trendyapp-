@@ -126,14 +126,29 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [beatProgress, setBeatProgress] = useState(0);
   const [speechSeed, setSpeechSeed] = useState({ token: 0, startWord: 0 });
+  const [audioManifest, setAudioManifest] = useState({});
+  const [usingAiVoice, setUsingAiVoice] = useState(false);
 
   const audioCtxRef = useRef(null);
+  const voiceAudioRef = useRef(null);
   const lullabyTimerRef = useRef(null);
   const noteIdxRef = useRef(0);
   const advanceTimerRef = useRef(null);
   const safetyTimerRef = useRef(null);
   const boundarySeenRef = useRef(false);
   const filmstripRef = useRef(null);
+
+  // Load studio-recorded AI mother-voice manifest once (tiny JSON, $0 replay forever)
+  useEffect(() => {
+    let active = true;
+    fetch('/bedtime-audio/manifest.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data?.stories) setAudioManifest(data.stories);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const voiceSpeed = VOICE_SPEEDS.find((s) => s.id === voiceSpeedId) || VOICE_SPEEDS[1];
   const syncMode = SYNC_MODES.find((m) => m.id === syncModeId) || SYNC_MODES[1];
@@ -178,6 +193,14 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
   const stopSpeech = useCallback(() => {
     clearAdvanceTimers();
     setIsSpeaking(false);
+    setUsingAiVoice(false);
+    if (voiceAudioRef.current) {
+      try {
+        voiceAudioRef.current.pause();
+        voiceAudioRef.current.src = '';
+      } catch { /* ignore */ }
+      voiceAudioRef.current = null;
+    }
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
     }
@@ -250,7 +273,7 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     return stopLullaby;
   }, [open, playing, lullaby, stopLullaby]);
 
-  // Slow phrase-by-phrase storytelling narration with natural breath pauses & karaoke word sync
+  // Warm AI Mother Voice MP3 playback (when pre-recorded) with slow phrase-by-phrase fallback
   useEffect(() => {
     if (!open || !playing || !page?.story?.en || !wordTokens.length) {
       stopSpeech();
@@ -258,16 +281,17 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     }
 
     const startWord = Math.min(Math.max(0, speechSeed.startWord), wordTokens.length - 1);
-    const beats = splitIntoBeats(wordTokens, startWord);
     const totalWords = wordTokens.length;
     const msPerWord = voiceSpeed.msPerWord;
     const beatPauseMs = voiceSpeed.beatPauseMs;
-    const canSpeak = narrate && typeof window !== 'undefined' && window.speechSynthesis;
+    const hasAiMp3 = narrate && Array.isArray(audioManifest[storyId]) && audioManifest[storyId].includes(sceneIdx);
+    const mp3Url = `/bedtime-audio/${storyId}/${String(sceneIdx + 1).padStart(2, '0')}.mp3`;
 
     let cancelled = false;
     let beatTimer = null;
     let wordTimer = null;
     let fallbackSafety = null;
+    let localAudio = null;
 
     const clearBeatTimers = () => {
       if (beatTimer) { clearTimeout(beatTimer); beatTimer = null; }
@@ -286,102 +310,154 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
       }, syncMode.pauseMs);
     };
 
-    const playBeat = (beatIdx) => {
+    const startSpeechSynthesisFallback = () => {
       if (cancelled) return;
-      clearBeatTimers();
-      const beat = beats[beatIdx];
-      if (!beat || !beat.length) {
-        finishScene();
-        return;
-      }
+      setUsingAiVoice(false);
+      const beats = splitIntoBeats(wordTokens, startWord);
+      const canSpeak = narrate && typeof window !== 'undefined' && window.speechSynthesis;
 
-      const firstWordIdx = beat[0].wordIndex;
-      const lastWordIdx = beat[beat.length - 1].wordIndex;
-      const beatText = beat.map((t) => t.word).join(' ');
-      const beatStartChar = beat[0].start;
-      const estBeatMs = Math.max(1800, beat.length * msPerWord);
-
-      boundarySeenRef.current = false;
-      setActiveWordIdx(firstWordIdx);
-      setBeatProgress(Math.round(((firstWordIdx + 0.3) / Math.max(1, totalWords)) * 100));
-
-      // Calibrated fallback word stepper in case mobile browser skips onboundary events
-      let stepIdx = firstWordIdx;
-      wordTimer = setInterval(() => {
-        if (cancelled || boundarySeenRef.current) return;
-        stepIdx = Math.min(lastWordIdx, stepIdx + 1);
-        setActiveWordIdx(stepIdx);
-        setBeatProgress(Math.min(97, Math.round(((stepIdx + 1) / Math.max(1, totalWords)) * 100)));
-      }, msPerWord);
-
-      const moveAfterBeat = () => {
+      const playBeat = (beatIdx) => {
         if (cancelled) return;
         clearBeatTimers();
-        setIsSpeaking(false);
-        setActiveWordIdx(lastWordIdx);
-        setBeatProgress(Math.min(98, Math.round(((lastWordIdx + 1) / Math.max(1, totalWords)) * 100)));
-        if (beatIdx + 1 < beats.length) {
-          // Gentle breath pause between sentences in the same scene
-          beatTimer = setTimeout(() => playBeat(beatIdx + 1), beatPauseMs);
-        } else {
+        const beat = beats[beatIdx];
+        if (!beat || !beat.length) {
           finishScene();
+          return;
+        }
+
+        const firstWordIdx = beat[0].wordIndex;
+        const lastWordIdx = beat[beat.length - 1].wordIndex;
+        const beatText = beat.map((t) => t.word).join(' ');
+        const beatStartChar = beat[0].start;
+        const estBeatMs = Math.max(1800, beat.length * msPerWord);
+
+        boundarySeenRef.current = false;
+        setActiveWordIdx(firstWordIdx);
+        setBeatProgress(Math.round(((firstWordIdx + 0.3) / Math.max(1, totalWords)) * 100));
+
+        let stepIdx = firstWordIdx;
+        wordTimer = setInterval(() => {
+          if (cancelled || boundarySeenRef.current) return;
+          stepIdx = Math.min(lastWordIdx, stepIdx + 1);
+          setActiveWordIdx(stepIdx);
+          setBeatProgress(Math.min(97, Math.round(((stepIdx + 1) / Math.max(1, totalWords)) * 100)));
+        }, msPerWord);
+
+        const moveAfterBeat = () => {
+          if (cancelled) return;
+          clearBeatTimers();
+          setIsSpeaking(false);
+          setActiveWordIdx(lastWordIdx);
+          setBeatProgress(Math.min(98, Math.round(((lastWordIdx + 1) / Math.max(1, totalWords)) * 100)));
+          if (beatIdx + 1 < beats.length) {
+            beatTimer = setTimeout(() => playBeat(beatIdx + 1), beatPauseMs);
+          } else {
+            finishScene();
+          }
+        };
+
+        if (canSpeak) {
+          try {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(beatText);
+            const voice = pickBestEnglishVoice();
+            if (voice) utter.voice = voice;
+            utter.lang = voice?.lang || 'en-US';
+            utter.rate = voiceSpeed.rate;
+            utter.pitch = 1.0;
+
+            utter.onstart = () => { if (!cancelled) setIsSpeaking(true); };
+            utter.onboundary = (event) => {
+              if (cancelled) return;
+              if (typeof event.charIndex === 'number') {
+                boundarySeenRef.current = true;
+                const globalChar = beatStartChar + event.charIndex;
+                const idx = findWordIndexByChar(wordTokens, globalChar);
+                if (idx >= firstWordIdx && idx <= lastWordIdx) {
+                  setActiveWordIdx(idx);
+                  setBeatProgress(Math.min(97, Math.round(((idx + 1) / Math.max(1, totalWords)) * 100)));
+                }
+              }
+            };
+            let beatDone = false;
+            const onceDone = () => {
+              if (beatDone) return;
+              beatDone = true;
+              moveAfterBeat();
+            };
+            utter.onend = onceDone;
+            utter.onerror = onceDone;
+
+            setIsSpeaking(true);
+            window.speechSynthesis.speak(utter);
+            fallbackSafety = setTimeout(onceDone, estBeatMs + 7000);
+          } catch {
+            fallbackSafety = setTimeout(moveAfterBeat, estBeatMs);
+          }
+        } else {
+          fallbackSafety = setTimeout(moveAfterBeat, estBeatMs);
         }
       };
 
-      if (canSpeak) {
-        try {
-          window.speechSynthesis.cancel();
-          const utter = new SpeechSynthesisUtterance(beatText);
-          const voice = pickBestEnglishVoice();
-          if (voice) utter.voice = voice;
-          utter.lang = voice?.lang || 'en-US';
-          utter.rate = voiceSpeed.rate;
-          utter.pitch = 1.0;
-
-          utter.onstart = () => {
-            if (!cancelled) setIsSpeaking(true);
-          };
-          utter.onboundary = (event) => {
-            if (cancelled) return;
-            if (typeof event.charIndex === 'number') {
-              boundarySeenRef.current = true;
-              const globalChar = beatStartChar + event.charIndex;
-              const idx = findWordIndexByChar(wordTokens, globalChar);
-              if (idx >= firstWordIdx && idx <= lastWordIdx) {
-                setActiveWordIdx(idx);
-                setBeatProgress(Math.min(97, Math.round(((idx + 1) / Math.max(1, totalWords)) * 100)));
-              }
-            }
-          };
-          let beatDone = false;
-          const onceDone = () => {
-            if (beatDone) return;
-            beatDone = true;
-            moveAfterBeat();
-          };
-          utter.onend = onceDone;
-          utter.onerror = onceDone;
-
-          setIsSpeaking(true);
-          window.speechSynthesis.speak(utter);
-
-          // Generous safety net scaled to slow storytelling speed so narration never cuts off
-          fallbackSafety = setTimeout(onceDone, estBeatMs + 7000);
-        } catch {
-          fallbackSafety = setTimeout(moveAfterBeat, estBeatMs);
-        }
-      } else {
-        fallbackSafety = setTimeout(moveAfterBeat, estBeatMs);
-      }
+      playBeat(0);
     };
 
-    playBeat(0);
+    if (hasAiMp3) {
+      // Exact studio-quality mother voice MP3 with locked timeupdate karaoke highlight
+      try {
+        if (typeof window !== 'undefined' && window.speechSynthesis) {
+          try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+        }
+        const audio = new Audio(mp3Url);
+        localAudio = audio;
+        voiceAudioRef.current = audio;
+        audio.playbackRate = voiceSpeed.id === 'sleepy' ? 0.90 : voiceSpeed.id === 'gentle' ? 1.08 : 1.0;
+        audio.preload = 'auto';
+
+        audio.addEventListener('loadedmetadata', () => {
+          if (cancelled || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+          if (startWord > 0) {
+            audio.currentTime = (startWord / Math.max(1, totalWords)) * audio.duration;
+          }
+        });
+        audio.addEventListener('playing', () => {
+          if (cancelled) return;
+          setUsingAiVoice(true);
+          setIsSpeaking(true);
+        });
+        audio.addEventListener('timeupdate', () => {
+          if (cancelled || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+          const ratio = Math.min(1, Math.max(0, audio.currentTime / audio.duration));
+          const idx = Math.min(totalWords - 1, Math.floor(ratio * totalWords));
+          setActiveWordIdx(idx);
+          setBeatProgress(Math.round(ratio * 100));
+        });
+        audio.addEventListener('ended', finishScene);
+        audio.addEventListener('error', startSpeechSynthesisFallback);
+
+        setUsingAiVoice(true);
+        setActiveWordIdx(startWord);
+        audio.play().catch(startSpeechSynthesisFallback);
+      } catch {
+        startSpeechSynthesisFallback();
+      }
+    } else {
+      startSpeechSynthesisFallback();
+    }
 
     return () => {
       cancelled = true;
       clearBeatTimers();
       clearAdvanceTimers();
       setIsSpeaking(false);
+      setUsingAiVoice(false);
+      if (localAudio) {
+        try {
+          localAudio.pause();
+          localAudio.src = '';
+        } catch { /* ignore */ }
+        if (voiceAudioRef.current === localAudio) voiceAudioRef.current = null;
+      }
       if (typeof window !== 'undefined' && window.speechSynthesis) {
         try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
       }
@@ -396,10 +472,12 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     speechSeed.startWord,
     page?.story?.en,
     wordTokens,
+    voiceSpeed.id,
     voiceSpeed.rate,
     voiceSpeed.msPerWord,
     voiceSpeed.beatPauseMs,
     syncMode.pauseMs,
+    audioManifest,
     advanceScene,
     stopSpeech,
     clearAdvanceTimers,
@@ -602,6 +680,11 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
           </div>
         </div>
         <div className="bedtime-topbar-right">
+          {usingAiVoice && (
+            <span className="bedtime-sleep-pill" title="Pre-recorded warm mother-like AI narration ($0 replay)">
+              ✨ AI Mother Voice
+            </span>
+          )}
           {isSpeaking && (
             <span className="bedtime-eq" aria-label="Narrator speaking">
               <i /><i /><i /><i /><i />
@@ -729,11 +812,14 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
 
         <div className="bedtime-options">
           <select value={storyId} onChange={(e) => selectStory(e.target.value)} aria-label="Choose bedtime story">
-            {storyThemesList.map(({ gift, theme, free }) => (
-              <option key={gift.id} value={gift.id}>
-                {!free && !isClub ? '🔒 VIP · ' : ''}{theme.label.en} ({theme.label.my})
-              </option>
-            ))}
+            {storyThemesList.map(({ gift, theme, free }) => {
+              const hasAi = Array.isArray(audioManifest[gift.id]) && audioManifest[gift.id].length > 0;
+              return (
+                <option key={gift.id} value={gift.id}>
+                  {!free && !isClub ? '🔒 VIP · ' : ''}{hasAi ? '✨ AI Voice · ' : ''}{theme.label.en} ({theme.label.my})
+                </option>
+              );
+            })}
           </select>
 
           <select value={voiceSpeedId} onChange={(e) => setVoiceSpeedId(e.target.value)} aria-label="Voice speed">

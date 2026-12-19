@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowRight, BookOpen, BookPlus, CakeSlice, Check, Download, Languages,
-  MessageCircle, Palette, Paintbrush, Pencil, ShoppingBag,
+  Menu, MessageCircle, Palette, Paintbrush, Pencil, ShoppingBag, X,
 } from 'lucide-react';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
 import { gifts, storyPath, sources } from '../gift/offers.js';
@@ -72,6 +72,9 @@ export default function StudioHome() {
   const { isClub } = useClubAccess();
   const [expanded, setExpanded] = useState(false);
   const [requested, setRequested] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [bookFilter, setBookFilter] = useState('all'); // all | free | vip | ai
+  const [aiStoryIds, setAiStoryIds] = useState([]);
   const pics = expanded ? PICTURES : featured.map(id => PICTURES.find(p => p.artId === id));
   const other = new URLSearchParams({ lang: my ? 'en' : 'my' });
   if (via !== 'other') other.set('via', via);
@@ -79,6 +82,29 @@ export default function StudioHome() {
     document.documentElement.lang = lang;
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }, []);
+  useEffect(() => {
+    fetch('/bedtime-audio/manifest.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.stories) setAiStoryIds(Object.keys(data.stories));
+      })
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
+  const filteredBooks = gifts.filter((gift) => {
+    if (bookFilter === 'free') return isStoryFree(gift.id);
+    if (bookFilter === 'vip') return !isStoryFree(gift.id);
+    if (bookFilter === 'ai') return aiStoryIds.includes(gift.id);
+    return true;
+  });
+  const freeCount = gifts.filter((g) => isStoryFree(g.id)).length;
+  const vipCount = gifts.length - freeCount;
 
   return <div className="studio-home" lang={lang} onClick={event => {
     const action = event.target.closest('a')?.dataset.activity;
@@ -87,14 +113,7 @@ export default function StudioHome() {
     <InAppBrowserBanner lang={lang} />
     <header className="studio-top">
       <div className="studio-width">
-        <a className="studio-brand" href={my ? './?lang=my' : './'}><Palette size={30} strokeWidth={2.4} />Trendy</a>
-        <nav aria-label="Studio">
-          <a href={paint} data-activity="paint"><Paintbrush />{my ? 'ဆေးခြယ်မယ်' : 'Paint Live'}</a>
-          <a href={'./?draw=1&lang=' + lang} data-activity="paint"><Pencil />{my ? 'ခြစ်ဆွဲခန်း' : 'Draw & Scratch'}</a>
-          <a href="#books"><BookOpen />{my ? 'ပုံပြင်များ' : 'Storybooks'}</a>
-          <a href={book} data-activity="book"><BookPlus />{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create a Book'}</a>
-          <a href="../birthday/" data-activity="birthday"><CakeSlice />{my ? 'မွေးနေ့ကတ်' : 'Birthday Studio'}</a>
-        </nav>
+        <a className="studio-brand" href={my ? './?lang=my' : './'}><Palette size={28} strokeWidth={2.4} />Trendy</a>
         <div className="studio-links">
           <a
             className="studio-vip-nav"
@@ -102,13 +121,85 @@ export default function StudioHome() {
             href="#packs"
             onClick={() => window.dispatchEvent(new Event('trendy-open-unlock'))}
           >
-            {isClub ? '🌟 VIP' : (my ? '🔑 VIP ကုဒ်' : '🔑 VIP Code')}
+            {isClub ? '🌟 VIP' : (my ? '🔑 VIP ကုဒ်' : '🔑 VIP')}
           </a>
-          <a href={'./?' + other} lang={my ? 'en' : 'my'}><Languages />{my ? 'English' : 'မြန်မာ'}</a>
-          <a href="../" title="Trendy shop" aria-label="Trendy shop"><ShoppingBag /></a>
+          <button
+            type="button"
+            className="studio-burger-btn"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
+            aria-controls="studio-burger-drawer"
+            onClick={() => setMenuOpen((v) => !v)}
+            data-testid="studio-burger-btn"
+          >
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+            <span>{my ? 'မီနူး' : 'Menu'}</span>
+          </button>
         </div>
       </div>
     </header>
+    {menuOpen && (
+      <div
+        className="studio-drawer-backdrop"
+        onClick={() => setMenuOpen(false)}
+        aria-hidden="true"
+      />
+    )}
+    <aside
+      id="studio-burger-drawer"
+      className={`studio-drawer ${menuOpen ? 'is-open' : ''}`}
+      aria-label="Studio navigation"
+      aria-hidden={!menuOpen}
+    >
+      <div className="studio-drawer-head">
+        <strong className="studio-drawer-brand"><Palette size={22} />Trendy Studio</strong>
+        <button type="button" className="studio-drawer-close" onClick={() => setMenuOpen(false)} aria-label="Close menu">
+          <X size={20} />
+        </button>
+      </div>
+      <nav className="studio-drawer-nav" aria-label="Studio">
+        <a href={paint} data-activity="paint" onClick={() => setMenuOpen(false)}>
+          <Paintbrush />
+          <span><strong>{my ? 'ဆေးခြယ်မယ်' : 'Paint Live'}</strong><small>{my ? 'ပုံ ၇၉ ပုံ · မျဉ်းအတွင်းခြယ်' : '79 pictures · Inside-Lines'}</small></span>
+        </a>
+        <a href={'./?draw=1&lang=' + lang} data-activity="paint" onClick={() => setMenuOpen(false)}>
+          <Pencil />
+          <span><strong>{my ? 'ခြစ်ဆွဲခန်း' : 'Draw & Scratch'}</strong><small>{my ? 'စုတ်တံ ၅ မျိုး · အချက်အလက် ၅ ခု' : '5 brushes · Rainbow foil'}</small></span>
+        </a>
+        <a href="#books" onClick={() => setMenuOpen(false)}>
+          <BookOpen />
+          <span><strong>{my ? 'ပုံပြင်များ' : 'Storybooks'}</strong><small>{my ? 'ပုံပြင် ၃၀ · အိပ်ရာဝင်ဗီဒီယို' : '30 books · Bedtime Cinema'}</small></span>
+        </a>
+        <a href={book} data-activity="book" onClick={() => setMenuOpen(false)}>
+          <BookPlus />
+          <span><strong>{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create a Book'}</strong><small>{my ? 'ကိုယ်ပိုင်စာအုပ် ဖန်တီးရန်' : 'Custom printable PDF'}</small></span>
+        </a>
+        <a href="../birthday/" data-activity="birthday" onClick={() => setMenuOpen(false)}>
+          <CakeSlice />
+          <span><strong>{my ? 'မွေးနေ့ကတ်' : 'Birthday Studio'}</strong><small>{my ? 'ဗီဒီယိုနှင့် ကတ်ဒီဇိုင်း' : 'Cards & video wishes'}</small></span>
+        </a>
+      </nav>
+      <div className="studio-drawer-foot">
+        <a
+          className="studio-drawer-vip"
+          href="#packs"
+          onClick={() => {
+            setMenuOpen(false);
+            window.dispatchEvent(new Event('trendy-open-unlock'));
+          }}
+        >
+          {isClub ? '🌟 Club VIP Active' : (my ? '🔑 VIP ကုဒ်ထည့်မယ်' : '🔑 Unlock All VIP')}
+        </a>
+        <div className="studio-drawer-utils">
+          <a href={'./?' + other} lang={my ? 'en' : 'my'} onClick={() => setMenuOpen(false)}>
+            <Languages />{my ? 'English' : 'မြန်မာ'}
+          </a>
+          <a href="../" onClick={() => setMenuOpen(false)}>
+            <ShoppingBag />{my ? 'Trendy ဆိုင်' : 'Trendy Shop'}
+          </a>
+        </div>
+      </div>
+    </aside>
     <main className="studio-width">
       <section className="studio-banner">
         <div className="studio-intro">
@@ -130,19 +221,46 @@ export default function StudioHome() {
           <h2>{my ? 'ပုံပြင်စာအုပ်များ' : 'Storybooks'}</h2>
           <a href={book} data-activity="book"><BookPlus />{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create your book'}</a>
         </div>
-        <LiveStoryBuddy lang={lang} />
         <BedtimeStoryPlayer lang={lang} />
+        <details className="studio-buddy-accordion">
+          <summary>
+            <span>{my ? '🎙️ AI အသံဖြင့် ပုံပြင်အတူပြောမယ် (ရွေးချယ်စရာ)' : '🎙️ Live AI Voice Story Buddy (Optional Q&A)'}</span>
+          </summary>
+          <LiveStoryBuddy lang={lang} />
+        </details>
+        <div className="studio-book-filters" role="tablist" aria-label="Filter storybooks">
+          <button type="button" role="tab" aria-selected={bookFilter === 'all'} onClick={() => setBookFilter('all')}>
+            {my ? `အားလုံး (${toMyanmarDigits(gifts.length)})` : `All (${gifts.length})`}
+          </button>
+          <button type="button" role="tab" aria-selected={bookFilter === 'free'} onClick={() => setBookFilter('free')}>
+            {my ? `အခမဲ့ (${toMyanmarDigits(freeCount)})` : `Free (${freeCount})`}
+          </button>
+          <button type="button" role="tab" aria-selected={bookFilter === 'vip'} onClick={() => setBookFilter('vip')}>
+            {my ? `VIP (${toMyanmarDigits(vipCount)})` : `VIP (${vipCount})`}
+          </button>
+          {aiStoryIds.length > 0 && (
+            <button type="button" role="tab" aria-selected={bookFilter === 'ai'} onClick={() => setBookFilter('ai')}>
+              {my ? `✨ AI အသံ (${toMyanmarDigits(aiStoryIds.length)})` : `✨ AI Voice (${aiStoryIds.length})`}
+            </button>
+          )}
+        </div>
         <div className="studio-books">
-          {gifts.map((gift, index) => {
+          {filteredBooks.map((gift, index) => {
             const theme = THEMES.find(t => t.id === 'story-' + gift.id);
             const free = isStoryFree(gift.id);
-            return <a key={gift.id} href={storyPath(gift, lang) + '?via=story'} data-activity="read">
-              <img src={'/story-thumbs/' + gift.id + '.webp'} alt="" width="480" height="340"
-                loading={index < 5 ? 'eager' : 'lazy'} decoding="async" />
-              {!free && !isClub && <span className="studio-tier-vip">VIP</span>}
-              {free && <span className="studio-tier-free">FREE</span>}
-              <strong>{theme.label[lang]}<ArrowRight /></strong>
-              <small lang={my ? 'en' : 'my'}>{theme.label[my ? 'en' : 'my']}</small>
+            const hasAi = aiStoryIds.includes(gift.id);
+            return <a key={gift.id} className="studio-book-card" href={storyPath(gift, lang) + '?via=story'} data-activity="read">
+              <div className="studio-book-thumb">
+                <img src={'/story-thumbs/' + gift.id + '.webp'} alt="" width="480" height="340"
+                  loading={index < 6 ? 'eager' : 'lazy'} decoding="async" />
+                {!free && !isClub && <span className="studio-tier-vip">VIP</span>}
+                {free && <span className="studio-tier-free">FREE</span>}
+                {hasAi && <span className="studio-tier-ai">✨ AI Voice</span>}
+              </div>
+              <div className="studio-book-meta">
+                <strong>{theme.label[lang]}<ArrowRight /></strong>
+                <small lang={my ? 'en' : 'my'}>{theme.label[my ? 'en' : 'my']}</small>
+              </div>
             </a>;
           })}
         </div>

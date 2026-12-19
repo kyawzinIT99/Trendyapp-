@@ -8,6 +8,7 @@ import { gifts, storyPath, sources } from '../gift/offers.js';
 import { isPictureFree, isStoryFree, useClubAccess } from '../services/clubAccess.js';
 import PaidPacksSection from './PaidPacksSection.jsx';
 import LiveStoryBuddy from './LiveStoryBuddy.jsx';
+import BedtimeStoryPlayer from './BedtimeStoryPlayer.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import './studio-home.css';
 
@@ -130,6 +131,7 @@ export default function StudioHome() {
           <a href={book} data-activity="book"><BookPlus />{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create your book'}</a>
         </div>
         <LiveStoryBuddy lang={lang} />
+        <BedtimeStoryPlayer lang={lang} />
         <div className="studio-books">
           {gifts.map((gift, index) => {
             const theme = THEMES.find(t => t.id === 'story-' + gift.id);

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ChevronLeft, ChevronRight, Moon, Music, Pause, Play, Volume2, VolumeX, X,
+  ChevronLeft, ChevronRight, Moon, Music, Pause, Play, Sparkles, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { THEMES } from './catalog.js';
 import { gifts } from '../gift/offers.js';
 import { isStoryFree, useClubAccess } from '../services/clubAccess.js';
 
-const PACES = [
-  { id: 12, en: '2 min (12s/scene)', my: '၂ မိနစ် (12s/ပုံ)' },
-  { id: 18, en: '3 min (18s/scene)', my: '၃ မိနစ် (18s/ပုံ)' },
-  { id: 25, en: '4 min (25s/scene)', my: '၄ မိနစ် (25s/ပုံ)' },
+const SYNC_MODES = [
+  { id: 'sync', pauseMs: 1100, fallbackSec: 12, en: 'Sync: Natural (1s gap)', my: 'အသံနှင့်ကိုက် (1s နား)' },
+  { id: 'calm', pauseMs: 2600, fallbackSec: 16, en: 'Sync: Calm (2.5s gap)', my: 'အေးအေးဆေးဆေး (2.5s နား)' },
+  { id: 'sleepy', pauseMs: 5000, fallbackSec: 22, en: 'Sync: Sleepy (5s gap)', my: 'အိပ်ငိုက်ချိန် (5s နား)' },
 ];
 
 const SLEEP_TIMERS = [
@@ -19,7 +19,72 @@ const SLEEP_TIMERS = [
   { id: 30, label: '30 min' },
 ];
 
-const LULLABY_NOTES = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63]; // Soft C-major music-box arpeggio
+// Soft warm C-major pentatonic music-box lullaby (zero copyrighted music, $0 cost)
+const LULLABY_NOTES = [261.63, 329.63, 392.0, 440.0, 523.25, 440.0, 392.0, 329.63];
+
+// Vivid twilight glow palettes that cycle per scene so the bedroom cinema feels alive & warm
+const SCENE_GLOWS = [
+  ['#6366f1', '#f59e0b'],
+  ['#0ea5e9', '#a855f7'],
+  ['#ec4899', '#fbbf24'],
+  ['#14b8a6', '#818cf8'],
+  ['#f97316', '#f43f5e'],
+];
+
+// Deterministic starfield coordinates so SSR/renders never jitter
+const STARS = Array.from({ length: 22 }, (_, i) => ({
+  id: i,
+  left: `${(i * 37 + 11) % 96}%`,
+  top: `${(i * 23 + 7) % 88}%`,
+  size: i % 4 === 0 ? 4 : i % 2 === 0 ? 3 : 2,
+  delay: `${(i * 0.43).toFixed(2)}s`,
+  dur: `${(2.6 + (i % 5) * 0.7).toFixed(2)}s`,
+}));
+
+function tokenizeWords(text = '') {
+  const tokens = [];
+  const regex = /\S+/g;
+  let match;
+  while ((match = regex.exec(text)) !== null) {
+    tokens.push({
+      word: match[0],
+      start: match.index,
+      end: match.index + match[0].length,
+    });
+  }
+  return tokens;
+}
+
+function findWordIndexByChar(tokens, charIndex) {
+  if (!tokens.length) return -1;
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (charIndex >= tokens[i].start && charIndex < tokens[i].end) return i;
+    if (charIndex < tokens[i].start) return Math.max(0, i - 1);
+  }
+  return tokens.length - 1;
+}
+
+function pickBestEnglishVoice() {
+  if (typeof window === 'undefined' || !window.speechSynthesis) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  if (!voices.length) return null;
+  const preferred = [
+    /samantha/i,
+    /karen/i,
+    /moira/i,
+    /google uk english female/i,
+    /google us english/i,
+    /aria/i,
+    /jenny/i,
+    /serena/i,
+    /daniel/i,
+  ];
+  for (const rx of preferred) {
+    const found = voices.find((v) => rx.test(v.name));
+    if (found) return found;
+  }
+  return voices.find((v) => /^en(-|_)/i.test(v.lang)) || voices[0];
+}
 
 export default function BedtimeStoryPlayer({ lang = 'en' }) {
   const my = lang === 'my';
@@ -29,17 +94,26 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
   const [storyId, setStoryId] = useState(gifts[0]?.id || 'stars');
   const [sceneIdx, setSceneIdx] = useState(0);
   const [playing, setPlaying] = useState(true);
-  const [paceSec, setPaceSec] = useState(18);
+  const [syncModeId, setSyncModeId] = useState('sync');
   const [captionMode, setCaptionMode] = useState(my ? 'both' : 'en'); // en | my | both
   const [narrate, setNarrate] = useState(true);
   const [lullaby, setLullaby] = useState(true);
   const [sleepMin, setSleepMin] = useState(0);
-  const [elapsedInScene, setElapsedInScene] = useState(0);
   const [sleepLeftSec, setSleepLeftSec] = useState(0);
+  const [activeWordIdx, setActiveWordIdx] = useState(-1);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [beatProgress, setBeatProgress] = useState(0);
+  const [speechSeed, setSpeechSeed] = useState({ token: 0, startWord: 0 });
 
   const audioCtxRef = useRef(null);
   const lullabyTimerRef = useRef(null);
   const noteIdxRef = useRef(0);
+  const advanceTimerRef = useRef(null);
+  const safetyTimerRef = useRef(null);
+  const boundarySeenRef = useRef(false);
+  const filmstripRef = useRef(null);
+
+  const syncMode = SYNC_MODES.find((m) => m.id === syncModeId) || SYNC_MODES[0];
 
   const storyThemesList = useMemo(
     () => gifts
@@ -57,12 +131,34 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
   const page = pages[sceneIdx] || pages[0];
   const storyTitleEn = currentEntry?.theme?.label?.en || '';
   const storyTitleMy = currentEntry?.theme?.label?.my || '';
+  const wordTokens = useMemo(() => tokenizeWords(page?.story?.en || ''), [page?.story?.en]);
+  const [glowA, glowB] = SCENE_GLOWS[sceneIdx % SCENE_GLOWS.length];
+
+  // Auto-scroll active scene thumbnail into view in the filmstrip
+  useEffect(() => {
+    if (!open || !filmstripRef.current) return;
+    const active = filmstripRef.current.querySelector('[data-active="true"]');
+    if (active) active.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [open, sceneIdx, storyId]);
+
+  const clearAdvanceTimers = useCallback(() => {
+    if (advanceTimerRef.current) {
+      clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+    if (safetyTimerRef.current) {
+      clearTimeout(safetyTimerRef.current);
+      safetyTimerRef.current = null;
+    }
+  }, []);
 
   const stopSpeech = useCallback(() => {
+    clearAdvanceTimers();
+    setIsSpeaking(false);
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
     }
-  }, []);
+  }, [clearAdvanceTimers]);
 
   const stopLullaby = useCallback(() => {
     if (lullabyTimerRef.current) {
@@ -74,6 +170,25 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
       audioCtxRef.current = null;
     }
   }, []);
+
+  const advanceScene = useCallback(() => {
+    clearAdvanceTimers();
+    setActiveWordIdx(-1);
+    setBeatProgress(0);
+    setSpeechSeed((s) => ({ token: s.token + 1, startWord: 0 }));
+    setSceneIdx((idx) => {
+      if (idx + 1 < pages.length) return idx + 1;
+      if (sleepMin > 0) {
+        const accessible = storyThemesList.filter((e) => isClub || e.free);
+        const cur = accessible.findIndex((e) => e.gift.id === storyId);
+        const nextStory = accessible[(cur + 1) % accessible.length];
+        if (nextStory) setStoryId(nextStory.gift.id);
+        return 0;
+      }
+      setPlaying(false);
+      return idx;
+    });
+  }, [clearAdvanceTimers, pages.length, sleepMin, storyThemesList, isClub, storyId]);
 
   // Soft Web Audio music-box lullaby (zero copyrighted music, $0 cost)
   useEffect(() => {
@@ -98,66 +213,148 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, now);
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(0.045, now + 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
+        gain.gain.exponentialRampToValueAtTime(0.036, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.3);
         osc.connect(gain);
         gain.connect(audioCtxRef.current.destination);
         osc.start(now);
-        osc.stop(now + 2.3);
+        osc.stop(now + 2.4);
       };
 
       playChime();
-      lullabyTimerRef.current = setInterval(playChime, 2400);
+      lullabyTimerRef.current = setInterval(playChime, 2600);
     } catch { /* ignore Web Audio restrictions */ }
     return stopLullaby;
   }, [open, playing, lullaby, stopLullaby]);
 
-  // Gentle browser voice narration per scene (free, offline, $0 API cost)
+  // Voice-synced narration + real-time karaoke word index + seamless scene transition
   useEffect(() => {
-    if (!open || !playing || !narrate || !page?.story?.en) {
+    if (!open || !playing || !page?.story?.en) {
       stopSpeech();
       return undefined;
     }
-    if (typeof window === 'undefined' || !window.speechSynthesis) return undefined;
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(page.story.en);
-      utter.lang = 'en-US';
-      utter.rate = 0.84; // Calm bedtime pacing
-      utter.pitch = 1.02;
-      window.speechSynthesis.speak(utter);
-    } catch { /* ignore speech errors */ }
-    return stopSpeech;
-  }, [open, playing, narrate, storyId, sceneIdx, page?.story?.en, stopSpeech]);
 
-  // Scene auto-advance timer
-  useEffect(() => {
-    if (!open || !playing || !pages.length) return undefined;
-    setElapsedInScene(0);
-    const tick = setInterval(() => {
-      setElapsedInScene((prev) => {
-        const next = prev + 0.5;
-        if (next >= paceSec) {
-          setSceneIdx((idx) => {
-            if (idx + 1 < pages.length) return idx + 1;
-            if (sleepMin > 0) {
-              // Loop softly to next accessible book while sleep timer is active
-              const accessible = storyThemesList.filter((e) => isClub || e.free);
-              const cur = accessible.findIndex((e) => e.gift.id === storyId);
-              const nextStory = accessible[(cur + 1) % accessible.length];
-              if (nextStory) setStoryId(nextStory.gift.id);
-              return 0;
+    const startWord = Math.min(Math.max(0, speechSeed.startWord), Math.max(0, wordTokens.length - 1));
+    const slicedText = wordTokens.slice(startWord).map((t) => t.word).join(' ');
+    const startCharOffset = wordTokens[startWord]?.start || 0;
+    const totalWordsToRead = Math.max(1, wordTokens.length - startWord);
+    const estReadMs = Math.max(2600, totalWordsToRead * 430); // ~2.3 words/sec at calm rate 0.85
+
+    let fallbackInterval = null;
+    let progressInterval = null;
+    let cancelled = false;
+    let finished = false;
+    const startedAt = Date.now();
+    boundarySeenRef.current = false;
+
+    const scheduleNextScene = (delayMs) => {
+      if (cancelled || finished) return;
+      finished = true;
+      setIsSpeaking(false);
+      setActiveWordIdx(wordTokens.length - 1);
+      setBeatProgress(100);
+      if (fallbackInterval) clearInterval(fallbackInterval);
+      if (progressInterval) clearInterval(progressInterval);
+      advanceTimerRef.current = setTimeout(() => {
+        if (!cancelled) advanceScene();
+      }, delayMs);
+    };
+
+    // Smooth visual progress bar calibrated to voice duration (no dead gap!)
+    setActiveWordIdx(startWord);
+    setBeatProgress(Math.round((startWord / Math.max(1, wordTokens.length)) * 100));
+    progressInterval = setInterval(() => {
+      if (cancelled || finished) return;
+      const elapsed = Date.now() - startedAt;
+      const pct = Math.min(98, Math.round(((startWord / Math.max(1, wordTokens.length)) + (elapsed / estReadMs) * (totalWordsToRead / Math.max(1, wordTokens.length))) * 100));
+      setBeatProgress(pct);
+    }, 120);
+
+    // Fallback word ticker in case mobile browser doesn't emit SpeechSynthesis boundary events
+    const msPerWord = Math.max(280, Math.round(estReadMs / totalWordsToRead));
+    let estStep = startWord;
+    fallbackInterval = setInterval(() => {
+      if (cancelled || finished || boundarySeenRef.current) return;
+      estStep = Math.min(wordTokens.length - 1, estStep + 1);
+      setActiveWordIdx(estStep);
+    }, msPerWord);
+
+    const canSpeak = narrate && typeof window !== 'undefined' && window.speechSynthesis && slicedText;
+    if (canSpeak) {
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(slicedText);
+        const voice = pickBestEnglishVoice();
+        if (voice) utter.voice = voice;
+        utter.lang = voice?.lang || 'en-US';
+        utter.rate = 0.85;
+        utter.pitch = 1.03;
+
+        utter.onstart = () => {
+          if (!cancelled) setIsSpeaking(true);
+        };
+        utter.onboundary = (event) => {
+          if (cancelled || finished) return;
+          if (typeof event.charIndex === 'number') {
+            boundarySeenRef.current = true;
+            const globalChar = startCharOffset + event.charIndex;
+            const idx = findWordIndexByChar(wordTokens, globalChar);
+            if (idx >= 0) {
+              setActiveWordIdx(idx);
+              setBeatProgress(Math.min(99, Math.round(((idx + 1) / Math.max(1, wordTokens.length)) * 100)));
             }
-            setPlaying(false);
-            return idx;
-          });
-          return 0;
-        }
-        return next;
-      });
-    }, 500);
-    return () => clearInterval(tick);
-  }, [open, playing, paceSec, pages.length, sceneIdx, sleepMin, storyId, storyThemesList, isClub]);
+          }
+        };
+        utter.onend = () => {
+          scheduleNextScene(syncMode.pauseMs);
+        };
+        utter.onerror = () => {
+          scheduleNextScene(syncMode.pauseMs);
+        };
+
+        setIsSpeaking(true);
+        window.speechSynthesis.speak(utter);
+
+        // Safety net if a mobile WebView swallows onend
+        safetyTimerRef.current = setTimeout(() => {
+          scheduleNextScene(syncMode.pauseMs);
+        }, Math.max(syncMode.fallbackSec * 1000, estReadMs + 5000));
+      } catch {
+        safetyTimerRef.current = setTimeout(() => scheduleNextScene(syncMode.pauseMs), estReadMs);
+      }
+    } else {
+      // Muted / reading mode: advance smoothly right after estimated reading time + calm pause
+      safetyTimerRef.current = setTimeout(() => {
+        scheduleNextScene(syncMode.pauseMs);
+      }, estReadMs);
+    }
+
+    return () => {
+      cancelled = true;
+      if (fallbackInterval) clearInterval(fallbackInterval);
+      if (progressInterval) clearInterval(progressInterval);
+      clearAdvanceTimers();
+      setIsSpeaking(false);
+      if (typeof window !== 'undefined' && window.speechSynthesis) {
+        try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+      }
+    };
+  }, [
+    open,
+    playing,
+    narrate,
+    storyId,
+    sceneIdx,
+    speechSeed.token,
+    speechSeed.startWord,
+    page?.story?.en,
+    wordTokens,
+    syncMode.pauseMs,
+    syncMode.fallbackSec,
+    advanceScene,
+    stopSpeech,
+    clearAdvanceTimers,
+  ]);
 
   // Sleep countdown timer
   useEffect(() => {
@@ -180,9 +377,50 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     return () => clearInterval(id);
   }, [open, sleepMin, stopSpeech, stopLullaby]);
 
+  // Keyboard shortcuts when cinema is open
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        setPlaying(false);
+        stopSpeech();
+        stopLullaby();
+      } else if (e.key === ' ' && e.target.tagName !== 'SELECT' && e.target.tagName !== 'BUTTON') {
+        e.preventDefault();
+        setPlaying((v) => !v);
+      } else if (e.key === 'ArrowRight') {
+        jumpToScene((sceneIdx + 1) % Math.max(1, pages.length));
+      } else if (e.key === 'ArrowLeft') {
+        jumpToScene(Math.max(0, sceneIdx - 1));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  function jumpToScene(idx) {
+    clearAdvanceTimers();
+    setSceneIdx(idx);
+    setActiveWordIdx(0);
+    setBeatProgress(0);
+    setSpeechSeed((s) => ({ token: s.token + 1, startWord: 0 }));
+    setPlaying(true);
+  }
+
+  function jumpToWord(wordIndex) {
+    clearAdvanceTimers();
+    setActiveWordIdx(wordIndex);
+    setSpeechSeed((s) => ({ token: s.token + 1, startWord: wordIndex }));
+    setPlaying(true);
+  }
+
   function openPlayer(targetId = storyId) {
     setStoryId(targetId);
     setSceneIdx(0);
+    setActiveWordIdx(0);
+    setBeatProgress(0);
+    setSpeechSeed((s) => ({ token: s.token + 1, startWord: 0 }));
     setPlaying(true);
     setOpen(true);
   }
@@ -204,89 +442,219 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     }
     setStoryId(id);
     setSceneIdx(0);
-    setElapsedInScene(0);
+    setActiveWordIdx(0);
+    setBeatProgress(0);
+    setSpeechSeed((s) => ({ token: s.token + 1, startWord: 0 }));
     setPlaying(true);
   }
+
+  // Vivid launcher poster stack (3 real full-color story covers)
+  const previewCovers = useMemo(
+    () => storyThemesList.slice(0, 3).map((e) => e.gift.id),
+    [storyThemesList],
+  );
 
   if (!open) {
     return (
       <div className="bedtime-cta-card" data-testid="bedtime-story-launcher">
-        <div>
+        <div className="bedtime-cta-stars" aria-hidden="true">
+          {STARS.slice(0, 10).map((s) => (
+            <span
+              key={s.id}
+              className="bedtime-twinkle"
+              style={{
+                left: s.left, top: s.top, width: s.size, height: s.size,
+                animationDelay: s.delay, animationDuration: s.dur,
+              }}
+            />
+          ))}
+        </div>
+
+        <div className="bedtime-cta-posters" aria-hidden="true">
+          {previewCovers.map((id, i) => (
+            <img
+              key={id}
+              src={`/story-thumbs/${id}.webp`}
+              alt=""
+              className={`bedtime-poster bedtime-poster-${i}`}
+              loading="lazy"
+            />
+          ))}
+        </div>
+
+        <div className="bedtime-cta-copy">
           <span className="bedtime-badge">
-            <Moon size={12} aria-hidden="true" />{' '}
-            {my ? 'အိပ်ရာဝင် ပုံပြင်ဗီဒီယို · $0 API' : 'BEDTIME STORY CINEMA · FREE VOICE'}
+            <Sparkles size={12} aria-hidden="true" />{' '}
+            {my ? 'အိပ်ရာဝင် ပုံပြင်ဗီဒီယို · အသံစာသားတိုက်ရိုက်' : 'BEDTIME STORY CINEMA · WORD-SYNCED VOICE'}
           </span>
-          <h3>{my ? 'ညအိပ်ရာဝင် ပုံပြင်ဗီဒီယို ဖွင့်မယ်' : 'Play Bedtime Story Video'}</h3>
+          <h3>{my ? 'ညအိပ်ရာဝင် ပုံပြင်ဗီဒီယို ဖွင့်မယ်' : 'Vivid Bedtime Story Cinema'}</h3>
           <p>
             {my
-              ? 'ဇာတ်ကောင်အစစ် ပုံ ၁၀ ပုံစီပါတဲ့ ပုံပြင် ၃၀ ကို ညအိပ်ရာဝင်ချိန် သာယာတဲ့ ဂီတသံ၊ အင်္ဂလိပ်အသံထွက်နဲ့ ဆက်တိုက်ဖွင့်ပြပေးပါမည်။'
-              : 'Dim-lit animated story mode for bedtime — 10 real scenes per book, calm English voice narration, soft lullaby chimes & sleep timer.'}
+              ? 'စာလုံးတိုင်း အလင်းပြပေးပြီး အသံနှင့်ဗီဒီယို အချိန်ကိုက်ပြောင်းပေးမည့် ပုံပြင် ၃၀ — ဇာတ်ကောင်အစစ် ၁၀ ပုံစီ၊ သာယာတဲ့ ဂီတသံနှင့် အိပ်ချိန်သတ်မှတ်စက် ပါဝင်သည်။'
+              : 'Zero-gap voice-synced story video with glowing karaoke word highlights, 10-scene visual index strip, soft lullaby chimes & twilight starlight UI.'}
           </p>
         </div>
+
         <button
           type="button"
           className="bedtime-launch-btn"
           onClick={() => openPlayer(storyId)}
           data-testid="bedtime-open-btn"
         >
-          <Play size={16} aria-hidden="true" />
-          {my ? 'အိပ်ရာဝင် ပုံပြင် ဖွင့်မယ်' : 'Start Bedtime Story'}
+          <Play size={16} fill="currentColor" aria-hidden="true" />
+          {my ? 'အိပ်ရာဝင် ပုံပြင် ဖွင့်မယ်' : 'Start Bedtime Cinema'}
         </button>
       </div>
     );
   }
 
-  const pct = Math.min(100, (elapsedInScene / paceSec) * 100);
   const sleepLabel = sleepLeftSec > 0
     ? `${Math.floor(sleepLeftSec / 60)}:${String(sleepLeftSec % 60).padStart(2, '0')}`
     : '';
 
   return (
-    <div className="bedtime-overlay" role="dialog" aria-modal="true" aria-label="Bedtime Story Cinema" data-testid="bedtime-overlay">
+    <div
+      className="bedtime-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Bedtime Story Cinema"
+      data-testid="bedtime-overlay"
+      style={{ '--glow-a': glowA, '--glow-b': glowB }}
+    >
+      {/* Ambient Twilight Starfield & Aurora Bokeh */}
+      <div className="bedtime-sky" aria-hidden="true">
+        <div className="bedtime-aurora bedtime-aurora-a" />
+        <div className="bedtime-aurora bedtime-aurora-b" />
+        {STARS.map((s) => (
+          <span
+            key={s.id}
+            className="bedtime-twinkle"
+            style={{
+              left: s.left, top: s.top, width: s.size, height: s.size,
+              animationDelay: s.delay, animationDuration: s.dur,
+            }}
+          />
+        ))}
+      </div>
+
+      {/* Top Glass Header */}
       <div className="bedtime-topbar">
         <div className="bedtime-title-wrap">
-          <Moon size={18} color="#ffd166" />
+          <img
+            src={`/story-thumbs/${currentEntry?.gift?.id || 'stars'}.webp`}
+            alt=""
+            className="bedtime-cover-pill"
+          />
           <div>
             <strong>{storyTitleEn}</strong>
-            <small>{storyTitleMy} · Scene {sceneIdx + 1}/{pages.length}</small>
+            <small>
+              {storyTitleMy} · Scene {sceneIdx + 1}/{pages.length}
+            </small>
           </div>
         </div>
         <div className="bedtime-topbar-right">
+          {isSpeaking && (
+            <span className="bedtime-eq" aria-label="Narrator speaking">
+              <i /><i /><i /><i /><i />
+            </span>
+          )}
           {sleepLabel && <span className="bedtime-sleep-pill">🌙 {sleepLabel}</span>}
-          <button type="button" className="bedtime-icon-btn" onClick={closePlayer} aria-label="Close bedtime player">
+          <button
+            type="button"
+            className="bedtime-icon-btn"
+            onClick={closePlayer}
+            aria-label="Close bedtime player"
+          >
             <X size={18} />
           </button>
         </div>
       </div>
 
+      {/* Main Cinema Stage */}
       <div className="bedtime-stage">
-        <div className="bedtime-frame">
-          <img
-            key={`${storyId}-${sceneIdx}`}
-            src={`/coloring-art/${page?.artId}.png`}
-            alt={page?.en || ''}
-            className={`bedtime-img ${playing ? 'is-animating' : ''}`}
-          />
+        <div className="bedtime-frame-wrap">
+          <div className="bedtime-halo" aria-hidden="true" />
+          <div className="bedtime-frame">
+            <img
+              key={`${storyId}-${sceneIdx}`}
+              src={`/coloring-art/${page?.artId}.png`}
+              alt={page?.en || ''}
+              className={`bedtime-img ${playing ? 'is-animating' : ''}`}
+            />
+            <span className="bedtime-scene-chip">
+              <Moon size={12} aria-hidden="true" /> {sceneIdx + 1} / {pages.length}
+            </span>
+            {page?.en && (
+              <span className="bedtime-label-chip">{page.en}</span>
+            )}
+          </div>
         </div>
-        <div className="bedtime-captions">
-          {(captionMode === 'en' || captionMode === 'both') && page?.story?.en && (
-            <p className="bedtime-cap-en">{page.story.en}</p>
+
+        {/* Karaoke Word-Synced Story Index Captions */}
+        <div className="bedtime-captions" aria-live="polite">
+          {(captionMode === 'en' || captionMode === 'both') && wordTokens.length > 0 && (
+            <p className="bedtime-cap-en" data-testid="bedtime-karaoke-words">
+              {wordTokens.map((tok, i) => {
+                const state = i === activeWordIdx
+                  ? 'is-active'
+                  : i < activeWordIdx
+                    ? 'is-spoken'
+                    : 'is-upcoming';
+                return (
+                  <button
+                    key={`${sceneIdx}-${i}-${tok.start}`}
+                    type="button"
+                    className={`bedtime-word ${state}`}
+                    onClick={() => jumpToWord(i)}
+                    title="Tap word to read from here"
+                  >
+                    {tok.word}
+                  </button>
+                );
+              })}
+            </p>
           )}
           {(captionMode === 'my' || captionMode === 'both') && page?.story?.my && (
             <p className="bedtime-cap-my" lang="my">{page.story.my}</p>
           )}
         </div>
-        <div className="bedtime-progress">
-          <span style={{ width: `${pct}%` }} />
+
+        {/* Synced Progress Line */}
+        <div className="bedtime-progress" aria-label="Scene progress">
+          <span style={{ width: `${beatProgress}%` }} />
+        </div>
+
+        {/* Interactive 10-Scene Visual Story Index Filmstrip */}
+        <div className="bedtime-filmstrip" ref={filmstripRef} role="tablist" aria-label="Story scenes index">
+          {pages.map((p, idx) => {
+            const active = idx === sceneIdx;
+            const done = idx < sceneIdx;
+            return (
+              <button
+                key={`${storyId}-thumb-${idx}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-active={active ? 'true' : 'false'}
+                className={`bedtime-thumb ${active ? 'is-active' : done ? 'is-done' : ''}`}
+                onClick={() => jumpToScene(idx)}
+                title={`${idx + 1}. ${p.en || p.story?.en || ''}`}
+              >
+                <img src={`/coloring-art/thumbs/${p.artId}.webp`} alt="" loading="lazy" />
+                <span>{idx + 1}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
+      {/* Bottom Control Dock */}
       <div className="bedtime-controls">
         <div className="bedtime-transport">
           <button
             type="button"
             className="bedtime-round-btn"
-            onClick={() => { setSceneIdx((i) => Math.max(0, i - 1)); setElapsedInScene(0); }}
+            onClick={() => jumpToScene(Math.max(0, sceneIdx - 1))}
             aria-label="Previous scene"
           >
             <ChevronLeft size={20} />
@@ -297,13 +665,13 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
             onClick={() => setPlaying((v) => !v)}
             aria-label={playing ? 'Pause' : 'Play'}
           >
-            {playing ? <Pause size={22} /> : <Play size={22} />}
+            {playing ? <Pause size={22} /> : <Play size={22} fill="currentColor" />}
             <span>{playing ? 'Pause' : 'Play'}</span>
           </button>
           <button
             type="button"
             className="bedtime-round-btn"
-            onClick={() => { setSceneIdx((i) => (i + 1) % pages.length); setElapsedInScene(0); }}
+            onClick={() => jumpToScene((sceneIdx + 1) % pages.length)}
             aria-label="Next scene"
           >
             <ChevronRight size={20} />
@@ -319,9 +687,9 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
             ))}
           </select>
 
-          <select value={paceSec} onChange={(e) => setPaceSec(Number(e.target.value))} aria-label="Story pacing">
-            {PACES.map((p) => (
-              <option key={p.id} value={p.id}>{my ? p.my : p.en}</option>
+          <select value={syncModeId} onChange={(e) => setSyncModeId(e.target.value)} aria-label="Voice sync pacing">
+            {SYNC_MODES.map((m) => (
+              <option key={m.id} value={m.id}>{my ? m.my : m.en}</option>
             ))}
           </select>
 
@@ -350,7 +718,7 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
             className="bedtime-chip is-on"
             onClick={() => setCaptionMode((m) => (m === 'both' ? 'en' : m === 'en' ? 'my' : 'both'))}
           >
-            Subtitles: {captionMode === 'both' ? 'EN + MY' : captionMode.toUpperCase()}
+            {captionMode === 'both' ? 'EN + MY' : captionMode.toUpperCase()}
           </button>
         </div>
       </div>

@@ -200,14 +200,34 @@ export function stroke(ctx, action, start = 0) {
   }
 }
 
+function isBarrierPixel(outline, idx) {
+  const lum = (outline[idx] * 299 + outline[idx + 1] * 587 + outline[idx + 2] * 114) / 1000;
+  return lum < 198;
+}
+
 export function fill(ctx, outline, { x, y, color }) {
   const { width, height } = ctx.canvas;
-  if (outline[4 * (y * width + x)] < 128) return false;
+  if (x < 0 || y < 0 || x >= width || y >= height) return false;
+  if (isBarrierPixel(outline, 4 * (y * width + x))) return false;
   const pixels = ctx.getImageData(0, 0, width, height);
   const data = pixels.data;
-  // Transparent pixels act as barriers, even when the brush painted over a line.
-  for (let i = 0; i < data.length; i += 4) {
-    if (outline[i] < 128) data[i + 3] = 0;
+  // Build a slightly tighter barrier mask (luminance + 1px dilation) so bucket fill
+  // stays cleanly inside dark margins and never leaks across faint/anti-aliased lines.
+  const wall = new Uint8Array(width * height);
+  for (let py = 0; py < height; py += 1) {
+    const row = py * width;
+    for (let px = 0; px < width; px += 1) {
+      if (isBarrierPixel(outline, 4 * (row + px))) {
+        wall[row + px] = 1;
+        if (px > 0) wall[row + px - 1] = 1;
+        if (px + 1 < width) wall[row + px + 1] = 1;
+        if (py > 0) wall[row - width + px] = 1;
+        if (py + 1 < height) wall[row + width + px] = 1;
+      }
+    }
+  }
+  for (let p = 0; p < wall.length; p += 1) {
+    if (wall[p]) data[p * 4 + 3] = 0;
   }
   const bucket = new FloodFill(pixels);
   bucket.fill(color, x, y, 0);

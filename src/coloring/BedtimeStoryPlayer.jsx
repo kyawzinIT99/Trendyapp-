@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ChevronLeft, ChevronRight, Moon, Music, Pause, Play, Sparkles, Volume2, VolumeX, X,
+  ChevronLeft, ChevronRight, Maximize2, Minimize2, Moon, Music, Pause, Play, Sparkles, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { THEMES } from './catalog.js';
 import { gifts } from '../gift/offers.js';
@@ -128,7 +128,9 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
   const [speechSeed, setSpeechSeed] = useState({ token: 0, startWord: 0 });
   const [audioManifest, setAudioManifest] = useState({});
   const [usingAiVoice, setUsingAiVoice] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
 
+  const overlayRef = useRef(null);
   const audioCtxRef = useRef(null);
   const voiceAudioRef = useRef(null);
   const lullabyTimerRef = useRef(null);
@@ -504,15 +506,48 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     return () => clearInterval(id);
   }, [open, sleepMin, stopSpeech, stopLullaby]);
 
+  const toggleExpand = useCallback(() => {
+    setIsExpanded((prev) => {
+      const next = !prev;
+      try {
+        if (next && overlayRef.current?.requestFullscreen && !document.fullscreenElement) {
+          overlayRef.current.requestFullscreen().catch(() => {});
+        } else if (!next && document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      } catch { /* fallback to CSS large-screen mode */ }
+      return next;
+    });
+  }, []);
+
+  // Keep UI state in sync if the user presses native browser Esc to leave fullscreen
+  useEffect(() => {
+    const onFs = () => {
+      if (!document.fullscreenElement) setIsExpanded(false);
+    };
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
   // Keyboard shortcuts when cinema is open
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {
       if (e.key === 'Escape') {
+        if (isExpanded) {
+          setIsExpanded(false);
+          if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          }
+          return;
+        }
         setOpen(false);
         setPlaying(false);
         stopSpeech();
         stopLullaby();
+      } else if ((e.key === 'f' || e.key === 'F') && e.target.tagName !== 'SELECT' && e.target.tagName !== 'INPUT') {
+        e.preventDefault();
+        toggleExpand();
       } else if (e.key === ' ' && e.target.tagName !== 'SELECT' && e.target.tagName !== 'BUTTON') {
         e.preventDefault();
         setPlaying((v) => !v);
@@ -553,6 +588,10 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
   }
 
   function closePlayer() {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+    setIsExpanded(false);
     setOpen(false);
     setPlaying(false);
     stopSpeech();
@@ -641,7 +680,8 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
 
   return (
     <div
-      className="bedtime-overlay"
+      ref={overlayRef}
+      className={`bedtime-overlay ${isExpanded ? 'is-expanded' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-label="Bedtime Story Cinema"
@@ -693,6 +733,16 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
           {sleepLabel && <span className="bedtime-sleep-pill">🌙 {sleepLabel}</span>}
           <button
             type="button"
+            className={`bedtime-expand-btn ${isExpanded ? 'is-on' : ''}`}
+            onClick={toggleExpand}
+            aria-label={isExpanded ? 'Exit large screen' : 'Expand to large screen'}
+            data-testid="bedtime-expand-btn"
+          >
+            {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            <span>{isExpanded ? (my ? 'ပုံမှန်ပြန်' : 'Exit Full') : (my ? 'ဖန်သားပြင်ကြီး' : 'Large Screen')}</span>
+          </button>
+          <button
+            type="button"
             className="bedtime-icon-btn"
             onClick={closePlayer}
             aria-label="Close bedtime player"
@@ -706,7 +756,7 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
       <div className="bedtime-stage">
         <div className="bedtime-frame-wrap">
           <div className="bedtime-halo" aria-hidden="true" />
-          <div className="bedtime-frame">
+          <div className="bedtime-frame" onClick={() => setPlaying((v) => !v)} title="Tap to play/pause">
             <img
               key={`${storyId}-${sceneIdx}`}
               src={`/coloring-art/${page?.artId}.png`}

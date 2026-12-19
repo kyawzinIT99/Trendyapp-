@@ -1343,3 +1343,89 @@ html, body {
     display: none;
   }
 }
+
+/* ── Large Screen / Expanded Bedtime Cinema Mode ── */
+.bedtime-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 226, 138, 0.48);
+  background: rgba(255, 226, 138, 0.14);
+  color: #ffe8a3;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bedtime-expand-btn.is-on {
+  background: linear-gradient(135deg, #ffd166, #fb923c);
+  color: #161038;
+  border-color: transparent;
+}
+.bedtime-frame {
+  cursor: pointer;
+}
+
+.bedtime-overlay.is-expanded {
+  padding: max(8px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom));
+  justify-content: space-between;
+}
+.bedtime-overlay.is-expanded .bedtime-topbar {
+  max-width: min(1240px, 96vw);
+  margin-bottom: 4px;
+  padding: 6px 10px;
+  background: rgba(9, 12, 28, 0.45);
+}
+.bedtime-overlay.is-expanded .bedtime-stage {
+  max-width: min(1240px, 96vw);
+  gap: 8px;
+}
+.bedtime-overlay.is-expanded .bedtime-frame-wrap {
+  max-width: min(1160px, 96vw);
+}
+.bedtime-overlay.is-expanded .bedtime-frame {
+  max-height: 68vh;
+  aspect-ratio: auto;
+  height: min(68vh, 72vw);
+  border-radius: 20px;
+}
+.bedtime-overlay.is-expanded .bedtime-captions {
+  max-width: min(1040px, 94vw);
+  padding: 10px 16px;
+}
+.bedtime-overlay.is-expanded .bedtime-word {
+  font-size: clamp(1.08rem, 2.7vw, 1.5rem);
+}
+.bedtime-overlay.is-expanded .bedtime-cap-my {
+  font-size: clamp(0.95rem, 2.2vw, 1.18rem);
+}
+.bedtime-overlay.is-expanded .bedtime-progress {
+  max-width: min(1040px, 94vw);
+}
+.bedtime-overlay.is-expanded .bedtime-filmstrip,
+.bedtime-overlay.is-expanded .bedtime-options {
+  display: none;
+}
+.bedtime-overlay.is-expanded .bedtime-controls {
+  max-width: fit-content;
+  padding: 7px 14px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: rgba(9, 12, 28, 0.62);
+}
+
+@media (max-width: 640px) {
+  .bedtime-expand-btn span {
+    display: none;
+  }
+  .bedtime-expand-btn {
+    padding: 6px 9px;
+  }
+  .bedtime-overlay.is-expanded .bedtime-frame {
+    max-height: 62vh;
+    height: min(62vh, 88vw);
+  }
+}

@@ -684,32 +684,54 @@ export default function BirthdayStudio() {
             </div>
           </div>
 
-          <div className="bs-field">
-            <span className="bs-label">ဆုတောင်းစာ · Greeting <small>(optional)</small></span>
-            <div className="bs-presets">
-              {PRESET_GREETINGS.map((preset, i) => (
+          <div className="bs-field bs-greeting-card">
+            <div className="bs-greeting-head">
+              <span className="bs-label">ဆုတောင်းစာ · Greeting <small>(optional)</small></span>
+              {greeting && (
                 <button
-                  key={preset.id}
                   type="button"
-                  className={`bs-preset ${presetId === preset.id ? 'is-active' : ''}`}
-                  onClick={() => choosePreset(preset)}
+                  className="bs-greeting-clear"
+                  onClick={() => { setGreeting(''); setPresetId(null); }}
                   disabled={editsLocked}
                 >
-                  <span className="bs-preset-tag">Preset {i + 1}</span>
-                  <span className="bs-preset-text">{language === 'en' ? preset.en : preset.my}</span>
+                  {language === 'en' ? 'Clear' : 'ဖျက်မယ်'}
                 </button>
-              ))}
+              )}
+            </div>
+            <div className="bs-presets" role="group" aria-label="Quick greeting presets">
+              {PRESET_GREETINGS.map((preset, i) => {
+                const active = presetId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={active}
+                    className={`bs-preset ${active ? 'is-active' : ''}`}
+                    onClick={() => choosePreset(preset)}
+                    disabled={editsLocked}
+                  >
+                    <span className="bs-preset-tag">{active ? '✓ ' : ''}Wish {i + 1}</span>
+                    <span className="bs-preset-text">{language === 'en' ? preset.en : preset.my}</span>
+                  </button>
+                );
+              })}
             </div>
             <textarea
+              className="bs-greeting-input"
               rows={3}
               value={greeting}
+              placeholder={language === 'en' ? 'Write a warm birthday wish…' : 'မွေးနေ့ဆုတောင်းစာ ရေးပါ…'}
               onChange={(e) => editGreeting(e.target.value)}
               disabled={editsLocked}
               aria-invalid={Boolean(fieldErrors.greeting)}
             />
-            <span className="bs-meta">
-              {fieldErrors.greeting ? <b className="bs-error">{ERROR_TEXT[fieldErrors.greeting]}</b> : <span className="bs-hint">Presets are ready-made text written by Trendy, not AI. Edit freely.</span>}
-              <span className={greetingCount > LIMITS.greetingMaxGraphemes ? 'bs-error' : ''}>{greetingCount}/{LIMITS.greetingMaxGraphemes}</span>
+            <span className="bs-meta bs-greeting-meta">
+              {fieldErrors.greeting
+                ? <b className="bs-error">{ERROR_TEXT[fieldErrors.greeting]}</b>
+                : <span className="bs-hint">{language === 'en' ? 'Tap a wish above or type your own.' : 'အပေါ်က ဆုတောင်းကိုရွေးပါ (သို့) ကိုယ်တိုင်ရေးပါ။'}</span>}
+              <span className={`bs-count-pill ${greetingCount > LIMITS.greetingMaxGraphemes ? 'is-over' : ''}`}>
+                {greetingCount}/{LIMITS.greetingMaxGraphemes}
+              </span>
             </span>
           </div>
         </section>

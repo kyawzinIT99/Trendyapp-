@@ -163,6 +163,8 @@ export default function StudioHome() {
         <a data-activity="follow" href="https://www.facebook.com/1733566293589061" target="_blank" rel="noreferrer">
           {my ? 'မိဘများအတွက် · Facebook' : 'Parents: follow itsolutions.mm on Facebook'} <ArrowRight />
         </a>
+        {' · '}
+        <a href="/privacy/">{my ? 'လုံခြုံရေးနှင့် စည်းကမ်းချက်များ' : 'Privacy, Terms & Kid-Safety'}</a>
       </footer>
     </main>
   </div>;

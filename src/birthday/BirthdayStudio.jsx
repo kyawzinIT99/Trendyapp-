@@ -165,7 +165,7 @@ export default function BirthdayStudio() {
     return computeLayout(scratch.getContext('2d'), buildModel(previewValue), style, Boolean(photo?.img));
   }, [fontsReady, previewValue, style, photo]);
 
-  const renderOpts = useMemo(() => ({ style, seed, photoImg: photo?.img || null }), [style, seed, photo]);
+  const renderOpts = useMemo(() => ({ style, seed, photoImg: photo?.img || null, watermark: !isClub }), [style, seed, photo, isClub]);
 
   // Keep preview audio synced with the chosen soundtrack and optional family voice.
   useEffect(() => {
@@ -345,7 +345,7 @@ export default function BirthdayStudio() {
     const expLayout = computeLayout(scratch.getContext('2d'), buildModel(val), expStyle, Boolean(photo?.img));
     return {
       layout: expLayout,
-      renderOpts: { style: expStyle, seed: expSeed, photoImg: photo?.img || null },
+      renderOpts: { style: expStyle, seed: expSeed, photoImg: photo?.img || null, watermark: !isClub },
     };
   };
 

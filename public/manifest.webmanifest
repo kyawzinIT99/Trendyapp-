@@ -1,0 +1,34 @@
+{
+  "name": "Trendy Creative Studio",
+  "short_name": "Trendy Studio",
+  "description": "Bilingual (Burmese + English) coloring studio, storybooks, birthday video cards & live AI voice helper for kids and families.",
+  "start_url": "/coloring/?source=pwa",
+  "display": "standalone",
+  "background_color": "#fffefa",
+  "theme_color": "#1b1340",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Paint Live",
+      "short_name": "Paint",
+      "url": "/coloring/?paint=1&theme=all-pictures"
+    },
+    {
+      "name": "Storybooks",
+      "short_name": "Stories",
+      "url": "/coloring/#books"
+    },
+    {
+      "name": "Birthday Studio",
+      "short_name": "Birthday",
+      "url": "/birthday/"
+    }
+  ]
+}

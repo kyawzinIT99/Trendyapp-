@@ -418,7 +418,7 @@ function drawLayer(ctx, layer, style, photoImg) {
 
 /** Draw one complete frame at time t (seconds). */
 export function drawFrame(ctx, t, layout, opts = {}) {
-  const { style = resolveStyle(), seed = 20261211, photoImg = null } = opts;
+  const { style = resolveStyle(), seed = 20261211, photoImg = null, watermark = false } = opts;
   const { width: W, height: H } = STAGE;
   ctx.save();
   ctx.globalAlpha = 1;
@@ -432,6 +432,25 @@ export function drawFrame(ctx, t, layout, opts = {}) {
     drawLayer(ctx, layout.layers[spec.id], style, photoImg);
     ctx.restore();
   });
+  if (watermark) {
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    ctx.font = fontString(600, 18);
+    const label = 'Made with trendyshop.app';
+    const tw = ctx.measureText(label).width;
+    const pw = tw + 28;
+    const ph = 30;
+    const px = (W - pw) / 2;
+    const py = H - ph - 22;
+    ctx.fillStyle = 'rgba(10, 10, 32, 0.56)';
+    roundRect(ctx, { x: px, y: py, width: pw, height: ph, radius: 15 });
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, W / 2, py + ph / 2 + 1);
+    ctx.restore();
+  }
   ctx.restore();
 }
 

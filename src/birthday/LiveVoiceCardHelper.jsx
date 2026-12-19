@@ -218,6 +218,11 @@ export default function LiveVoiceCardHelper({
       )}
       {subtitle && <div className="bs-live-subtitle" aria-live="polite">{subtitle}</div>}
       {error && <div className="bs-live-error" role="alert">{error}</div>}
+      <div className="bs-live-trust">
+        <span>🛡️ Kid-Safe · No Ads · Voice audio is never stored</span>
+        {' · '}
+        <a href="/privacy/" target="_blank" rel="noreferrer">Privacy &amp; Safety</a>
+      </div>
     </div>
   );
 }

@@ -189,30 +189,12 @@ function drawStrokePass(ctx, points, size, color, mode, start) {
   }
 }
 
-/** Paint a primary stroke and, when mirror symmetry is enabled, its horizontal reflection. */
-export function stroke(ctx, action, start = 0) {
-  const { points, size, color, mode = 'solid', mirror = false } = action;
-  drawStrokePass(ctx, points, size, color, mode, start);
-  if (mirror) {
-    const maxX = ctx.canvas.width - 1;
-    const mirrored = points.map((v, idx) => (idx % 2 === 0 ? maxX - v : v));
-    drawStrokePass(ctx, mirrored, size, color, mode, start);
-  }
-}
-
 function isBarrierPixel(outline, idx) {
   const lum = (outline[idx] * 299 + outline[idx + 1] * 587 + outline[idx + 2] * 114) / 1000;
   return lum < 198;
 }
 
-export function fill(ctx, outline, { x, y, color }) {
-  const { width, height } = ctx.canvas;
-  if (x < 0 || y < 0 || x >= width || y >= height) return false;
-  if (isBarrierPixel(outline, 4 * (y * width + x))) return false;
-  const pixels = ctx.getImageData(0, 0, width, height);
-  const data = pixels.data;
-  // Build a slightly tighter barrier mask (luminance + 1px dilation) so bucket fill
-  // stays cleanly inside dark margins and never leaks across faint/anti-aliased lines.
+function buildBarrierWall(outline, width, height) {
   const wall = new Uint8Array(width * height);
   for (let py = 0; py < height; py += 1) {
     const row = py * width;
@@ -226,6 +208,106 @@ export function fill(ctx, outline, { x, y, color }) {
       }
     }
   }
+  return wall;
+}
+
+/** Build an alpha mask canvas for the single enclosed shape containing (startX, startY). */
+export function buildRegionMask(outline, width, height, startX, startY) {
+  if (startX < 0 || startY < 0 || startX >= width || startY >= height) return null;
+  if (isBarrierPixel(outline, 4 * (startY * width + startX))) return null;
+  const wall = buildBarrierWall(outline, width, height);
+  wall[startY * width + startX] = 0;
+
+  const maskCanvas = document.createElement('canvas');
+  maskCanvas.width = width;
+  maskCanvas.height = height;
+  const mctx = maskCanvas.getContext('2d');
+  const imgData = mctx.createImageData(width, height);
+  const data = imgData.data;
+
+  // Iterative BFS flood-fill inside the closed margin wall (zero stack overflow risk)
+  const visited = new Uint8Array(width * height);
+  const queue = new Int32Array(width * height);
+  let head = 0;
+  let tail = 0;
+  const startIdx = startY * width + startX;
+  visited[startIdx] = 1;
+  queue[tail++] = startIdx;
+
+  while (head < tail) {
+    const idx = queue[head++];
+    const p4 = idx * 4;
+    data[p4] = 255;
+    data[p4 + 1] = 255;
+    data[p4 + 2] = 255;
+    data[p4 + 3] = 255;
+
+    const x = idx % width;
+    const y = (idx - x) / width;
+
+    if (x > 0) {
+      const n = idx - 1;
+      if (!visited[n] && !wall[n]) { visited[n] = 1; queue[tail++] = n; }
+    }
+    if (x + 1 < width) {
+      const n = idx + 1;
+      if (!visited[n] && !wall[n]) { visited[n] = 1; queue[tail++] = n; }
+    }
+    if (y > 0) {
+      const n = idx - width;
+      if (!visited[n] && !wall[n]) { visited[n] = 1; queue[tail++] = n; }
+    }
+    if (y + 1 < height) {
+      const n = idx + width;
+      if (!visited[n] && !wall[n]) { visited[n] = 1; queue[tail++] = n; }
+    }
+  }
+
+  mctx.putImageData(imgData, 0, 0);
+  return maskCanvas;
+}
+
+/** Paint a primary stroke and, when mirror symmetry is enabled, its horizontal reflection. */
+export function stroke(ctx, action, start = 0) {
+  const { points, size, color, mode = 'solid', mirror = false } = action;
+  drawStrokePass(ctx, points, size, color, mode, start);
+  if (mirror) {
+    const maxX = ctx.canvas.width - 1;
+    const mirrored = points.map((v, idx) => (idx % 2 === 0 ? maxX - v : v));
+    drawStrokePass(ctx, mirrored, size, color, mode, start);
+  }
+}
+
+export function replayStrokeInRegion(ctx, outline, action, maskCanvas = null, baseCanvas = null) {
+  const { width, height } = ctx.canvas;
+  const mask = maskCanvas || buildRegionMask(outline, width, height, action.points[0], action.points[1]);
+  if (!mask) {
+    stroke(ctx, action);
+    return;
+  }
+  const tmp = document.createElement('canvas');
+  tmp.width = width;
+  tmp.height = height;
+  const tctx = tmp.getContext('2d');
+  stroke(tctx, action);
+  tctx.globalCompositeOperation = 'destination-in';
+  tctx.drawImage(mask, 0, 0);
+
+  if (baseCanvas) {
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(baseCanvas, 0, 0);
+  }
+  ctx.drawImage(tmp, 0, 0);
+}
+
+export function fill(ctx, outline, { x, y, color }) {
+  const { width, height } = ctx.canvas;
+  if (x < 0 || y < 0 || x >= width || y >= height) return false;
+  if (isBarrierPixel(outline, 4 * (y * width + x))) return false;
+  const pixels = ctx.getImageData(0, 0, width, height);
+  const data = pixels.data;
+  const wall = buildBarrierWall(outline, width, height);
+  wall[y * width + x] = 0;
   for (let p = 0; p < wall.length; p += 1) {
     if (wall[p]) data[p * 4 + 3] = 0;
   }
@@ -252,8 +334,10 @@ export function replay({ ctx, outline }, actions) {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   for (const action of actions) {
-    if (action.points) stroke(ctx, action);
-    else fill(ctx, outline, action);
+    if (action.points) {
+      if (action.inside) replayStrokeInRegion(ctx, outline, action);
+      else stroke(ctx, action);
+    } else fill(ctx, outline, action);
   }
 }
 

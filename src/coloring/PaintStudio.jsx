@@ -10,7 +10,7 @@ import ScratchFactsCard from './ScratchFactsCard.jsx';
 import { isPictureFree } from '../services/clubAccess.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { artThumbnail, loadArtImage } from './pageRenderer.js';
-import { fill, initPaint, paintedImage, replay, stroke } from './paint.js';
+import { buildRegionMask, fill, initPaint, paintedImage, replay, replayStrokeInRegion, stroke } from './paint.js';
 
 const PALETTES = {
   Bright: {
@@ -87,6 +87,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   const [tool, setTool] = useState('Fill');
   const [brushMode, setBrushMode] = useState('solid');
   const [mirror, setMirror] = useState(false);
+  const [stayInside, setStayInside] = useState(true);
   const [palette, setPalette] = useState('Bright');
   const [color, setColor] = useState(PALETTES.Bright.Sky);
   const [picking, setPicking] = useState(false);
@@ -263,13 +264,25 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     }
     event.currentTarget.setPointerCapture(event.pointerId);
     const mode = tool === 'Eraser' ? 'solid' : brushMode;
+    const useInside = stayInside && !mirror && tool === 'Brush';
     const action = {
       points: [x, y],
       size,
       color: tool === 'Eraser' ? '#ffffff' : color,
       ...(mode !== 'solid' ? { mode } : {}),
       ...(mirror ? { mirror: true } : {}),
+      ...(useInside ? { inside: true } : {}),
     };
+    if (useInside) {
+      const maskCanvas = buildRegionMask(outline, ctx.canvas.width, ctx.canvas.height, x, y);
+      const baseCanvas = document.createElement('canvas');
+      baseCanvas.width = ctx.canvas.width;
+      baseCanvas.height = ctx.canvas.height;
+      baseCanvas.getContext('2d').drawImage(ctx.canvas, 0, 0);
+      active.current = { kind: 'stroke', id: event.pointerId, action, maskCanvas, baseCanvas };
+      replayStrokeInRegion(ctx, outline, action, maskCanvas, baseCanvas);
+      return;
+    }
     active.current = { kind: 'stroke', id: event.pointerId, action };
     stroke(ctx, action);
   }
@@ -302,11 +315,15 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
       return;
     }
     if (active.current?.kind !== 'stroke' || active.current.id !== event.pointerId) return;
-    const { action } = active.current;
+    const { action, maskCanvas, baseCanvas } = active.current;
     const [x, y] = point(event);
     if (action.points.at(-2) === x && action.points.at(-1) === y) return;
     action.points.push(x, y);
-    stroke(layer.current.ctx, action, action.points.length - 4);
+    if (action.inside) {
+      replayStrokeInRegion(layer.current.ctx, layer.current.outline, action, maskCanvas, baseCanvas);
+    } else {
+      stroke(layer.current.ctx, action, action.points.length - 4);
+    }
   }
 
   function finish(event) {
@@ -442,6 +459,16 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
             aria-pressed={mirror} onClick={() => setMirror((m) => !m)}>
             <FlipHorizontal2 size={16} aria-hidden="true" />
             <span>Mirror</span>
+          </button>
+          <button
+            type="button"
+            title="Keep brush strokes inside the starting shape"
+            aria-label="Stay inside lines"
+            aria-pressed={stayInside}
+            onClick={() => setStayInside((v) => !v)}
+            data-testid="paint-stay-inside"
+          >
+            <span>{stayInside ? '🔒 Inside Lines' : '🔓 Free Brush'}</span>
           </button>
         </div>
         <div className="paint-palettes" role="group" aria-label="Color palettes">

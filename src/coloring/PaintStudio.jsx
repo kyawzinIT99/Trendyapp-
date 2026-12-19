@@ -101,6 +101,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   const [loaded, setLoaded] = useState(null);
   const [error, setError] = useState('');
   const [vipPrompt, setVipPrompt] = useState('');
+  const [justSaved, setJustSaved] = useState(false);
 
   function choosePicture(pic) {
     if (!pic) return;
@@ -367,6 +368,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   }
 
   function savePng() {
+    if (!loaded?.img) return;
     const result = paintedImage(loaded.img, actions);
     // A clean picture is an Image; encode both cases through a canvas.
     const out = document.createElement('canvas');
@@ -374,8 +376,11 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     out.height = result.naturalHeight || result.height;
     out.getContext('2d').drawImage(result, 0, 0);
     out.toBlob((blob) => {
-      if (blob) download(blob, artId + '.png');
-      else setError('PNG export failed. Please try again.');
+      if (blob) {
+        download(blob, artId + '.png');
+        setJustSaved(true);
+        window.setTimeout(() => setJustSaved(false), 2200);
+      } else setError('PNG export failed. Please try again.');
     }, 'image/png');
   }
 
@@ -443,6 +448,17 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
           onClick={() => setPanning((p) => !p)}>
           <Hand size={16} aria-hidden="true" />
           <span>Move</span>
+        </button>
+        <button
+          type="button"
+          className={`paint-save-btn ${justSaved ? 'is-saved' : ''}`}
+          aria-label="Save painting"
+          disabled={!ready}
+          onClick={savePng}
+          data-testid="paint-save-top-btn"
+        >
+          {justSaved ? <Check size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
+          <span>{justSaved ? (language === 'my' ? 'သိမ်းပြီး' : 'Saved!') : (language === 'my' ? 'သိမ်းမယ်' : 'Save')}</span>
         </button>
         <button type="button" className="paint-expand-btn"
           aria-label={expanded ? 'Exit expanded view' : 'Expand picture'}
@@ -523,7 +539,10 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
           </label>}
         </div>
         <button type="button" className="cs-btn cs-btn-primary" disabled={!ready} onClick={savePng}>
-          <Download size={18} /> Download PNG
+          {justSaved ? <Check size={18} /> : <Download size={18} />}{' '}
+          {justSaved
+            ? (language === 'my' ? 'ပုံသိမ်းပြီးပါပြီ!' : 'Saved PNG!')
+            : (language === 'my' ? 'ပုံသိမ်းမယ် (Download PNG)' : 'Save / Download PNG')}
         </button>
         <ScratchFactsCard artId={artId} title={item.en} language={language} />
         {vipPrompt && !isClub && (

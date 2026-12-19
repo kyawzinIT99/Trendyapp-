@@ -1921,3 +1921,24 @@ body {
     font-size: 0.76rem;
   }
 }
+
+.paint-viewbar .paint-save-btn {
+  background: #006956;
+  color: #ffffff;
+  border-color: #006956;
+  font-weight: 800;
+  gap: 5px;
+  padding: 0 11px;
+  white-space: nowrap;
+}
+.paint-viewbar .paint-save-btn:hover:not(:disabled) {
+  background: #005445;
+  border-color: #005445;
+}
+.paint-viewbar .paint-save-btn.is-saved {
+  background: #059669;
+  border-color: #059669;
+}
+.paint-viewbar .paint-save-btn:disabled {
+  opacity: 0.45;
+}

@@ -60,15 +60,25 @@ function Gift() {
     ['all', 'all-pictures', my ? 'ပုံအားလုံး' : 'Full library'],
   ].map(([id, themeId, title]) => ({ id, title, theme: THEMES.find((t) => t.id === themeId) }));
   const theme = books.find((b) => b.id === edition).theme;
-  const defaultWish = presetText(PRESET_GREETINGS[{stars: 0, sea: 2, cake: 4, rain: 1, valley: 3}[gift.id]], lang);
+  const wishIndex = { stars: 0, sea: 2, cake: 4, rain: 1, valley: 3 }[gift.id]
+    ?? (Math.max(0, gifts.indexOf(gift)) % PRESET_GREETINGS.length);
+  const defaultWish = presetText(PRESET_GREETINGS[wishIndex], lang);
   const share = (channel) => publicLink(gift, lang, edition, channel);
   const book = validateColoringInput({ name, language: lang, themeId: theme.id, paperSize: 'a4' });
   const valid = book.ok && fits;
   const retry = my ? 'မအောင်မြင်ပါ။ ပြန်လည်ကြိုးစားပါ။' : 'Could not prepare your gift. Please retry.';
 
   useEffect(() => {
-    Promise.all([loadFonts(), loadColoringFonts()]).then(() => setReady(true))
-      .catch(() => setError('Font download failed. Refresh to retry.'));
+    let done = false;
+    const finish = () => { if (!done) { done = true; setReady(true); } };
+    // Don't block card preview on heavy PDF coloring fonts; warm them in background.
+    loadFonts().then(finish).catch(() => {
+      setError('Font download slow — showing quick preview.');
+      finish();
+    });
+    const fallbackTimer = setTimeout(finish, 3500);
+    loadColoringFonts().catch(() => {});
+    return () => { done = true; clearTimeout(fallbackTimer); };
   }, []);
 
   useEffect(() => {
@@ -102,6 +112,7 @@ function Gift() {
       if (!png) throw new Error();
       let blob = png;
       if (asPdf) {
+        await loadColoringFonts().catch(() => {});
         const { exportColoringPdf } = await import('../coloring/pdfExporter.js');
         const result = await exportColoringPdf(book.value, { birthdayCard: png, onProgress: setProgress });
         blob = result.blob;
@@ -134,10 +145,11 @@ function Gift() {
       <section className="controls">
         <strong>{my ? 'အခမဲ့' : 'Free birthday gift'}</strong>
         <h1>{my ? 'မွေးနေ့ကတ်နဲ့ ဆေးရောင်ခြယ်စာအုပ်' : 'Birthday card & coloring book'}</h1>
-        <div className="themes">
-          {gifts.map((g) => <button key={g.id} disabled={busy} aria-pressed={g === gift}
+        <div className="themes" role="group" aria-label="Choose birthday theme">
+          {gifts.map((g, i) => <button key={g.id} disabled={busy} aria-pressed={g === gift}
             onClick={() => { setGift(g); setError(''); }}>
-            <img src={artThumbnail(g.art)} alt="" />{g[lang]}
+            <img src={artThumbnail(g.art)} alt="" loading={i < 8 ? 'eager' : 'lazy'} decoding="async" />
+            <span>{g[lang]}</span>
           </button>)}
         </div>
         <div className="editions" role="group" aria-label="Book size">

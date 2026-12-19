@@ -31,11 +31,39 @@ strong { color: #087559; font-size: 15px; }
 h1 { font-size: 36px; margin: -6px 0 4px; font-weight: 700; line-height: 1.12; }
 :lang(my) h1 { line-height: 1.65; font-size: 25px; }
 .themes, .secondary, .votes { display: grid; gap: 8px; grid-template-columns: repeat(3,minmax(0,1fr)); }
-.themes button { border: 1px solid #cddbd6; background: white; flex-direction: column; font-size: 14px; padding: 10px 3px; }
-.themes img { width: 64px; height: 64px; mix-blend-mode: multiply; }
+.themes {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+.themes button {
+  flex: 0 0 88px;
+  scroll-snap-align: start;
+  border: 1px solid #cddbd6;
+  background: white;
+  flex-direction: column;
+  font-size: 12.5px;
+  line-height: 1.25;
+  padding: 8px 4px;
+  text-align: center;
+}
+.themes button span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.themes img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
 .themes button[aria-pressed=true] { background: #d9f4e8; border-color: #117259; box-shadow: inset 0 0 0 1px #117259; }
-.themes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.themes img { width: min(60px, 90%); object-fit: contain; }
 .editions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; padding: 4px; background: #e4ebe8; border-radius: 8px; }
 .editions button { flex-direction: column; gap: 0; font-size: 14px; }
 .editions button[aria-pressed=true] { background: white; box-shadow: 0 1px 4px #12352b22; }

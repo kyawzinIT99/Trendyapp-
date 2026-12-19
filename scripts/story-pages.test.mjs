@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { storyPages } from '../server/story-pages.js';
+import { PICTURES } from '../src/coloring/catalog.js';
 import { gifts, publicLink, storyPath } from '../src/gift/offers.js';
 
 const files = new Map();
@@ -26,6 +27,7 @@ test('Public story links and sitemap point to complete localized books', () => {
         assert.ok(html.includes('href="/lantern-valley-en-my.pdf" download'));
       }
       assert.ok(existsSync('public/cover-' + gift.id + '.jpg'));
+      assert.ok(existsSync('public/story-thumbs/' + gift.id + '.webp'));
       assert.ok(existsSync('public/colour-together-' + lang + '.pdf'));
       assert.ok(html.includes('href="/colour-together-' + lang + '.pdf" download'));
       assert.ok(html.includes('href="/five-colouring-adventures.pdf" download'));
@@ -42,7 +44,11 @@ test('Public story links and sitemap point to complete localized books', () => {
       assert.equal(publicLink(gift, lang, 'story', 'other&name=test'), url);
     }
   }
-  assert.equal(art.size, 70);
+  assert.equal(art.size, PICTURES.length);
+  for (const { artId } of PICTURES) {
+    assert.ok(art.has('/coloring-art/' + artId + '.png'), artId);
+    assert.ok(existsSync('public/coloring-art/thumbs/' + artId + '.webp'), artId);
+  }
 });
 
 test('Non-story shares keep the requested edition and only the public parameters', () => {

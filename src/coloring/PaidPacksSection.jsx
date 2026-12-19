@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import {
   ArrowRight, Check, Copy, Crown, Download, KeyRound, LockOpen, Send, ShieldCheck, Sparkles, Star, X,
 } from 'lucide-react';
-import { toMyanmarDigits } from './catalog.js';
+import { PICTURES, toMyanmarDigits } from './catalog.js';
+import { gifts } from '../gift/offers.js';
 import {
   useClubAccess,
+  isSessionValid,
   saveClubSession,
 } from '../services/clubAccess.js';
 import {
@@ -105,15 +107,37 @@ export default function PaidPacksSection({ lang = 'en' }) {
     setBusy(true);
     setError('');
 
-    verifyStripePackSession(sessionId, packId)
+    // Let React discard a superseded mount before consuming a checkout session.
+    Promise.resolve().then(() => active && verifyStripePackSession(sessionId, packId))
       .then((result) => {
         if (!active) return;
+        const memberCode = result.memberCode || result.membership?.memberCode;
+        if (result.membership) {
+          if (!memberCode?.startsWith('CLUB-') || !isSessionValid({ ...result.membership, memberCode })) {
+            throw new Error(my ? 'VIP အဖွဲ့ဝင်ကုဒ်ကို အတည်မပြုနိုင်ပါ။' : 'Could not confirm an active VIP membership. Contact support before paying again.');
+          }
+          setCode(memberCode);
+          saveClubSession(result.membership, memberCode);
+        } else if (!result.downloadUrl) {
+          throw new Error(my ? 'ဒေါင်းလုဒ်လင့်ခ် မရရှိပါ။' : 'Download unavailable. Contact support before paying again.');
+        }
         setUnlocked(result);
         if (result.unlockCode) setCode(result.unlockCode);
         const cleanUrl = new URL(window.location.href);
         cleanUrl.searchParams.delete('session_id');
         cleanUrl.searchParams.delete('pack_id');
         window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+        requestAnimationFrame(() => {
+          const target = result.membership ? '.studio-club-active-bar' : '#pack-unlock-code';
+          document.querySelector(target)?.scrollIntoView({ block: 'center' });
+        });
+        if (result.membership && !Array.isArray(result.packs)) {
+          return redeemPackCode(memberCode).then(downloads => {
+            if (active) setUnlocked(downloads);
+          }).catch(() => {
+            if (active) setError(my ? 'VIP ဖွင့်ပြီးပါပြီ။ PDF အတွက် ကုဒ်ကို ပြန်ထည့်ပါ။' : 'VIP is active. Enter your code again to refresh PDF links.');
+          });
+        }
       })
       .catch((err) => {
         if (active) setError(err.message);
@@ -125,7 +149,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [my]);
 
   async function handleRedeem(event) {
     event.preventDefault();
@@ -322,14 +346,14 @@ export default function PaidPacksSection({ lang = 'en' }) {
           >
             <span>
               {autoUnlockState.status === 'unlocking' && (my ? '⏳ VIP အဖွဲ့ဝင် ဖွင့်နေပါသည်...' : '⏳ Activating your 1-tap VIP link...')}
-              {autoUnlockState.status === 'unlocked' && (my ? '✅ VIP အဖွဲ့ဝင် အလိုအလျောက် ဖွင့်ပြီးပါပြီ!' : '✅ VIP unlocked! Enjoy all 66 paintings, Story Books, Birthday MP4 & Custom Books.')}
+              {autoUnlockState.status === 'unlocked' && (my ? '✅ VIP အဖွဲ့ဝင် အလိုအလျောက် ဖွင့်ပြီးပါပြီ!' : 'VIP unlocked! Enjoy all paintings, storybooks, birthday videos and custom books.')}
               {autoUnlockState.status === 'error' && autoUnlockState.error}
             </span>
           </div>
         )}
 
         {isClub && (
-          <div className="studio-club-active-bar">
+          <div className="studio-club-active-bar" role="status">
             <span>
               🌟 {my ? 'Club VIP အဖွဲ့ဝင် အသုံးပြုခွင့် ဖွင့်ပြီးပါပြီ' : 'Club VIP Active'}
               {session?.memberCode ? ` · ${session.memberCode}` : ''}
@@ -349,7 +373,12 @@ export default function PaidPacksSection({ lang = 'en' }) {
                 </button>
               )}
               {session?.memberCode && (
-                <button type="button" onClick={signOutClub}>
+                <button type="button" onClick={() => {
+                  signOutClub();
+                  setUnlocked(null);
+                  setCode('');
+                  setCopiedClubCode(false);
+                }}>
                   {my ? 'ထွက်မည်' : 'Sign out'}
                 </button>
               )}
@@ -396,8 +425,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
         <form className="studio-unlock-form" onSubmit={handleRedeem}>
           <label htmlFor="pack-unlock-code">
             {my
-              ? 'ကုဒ်တစ်ခုတည်းဖြင့် အားလုံးဖွင့်မည် (Painting 70 + Stories 13 + Birthday 30s MP4)'
-              : '1 Key Unlocks ALL: Painting (70) + Stories (13) + Birthday (10 themes · 8 songs · 30s MP4)'}
+              ? `ကုဒ်တစ်ခုတည်းဖြင့် အားလုံးဖွင့်မည် (ပုံ ${toMyanmarDigits(PICTURES.length)} ပုံ + ပုံပြင် ${toMyanmarDigits(gifts.length)} ပုဒ် + Birthday 30s MP4)`
+              : `1 Key Unlocks ALL: Painting (${PICTURES.length}) + Stories (${gifts.length}) + Birthday (10 themes · 8 songs · 30s MP4)`}
           </label>
           {!isClub && lastCode && (
             <button
@@ -459,7 +488,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
             </a>
           </p>
 
-          {unlocked?.membership && Array.isArray(unlocked.packs) && (
+          {isClub && unlocked?.membership && Array.isArray(unlocked.packs) && (
             <div className="studio-unlock-club-list">
               <p className="studio-unlock-member-meta">
                 🌟 {my ? 'VIP အဖွဲ့ဝင် အတည်ပြုပြီး' : 'Active Club Member'} · {unlocked.membership.planId}

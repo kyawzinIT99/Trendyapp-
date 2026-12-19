@@ -65,9 +65,9 @@ function render(gift, lang) {
   <main>
     <section class="opening">
       <div>
-        <strong>${my ? 'အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင်' : 'Free coloring story'}</strong>
+        <strong>${FREE_STORY_IDS.has(gift.id) ? (my ? 'အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင်' : 'Free coloring story') : (my ? 'VIP ပုံပြင်' : 'VIP story preview')}</strong>
         ${!FREE_STORY_IDS.has(gift.id)
-          ? `<p class="vip-banner" style="margin:6px 0;font-size:13px;font-weight:700;color:#0d1f23;background:#fef3c7;border:1px solid #d9a441;border-radius:8px;padding:6px 10px;">🌟 ${my ? 'VIP Story Preview · ပုံပြင် PDF အပြည့်နှင့် ဆေးခြယ်ပုံ ၆၆ ပုံလုံးအတွက်' : 'VIP Story Preview · Full Collector PDF & all 66 painting scenes in'} <a href="/coloring/#packs" style="color:#006956;text-decoration:underline;">Trendy Studio Club</a></p>`
+          ? `<p class="vip-banner" style="margin:6px 0;font-size:13px;font-weight:700;color:#0d1f23;background:#fef3c7;border:1px solid #d9a441;border-radius:8px;padding:6px 10px;">🌟 ${my ? 'VIP Story Preview · ပုံပြင် PDF အပြည့်နှင့် ဆေးခြယ်ပုံအားလုံးအတွက်' : 'VIP Story Preview · Full Collector PDF & all painting scenes in'} <a href="/coloring/#packs" style="color:#006956;text-decoration:underline;">Trendy Studio Club</a></p>`
           : ''}
         <h1>${escape(label[lang])}</h1>
         <p>${prompts[0]}</p>
@@ -126,7 +126,7 @@ function render(gift, lang) {
     </section>
     <h2>${my ? 'နောက်ထပ်ပုံပြင်များ' : 'More stories'}</h2>
     <nav class="more">${gifts.filter(g => g !== gift).map(g => `<a href="${storyPath(g, lang)}?via=story">
-      <img width="225" height="150" loading="lazy" alt="" src="/cover-${g.id}.jpg">
+      <img width="225" height="150" loading="lazy" alt="" src="/story-thumbs/${g.id}.webp">
       ${escape(story(g).label[lang])}</a>`).join('')}</nav>
   </main>
   <script>

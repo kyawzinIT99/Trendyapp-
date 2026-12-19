@@ -125,16 +125,17 @@ export default function StudioHome() {
       {requested && <div className="studio-invite"><a href="#parents">{my ? 'မိဘများအတွက် မေးခွန်း' : 'Parents: help choose our next pack'} <ArrowRight /></a></div>}
       <section id="books" className="studio-section">
         <div className="studio-section-title">
-          <h2>{my ? 'အခမဲ့ ပုံပြင်စာအုပ်များ' : 'Free storybooks'}</h2>
+          <h2>{my ? 'ပုံပြင်စာအုပ်များ' : 'Storybooks'}</h2>
           <a href={book} data-activity="book"><BookPlus />{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create your book'}</a>
         </div>
         <LiveStoryBuddy lang={lang} />
         <div className="studio-books">
-          {gifts.map(gift => {
+          {gifts.map((gift, index) => {
             const theme = THEMES.find(t => t.id === 'story-' + gift.id);
             const free = isStoryFree(gift.id);
             return <a key={gift.id} href={storyPath(gift, lang) + '?via=story'} data-activity="read">
-              <img src={'/cover-' + gift.id + '.jpg'} alt="" width="762" height="506" />
+              <img src={'/story-thumbs/' + gift.id + '.webp'} alt="" width="480" height="340"
+                loading={index < 5 ? 'eager' : 'lazy'} decoding="async" />
               {!free && !isClub && <span className="studio-tier-vip">VIP</span>}
               {free && <span className="studio-tier-free">FREE</span>}
               <strong>{theme.label[lang]}<ArrowRight /></strong>

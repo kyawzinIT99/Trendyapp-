@@ -4,6 +4,8 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { PICTURES } from '../src/coloring/catalog.js';
+import { gifts } from '../src/gift/offers.js';
 
 const BASE = process.argv[2] || 'http://127.0.0.1:4173/coloring/';
 const OUT = path.resolve(process.argv[3] || path.join(tmpdir(), 'cs-e2e'));
@@ -131,9 +133,9 @@ async function main() {
   ];
 
   await s('Page.navigate', { url: BASE });
-  await waitFor(`document.querySelectorAll('.studio-books a').length === 13 && !!document.querySelector('a[download][href="/five-colouring-adventures.pdf"]')`, 20000, 'studio library');
+  await waitFor(`document.querySelectorAll('.studio-books a').length === ${gifts.length} && !!document.querySelector('a[download][href="/five-colouring-adventures.pdf"]')`, 20000, 'studio library');
   await evaluate(`document.querySelector('#pictures button').click()`);
-  await waitFor(`document.querySelectorAll('.studio-pictures a').length === 70 && document.documentElement.scrollWidth <= innerWidth`, 5000, 'mobile picture library');
+  await waitFor(`document.querySelectorAll('.studio-pictures a').length === ${PICTURES.length} && document.documentElement.scrollWidth <= innerWidth`, 5000, 'mobile picture library');
   await waitFor(`document.querySelectorAll('.studio-pack-card').length === 2`, 5000, 'starter paid packs');
   await evaluate(`document.querySelector('[data-testid="header-vip-btn"]').click()`);
   await waitFor(`!!document.querySelector('#pack-unlock-code') && document.documentElement.scrollWidth <= innerWidth`, 5000, 'header vip unlock code form on phone');
@@ -343,7 +345,7 @@ async function main() {
   await waitFor('document.querySelector(".paint-sheet img")?.src.endsWith("reef-bottle.png")');
   check('Painting follows the story', await evaluate('document.querySelector(".paint-story").textContent.includes("bottle")'));
   await tool('Browse pictures');
-  check('Gallery contains 70 unique pictures', await evaluate('new Set([...document.querySelectorAll(".gallery-grid img")].map(img => img.src)).size === 70'));
+  check(`Gallery contains ${PICTURES.length} unique pictures`, await evaluate(`new Set([...document.querySelectorAll(".gallery-grid img")].map(img => img.src)).size === ${PICTURES.length}`));
 
   // Verify storefront home drawer links to both ./birthday/ and ./coloring/
   {
@@ -377,6 +379,36 @@ async function main() {
         && secType === 'text' && secVal.length === 64 && hasLookup && fits;
     })()`);
     check('[admin-issuer] pre-fills, normalizes pasted secret, renders lookup & fits phone', adminOk);
+  }
+
+  // Simulate checkout and clipboard denial in a fresh local browser, without contacting Stripe.
+  if (['127.0.0.1', 'localhost'].includes(new URL(BASE).hostname)) {
+    await s('Page.addScriptToEvaluateOnNewDocument', { source: `
+      const originalFetch = window.fetch;
+      window.fetch = (url, opts) => {
+        if (!String(url).endsWith('/functions/v1/trendy-paid-packs')) return originalFetch(url, opts);
+        const { action } = JSON.parse(opts.body);
+        const membership = { planId: 'club-monthly', status: 'active', renewsAt: new Date(Date.now() + 86400000).toISOString() };
+        if (action === 'verify_stripe') return Response.json({ ok: true, membership, memberCode: 'CLUB-TEST-ONLY' });
+        if (action === 'redeem') return Response.json({ membership, packs: [] });
+        return Response.json({ packs: [] });
+      };
+      Object.defineProperty(navigator, 'userAgent', { value: 'Android FB_IAB' });
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw Error('Denied'); } } });
+      document.execCommand = () => false;
+    ` });
+    await s('Page.navigate', { url: new URL('?session_id=cs_test_local_only&via=facebook', BASE).href });
+    const active = `document.querySelector('.studio-club-active-bar')?.textContent.includes('CLUB-TEST-ONLY')`;
+    await waitFor(active, 10000, 'Stripe Club activation');
+    check('VIP checkout unlocks stories and clears only payment parameters', await evaluate(`
+      location.search === '?via=facebook' && !document.querySelector('.studio-books .studio-tier-vip')`));
+    await evaluate(`document.querySelector('[data-testid="copy-studio-link"]').click()`);
+    await waitFor(`!!document.querySelector('[data-testid="in-app-browser-banner"] input')`, 3000, 'manual copy fallback');
+    check('Manual copy omits checkout data', await evaluate(`
+      document.querySelector('[data-testid="in-app-browser-banner"] input').value === location.href`));
+    await s('Page.navigate', { url: new URL('?via=store', BASE).href });
+    await waitFor(`location.search === '?via=store' && ${active}`, 10000, 'VIP session after navigation');
+    check('VIP persists on return', await evaluate(active));
   }
 
   check('no page errors', consoleErrors.length === 0, consoleErrors.join(' | '));

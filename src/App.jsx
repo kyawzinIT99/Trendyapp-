@@ -955,7 +955,7 @@ export default function App() {
             {!activeShopKey && !query && (
               <section className="trendy-studio-spotlight" aria-label={lang === 'my' ? 'Trendy ဖန်တီးမှုစတူဒီယို' : 'Trendy Creative Studio'}>
                 <div className="trendy-studio-spotlight-head">
-                  <img src="./cover-stars.jpg" alt="" width="56" height="56" />
+                  <img src="./story-thumbs/stars.webp" alt="" width="56" height="56" />
                   <div>
                     <span className="trendy-studio-badge">
                       {lang === 'my' ? '🛡️ ကလေးများအတွက် လုံခြုံ · ကြော်ငြာမပါ' : '🛡️ Kid-Safe · No Ads · Bilingual'}
@@ -963,8 +963,8 @@ export default function App() {
                     <b>{lang === 'my' ? 'Trendy ဖန်တီးမှုစတူဒီယို' : 'Trendy Creative Studio'}</b>
                     <span>
                       {lang === 'my'
-                        ? 'ပုံ ၇၀ · ပုံပြင် ၃၀ · မွေးနေ့ 30s ဗီဒီယို · AI အသံ'
-                        : '70 Pictures · 30 Stories · 30s Birthday MP4 · Live AI Voice'}
+                        ? 'ပုံ ၇၉ · ပုံပြင် ၃၀ · မွေးနေ့ 30s ဗီဒီယို · AI အသံ'
+                        : '79 Pictures · 30 Stories · 30s Birthday MP4 · Live AI Voice'}
                     </span>
                   </div>
                 </div>

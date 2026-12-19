@@ -397,7 +397,8 @@ test('club subscription issuing, multi-pack CLUB redeem, expiry check, and feedb
 });
 
 test('Hybrid Freemium allowances and Club session expiry behave accurately', () => {
-  assert.equal(FREE_PAINT_IDS.size, 18);
+  assert.equal(FREE_PAINT_IDS.size, 27);
+  assert.equal(isPictureFree('park-home'), true);
   assert.equal(isPictureFree('ocean-turtle'), true);
   assert.equal(isPictureFree('cozy-cloud-cafe'), true);
   assert.equal(isPictureFree('bldg-future-city'), false);
@@ -419,6 +420,7 @@ test('Hybrid Freemium allowances and Club session expiry behave accurately', () 
   assert.equal(isBirthdayTrackFree('kpop-sparkle'), false);
 
   const nowMs = Date.parse('2026-12-18T12:00:00Z');
+  assert.equal(isSessionValid({ status: 'paused', memberCode: 'CLUB-ABCD-2345', renewsAt: '2027-01-18T12:00:00Z' }, nowMs), false);
   assert.equal(isSessionValid({ memberCode: 'CLUB-ABCD-2345', renewsAt: '2027-01-18T12:00:00Z' }, nowMs), true);
   assert.equal(isSessionValid({ memberCode: 'CLUB-ABCD-2345', renewsAt: '2026-12-10T12:00:00Z' }, nowMs), false);
   assert.equal(CLUB_LAST_CODE_KEY, 'trendy_club_last_code_v1');

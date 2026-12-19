@@ -68,15 +68,15 @@ function buildCustomerReplyMessage({ code, isClubMode, planLabel, packLabel, ren
       `👉 1-Tap Auto-Unlock Link: ${magicLink}`,
       `🔑 Backup VIP Code: ${code}`,
       '',
-      'Unlocks ALL services, ALL new features & ALL 66 paintings:',
-      '• Custom Book Full PDF & 66 Painting Scenes',
+      'Unlocks ALL services, ALL new features & ALL paintings:',
+      '• Custom Book Full PDF & all Painting Scenes',
       '• All 11 Bilingual Story Books',
       '• Birthday Studio 30s MP4 + 6 Soundtracks & Themes',
       '• Private Collector Edition Print PDFs',
       '',
       '💡 Pin this message in Telegram — tap the 1-tap link anytime if you clear your browser history or switch phones!',
       '',
-      'မင်္ဂလာပါ — ငွေလွှဲလက်ခံရရှိပါပြီ။ အောက်ပါ 1-Tap Link ကို နှိပ်ရုံဖြင့် ဝန်ဆောင်မှုအားလုံး၊ Feature အသစ်များနှင့် ဆေးခြယ်ပုံ ၆၆ ပုံလုံး အလိုအလျောက် ဖွင့်ပေးပါမည် (Browser ဖျက်မိပါက ဤစာကို Pin လုပ်ထားပြီး ပြန်နှိပ်နိုင်ပါသည်):',
+      'မင်္ဂလာပါ — ငွေလွှဲလက်ခံရရှိပါပြီ။ အောက်ပါ 1-Tap Link ကို နှိပ်ရုံဖြင့် ဝန်ဆောင်မှုအားလုံး၊ Feature အသစ်များနှင့် ဆေးခြယ်ပုံအားလုံး အလိုအလျောက် ဖွင့်ပေးပါမည် (Browser ဖျက်မိပါက ဤစာကို Pin လုပ်ထားပြီး ပြန်နှိပ်နိုင်ပါသည်):',
       magicLink,
     ].join('\n');
   }

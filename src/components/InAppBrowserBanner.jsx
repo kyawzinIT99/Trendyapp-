@@ -21,7 +21,9 @@ export function detectInAppBrowser(ua = '') {
 function buildCleanUrl() {
   if (typeof window === 'undefined') return 'https://trendyshop.app/';
   try {
-    return window.location.href;
+    const url = new URL(window.location.href);
+    for (const key of ['session_id', 'vip', 'code']) url.searchParams.delete(key);
+    return url.href;
   } catch {
     return 'https://trendyshop.app/';
   }
@@ -31,6 +33,7 @@ export default function InAppBrowserBanner({ lang = 'en' }) {
   const my = lang === 'my';
   const [dismissed, setDismissed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   const info = useMemo(() => {
     if (typeof navigator === 'undefined') return { isInApp: false, appName: '', isAndroid: false, isIos: false };
@@ -46,18 +49,21 @@ export default function InAppBrowserBanner({ lang = 'en' }) {
     : '';
 
   async function handleCopy() {
+    let success = false;
     try {
       await navigator.clipboard.writeText(url);
+      success = true;
     } catch {
       const ta = document.createElement('textarea');
       ta.value = url;
       document.body.appendChild(ta);
       ta.select();
-      try { document.execCommand('copy'); } catch { /* ignore */ }
+      try { success = document.execCommand('copy'); } catch { /* Offer manual copy below. */ }
       ta.remove();
     }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2600);
+    setCopyFailed(!success);
+    setCopied(success);
+    if (success) setTimeout(() => setCopied(false), 2600);
   }
 
   return (
@@ -152,6 +158,7 @@ export default function InAppBrowserBanner({ lang = 'en' }) {
         )}
         <button
           type="button"
+          data-testid="copy-studio-link"
           onClick={handleCopy}
           style={{
             display: 'inline-flex',
@@ -173,6 +180,13 @@ export default function InAppBrowserBanner({ lang = 'en' }) {
             : (my ? 'လင့်ခ် ကူးမယ်' : 'Copy trendyshop.app link')}
         </button>
       </div>
+      {copyFailed && (
+        <label role="status" style={{ fontSize: 13 }}>
+          {my ? 'လင့်ခ်ကို ရွေးပြီး ကူးပါ။' : 'Copy blocked. Select the link to copy it manually.'}
+          <input type="text" readOnly value={url} onFocus={e => e.target.select()}
+            style={{ display: 'block', width: '100%', boxSizing: 'border-box', fontSize: 16 }} />
+        </label>
+      )}
     </div>
   );
 }

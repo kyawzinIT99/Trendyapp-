@@ -4,9 +4,10 @@ import { redeemPackCode } from '../coloring/paidPacks.js';
 export const CLUB_STORAGE_KEY = 'trendy_club_member_v1';
 export const CLUB_LAST_CODE_KEY = 'trendy_club_last_code_v1';
 const inFlightVipCodes = new Set();
+let temporarySession = null;
 
 export function readLastClubCode() {
-  if (typeof window === 'undefined' || !window.localStorage) return '';
+  if (typeof window === 'undefined') return '';
   try {
     const raw = String(window.localStorage.getItem(CLUB_LAST_CODE_KEY) || '').trim().toUpperCase();
     return raw.startsWith('CLUB-') && raw.length >= 10 ? raw : '';
@@ -54,6 +55,8 @@ export const FREE_PAINT_IDS = new Set([
   'char-astro-cat',
   'char-chill-capybara',
   'char-skate-shiba',
+  'park-bike', 'park-balloons', 'park-boba', 'park-cheer', 'park-cakes',
+  'park-catch', 'park-jump', 'park-mango', 'park-home',
   'cozy-boba-panda',
   'cozy-cloud-cafe',
   'cozy-ramen-shop',
@@ -85,6 +88,7 @@ export function isBirthdayTrackFree(trackId) {
 
 export function isSessionValid(session, nowMs = Date.now()) {
   if (!session || typeof session !== 'object') return false;
+  if (session.status != null && session.status !== 'active') return false;
   if (!session.memberCode || !session.renewsAt) return false;
   const renewsMs = new Date(session.renewsAt).getTime();
   return Number.isFinite(renewsMs) && renewsMs > nowMs;
@@ -98,7 +102,8 @@ export function isLocalClubPreview() {
 }
 
 export function readClubSession() {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
+  if (typeof window === 'undefined') return null;
+  if (isSessionValid(temporarySession)) return temporarySession;
   try {
     const raw = window.localStorage.getItem(CLUB_STORAGE_KEY);
     if (!raw) return null;
@@ -116,7 +121,7 @@ function notifyClubChange() {
 }
 
 export function saveClubSession(membership, memberCode) {
-  if (typeof window === 'undefined' || !window.localStorage || !membership) return null;
+  if (typeof window === 'undefined' || !membership) return null;
   const record = {
     memberCode: String(memberCode || '').trim().toUpperCase(),
     planId: String(membership.planId || 'club-monthly'),
@@ -124,26 +129,30 @@ export function saveClubSession(membership, memberCode) {
     renewsAt: String(membership.renewsAt || ''),
     status: String(membership.status || 'active'),
   };
+  if (!isSessionValid(record)) return null;
   try {
     window.localStorage.setItem(CLUB_STORAGE_KEY, JSON.stringify(record));
+    temporarySession = null;
     if (record.memberCode.startsWith('CLUB-')) {
       window.localStorage.setItem(CLUB_LAST_CODE_KEY, record.memberCode);
     }
-    notifyClubChange();
   } catch {
-    // Ignore storage quota / private mode failures
+    // A blocked storage API must not lose a paid unlock in this tab.
+    temporarySession = record;
   }
+  notifyClubChange();
   return record;
 }
 
 export function clearClubSession() {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  if (typeof window === 'undefined') return;
+  temporarySession = null;
   try {
     window.localStorage.removeItem(CLUB_STORAGE_KEY);
-    notifyClubChange();
   } catch {
     // Ignore storage errors
   }
+  notifyClubChange();
 }
 
 export function isClubActive() {

@@ -321,6 +321,65 @@ export function createPaidPacksHandler({
       throw new RequestError(402, 'Stripe payment is not completed yet.');
     }
 
+    const planId = cleanText(session?.metadata?.plan_id, 32) || cleanText(body.planId, 32);
+    if (ALLOWED_CLUB_PLANS.has(planId)) {
+      const paymentRef = cleanText(session.id, 140);
+      if (typeof store.findSubscriptionByContact === 'function') {
+        const existingSub = await store.findSubscriptionByContact(paymentRef);
+        if (existingSub) {
+          return json(
+            200,
+            {
+              ok: true,
+              membership: {
+                memberCode: existingSub.member_code,
+                planId: existingSub.plan_id,
+                memberName: existingSub.member_name,
+                renewsAt: existingSub.renews_at,
+                status: existingSub.status,
+              },
+              memberCode: existingSub.member_code,
+            },
+            origin,
+          );
+        }
+      }
+      if (typeof store.createSubscription !== 'function') {
+        throw new RequestError(501, 'Subscription store is not configured.');
+      }
+      const durationDays = ALLOWED_CLUB_PLANS.get(planId);
+      const startedAt = now();
+      const renewsAt = new Date(startedAt.getTime() + durationDays * 86400000).toISOString();
+      const sub = await store.createSubscription({
+        member_code: generateClubCode(randomBytesFn),
+        plan_id: planId,
+        member_name: cleanText(session?.customer_details?.name, 80),
+        buyer_email: cleanText(session?.customer_details?.email, 254).toLowerCase(),
+        contact: paymentRef,
+        channel: 'stripe',
+        status: 'active',
+        started_at: startedAt.toISOString(),
+        renews_at: renewsAt,
+        last_unlocked_at: startedAt.toISOString(),
+      });
+      await safeBumpMetric('pack_unlocks');
+      return json(
+        200,
+        {
+          ok: true,
+          membership: {
+            memberCode: sub.member_code,
+            planId: sub.plan_id,
+            memberName: sub.member_name,
+            renewsAt: sub.renews_at,
+            status: sub.status,
+          },
+          memberCode: sub.member_code,
+        },
+        origin,
+      );
+    }
+
     const requestedPackId = cleanText(body.packId, 80);
     const resolvedPackId = cleanText(session?.metadata?.pack_id, 80) || requestedPackId;
     if (!resolvedPackId) {

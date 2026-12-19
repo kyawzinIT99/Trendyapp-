@@ -555,3 +555,51 @@ test('live_voice_token enforces VIP membership, per-member cap, and global daily
   assert.equal(r3.status, 429);
   assert.equal(tokenCalls, 2);
 });
+
+test('verify_stripe auto-issues CLUB VIP subscription idempotently when metadata.plan_id is set', async () => {
+  const subsByContact = new Map();
+  let created = 0;
+
+  const store = {
+    async findSubscriptionByContact(contact) {
+      return subsByContact.get(contact) || null;
+    },
+    async createSubscription(sub) {
+      created += 1;
+      subsByContact.set(sub.contact, sub);
+      return sub;
+    },
+  };
+
+  const handler = createPaidPacksHandler({
+    store,
+    stripeSecretKey: 'sk_test_fake',
+    now: () => new Date('2026-12-19T06:00:00.000Z'),
+    fetchFn: async () => new Response(JSON.stringify({
+      id: 'cs_test_club_123456',
+      payment_status: 'paid',
+      customer_details: { name: 'May Parent', email: 'may@example.com' },
+      metadata: { plan_id: 'club-monthly' },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+  });
+
+  const post = () => handler(new Request('https://example.supabase.co/functions/v1/trendy-paid-packs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: 'https://trendyshop.app' },
+    body: JSON.stringify({ action: 'verify_stripe', sessionId: 'cs_test_club_123456' }),
+  }));
+
+  const r1 = await post();
+  assert.equal(r1.status, 200);
+  const d1 = await r1.json();
+  assert.equal(d1.ok, true);
+  assert.equal(d1.memberCode.startsWith('CLUB-'), true);
+  assert.equal(d1.membership.planId, 'club-monthly');
+
+  // Calling again returns the SAME code (idempotent, no duplicate subscription!)
+  const r2 = await post();
+  assert.equal(r2.status, 200);
+  const d2 = await r2.json();
+  assert.equal(d2.memberCode, d1.memberCode);
+  assert.equal(created, 1);
+});

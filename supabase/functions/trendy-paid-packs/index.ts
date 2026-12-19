@@ -89,6 +89,13 @@ const store = {
     return rows?.[0] || null;
   },
 
+  async findSubscriptionByContact(contact) {
+    const rows = await restFetch(
+      `studio_subscriptions?select=*&contact=eq.${encodeURIComponent(contact)}&limit=1`,
+    );
+    return rows?.[0] || null;
+  },
+
   async createSubscription(subscription) {
     const rows = await restFetch('studio_subscriptions', {
       method: 'POST',

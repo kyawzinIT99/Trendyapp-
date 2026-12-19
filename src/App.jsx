@@ -951,14 +951,33 @@ export default function App() {
         {activeTab === 'home' && (
           <div className="editorial-home">
             {!activeShopKey && !query && (
-              <a className="trendy-gift-link" href={lang === 'my' ? './coloring/?lang=my&via=store' : './coloring/?lang=en&via=store'}>
-                <img src="./cover-stars.jpg" alt="" width="50" height="50" />
-                <div>
-                  <b>{lang === 'my' ? 'ဆေးရောင်ခြယ်ခန်း' : 'Coloring Studio'}</b>
-                  <span>{lang === 'my' ? 'ဆေးခြယ်မယ် · ၅၆ မျက်နှာ အခမဲ့ PDF' : 'Paint online or get the free 56-page PDF'}</span>
+              <section className="trendy-studio-spotlight" aria-label={lang === 'my' ? 'Trendy ဖန်တီးမှုစတူဒီယို' : 'Trendy Creative Studio'}>
+                <div className="trendy-studio-spotlight-head">
+                  <img src="./cover-stars.jpg" alt="" width="56" height="56" />
+                  <div>
+                    <span className="trendy-studio-badge">
+                      {lang === 'my' ? '🛡️ ကလေးများအတွက် လုံခြုံ · ကြော်ငြာမပါ' : '🛡️ Kid-Safe · No Ads · Bilingual'}
+                    </span>
+                    <b>{lang === 'my' ? 'Trendy ဖန်တီးမှုစတူဒီယို' : 'Trendy Creative Studio'}</b>
+                    <span>
+                      {lang === 'my'
+                        ? 'ပုံ ၇၀ · ပုံပြင် ၁၃ · မွေးနေ့ 30s ဗီဒီယို · AI အသံ'
+                        : '70 Pictures · 13 Stories · 30s Birthday MP4 · Live AI Voice'}
+                    </span>
+                  </div>
                 </div>
-                <span aria-hidden="true">→</span>
-              </a>
+                <div className="trendy-studio-spotlight-links">
+                  <a href={lang === 'my' ? './coloring/?paint=1&lang=my&theme=all-pictures&via=store' : './coloring/?paint=1&lang=en&theme=all-pictures&via=store'}>
+                    {lang === 'my' ? '🎨 ဆေးခြယ်မယ်' : '🎨 Paint Live'}
+                  </a>
+                  <a href={lang === 'my' ? './coloring/?lang=my&via=store#books' : './coloring/?lang=en&via=store#books'}>
+                    {lang === 'my' ? '📚 ပုံပြင်များ' : '📚 Storybooks'}
+                  </a>
+                  <a href="./birthday/">
+                    {lang === 'my' ? '🎂 မွေးနေ့ဗီဒီယို' : '🎂 Birthday Video'}
+                  </a>
+                </div>
+              </section>
             )}
             {activeShopKey && (() => {
               const prof = getSellerProfile(activeShopKey);

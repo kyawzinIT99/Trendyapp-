@@ -1609,6 +1609,7 @@ body {
   margin: 0 auto;
   padding: 12px 14px 36px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 .draw-modes {
@@ -1654,7 +1655,8 @@ body {
   user-select: none;
 }
 .draw-canvas {
-  position: relative;
+  position: absolute;
+  inset: 0;
   z-index: 2;
   display: block;
   width: 100%;
@@ -1664,6 +1666,8 @@ body {
 }
 .draw-controls {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .draw-row {
@@ -1728,6 +1732,7 @@ body {
   border: 1px solid #e2e8f0;
 }
 .draw-trace-bar select {
+  max-width: 100%;
   min-height: 36px;
   padding: 4px 10px;
   border-radius: 8px;
@@ -1775,7 +1780,29 @@ body {
 }
 .draw-workspace {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+}
+.draw-studio.is-expanded .draw-main {
+  max-width: 1600px;
+  padding: 8px 0 32px;
+}
+.draw-studio.is-expanded .draw-stage-wrap {
+  border: 0;
+  border-radius: 0;
+}
+.draw-studio.is-expanded .draw-modes,
+.draw-studio.is-expanded .draw-controls {
+  margin-inline: 10px;
+}
+.draw-studio.is-expanded .draw-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.draw-studio.is-expanded .draw-header p,
+.draw-studio.is-expanded .draw-shortcut-hint {
+  display: none;
 }
 .draw-cursor-ring {
   position: absolute;
@@ -1814,7 +1841,7 @@ body {
     display: block;
   }
   .draw-studio.is-expanded .draw-workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 599px) {
@@ -1833,7 +1860,6 @@ body {
     width: 34px;
     height: 34px;
   }
-  .draw-studio.is-expanded .draw-controls {
-    display: none;
-  }
+  .draw-modes button { overflow-wrap: anywhere; }
+  .draw-header h1 { overflow-wrap: anywhere; }
 }

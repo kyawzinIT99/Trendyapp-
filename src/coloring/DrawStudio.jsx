@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { drawPoint, readDrawing, replayDrawing, saveDrawing } from './drawing.js';
 import {
   ArrowLeft, Download, Eraser, Image as ImageIcon, Maximize2, Minimize2, Pencil, RotateCcw, Sparkles, Trash2,
 } from 'lucide-react';
@@ -27,48 +28,77 @@ const BRUSH_COLORS = [
 const CANVAS_W = 900;
 const CANVAS_H = 680;
 
+const DRAFT = 'trendy-drawing-v1:';
+
+function readSetting(name, valid, fallback) {
+  try {
+    const saved = localStorage.getItem(DRAFT + name);
+    if (valid(saved)) return saved;
+  } catch { /* Private browsing can block storage. */ }
+  return fallback;
+}
+
 export default function DrawStudio() {
   const params = new URLSearchParams(location.search);
   const lang = params.get('lang') === 'my' ? 'my' : 'en';
   const my = lang === 'my';
 
-  const [mode, setMode] = useState('scratch'); // scratch | trace | draw
-  const [foilTheme, setFoilTheme] = useState(FOIL_THEMES[0].id);
+  const [mode, setMode] = useState(() => readSetting('mode', id => MODES.some(m => m.id === id), 'scratch'));
+  const [foilTheme, setFoilTheme] = useState(() => readSetting('foil', id => FOIL_THEMES.some(t => t.id === id), 'rainbow'));
   const [color, setColor] = useState('#1b1340');
   const [size, setSize] = useState(14);
   const [erasing, setErasing] = useState(false);
   const [traceOpacity, setTraceOpacity] = useState(0.45);
-  const [traceArtId, setTraceArtId] = useState(PICTURES[0]?.artId || 'ocean-turtle');
+  const [traceArtId, setTraceArtId] = useState(() =>
+    readSetting('trace', id => id === 'photo' || PICTURES.some(p => p.artId === id), PICTURES[0].artId));
   const [uploadedUrl, setUploadedUrl] = useState('');
   const [showOverlayPhoto, setShowOverlayPhoto] = useState(true);
+  const [unsaved, setUnsaved] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [cursorPt, setCursorPt] = useState(null); // { x, y } in % for desktop preview ring
 
   const canvasRef = useRef(null);
-  const drawingRef = useRef(false);
-  const lastPtRef = useRef(null);
-  const undoStackRef = useRef([]);
+  const activeStroke = useRef(null);
+  const drafts = useRef(new Map());
   const fileInputRef = useRef(null);
+  const draftKey = DRAFT + (mode === 'trace' ? 'trace:' + traceArtId : mode);
 
-  const paintBackground = useCallback((nextMode = mode, nextFoil = foilTheme) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-    if (nextMode === 'scratch') {
-      ctx.fillStyle = '#0f1021';
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    } else if (nextMode === 'draw') {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  useLayoutEffect(() => {
+    if (!drafts.current.has(draftKey)) {
+      drafts.current.set(draftKey, { strokes: readDrawing(draftKey), cleared: null, unsaved: false });
     }
-    undoStackRef.current = [];
-  }, [mode, foilTheme]);
+    const draft = drafts.current.get(draftKey);
+    replayDrawing(canvasRef.current, mode, draft.strokes);
+    setUnsaved(draft.unsaved);
+    setCursorPt(null);
+  }, [draftKey, mode]);
 
   useEffect(() => {
-    paintBackground(mode, foilTheme);
-  }, [mode, foilTheme, paintBackground]);
+    try {
+      localStorage.setItem(DRAFT + 'mode', mode);
+      localStorage.setItem(DRAFT + 'foil', foilTheme);
+      localStorage.setItem(DRAFT + 'trace', traceArtId);
+    } catch { /* The draft save itself reports storage failures. */ }
+  }, [mode, foilTheme, traceArtId]);
+
+  const persist = useCallback(() => {
+    const draft = drafts.current.get(draftKey);
+    draft.unsaved = !saveDrawing(draftKey, draft.strokes);
+    setUnsaved(draft.unsaved);
+  }, [draftKey]);
+
+  const finishStroke = useCallback((e) => {
+    const active = activeStroke.current;
+    if (!active || (e?.pointerId != null && e.pointerId !== active.id)) return;
+    activeStroke.current = null;
+    drafts.current.get(draftKey).strokes.push(active.stroke);
+    persist();
+  }, [draftKey, persist]);
+
+  useEffect(() => {
+    window.addEventListener('pagehide', finishStroke);
+    return () => window.removeEventListener('pagehide', finishStroke);
+  }, [finishStroke]);
 
   useEffect(() => () => {
     if (uploadedUrl) URL.revokeObjectURL(uploadedUrl);
@@ -83,25 +113,32 @@ export default function DrawStudio() {
     };
   }
 
-  function pushUndo() {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const snap = ctx.getImageData(0, 0, CANVAS_W, CANVAS_H);
-    undoStackRef.current.push(snap);
-    if (undoStackRef.current.length > 15) undoStackRef.current.shift();
-  }
-
   const handleUndo = useCallback(() => {
-    const canvas = canvasRef.current;
-    const prev = undoStackRef.current.pop();
-    if (!canvas || !prev) return;
-    canvas.getContext('2d').putImageData(prev, 0, 0);
-  }, []);
+    finishStroke();
+    const draft = drafts.current.get(draftKey);
+    if (draft.strokes.length) draft.strokes.pop();
+    else if (draft.cleared) {
+      draft.strokes = draft.cleared;
+      draft.cleared = null;
+    } else return;
+    replayDrawing(canvasRef.current, mode, draft.strokes);
+    persist();
+  }, [draftKey, mode, persist, finishStroke]);
+
+  function clearDrawing() {
+    finishStroke();
+    const draft = drafts.current.get(draftKey);
+    if (!draft.strokes.length) return;
+    draft.cleared = draft.strokes;
+    draft.strokes = [];
+    replayDrawing(canvasRef.current, mode, draft.strokes);
+    persist();
+  }
 
   useEffect(() => {
     function onKeyDown(e) {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key === 'Escape') setExpanded(false);
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         handleUndo();
@@ -119,46 +156,20 @@ export default function DrawStudio() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleUndo]);
 
-  function handlePointerDown(e) {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    pushUndo();
-    drawingRef.current = true;
-    const pt = getPoint(e);
-    lastPtRef.current = pt;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+  function appendPoint(e) {
+    const { stroke } = activeStroke.current;
+    const { x, y } = getPoint(e);
     const pressure = e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 1;
-    drawSegment(pt, pt, pressure);
+    const width = Math.max(2, size * (0.45 + pressure * 0.75));
+    stroke.points.push(Math.round(x), Math.round(y), Math.round(width * 10) / 10);
+    drawPoint(canvasRef.current.getContext('2d'), mode, stroke, stroke.points.length - 3);
   }
 
-  function drawSegment(from, to, pressure = 1) {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(2, size * (0.45 + pressure * 0.75));
-
-    if (mode === 'scratch') {
-      if (erasing) {
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = '#0f1021';
-      } else {
-        ctx.globalCompositeOperation = 'destination-out';
-        ctx.strokeStyle = 'rgba(0,0,0,1)';
-      }
-    } else if (erasing) {
-      ctx.globalCompositeOperation = mode === 'trace' ? 'destination-out' : 'source-over';
-      ctx.strokeStyle = mode === 'trace' ? 'rgba(0,0,0,1)' : '#ffffff';
-    } else {
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = color;
-    }
-
-    ctx.beginPath();
-    ctx.moveTo(from.x, from.y);
-    ctx.lineTo(to.x, to.y);
-    ctx.stroke();
+  function handlePointerDown(e) {
+    if (activeStroke.current || !e.isPrimary || e.button !== 0) return;
+    activeStroke.current = { id: e.pointerId, stroke: { color, erase: erasing, points: [] } };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    appendPoint(e);
   }
 
   function handlePointerMove(e) {
@@ -170,29 +181,16 @@ export default function DrawStudio() {
         y: ((e.clientY - rect.top) / rect.height) * 100,
       });
     }
-    if (!drawingRef.current) return;
-    const pt = getPoint(e);
-    const pressure = e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 1;
-    if (lastPtRef.current) drawSegment(lastPtRef.current, pt, pressure);
-    lastPtRef.current = pt;
-  }
-
-  function handlePointerUp() {
-    drawingRef.current = false;
-    lastPtRef.current = null;
-  }
-
-  function handlePointerLeave() {
-    drawingRef.current = false;
-    lastPtRef.current = null;
-    setCursorPt(null);
+    if (activeStroke.current?.id === e.pointerId) appendPoint(e);
   }
 
   function handleUploadPhoto(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (uploadedUrl) URL.revokeObjectURL(uploadedUrl);
+    finishStroke();
+    setTraceArtId('photo');
     const url = URL.createObjectURL(file);
+    e.target.value = '';
     setUploadedUrl(url);
     setMode('trace');
     setShowOverlayPhoto(true);
@@ -232,7 +230,7 @@ export default function DrawStudio() {
 
   const activeFoil = FOIL_THEMES.find((t) => t.id === foilTheme) || FOIL_THEMES[0];
   const foilCss = `linear-gradient(135deg, ${activeFoil.stops.join(', ')})`;
-  const traceSrc = uploadedUrl || `/coloring-art/${traceArtId}.png`;
+  const traceSrc = traceArtId === 'photo' ? uploadedUrl : `/coloring-art/${traceArtId}.png`;
   const currentPic = PICTURES.find((p) => p.artId === traceArtId) || PICTURES[0];
 
   return (
@@ -250,7 +248,8 @@ export default function DrawStudio() {
           <button
             type="button"
             className="draw-back draw-expand-btn"
-            onClick={() => setExpanded((v) => !v)}
+            aria-pressed={expanded}
+            onClick={() => { setExpanded(v => !v); setCursorPt(null); }}
             aria-label={expanded ? 'Exit full canvas' : 'Expand canvas'}
           >
             {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
@@ -270,7 +269,7 @@ export default function DrawStudio() {
               role="tab"
               aria-selected={mode === m.id}
               className={mode === m.id ? 'is-active' : ''}
-              onClick={() => { setMode(m.id); setErasing(false); }}
+              onClick={() => { finishStroke(); setMode(m.id); setErasing(false); }}
             >
               {my ? m.my : m.en}
             </button>
@@ -285,7 +284,7 @@ export default function DrawStudio() {
                 background: mode === 'scratch' ? foilCss : '#ffffff',
               }}
             >
-              {mode === 'trace' && showOverlayPhoto && (
+              {mode === 'trace' && traceSrc && showOverlayPhoto && (
                 <img
                   src={traceSrc}
                   alt=""
@@ -302,9 +301,10 @@ export default function DrawStudio() {
                 data-testid="draw-canvas"
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerUp}
-                onPointerCancel={handlePointerUp}
-                onPointerLeave={handlePointerLeave}
+                onPointerUp={finishStroke}
+                onPointerCancel={finishStroke}
+                onLostPointerCapture={finishStroke}
+                onPointerLeave={() => setCursorPt(null)}
               />
               {cursorPt && (
                 <span
@@ -373,9 +373,12 @@ export default function DrawStudio() {
               </button>
               <select
                 value={traceArtId}
-                onChange={(e) => { setUploadedUrl(''); setTraceArtId(e.target.value); setShowOverlayPhoto(true); }}
+                onChange={(e) => { finishStroke(); setTraceArtId(e.target.value); setShowOverlayPhoto(true); }}
                 aria-label="Pick Trendy picture to trace"
               >
+                {(uploadedUrl || traceArtId === 'photo') && (
+                  <option value="photo">{my ? 'ကိုယ်ပိုင်ဓာတ်ပုံ' : 'My photo'}</option>
+                )}
                 {PICTURES.map((p) => (
                   <option key={p.artId} value={p.artId}>{my ? p.my : p.en}</option>
                 ))}
@@ -427,11 +430,13 @@ export default function DrawStudio() {
             <button type="button" className="draw-tool-btn" onClick={handleUndo}>
               <RotateCcw size={16} /> {my ? 'နောက်ပြန်' : 'Undo'}
             </button>
-            <button type="button" className="draw-tool-btn" onClick={() => paintBackground(mode, foilTheme)}>
+            <button type="button" className="draw-tool-btn" onClick={clearDrawing}>
               <Trash2 size={16} /> {my ? 'ရှင်း' : 'Clear'}
             </button>
           </div>
 
+          {unsaved && <p role="status">{my ? 'ပုံကို မသိမ်းနိုင်ပါ။ PNG ဒေါင်းလုဒ်လုပ်ပါ။' : 'Not saved on this device. Download a PNG before leaving.'}</p>}
+          {mode === 'trace' && !traceSrc && <p role="status">{my ? 'ကိုယ်ပိုင်ဓာတ်ပုံကို ပြန်ရွေးပါ။' : 'Tracing restored. Choose the original photo again to see it underneath.'}</p>}
           <ScratchFactsCard
             artId={traceArtId}
             title={my ? currentPic?.my : currentPic?.en}

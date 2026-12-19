@@ -205,16 +205,18 @@ async function main() {
 
   await clickText('Paint Live');
   await waitFor('!!document.querySelector(".paint-sheet img")');
-  const tapCenter = async () => {
+  const tapCenter = async (selector = '.paint-sheet canvas') => {
     const center = await evaluate(`(() => {
-      const r = document.querySelector('.paint-sheet canvas').getBoundingClientRect();
+      const c = document.querySelector('${selector}');
+      c.scrollIntoView({block: 'center', behavior: 'instant'});
+      const r = c.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     })()`);
     await s('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [center] });
     await s('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
-  const centerColor = () => evaluate(`(() => {
-    const c = document.querySelector('.paint-sheet canvas');
+  const centerColor = (selector = '.paint-sheet canvas') => evaluate(`(() => {
+    const c = document.querySelector('${selector}');
     return Array.from(c.getContext('2d').getImageData(c.width/2, c.height/2, 1, 1).data).join(',');
   })()`);
   const tool = (label) => evaluate(`document.querySelector('.paint [aria-label="${label}"]').click()`);
@@ -379,6 +381,43 @@ async function main() {
         && secType === 'text' && secVal.length === 64 && hasLookup && fits;
     })()`);
     check('[admin-issuer] pre-fills, normalizes pasted secret, renders lookup & fits phone', adminOk);
+  }
+
+  {
+    await s('Page.navigate', { url: new URL('?draw=1&lang=en', BASE).href });
+    await waitFor(`!!document.querySelector('.draw-canvas')`, 15000, 'drawing studio');
+    const pixel = () => centerColor('.draw-canvas');
+    const press = async (selector, index = 0) => {
+      await evaluate(`document.querySelectorAll('${selector}')[${index}].click()`);
+      await sleep(50);
+    };
+    const width = () => evaluate(`document.querySelector('.draw-canvas').getBoundingClientRect().width`);
+    const normal = await width();
+    await press('.draw-expand-btn');
+    check('Expanded canvas grows and fits', await width() > normal && await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+    await press('.draw-expand-btn');
+    const foil = await pixel();
+    await tapCenter('.draw-canvas');
+    const scratched = await pixel();
+    await press('.draw-foil-chip', 1);
+    check('Changing foil keeps scratches', scratched !== foil && await pixel() === scratched);
+    await press('.draw-modes button', 2);
+    const blank = await pixel();
+    await tapCenter('.draw-canvas');
+    const ink = await pixel();
+    await press('.draw-modes button', 0);
+    check('Switching modes restores scratch layer', await pixel() === scratched);
+    await press('.draw-actions button', 2);
+    check('Undo restores foil independently', await pixel() === foil);
+    await press('.draw-modes button', 2);
+    check('Free drawing is independent', ink !== blank && await pixel() === ink);
+    await press('.draw-actions button', 3);
+    check('Clear removes ink', await pixel() === blank);
+    await press('.draw-actions button', 2);
+    check('Undo restores cleared drawing', await pixel() === ink);
+    await s('Page.navigate', { url: new URL('?draw=1&lang=my', BASE).href });
+    await waitFor(`location.search.includes('lang=my') && !!document.querySelector('.draw-canvas')`, 15000, 'drawing reload');
+    check('Draft survives reopening in Burmese', await pixel() === ink);
   }
 
   // Simulate checkout and clipboard denial in a fresh local browser, without contacting Stripe.

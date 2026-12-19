@@ -40,6 +40,18 @@
   <body>
     <script defer src="/trendy-count.js"></script>
     <div id="root"></div>
+    <div id="studio-retry" hidden role="alert" style="padding:24px;text-align:center">
+      <p>Studio could not load. / စတူဒီယို ဖွင့်မရပါ။</p>
+      <button type="button" onclick="location.reload()" style="padding:12px 24px">Retry / ပြန်ကြိုးစားပါ</button>
+    </div>
+    <script>
+      // The entry bundle itself may be unavailable before React can mount.
+      window.addEventListener('error', event => {
+        if (event.target?.type === 'module' && !document.querySelector('#root > *')) {
+          document.getElementById('studio-retry').hidden = false;
+        }
+      }, true);
+    </script>
     <script type="module" src="/src/coloring/main.jsx"></script>
   </body>
 </html>

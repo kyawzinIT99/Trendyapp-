@@ -1,7 +1,6 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import './coloring.css';
-import StudioHome from './StudioHome.jsx';
 
 const params = new URLSearchParams(location.search);
 const admin = params.has('admin');
@@ -13,7 +12,12 @@ const Page = admin
     ? lazy(() => import('./DrawStudio.jsx'))
     : editor
       ? lazy(() => import('./ColoringStudio.jsx'))
-      : StudioHome;
+      : lazy(() => import('./StudioHome.jsx'));
+
+const retry = document.getElementById('studio-retry');
+window.addEventListener('vite:preloadError', () => {
+  retry.hidden = false;
+});
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

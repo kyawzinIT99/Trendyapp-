@@ -14,6 +14,7 @@ const ALLOWED_CLUB_PLANS = new Map([
   ['club-monthly', 30],
   ['club-yearly', 365],
 ]);
+const CLUB_MAX_DEVICES = 3;
 const ALLOWED_VOICE_FEATURES = new Set(['birthday_helper', 'story_buddy']);
 const VOICE_MAX_SESSION_SECONDS = 180;
 const VOICE_SILENCE_TIMEOUT_SECONDS = 25;
@@ -195,7 +196,7 @@ export function createPaidPacksHandler({
     return json(200, { packs: packs.map(sanitizePack) }, origin);
   }
 
-  async function handleClubRedeem(code, origin) {
+  async function handleClubRedeem(code, origin, deviceId = '', deviceLabel = '') {
     if (typeof store.findSubscriptionByCode !== 'function') {
       throw new RequestError(501, 'Club subscriptions are not configured on this server.');
     }
@@ -208,6 +209,20 @@ export function createPaidPacksHandler({
     }
     if (!sub.renews_at || new Date(sub.renews_at).getTime() <= now().getTime()) {
       throw new RequestError(403, 'This Club membership has expired. Renew on Telegram to continue.');
+    }
+
+    let devicesUsed = null;
+    if (deviceId && typeof store.listSubscriptionDevices === 'function' && typeof store.upsertSubscriptionDevice === 'function') {
+      const devices = (await store.listSubscriptionDevices(code)) || [];
+      const existing = devices.find((d) => String(d.device_id) === deviceId);
+      if (!existing && devices.length >= CLUB_MAX_DEVICES) {
+        throw new RequestError(
+          403,
+          `This CLUB- VIP code has reached its ${CLUB_MAX_DEVICES}-device family limit. Contact Trendy on Telegram or WhatsApp to reset devices.`,
+        );
+      }
+      await store.upsertSubscriptionDevice(code, deviceId, deviceLabel, now().toISOString());
+      devicesUsed = existing ? devices.length : devices.length + 1;
     }
 
     const activePacks = typeof store.listActivePacksWithStorage === 'function'
@@ -240,6 +255,7 @@ export function createPaidPacksHandler({
           memberName: String(sub.member_name || ''),
           renewsAt: sub.renews_at,
           status: sub.status,
+          ...(devicesUsed !== null ? { devicesUsed, maxDevices: CLUB_MAX_DEVICES } : {}),
         },
         expiresIn: SIGNED_URL_TTL_SECONDS,
         packs: signedPacks,
@@ -255,7 +271,9 @@ export function createPaidPacksHandler({
     }
 
     if (code.startsWith('CLUB-')) {
-      return handleClubRedeem(code, origin);
+      const deviceId = cleanText(body.deviceId, 80);
+      const deviceLabel = cleanText(body.deviceLabel, 40);
+      return handleClubRedeem(code, origin, deviceId, deviceLabel);
     }
 
     const order = await store.findOrderByCode(code);
@@ -598,6 +616,19 @@ export function createPaidPacksHandler({
     );
   }
 
+  async function handleAdminResetSubscriptionDevices(request, body, origin) {
+    assertAdminSecret(request);
+    const memberCode = normalizeUnlockCode(body.memberCode);
+    if (!memberCode || !memberCode.startsWith('CLUB-')) {
+      throw new RequestError(400, 'A valid CLUB- memberCode is required.');
+    }
+    if (typeof store.clearSubscriptionDevices !== 'function') {
+      throw new RequestError(501, 'Device reset is not configured.');
+    }
+    await store.clearSubscriptionDevices(memberCode);
+    return json(200, { ok: true, memberCode, devicesUsed: 0, maxDevices: CLUB_MAX_DEVICES }, origin);
+  }
+
   async function handleLiveVoiceToken(body, origin) {
     if (!geminiApiKey) {
       throw new RequestError(503, 'Live voice service is not configured yet.');
@@ -769,6 +800,9 @@ export function createPaidPacksHandler({
       }
       if (action === 'admin_set_subscription_status') {
         return await handleAdminSetSubscriptionStatus(request, body, origin);
+      }
+      if (action === 'admin_reset_subscription_devices') {
+        return await handleAdminResetSubscriptionDevices(request, body, origin);
       }
       if (action === 'live_voice_token') return await handleLiveVoiceToken(body, origin);
       if (action === 'submit_feedback') return await handleSubmitFeedback(body, origin);

@@ -132,6 +132,35 @@ const store = {
     return rows?.[0] || null;
   },
 
+  async listSubscriptionDevices(memberCode) {
+    return restFetch(
+      `studio_subscription_devices?select=device_id,device_label,last_seen_at&member_code=eq.${encodeURIComponent(memberCode)}&order=created_at.asc`,
+    );
+  },
+
+  async upsertSubscriptionDevice(memberCode, deviceId, deviceLabel, lastSeenAt) {
+    await restFetch('studio_subscription_devices', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({
+        member_code: memberCode,
+        device_id: deviceId,
+        device_label: deviceLabel || '',
+        last_seen_at: lastSeenAt,
+      }),
+    });
+  },
+
+  async clearSubscriptionDevices(memberCode) {
+    await restFetch(
+      `studio_subscription_devices?member_code=eq.${encodeURIComponent(memberCode)}`,
+      {
+        method: 'DELETE',
+        headers: { Prefer: 'return=minimal' },
+      },
+    );
+  },
+
   async getVoiceUsage(memberCode, usageDate) {
     const rows = await restFetch(
       `studio_voice_usage?select=sessions_used,seconds_budgeted&member_code=eq.${encodeURIComponent(memberCode)}&usage_date=eq.${encodeURIComponent(usageDate)}&limit=1`,

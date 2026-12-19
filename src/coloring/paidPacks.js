@@ -344,11 +344,49 @@ export async function fetchPaidPacks() {
   return FALLBACK_PAID_PACKS;
 }
 
+export const DEVICE_ID_STORAGE_KEY = 'trendy_device_id_v1';
+
+export function getOrCreateClientDeviceId() {
+  if (typeof window === 'undefined' || !window.localStorage) return '';
+  try {
+    const existing = String(window.localStorage.getItem(DEVICE_ID_STORAGE_KEY) || '').trim();
+    if (existing && existing.length >= 10) return existing;
+    const rand = typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    const next = `dev_${rand}`;
+    window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, next);
+    return next;
+  } catch {
+    return '';
+  }
+}
+
+export function getClientDeviceLabel() {
+  if (typeof navigator === 'undefined') return '';
+  const ua = String(navigator.userAgent || '');
+  if (/iPhone/i.test(ua)) return 'iPhone';
+  if (/iPad/i.test(ua)) return 'iPad';
+  if (/Android/i.test(ua)) return 'Android';
+  if (/Macintosh|Mac OS X/i.test(ua)) return 'Mac';
+  if (/Windows/i.test(ua)) return 'Windows';
+  return 'Browser';
+}
+
 export function redeemPackCode(unlockCode) {
-  return callPaidPacksFunction({
+  const code = String(unlockCode || '').trim();
+  const payload = {
     action: 'redeem',
-    unlockCode: String(unlockCode || '').trim(),
-  });
+    unlockCode: code,
+  };
+  if (code.toUpperCase().startsWith('CLUB-')) {
+    const deviceId = getOrCreateClientDeviceId();
+    if (deviceId) {
+      payload.deviceId = deviceId;
+      payload.deviceLabel = getClientDeviceLabel();
+    }
+  }
+  return callPaidPacksFunction(payload);
 }
 
 export function verifyStripePackSession(sessionId, packId = '') {

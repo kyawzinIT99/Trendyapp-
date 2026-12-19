@@ -605,3 +605,80 @@ test('verify_stripe auto-issues CLUB VIP subscription idempotently when metadata
   assert.equal(d2.memberCode, d1.memberCode);
   assert.equal(created, 1);
 });
+
+test('CLUB VIP enforces 3-device family limit and supports admin device reset', async () => {
+  const devices = new Map();
+  const sub = {
+    id: 'sub-dev-1',
+    member_code: 'CLUB-FAM1-2345',
+    plan_id: 'club-monthly',
+    member_name: 'Family Test',
+    status: 'active',
+    renews_at: '2027-02-01T00:00:00.000Z',
+  };
+
+  const store = {
+    async findSubscriptionByCode(code) {
+      return code === sub.member_code ? sub : null;
+    },
+    async listActivePacksWithStorage() {
+      return [{ id: 'pack-1', title_en: 'Pack 1', active: true, storage_path: 'pack-1.pdf' }];
+    },
+    async createSignedDownloadUrl() {
+      return 'https://example.supabase.co/signed.pdf';
+    },
+    async markSubscriptionUnlocked() {},
+    async listSubscriptionDevices(code) {
+      return Array.from((devices.get(code) || new Map()).values());
+    },
+    async upsertSubscriptionDevice(code, deviceId, deviceLabel, lastSeenAt) {
+      if (!devices.has(code)) devices.set(code, new Map());
+      devices.get(code).set(deviceId, { device_id: deviceId, device_label: deviceLabel, last_seen_at: lastSeenAt });
+    },
+    async clearSubscriptionDevices(code) {
+      devices.delete(code);
+    },
+  };
+
+  const handler = createPaidPacksHandler({
+    store,
+    adminSecret: 'admin_secret_123456',
+    now: () => new Date('2026-12-19T08:00:00.000Z'),
+  });
+
+  const post = (body, headers = {}) => handler(new Request('https://example.supabase.co/functions/v1/trendy-paid-packs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: 'https://trendyshop.app', ...headers },
+    body: JSON.stringify(body),
+  }));
+
+  // Devices 1, 2, 3 succeed
+  for (const [idx, id] of [[1, 'dev_1'], [2, 'dev_2'], [3, 'dev_3']]) {
+    const r = await post({ action: 'redeem', unlockCode: 'CLUB-FAM1-2345', deviceId: id, deviceLabel: 'Phone' });
+    assert.equal(r.status, 200);
+    const d = await r.json();
+    assert.equal(d.membership.devicesUsed, idx);
+    assert.equal(d.membership.maxDevices, 3);
+  }
+
+  // Re-unlocking on Device 1 reuses slot 1 (still 3/3)
+  const rRepeat = await post({ action: 'redeem', unlockCode: 'CLUB-FAM1-2345', deviceId: 'dev_1', deviceLabel: 'Phone' });
+  assert.equal(rRepeat.status, 200);
+  assert.equal((await rRepeat.json()).membership.devicesUsed, 3);
+
+  // Device 4 is blocked politely
+  const r4 = await post({ action: 'redeem', unlockCode: 'CLUB-FAM1-2345', deviceId: 'dev_4', deviceLabel: 'Tablet' });
+  assert.equal(r4.status, 403);
+  const d4 = await r4.json();
+  assert.match(d4.error, /3-device family limit/);
+
+  // Admin resets devices -> Device 4 now succeeds (1/3)
+  const rReset = await post(
+    { action: 'admin_reset_subscription_devices', memberCode: 'CLUB-FAM1-2345' },
+    { 'x-trendy-admin-secret': 'admin_secret_123456' },
+  );
+  assert.equal(rReset.status, 200);
+  const r4After = await post({ action: 'redeem', unlockCode: 'CLUB-FAM1-2345', deviceId: 'dev_4', deviceLabel: 'Tablet' });
+  assert.equal(r4After.status, 200);
+  assert.equal((await r4After.json()).membership.devicesUsed, 1);
+});

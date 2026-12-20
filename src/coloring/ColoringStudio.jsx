@@ -224,7 +224,7 @@ export default function ColoringStudio() {
   return (
     <div className={painting ? 'cs-page is-painting' : 'cs-page'}>
       <header className="cs-header">
-        <a className="cs-back" href={(import.meta.env.VITE_MOBILE_APP === '1' ? './index.html' : './') + (language === 'my' ? '?lang=my' : '')}>← Studio</a>
+        <a className="cs-back" href={(import.meta.env.VITE_MOBILE_APP === '1' ? './index.html' : './') + (language === 'my' ? '?lang=my' : '')} aria-label="Back to Home">← {language === 'my' ? 'ပင်မ' : 'Home'}</a>
         <div className="cs-title">
           <h1>Coloring Book Studio</h1>
           <p>{language === 'my'

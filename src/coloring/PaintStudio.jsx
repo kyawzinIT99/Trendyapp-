@@ -439,6 +439,15 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
         </div>
       </div>
       <div className="paint-viewbar" role="group" aria-label="Picture zoom and view">
+        {expanded && (
+          <a
+            className="paint-exit-home"
+            href={(import.meta.env.VITE_MOBILE_APP === '1' ? './index.html' : './') + (language === 'my' ? '?lang=my' : '')}
+            aria-label="Back to Home"
+          >
+            ← {language === 'my' ? 'ပင်မ' : 'Home'}
+          </a>
+        )}
         <Tool label="Zoom out" icon={ZoomOut} disabled={zoom <= 1} onClick={zoomOut} />
         <button type="button" className="paint-zoom-readout" aria-label="Reset zoom" disabled={zoom <= 1} onClick={resetView}>
           {zoomLabel}

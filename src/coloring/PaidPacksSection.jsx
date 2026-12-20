@@ -87,10 +87,11 @@ export default function PaidPacksSection({ lang = 'en' }) {
 
   useEffect(() => {
     let active = true;
+    const RETIRED_PACK_IDS = new Set(['future-worlds-deluxe', 'mega-bilingual-bundle']);
     fetchPaidPacks().then((rows) => {
-      if (active && Array.isArray(rows) && rows.length > 0) {
-        setPacks(rows);
-      }
+      if (!active || !Array.isArray(rows)) return;
+      const filtered = rows.filter((r) => r && !RETIRED_PACK_IDS.has(r.id));
+      if (filtered.length > 0) setPacks(filtered);
     });
     return () => {
       active = false;

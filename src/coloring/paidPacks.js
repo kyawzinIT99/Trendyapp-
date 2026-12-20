@@ -77,40 +77,6 @@ export const PAYMENT_METHODS = [
 
 export const FALLBACK_PAID_PACKS = [
   {
-    id: 'future-worlds-deluxe',
-    title_en: 'Future Worlds Deluxe Print Pack',
-    title_my: 'အနာဂတ်ကမ္ဘာ အထူးပုံနှိပ်စာအုပ်',
-    summary_en:
-      "Collector's Edition A4 (16 pages): 4 unreleased exclusive plates, Marker Test Sheet, future cyber scenes & VIP Certificate.",
-    summary_my:
-      'မထုတ်ဝေရသေးသော အထူးပုံ ၄ ပုံ၊ Marker စမ်းသပ်စာရွက်နှင့် VIP လက်မှတ်ပါ ၁၆ မျက်နှာ A4 စာအုပ်။',
-    price_aud_cents: 99,
-    price_thb: 35,
-    price_mmk: 3500,
-    page_count: 16,
-    cover_path: '/cover-cyber.jpg',
-    stripe_payment_link: '',
-    active: true,
-    sort_order: 1,
-  },
-  {
-    id: 'mega-bilingual-bundle',
-    title_en: 'Mega Bilingual Reading & Coloring Bundle',
-    title_my: 'နှစ်ဘာသာ ပုံပြင်နှင့် ဆေးခြယ်စာအုပ် အစုံလိုက်',
-    summary_en:
-      "Collector's Edition A4 (48 pages): 4 unreleased exclusive plates, 41 curated themes, Marker Swatch Sheet & VIP Artist Certificate.",
-    summary_my:
-      'မထုတ်ဝေရသေးသော အထူးပုံ ၄ ပုံ၊ ပုံစုံ ၄၁ မျိုး၊ Marker စမ်းသပ်စာရွက်နှင့် VIP လက်မှတ်ပါ ၄၈ မျက်နှာ အစုံလိုက်။',
-    price_aud_cents: 299,
-    price_thb: 99,
-    price_mmk: 9500,
-    page_count: 48,
-    cover_path: '/cover-galaxy.jpg',
-    stripe_payment_link: '',
-    active: true,
-    sort_order: 2,
-  },
-  {
     id: 'cozy-cute-bold-easy',
     title_en: 'Cozy & Cute Bold & Easy Pack (A4 & A5)',
     title_my: 'ချစ်စရာ Cozy & Cute ဆေးခြယ်စာအုပ် (A4 & A5)',
@@ -125,7 +91,7 @@ export const FALLBACK_PAID_PACKS = [
     cover_path: '/cover-boba.jpg',
     stripe_payment_link: '',
     active: true,
-    sort_order: 3,
+    sort_order: 1,
   },
   {
     id: 'shop-school-commercial-pack',
@@ -142,7 +108,7 @@ export const FALLBACK_PAID_PACKS = [
     cover_path: '/cover-shiba.jpg',
     stripe_payment_link: '',
     active: true,
-    sort_order: 4,
+    sort_order: 2,
   },
 ];
 

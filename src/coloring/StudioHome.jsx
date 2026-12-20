@@ -247,8 +247,8 @@ export default function StudioHome() {
             </strong>
             <small>
               {my
-                ? 'ရောင်စုံမျက်နှာဖုံး + အဖြူအမည်းအတွင်း A4/A5 (No trim · Edit မလို) Paid စာအုပ် ၄ အုပ်နှင့် ဆိုင်သုံး လိုင်စင်များကို တိုက်ရိုက်ကြည့်ရှုမှာယူနိုင်ပါသည်။'
-                : 'Check out our 4 Paid Collector Books (16p–109p), Zero-Trim A4/A5 Marker-Safe PDFs & Commercial Shop Licenses — no Canva needed.'}
+                ? 'ရောင်စုံမျက်နှာဖုံး + အဖြူအမည်းအတွင်း A4/A5 (No trim · Edit မလို) Paid စာအုပ်များနှင့် ဆိုင်သုံး လိုင်စင်များကို တိုက်ရိုက်ကြည့်ရှုမှာယူနိုင်ပါသည်။'
+                : 'Check out our Cozy & Cute Bold & Easy Pack (36p), Zero-Trim A4/A5 Marker-Safe PDFs & Commercial Shop License (109p) — no Canva needed.'}
             </small>
           </div>
           <div className="studio-post-download-actions">

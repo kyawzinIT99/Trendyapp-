@@ -152,6 +152,7 @@ export function createLiveTranslateSession({
   }
 
   async function start() {
+    if (closed) return;
     if (!token) throw new Error('Missing translation token.');
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error('Microphone access is not supported in this browser.');
@@ -164,15 +165,17 @@ export function createLiveTranslateSession({
     outputCtx = new AudioCtx({ sampleRate: 24000 });
     try {
       await outputCtx.resume();
+      if (closed) return;
       const buf = outputCtx.createBuffer(1, 1, 24000);
       const src = outputCtx.createBufferSource();
       src.buffer = buf;
       src.connect(outputCtx.destination);
       src.start(0);
     } catch { /* ignore unlock failure */ }
+    if (closed) return;
     nextPlayTime = outputCtx.currentTime;
 
-    micStream = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,
         noiseSuppression: true,
@@ -180,6 +183,12 @@ export function createLiveTranslateSession({
       },
     });
 
+    // Permission can resolve after Stop has already released the session.
+    if (closed) {
+      for (const track of stream.getTracks()) track.stop();
+      return;
+    }
+    micStream = stream;
     inputCtx = new AudioCtx();
     inputCtx.resume().catch(() => {});
 
@@ -209,11 +218,11 @@ export function createLiveTranslateSession({
         : event.data instanceof Blob
           ? await event.data.text()
           : '';
-      if (!raw) return;
+      if (closed || !raw) return;
       let msg;
       try { msg = JSON.parse(raw); } catch { return; }
 
-      if (msg.setupComplete) {
+      if (msg.setupComplete && !processor) {
         lastActivityMs = Date.now();
         onStatus(isMuted ? 'paused' : 'listening');
         sourceNode = inputCtx.createMediaStreamSource(micStream);
@@ -244,7 +253,7 @@ export function createLiveTranslateSession({
         elapsedSeconds = 0;
         onTick({ remainingSeconds, elapsedSeconds });
         timerId = setInterval(() => {
-          if (closed) return;
+          if (closed || isMuted) return;
           elapsedSeconds += 1;
           remainingSeconds = Math.max(0, remainingSeconds - 1);
           onTick({ remainingSeconds, elapsedSeconds });
@@ -253,7 +262,7 @@ export function createLiveTranslateSession({
             return;
           }
           const idleSec = (Date.now() - lastActivityMs) / 1000;
-          if (!isMuted && idleSec >= silenceTimeoutSeconds) {
+          if (idleSec >= silenceTimeoutSeconds) {
             cleanup('silence');
           }
         }, 1000);
@@ -266,7 +275,7 @@ export function createLiveTranslateSession({
         for (const part of content.modelTurn.parts) {
           if (part.inlineData?.data && String(part.inlineData.mimeType || '').startsWith('audio/pcm')) {
             lastActivityMs = Date.now();
-            onStatus('speaking');
+            if (!isMuted) onStatus('speaking');
             playPcm24(part.inlineData.data);
           }
         }
@@ -304,6 +313,7 @@ export function createLiveTranslateSession({
   function setMuted(next) {
     isMuted = Boolean(next);
     if (!closed) {
+      for (const track of micStream?.getTracks() || []) track.enabled = !isMuted;
       lastActivityMs = Date.now();
       onStatus(isMuted ? 'paused' : 'listening');
     }

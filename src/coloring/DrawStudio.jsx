@@ -33,6 +33,12 @@ const CANVAS_H = 680;
 
 const DRAFT = 'trendy-drawing-v1:';
 
+async function identifyPhoto(file) {
+  // Match the same file after a reload without retaining its name or contents.
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return 'photo:' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+}
+
 function readSetting(name, valid, fallback) {
   try {
     const saved = localStorage.getItem(DRAFT + name);
@@ -52,10 +58,16 @@ export default function DrawStudio() {
   const [brush, setBrush] = useState('crayon');
   const [size, setSize] = useState(16);
   const [erasing, setErasing] = useState(false);
-  const [traceOpacity, setTraceOpacity] = useState(0.45);
+  const [traceOpacity, setTraceOpacity] = useState(0.4);
   const [traceArtId, setTraceArtId] = useState(() =>
     readSetting('trace', id => id === 'photo' || PICTURES.some(p => p.artId === id), PICTURES[0].artId));
   const [uploadedUrl, setUploadedUrl] = useState('');
+  const [photoId, setPhotoId] = useState(() =>
+    readSetting('photoId', id => /^photo:[a-f0-9]{64}$/.test(id), 'photo'));
+  const [photoPending, setPhotoPending] = useState(false);
+  const [photoError, setPhotoError] = useState(false);
+  const [guideImage, setGuideImage] = useState(null);
+  const uploadId = useRef(0);
   const [showOverlayPhoto, setShowOverlayPhoto] = useState(true);
   const [unsaved, setUnsaved] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
@@ -67,7 +79,13 @@ export default function DrawStudio() {
   const activeStroke = useRef(null);
   const drafts = useRef(new Map());
   const fileInputRef = useRef(null);
-  const draftKey = DRAFT + (mode === 'trace' ? 'trace:' + traceArtId : mode);
+  const tracingPhoto = traceArtId === 'photo';
+  const needsGuide = mode === 'trace' && showOverlayPhoto;
+  const draftKey = DRAFT + (mode === 'trace' ? 'trace:' + (tracingPhoto ? photoId : traceArtId) : mode);
+
+  useLayoutEffect(() => {
+    setGuideImage(null);
+  }, [draftKey, needsGuide, uploadedUrl]);
 
   useLayoutEffect(() => {
     if (!drafts.current.has(draftKey)) {
@@ -75,6 +93,7 @@ export default function DrawStudio() {
     }
     const draft = drafts.current.get(draftKey);
     replayDrawing(canvasRef.current, mode, draft.strokes);
+    setSavedToast(false);
     setUnsaved(draft.unsaved);
     setCursorPt(null);
   }, [draftKey, mode]);
@@ -84,8 +103,9 @@ export default function DrawStudio() {
       localStorage.setItem(DRAFT + 'mode', mode);
       localStorage.setItem(DRAFT + 'foil', foilTheme);
       localStorage.setItem(DRAFT + 'trace', traceArtId);
+      localStorage.setItem(DRAFT + 'photoId', photoId);
     } catch { /* The draft save itself reports storage failures. */ }
-  }, [mode, foilTheme, traceArtId]);
+  }, [mode, foilTheme, traceArtId, photoId]);
 
   const persist = useCallback(() => {
     const draft = drafts.current.get(draftKey);
@@ -109,6 +129,11 @@ export default function DrawStudio() {
   useEffect(() => () => {
     if (uploadedUrl) URL.revokeObjectURL(uploadedUrl);
   }, [uploadedUrl]);
+
+  useEffect(() => () => {
+    uploadId.current++;
+    clearTimeout(savedTimerRef.current);
+  }, []);
 
   function getPoint(e) {
     const canvas = canvasRef.current;
@@ -203,20 +228,43 @@ export default function DrawStudio() {
     }
   }
 
-  function handleUploadPhoto(e) {
+  async function handleUploadPhoto(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    finishStroke();
-    setTraceArtId('photo');
-    const url = URL.createObjectURL(file);
     e.target.value = '';
+    const request = ++uploadId.current;
+    setPhotoPending(true);
+    setPhotoError(false);
+    const url = URL.createObjectURL(file);
+    let id;
+    try {
+      const image = new Image();
+      image.src = url;
+      [id] = await Promise.all([identifyPhoto(file), image.decode()]);
+    } catch {
+      URL.revokeObjectURL(url);
+      if (request === uploadId.current) {
+        setPhotoPending(false);
+        setPhotoError(true);
+      }
+      return;
+    }
+    if (request !== uploadId.current) {
+      URL.revokeObjectURL(url);
+      return;
+    }
+    finishStroke();
+    setPhotoPending(false);
+    setPhotoId(id);
+    setTraceArtId('photo');
     setUploadedUrl(url);
     setMode('trace');
     setShowOverlayPhoto(true);
     setTraceOpacity(1);
   }
 
-  async function handleDownload() {
+  function handleDownload() {
+    if (photoPending || (needsGuide && !guideImage?.naturalWidth)) return;
     const out = document.createElement('canvas');
     out.width = CANVAS_W;
     out.height = CANVAS_H;
@@ -231,40 +279,15 @@ export default function DrawStudio() {
     } else {
       octx.fillStyle = '#ffffff';
       octx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-      if (mode === 'trace' && showOverlayPhoto) {
-        const bgEl = canvasRef.current?.parentElement?.querySelector('img.draw-trace-bg');
-        let img = bgEl && bgEl.complete && (bgEl.naturalWidth || bgEl.width) ? bgEl : null;
-        if (!img) {
-          const bgSrc = tracingPhoto ? uploadedUrl : bgEl?.currentSrc || bgEl?.src;
-          if (bgSrc) {
-            try {
-              img = await new Promise((resolve, reject) => {
-                const el = new Image();
-                if (!bgSrc.startsWith('blob:') && !bgSrc.startsWith('data:')) {
-                  el.crossOrigin = 'anonymous';
-                }
-                el.onload = () => resolve(el);
-                el.onerror = reject;
-                el.src = bgSrc;
-              });
-            } catch { img = null; }
-          }
-        }
-        if (img) {
-          const iw = img.naturalWidth || img.width;
-          const ih = img.naturalHeight || img.height;
-          if (iw && ih) {
-            const scale = Math.min(CANVAS_W / iw, CANVAS_H / ih);
-            const dw = iw * scale;
-            const dh = ih * scale;
-            const dx = (CANVAS_W - dw) / 2;
-            const dy = (CANVAS_H - dh) / 2;
-            octx.save();
-            octx.globalAlpha = tracingPhoto ? traceOpacity : Math.max(0.15, traceOpacity);
-            octx.drawImage(img, dx, dy, dw, dh);
-            octx.restore();
-          }
-        }
+      if (needsGuide) {
+        const { naturalWidth: w, naturalHeight: h } = guideImage;
+        const scale = Math.min(CANVAS_W / w, CANVAS_H / h);
+        const dw = w * scale;
+        const dh = h * scale;
+        octx.save();
+        octx.globalAlpha = traceOpacity;
+        octx.drawImage(guideImage, (CANVAS_W - dw) / 2, (CANVAS_H - dh) / 2, dw, dh);
+        octx.restore();
       }
     }
 
@@ -285,7 +308,6 @@ export default function DrawStudio() {
 
   const activeFoil = FOIL_THEMES.find((t) => t.id === foilTheme) || FOIL_THEMES[0];
   const foilCss = `linear-gradient(135deg, ${activeFoil.stops.join(', ')})`;
-  const tracingPhoto = traceArtId === 'photo';
   const currentPic = PICTURES.find((p) => p.artId === traceArtId) || PICTURES[0];
 
   return (
@@ -309,7 +331,8 @@ export default function DrawStudio() {
           >
             {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
           </button>
-          <button type="button" className="draw-dl-btn" onClick={handleDownload}>
+          <button type="button" className="draw-dl-btn" onClick={handleDownload}
+            disabled={photoPending || (needsGuide && !guideImage)}>
             <Download size={16} /> {my ? 'PNG သိမ်း' : 'Save PNG'}
           </button>
         </div>
@@ -322,6 +345,7 @@ export default function DrawStudio() {
               key={m.id}
               type="button"
               role="tab"
+              disabled={photoPending}
               aria-selected={mode === m.id}
               className={mode === m.id ? 'is-active' : ''}
               onClick={() => { finishStroke(); setMode(m.id); setErasing(false); }}
@@ -339,11 +363,14 @@ export default function DrawStudio() {
                 background: mode === 'scratch' ? foilCss : '#ffffff',
               }}
             >
-              {mode === 'trace' && showOverlayPhoto && !tracingPhoto && (
-                <TraceGuide key={traceArtId} artId={traceArtId} opacity={traceOpacity} my={my} />
+              {needsGuide && !tracingPhoto && (
+                <TraceGuide key={traceArtId} artId={traceArtId} opacity={traceOpacity} my={my}
+                  onLoad={e => setGuideImage(e.currentTarget)} />
               )}
-              {mode === 'trace' && showOverlayPhoto && tracingPhoto && uploadedUrl && (
+              {needsGuide && tracingPhoto && uploadedUrl && (
                 <img
+                  key={uploadedUrl}
+                  onLoad={e => setGuideImage(e.currentTarget)}
                   src={uploadedUrl}
                   alt=""
                   className="draw-trace-bg"
@@ -448,6 +475,7 @@ export default function DrawStudio() {
               </button>
               <select
                 value={traceArtId}
+                disabled={photoPending}
                 onChange={(e) => { finishStroke(); setTraceArtId(e.target.value); setShowOverlayPhoto(true); }}
                 aria-label="Pick Trendy picture to trace"
               >
@@ -472,14 +500,14 @@ export default function DrawStudio() {
               </label>
               <button
                 type="button"
-                className={`draw-tool-btn ${Math.abs(traceOpacity - 0.4) < 0.06 ? 'is-active' : ''}`}
+                className={`draw-tool-btn ${showOverlayPhoto && traceOpacity === 0.4 ? 'is-active' : ''}`}
                 onClick={() => { setShowOverlayPhoto(true); setTraceOpacity(0.4); }}
               >
                 {my ? 'မူကြမ်း 40%' : 'Trace 40%'}
               </button>
               <button
                 type="button"
-                className={`draw-tool-btn ${traceOpacity >= 0.99 ? 'is-active' : ''}`}
+                className={`draw-tool-btn ${showOverlayPhoto && traceOpacity === 1 ? 'is-active' : ''}`}
                 onClick={() => { setShowOverlayPhoto(true); setTraceOpacity(1); }}
               >
                 {my ? 'အရောင်အပြည့် 100%' : 'Full 100%'}
@@ -542,6 +570,7 @@ export default function DrawStudio() {
             </p>
           )}
           {unsaved && <p role="status">{my ? 'ပုံကို မသိမ်းနိုင်ပါ။ PNG ဒေါင်းလုဒ်လုပ်ပါ။' : 'Not saved on this device. Download a PNG before leaving.'}</p>}
+          {mode === 'trace' && photoError && <p role="alert">{my ? 'ဓာတ်ပုံဖွင့်မရပါ။ အခြားပုံ ရွေးပါ။' : 'Could not open this photo. Choose another image.'}</p>}
           {mode === 'trace' && tracingPhoto && !uploadedUrl && <p role="status">{my ? 'ကိုယ်ပိုင်ဓာတ်ပုံကို ပြန်ရွေးပါ။' : 'Tracing restored. Choose the original photo again to see it underneath.'}</p>}
           <ScratchFactsCard
             artId={traceArtId}

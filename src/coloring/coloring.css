@@ -1619,6 +1619,10 @@ body {
   color: #1b1340;
   background: #ffd166;
 }
+.draw-dl-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 .draw-main {
   max-width: 960px;
   margin: 0 auto;

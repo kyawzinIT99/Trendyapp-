@@ -31,7 +31,7 @@ async function cachesForGuides() {
   catch { return null; }
 }
 
-export default function TraceGuide({ artId, opacity, my }) {
+export default function TraceGuide({ artId, opacity, my, onLoad }) {
   const primary = guides[artId];
   const embedded = primary.startsWith('data:');
   const [src, setSrc] = useState(embedded ? primary : '');
@@ -71,7 +71,7 @@ export default function TraceGuide({ artId, opacity, my }) {
     };
   }, [artId, embedded, retry, primary]);
 
-  if (src) return <img src={src} alt="" className="draw-trace-bg" style={{ opacity }} draggable={false} />;
+  if (src) return <img src={src} alt="" className="draw-trace-bg" onLoad={onLoad} style={{ opacity }} draggable={false} />;
   if (!failed) return <progress className="draw-guide-status" aria-label={my ? 'ပုံဖွင့်နေသည်' : 'Loading picture'} />;
   return (
     <button type="button" className="draw-tool-btn draw-guide-status" onClick={() => {

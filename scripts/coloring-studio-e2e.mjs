@@ -338,7 +338,9 @@ async function main() {
   await evaluate('document.querySelector(".secondary a").click()');
   await waitFor('!!document.querySelector(".paint-sheet img")');
   check('Ocean story opens turtle painting', await evaluate('document.querySelector(".paint-sheet img").src.endsWith("ocean-turtle.png")'));
-  await tool('Next picture');
+  // Navigation arrows skip VIP pictures. Choose a locked picture directly.
+  await tool('Browse pictures');
+  await evaluate(`document.querySelector('.gallery-grid .paint-vip-pill').closest('button').click()`);
   await waitFor('!!document.querySelector("[data-testid=club-gate]")', 5000, 'vip scene gate');
   check('Locked VIP painting opens Club gate in Demo mode', await evaluate('!!document.querySelector("[data-testid=club-gate]")'));
   await evaluate(`(() => { const u = new URL(location.href); u.searchParams.set('clubPreview', '1'); location.href = u.href; })()`);
@@ -405,19 +407,27 @@ async function main() {
     const blank = await pixel();
     await tapCenter('.draw-canvas');
     const ink = await pixel();
+    // Chrome's canvas backends can round translucent crayon layers differently.
+    const savedInk = () => evaluate("localStorage.getItem('trendy-drawing-v1:draw')");
+    const originalDraft = await savedInk();
+    const sameInk = async () => {
+      const actual = (await pixel()).split(',').map(Number);
+      return !!originalDraft && await savedInk() === originalDraft &&
+        ink.split(',').every((value, i) => Math.abs(Number(value) - actual[i]) <= 5);
+    };
     await press('.draw-modes button', 0);
     check('Switching modes restores scratch layer', await pixel() === scratched);
     await press('.draw-actions button', 2);
     check('Undo restores foil independently', await pixel() === foil);
     await press('.draw-modes button', 2);
-    check('Free drawing is independent', ink !== blank && await pixel() === ink);
+    check('Free drawing is independent', ink !== blank && await sameInk());
     await press('.draw-actions button', 3);
     check('Clear removes ink', await pixel() === blank);
     await press('.draw-actions button', 2);
-    check('Undo restores cleared drawing', await pixel() === ink);
+    check('Undo restores cleared drawing', await sameInk());
     await s('Page.navigate', { url: new URL('?draw=1&lang=my', BASE).href });
     await waitFor(`location.search.includes('lang=my') && !!document.querySelector('.draw-canvas')`, 15000, 'drawing reload');
-    check('Draft survives reopening in Burmese', await pixel() === ink);
+    check('Draft survives reopening in Burmese', await sameInk());
     if (['127.0.0.1', 'localhost'].includes(new URL(BASE).hostname)) {
       await press('.draw-modes button', 1);
       const guide = "document.querySelector('.draw-trace-bg')";
@@ -437,23 +447,42 @@ async function main() {
           return original(url, opts);
         };`);
       await selectGuide(1);
+      await waitFor("!!document.querySelector('progress.draw-guide-status')");
+      check('No blank PNG while a guide loads', await evaluate("document.querySelector('.draw-dl-btn').disabled"));
       await waitFor(`${guide}?.src.startsWith('blob:') && ${guide}.naturalWidth > 0`, 6000, 'guide retry');
       check('Tracing recovers from a failed download', await evaluate('window.guideAttempts === 2'));
       await tapCenter('.draw-canvas');
       const stroke = await pixel();
-      await press('.draw-trace-bar button', 1);
+      await press('.draw-trace-bar button:last-child');
       await evaluate('window.fetch = () => Promise.reject(new Error("Offline"))');
-      await press('.draw-trace-bar button', 1);
+      await press('.draw-trace-bar button:last-child');
       await waitFor(`${guide}?.naturalWidth > 0`, 5000, 'cached guide offline');
       check('Offline guide keeps its strokes', await pixel() === stroke);
       await selectGuide(2);
       await waitFor(`!!document.querySelector('button.draw-guide-status')`, 5000, 'missing guide recovery');
+      check('No blank PNG after a failed guide', await evaluate("document.querySelector('.draw-dl-btn').disabled"));
       await tapCenter('.draw-canvas');
       const offlineStroke = await pixel();
       await evaluate('window.fetch = original');
       await press('button.draw-guide-status');
       await waitFor(`${guide}?.naturalWidth > 0`, 5000, 'manual picture retry');
       check('Retry preserves work drawn while offline', offlineStroke !== '0,0,0,0' && await pixel() === offlineStroke);
+      check('PNG enabled after recovery', await evaluate("!document.querySelector('.draw-dl-btn').disabled"));
+      const upload = async name => {
+        const { root } = await s('DOM.getDocument');
+        const { nodeId } = await s('DOM.querySelector', { nodeId: root.nodeId, selector: '.draw-trace-bar input[type=file]' });
+        const previous = await evaluate(`${guide}?.src`);
+        await s('DOM.setFileInputFiles', { nodeId, files: [path.resolve('public', name)] });
+        await waitFor(`${guide}?.naturalWidth > 0 && ${guide}.src !== ${JSON.stringify(previous)} && !document.querySelector('.draw-dl-btn').disabled`);
+      };
+      await upload('cover-castle.jpg');
+      await press('[data-testid=draw-brush-pen]');
+      await tapCenter('.draw-canvas');
+      const firstInk = await pixel();
+      await upload('cover-mermaid.jpg');
+      check('Different photo has no inherited strokes', firstInk !== '0,0,0,0' && await pixel() === '0,0,0,0');
+      await upload('cover-castle.jpg');
+      check('Original photo restores its own draft', await pixel() === firstInk);
     }
   }
 

@@ -124,6 +124,7 @@ export default function TranslateStudio() {
   const [copiedId, setCopiedId] = useState(null);
 
   const sessionRef = useRef(null);
+  const startId = useRef(0);
   const activeCodeRef = useRef(creditCode);
   activeCodeRef.current = creditCode;
 
@@ -140,8 +141,12 @@ export default function TranslateStudio() {
       .catch(() => {});
   }, [creditCode]);
 
-  useEffect(() => () => {
-    sessionRef.current?.stop();
+  useEffect(() => {
+    window.addEventListener('pagehide', stopSession);
+    return () => {
+      window.removeEventListener('pagehide', stopSession);
+      stopSession();
+    };
   }, []);
 
   function commitCurrentTurnToHistory(src, tgt) {
@@ -178,6 +183,7 @@ export default function TranslateStudio() {
     try {
       const data = await fetchTranslateBalance(cleaned);
       if (!data?.ok) throw new Error(data?.error || 'Could not verify code.');
+      if (cleaned !== creditCode) stopSession();
       saveTranslateCode(cleaned);
       setCreditCode(cleaned);
       setBalance(data);
@@ -213,6 +219,8 @@ export default function TranslateStudio() {
       setTargetText('');
     }
 
+    const id = ++startId.current;
+    setElapsedSec(0);
     setStatus('connecting');
     try {
       const data = await requestTranslateToken({
@@ -221,6 +229,7 @@ export default function TranslateStudio() {
         targetLanguageCode: targetCode,
       });
 
+      if (id !== startId.current) return;
       const session = createLiveTranslateSession({
         token: data.token,
         model: data.model || 'models/gemini-4-live-translate',
@@ -244,10 +253,10 @@ export default function TranslateStudio() {
           sessionRef.current = null;
           setStatus('idle');
           setMuted(false);
-          if (totalElapsed > 0 && activeCodeRef.current) {
-            reportTranslateUsage({ code: activeCodeRef.current, elapsedSeconds: totalElapsed })
+          if (totalElapsed > 0) {
+            reportTranslateUsage({ code: creditCode, elapsedSeconds: totalElapsed })
               .then((updated) => {
-                if (updated?.ok) setBalance(updated);
+                if (updated?.ok && activeCodeRef.current === creditCode) setBalance(updated);
               });
           }
           if (reason === 'silence') setErrorMsg('Paused after silence to protect your minute balance.');
@@ -258,19 +267,20 @@ export default function TranslateStudio() {
       sessionRef.current = session;
       await session.start();
     } catch (err) {
-      sessionRef.current = null;
+      if (id !== startId.current) return;
+      stopSession();
       setStatus('error');
       setErrorMsg(err?.message || 'Could not start live translation.');
     }
   }
 
   function stopSession() {
-    if (sessionRef.current) {
-      sessionRef.current.stop();
-      sessionRef.current = null;
-    } else {
-      setStatus('idle');
-    }
+    // Invalidate a pending token even when the microphone session does not exist yet.
+    startId.current += 1;
+    sessionRef.current?.stop();
+    sessionRef.current = null;
+    setMuted(false);
+    setStatus('idle');
   }
 
   function toggleMute() {
@@ -398,6 +408,7 @@ export default function TranslateStudio() {
               <button
                 type="button"
                 className={`tr-side-btn ${muted ? 'is-muted' : ''}`}
+                disabled={status === 'connecting'}
                 onClick={toggleMute}
                 aria-label={muted ? 'Resume microphone' : 'Mute microphone'}
               >

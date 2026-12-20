@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight, BookOpen, BookPlus, CakeSlice, Download, Globe, Languages,
+  ArrowRight, BookOpen, BookPlus, CakeSlice, Download, ExternalLink, Globe, Languages,
   Menu, Palette, Paintbrush, Pencil, ShoppingBag, X,
 } from 'lucide-react';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
@@ -260,14 +260,22 @@ export default function StudioHome() {
                   ? (my ? 'Downloads ထဲသိမ်းပြီး!' : 'Saved to Downloads!')
                   : (my ? 'အခမဲ့ PDF · ၅၆ မျက်နှာ' : 'Free 56-page PDF')}
             </a>
-            {import.meta.env.VITE_MOBILE_APP !== '1' && (
+            {isNativeMobile ? (
+              <a
+                href="https://trendyshop.app/coloring/#print-packs"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ExternalLink />{my ? 'အပို PDF စာအုပ်များ' : 'More PDF Books'}
+              </a>
+            ) : (
               <a href="#print-packs">
                 <ShoppingBag />{my ? 'စာအုပ်ဝယ်မယ်' : 'Buy Print Books'}
               </a>
             )}
           </div>
-          <small>{import.meta.env.VITE_MOBILE_APP === '1'
-            ? (my ? 'အခမဲ့ A4 · အိမ်သုံးအတွက်သာ' : 'Free A4 PDF · Personal home use')
+          <small>{isNativeMobile
+            ? (my ? 'အခမဲ့ A4 · အိမ်သုံးအတွက်သာ · အပို PDF စာအုပ်များကို Web တွင် ကြည့်နိုင်သည်' : 'Free A4 PDF · Personal home use · Extra PDF editions on web')
             : (my
               ? 'အခမဲ့ A4 · အိမ်သုံးအတွက်သာ · ဆိုင်/ပြန်ရောင်းလိုပါက လိုင်စင်မှာယူနိုင်ပါသည်'
               : 'Free A4 PDF · Personal home use · Shop & seller packs available')}</small>

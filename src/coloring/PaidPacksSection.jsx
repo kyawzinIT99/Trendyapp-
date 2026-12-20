@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight, Check, Copy, Crown, Download, KeyRound, LockOpen, Send, ShieldCheck, Sparkles, Star, X,
+  ArrowRight, Check, Copy, Crown, Download, ExternalLink, KeyRound, LockOpen, Send, ShieldCheck, Sparkles, Star, X,
 } from 'lucide-react';
 import { toMyanmarDigits } from './catalog.js';
+import { saveUrlFile } from '../services/nativeDownload.js';
 import {
   useClubAccess,
   isSessionValid,
@@ -49,6 +50,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const [packs, setPacks] = useState([]);
   const [loadingPacks, setLoadingPacks] = useState(true);
   const [copiedClubCode, setCopiedClubCode] = useState(false);
+  const [pdfSavingId, setPdfSavingId] = useState('');
+  const [pdfNotice, setPdfNotice] = useState(null);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -343,6 +346,45 @@ export default function PaidPacksSection({ lang = 'en' }) {
 
   const isNativeMobile = import.meta.env.VITE_MOBILE_APP === '1';
 
+  async function refreshVipDownloads() {
+    const activeCode = session?.memberCode || code.trim();
+    if (!activeCode || busy) return;
+    setBusy(true);
+    setError('');
+    setPdfNotice(null);
+    try {
+      const result = await redeemPackCode(activeCode);
+      setUnlocked(result);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePdfDownload(e, pack, url) {
+    const packId = pack?.id || 'trendy-pack';
+    if (!isNativeMobile) return;
+    e.preventDefault();
+    if (pdfSavingId) return;
+    setPdfSavingId(packId);
+    setPdfNotice(null);
+    const filename = `${String(packId).replace(/[^a-z0-9_-]/gi, '-')}.pdf`;
+    const res = await saveUrlFile(url, filename, 'application/pdf');
+    setPdfSavingId('');
+    if (res?.ok) {
+      setPdfNotice({
+        ok: true,
+        text: my ? `Downloads ထဲသိမ်းပြီး: ${filename}` : `Saved to ${res.location || 'Downloads'}: ${filename}`,
+      });
+    } else if (!res?.cancelled) {
+      setPdfNotice({
+        ok: false,
+        text: res?.error || (my ? 'PDF ဒေါင်းလုဒ် မအောင်မြင်ပါ။ လင့်ခ်အသစ် ပြန်ယူပါ။' : 'Could not save PDF. Tap refresh to get a new link.'),
+      });
+    }
+  }
+
   const vipCard = (
     <div className="studio-mobile-vip-card">
       <div className="studio-mobile-vip-head">
@@ -380,6 +422,17 @@ export default function PaidPacksSection({ lang = 'en' }) {
           {session?.memberCode && (
             <button
               type="button"
+              className="studio-mobile-vip-btn is-primary"
+              disabled={busy}
+              onClick={refreshVipDownloads}
+            >
+              <Download size={15} />
+              {busy ? '…' : (my ? 'VIP PDF များ' : 'PDF Downloads')}
+            </button>
+          )}
+          {session?.memberCode && (
+            <button
+              type="button"
               className="studio-mobile-vip-btn is-secondary"
               onClick={() => {
                 if (navigator.clipboard?.writeText) {
@@ -397,6 +450,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
             onClick={() => {
               signOutClub();
               setUnlocked(null);
+              setPdfNotice(null);
               setCode('');
               setCopiedClubCode(false);
             }}
@@ -558,6 +612,84 @@ export default function PaidPacksSection({ lang = 'en' }) {
               ? 'ငွေပေးချေပြီးပါက VIP ကုဒ်ကို အီးမေးလ်ဖြင့် အလိုအလျောက် ပို့ပေးပါမည်။'
               : 'Your VIP code is emailed automatically after confirmation.')}
         </p>
+      )}
+
+      {isClub && error && <p className="studio-unlock-error" role="alert">{error}</p>}
+
+      {unlocked?.membership && Array.isArray(unlocked.packs) && unlocked.packs.length > 0 && (
+        <div className="studio-mobile-vip-pdfs" role="region" aria-label={my ? 'ဖွင့်ပြီး PDF စာအုပ်များ' : 'Unlocked PDF Downloads'}>
+          <small>
+            {my ? 'VIP PDF ဒေါင်းလုဒ်လင့်ခ်များ (၅ မိနစ် အသုံးပြုနိုင်)' : 'VIP PDF Downloads (valid 5 min)'}
+          </small>
+          {unlocked.packs.map((entry) => {
+            const p = entry.pack || {};
+            const title = p[my ? 'title_my' : 'title_en'] || p.title_en || p.id;
+            const saving = pdfSavingId === p.id;
+            return (
+              <div key={p.id} className="studio-mobile-vip-pdf-row">
+                <span>{title}</span>
+                <a
+                  href={entry.downloadUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  download
+                  onClick={(e) => handlePdfDownload(e, p, entry.downloadUrl)}
+                >
+                  <Download size={14} />
+                  {saving ? '…' : (my ? 'PDF သိမ်းမည်' : 'Save PDF')}
+                </a>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {unlocked && !unlocked.membership && unlocked.downloadUrl && (
+        <div className="studio-mobile-vip-pdfs" role="region" aria-label={my ? 'PDF ဒေါင်းလုဒ်' : 'Unlocked PDF'}>
+          <small>
+            {unlocked.unlockCode ? `${unlocked.unlockCode} · ` : ''}
+            {Number.isFinite(unlocked.remainingDownloads)
+              ? (my ? `ကျန် ${toMyanmarDigits(unlocked.remainingDownloads)} ကြိမ်` : `${unlocked.remainingDownloads} downloads left`)
+              : (my ? '၅ မိနစ်အတွင်း ဒေါင်းလုဒ်ဆွဲပါ' : 'Download link valid 5 min')}
+          </small>
+          <div className="studio-mobile-vip-pdf-row">
+            <span>{unlocked.pack?.[my ? 'title_my' : 'title_en'] || unlocked.pack?.title_en || 'Printable PDF'}</span>
+            <a
+              href={unlocked.downloadUrl}
+              target="_blank"
+              rel="noreferrer"
+              download
+              onClick={(e) => handlePdfDownload(e, unlocked.pack, unlocked.downloadUrl)}
+            >
+              <Download size={14} />
+              {pdfSavingId === unlocked.pack?.id ? '…' : (my ? 'PDF သိမ်းမည်' : 'Save PDF')}
+            </a>
+          </div>
+        </div>
+      )}
+
+      {pdfNotice && (
+        <p className={pdfNotice.ok ? 'studio-mobile-vip-status' : 'studio-unlock-error'} role="status">
+          {pdfNotice.text}
+        </p>
+      )}
+
+      {isNativeMobile && (
+        <div className="studio-mobile-vip-weblink">
+          <a
+            href="https://trendyshop.app/coloring/#print-packs"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <ExternalLink size={15} />
+            {my ? 'အပို Printable PDF စာအုပ်များ (Web)' : 'Extra Printable PDF Books on Web'}
+          </a>
+          <small>
+            {my
+              ? 'trendyshop.app တွင် အပို PDF စာအုပ်များ ကြည့်ရှုနိုင်ပါသည်'
+              : 'Browse extra printable PDF editions at trendyshop.app'}
+          </small>
+        </div>
       )}
     </div>
   );

@@ -83,23 +83,14 @@
   max-width: 100%;
 }
 
-/* Safe bottom padding & smooth native touch scroll ONLY when native MobileTabBar is rendered (web app untouched) */
-html:has(.mobile-tabbar),
-body:has(.mobile-tabbar) {
-  height: auto !important;
-  min-height: 100dvh;
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior-y: auto;
-}
+/* Safe bottom padding ONLY when native MobileTabBar is rendered (web app untouched).
+ * IMPORTANT: Never set overflow-y on BOTH html and body in iOS WKWebView — it locks scrolling. */
 body:has(.mobile-tabbar) .studio-home,
 body:has(.mobile-tabbar) .cs-page,
 body:has(.mobile-tabbar) .draw-studio,
 body:has(.mobile-tabbar) .bs-page,
 body:has(.mobile-tabbar) .tr-app {
-  padding-bottom: calc(74px + env(safe-area-inset-bottom)) !important;
-  touch-action: pan-x pan-y;
+  padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important;
 }
 
 @media print {

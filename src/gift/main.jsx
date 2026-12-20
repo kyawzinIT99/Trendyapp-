@@ -131,7 +131,7 @@ function Gift() {
 
   return <>
     <header>
-      <a href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/' : '../'}><ArrowLeft size={18} /> Trendy</a>
+      <a href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html' : '../'}><ArrowLeft size={18} /> Trendy</a>
       <div className="lang">
         {['en', 'my'].map((id) => <button key={id} disabled={busy} aria-pressed={lang === id}
           onClick={() => setLang(id)}>{id === 'my' ? 'မြန်မာ' : 'English'}</button>)}
@@ -177,7 +177,7 @@ function Gift() {
         </button>
         <div className="secondary">
           <button disabled={!ready || !valid || busy} onClick={() => download(false)}><Download size={16} />{my ? 'ကတ် PNG' : 'Card PNG'}</button>
-          <a href={'../coloring/?paint=1&theme=' + theme.id + '&lang=' + lang}><Paintbrush size={16} />{my ? 'ဆေးခြယ်မယ်' : 'Paint live'}</a>
+          <a href={(import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html' : '../coloring/') + '?paint=1&theme=' + theme.id + '&lang=' + lang}><Paintbrush size={16} />{my ? 'ဆေးခြယ်မယ်' : 'Paint live'}</a>
         </div>
         {error && <small role="alert">{error}</small>}
         {downloaded?.gift === gift && <ParentFeedback key={gift.id + downloaded.edition} my={my} gift={gift} edition={downloaded.edition} />}

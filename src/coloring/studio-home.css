@@ -48,7 +48,14 @@
 .studio-links a { font-size: 14px; min-width: 38px; }
 .studio-links a + a { border-left: 1px solid #dee5e1; padding-left: 16px; }
 .studio-links .studio-vip-nav,
-.studio-links .studio-vip-nav + a { border-left: 0; padding-left: 0; }
+.studio-links .studio-vip-nav + a,
+.studio-links .studio-lang-nav + a { border-left: 0; padding-left: 0; }
+.studio-links .studio-lang-nav {
+  background: #f1f5f4; color: #122624; border: 1px solid #d6e4df;
+  border-radius: 999px; padding: 6px 10px; min-height: 36px;
+  font-size: 12.5px; font-weight: 700; white-space: nowrap; gap: 5px;
+}
+.studio-links .studio-lang-nav:hover { background: #e3ece9; color: var(--green); }
 .studio-links .studio-vip-nav {
   background: #0d1f23; color: #f3c86d; border: 1px solid #d9a441;
   border-radius: 999px; padding: 6px 11px; min-height: 36px;

@@ -17,8 +17,11 @@ const params = new URLSearchParams(location.search);
 const lang = params.get('lang') === 'my' ? 'my' : 'en';
 const my = lang === 'my';
 const via = sources.includes(params.get('via')) ? params.get('via') : 'other';
-const book = './?book=1&lang=' + lang;
-const paint = './?paint=1&lang=' + lang + '&theme=all-pictures';
+const isNativeMobile = import.meta.env.VITE_MOBILE_APP === '1';
+const storiesView = isNativeMobile && params.get('view') === 'stories';
+const pageFile = isNativeMobile ? './index.html' : './';
+const book = pageFile + '?book=1&lang=' + lang;
+const paint = pageFile + '?paint=1&lang=' + lang + '&theme=all-pictures';
 const featured = ['future-hover-board', 'future-robo-puppy', 'char-pocket-fox', 'ocean-turtle', 'char-mecha-robot', 'cozy-boba-panda'];
 const day = () => new Date().toISOString().slice(0, 10);
 const pending = new Set();
@@ -56,6 +59,7 @@ export default function StudioHome() {
   const [aiStoryIds, setAiStoryIds] = useState([]);
   const pics = expanded ? PICTURES : featured.map(id => PICTURES.find(p => p.artId === id));
   const other = new URLSearchParams({ lang: my ? 'en' : 'my' });
+  if (storiesView) other.set('view', 'stories');
   if (via !== 'other') other.set('via', via);
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -82,6 +86,9 @@ export default function StudioHome() {
     if (bookFilter === 'ai') return aiStoryIds.includes(gift.id);
     return true;
   });
+  const displayedBooks = isNativeMobile && !storiesView && bookFilter === 'all'
+    ? filteredBooks.slice(0, 4)
+    : filteredBooks;
   const freeCount = gifts.filter((g) => isStoryFree(g.id)).length;
   const vipCount = gifts.length - freeCount;
 
@@ -92,8 +99,19 @@ export default function StudioHome() {
     <InAppBrowserBanner lang={lang} />
     <header className="studio-top">
       <div className="studio-width">
-        <a className="studio-brand" href={my ? './?lang=my' : './'}><Palette size={28} strokeWidth={2.4} />Trendy</a>
+        <a className="studio-brand" href={pageFile + (my ? '?lang=my' : '')}><Palette size={28} strokeWidth={2.4} />Trendy</a>
         <div className="studio-links">
+          {isNativeMobile && (
+            <a
+              className="studio-lang-nav"
+              href={pageFile + '?' + other}
+              lang={my ? 'en' : 'my'}
+              aria-label={my ? 'Switch to English' : 'Switch to Burmese'}
+            >
+              <Languages size={16} />
+              <span>{my ? 'EN' : 'မြန်မာ'}</span>
+            </a>
+          )}
           <a
             className="studio-vip-nav"
             data-testid="header-vip-btn"
@@ -102,28 +120,31 @@ export default function StudioHome() {
           >
             {isClub ? '🌟 VIP' : (my ? '🔑 VIP ကုဒ်' : '🔑 VIP')}
           </a>
-          <button
-            type="button"
-            className="studio-burger-btn"
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={menuOpen}
-            aria-controls="studio-burger-drawer"
-            onClick={() => setMenuOpen((v) => !v)}
-            data-testid="studio-burger-btn"
-          >
-            {menuOpen ? <X size={20} /> : <Menu size={20} />}
-            <span>{my ? 'မီနူး' : 'Menu'}</span>
-          </button>
+          {!isNativeMobile && (
+            <button
+              type="button"
+              className="studio-burger-btn"
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
+              aria-controls="studio-burger-drawer"
+              onClick={() => setMenuOpen((v) => !v)}
+              data-testid="studio-burger-btn"
+            >
+              {menuOpen ? <X size={20} /> : <Menu size={20} />}
+              <span>{my ? 'မီနူး' : 'Menu'}</span>
+            </button>
+          )}
         </div>
       </div>
     </header>
-    {menuOpen && (
+    {!isNativeMobile && menuOpen && (
       <div
         className="studio-drawer-backdrop"
         onClick={() => setMenuOpen(false)}
         aria-hidden="true"
       />
     )}
+    {!isNativeMobile && (
     <aside
       id="studio-burger-drawer"
       className={`studio-drawer ${menuOpen ? 'is-open' : ''}`}
@@ -141,7 +162,7 @@ export default function StudioHome() {
           <Paintbrush />
           <span><strong>{my ? 'ဆေးခြယ်မယ်' : 'Paint Live'}</strong><small>{my ? 'ပုံ ၇၉ ပုံ · မျဉ်းအတွင်းခြယ်' : '79 pictures · Inside-Lines'}</small></span>
         </a>
-        <a href={'./?draw=1&lang=' + lang} data-activity="paint" onClick={() => setMenuOpen(false)}>
+        <a href={pageFile + '?draw=1&lang=' + lang} data-activity="paint" onClick={() => setMenuOpen(false)}>
           <Pencil />
           <span><strong>{my ? 'ခြစ်ဆွဲခန်း' : 'Draw & Scratch'}</strong><small>{my ? 'စုတ်တံ ၅ မျိုး · အချက်အလက် ၅ ခု' : '5 brushes · Rainbow foil'}</small></span>
         </a>
@@ -153,11 +174,11 @@ export default function StudioHome() {
           <BookPlus />
           <span><strong>{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create a Book'}</strong><small>{my ? 'ကိုယ်ပိုင်စာအုပ် ဖန်တီးရန်' : 'Custom printable PDF'}</small></span>
         </a>
-        <a href="../birthday/" data-activity="birthday" onClick={() => setMenuOpen(false)}>
+        <a href={isNativeMobile ? '../birthday/index.html' : '../birthday/'} data-activity="birthday" onClick={() => setMenuOpen(false)}>
           <CakeSlice />
           <span><strong>{my ? 'မွေးနေ့ကတ်' : 'Birthday Studio'}</strong><small>{my ? 'ဗီဒီယိုနှင့် ကတ်ဒီဇိုင်း' : 'Cards & video wishes'}</small></span>
         </a>
-        <a href="../translate/" onClick={() => setMenuOpen(false)}>
+        <a href={isNativeMobile ? '../translate/index.html' : '../translate/'} onClick={() => setMenuOpen(false)}>
           <Globe />
           <span><strong>{my ? 'တိုက်ရိုက်ဘာသာပြန် AI' : 'Live Translate AI'}</strong><small>{my ? 'ဘာသာ ၇၄ မျိုး · TRANS- ကုဒ်' : '74 languages · Voice & subtitles'}</small></span>
         </a>
@@ -191,12 +212,14 @@ export default function StudioHome() {
         </div>
       </div>
     </aside>
+    )}
     <main className="studio-width">
+      {!storiesView && (
       <section className="studio-banner">
         <div className="studio-intro">
           <h1>{my ? 'ဆေးရောင်ခြယ်ခန်း' : 'Coloring Studio'}</h1>
           <p>{my ? `ပုံ ${toMyanmarDigits(PICTURES.length)} · အရောင် ၈၀ ရောင် · နှစ်ဘာသာ ပုံပြင် ${toMyanmarDigits(gifts.length)} ပုဒ်` :
-            `${PICTURES.length} pictures, 80 colours and ${gifts.length} stories in English and Burmese.`}</p>
+            `${PICTURES.length} pictures, 80 colours & ${gifts.length} illustrated stories.`}</p>
           <div className="studio-actions">
             <a href={paint} data-activity="paint"><Paintbrush />{my ? 'ဆေးခြယ်မယ်' : 'Start Painting'}</a>
             <a href="/five-colouring-adventures.pdf" download data-activity="pdf" onClick={() => setRequested(true)}>
@@ -215,7 +238,8 @@ export default function StudioHome() {
               : 'Free A4 PDF · Personal home use · Shop & seller packs available')}</small>
         </div>
       </section>
-      {requested && (
+      )}
+      {!storiesView && requested && (
         <div className="studio-post-download" role="region" aria-label="Paid printable PDF options" data-testid="post-download-upsell">
           <div>
             <strong>
@@ -249,37 +273,47 @@ export default function StudioHome() {
       <section id="books" className="studio-section">
         <div className="studio-section-title">
           <h2>{my ? 'ပုံပြင်စာအုပ်များ' : 'Storybooks'}</h2>
-          <a href={book} data-activity="book"><BookPlus />{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create your book'}</a>
-        </div>
-        <BedtimeStoryPlayer lang={lang} />
-        <details className="studio-buddy-accordion">
-          <summary>
-            <span>{my ? '🎙️ AI အသံဖြင့် ပုံပြင်အတူပြောမယ် (ရွေးချယ်စရာ)' : '🎙️ Live AI Voice Story Buddy (Optional Q&A)'}</span>
-          </summary>
-          <LiveStoryBuddy lang={lang} />
-        </details>
-        <div className="studio-book-filters" role="tablist" aria-label="Filter storybooks">
-          <button type="button" role="tab" aria-selected={bookFilter === 'all'} onClick={() => setBookFilter('all')}>
-            {my ? `အားလုံး (${toMyanmarDigits(gifts.length)})` : `All (${gifts.length})`}
-          </button>
-          <button type="button" role="tab" aria-selected={bookFilter === 'free'} onClick={() => setBookFilter('free')}>
-            {my ? `အခမဲ့ (${toMyanmarDigits(freeCount)})` : `Free (${freeCount})`}
-          </button>
-          <button type="button" role="tab" aria-selected={bookFilter === 'vip'} onClick={() => setBookFilter('vip')}>
-            {my ? `VIP (${toMyanmarDigits(vipCount)})` : `VIP (${vipCount})`}
-          </button>
-          {aiStoryIds.length > 0 && (
-            <button type="button" role="tab" aria-selected={bookFilter === 'ai'} onClick={() => setBookFilter('ai')}>
-              {my ? `✨ AI အသံ (${toMyanmarDigits(aiStoryIds.length)})` : `✨ AI Voice (${aiStoryIds.length})`}
-            </button>
+          {isNativeMobile && !storiesView ? (
+            <a href={pageFile + '?view=stories&lang=' + lang}>
+              {my ? `အားလုံး ${toMyanmarDigits(gifts.length)}` : `See all ${gifts.length}`} <ArrowRight />
+            </a>
+          ) : (
+            <a href={book} data-activity="book"><BookPlus />{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create your book'}</a>
           )}
         </div>
+        {(!isNativeMobile || storiesView) && (
+          <>
+            <BedtimeStoryPlayer lang={lang} />
+            <details className="studio-buddy-accordion">
+              <summary>
+                <span>{my ? '🎙️ AI အသံဖြင့် ပုံပြင်အတူပြောမယ် (ရွေးချယ်စရာ)' : '🎙️ Live AI Voice Story Buddy (Optional Q&A)'}</span>
+              </summary>
+              <LiveStoryBuddy lang={lang} />
+            </details>
+            <div className="studio-book-filters" role="tablist" aria-label="Filter storybooks">
+              <button type="button" role="tab" aria-selected={bookFilter === 'all'} onClick={() => setBookFilter('all')}>
+                {my ? `အားလုံး (${toMyanmarDigits(gifts.length)})` : `All (${gifts.length})`}
+              </button>
+              <button type="button" role="tab" aria-selected={bookFilter === 'free'} onClick={() => setBookFilter('free')}>
+                {my ? `အခမဲ့ (${toMyanmarDigits(freeCount)})` : `Free (${freeCount})`}
+              </button>
+              <button type="button" role="tab" aria-selected={bookFilter === 'vip'} onClick={() => setBookFilter('vip')}>
+                {my ? `VIP (${toMyanmarDigits(vipCount)})` : `VIP (${vipCount})`}
+              </button>
+              {aiStoryIds.length > 0 && (
+                <button type="button" role="tab" aria-selected={bookFilter === 'ai'} onClick={() => setBookFilter('ai')}>
+                  {my ? `✨ AI အသံ (${toMyanmarDigits(aiStoryIds.length)})` : `✨ AI Voice (${aiStoryIds.length})`}
+                </button>
+              )}
+            </div>
+          </>
+        )}
         <div className="studio-books">
-          {filteredBooks.map((gift, index) => {
+          {displayedBooks.map((gift, index) => {
             const theme = THEMES.find(t => t.id === 'story-' + gift.id);
             const free = isStoryFree(gift.id);
             const hasAi = aiStoryIds.includes(gift.id);
-            return <a key={gift.id} className="studio-book-card" href={storyPath(gift, lang) + '?via=story'} data-activity="read">
+            return <a key={gift.id} className="studio-book-card" href={storyPath(gift, lang) + (isNativeMobile ? 'index.html' : '') + '?via=story'} data-activity="read">
               <div className="studio-book-thumb">
                 <img src={'/story-thumbs/' + gift.id + '.webp'} alt="" width="480" height="340"
                   loading={index < 6 ? 'eager' : 'lazy'} decoding="async" />
@@ -289,18 +323,25 @@ export default function StudioHome() {
               </div>
               <div className="studio-book-meta">
                 <strong>{theme.label[lang]}<ArrowRight /></strong>
-                <small lang={my ? 'en' : 'my'}>{theme.label[my ? 'en' : 'my']}</small>
+                {my && <small lang="en">{theme.label.en}</small>}
               </div>
             </a>;
           })}
         </div>
       </section>
+      {!storiesView && (
       <section className="studio-section" id="pictures">
         <div className="studio-section-title">
           <h2>{my ? 'ဆေးခြယ်မယ့်ပုံ ရွေးပါ' : 'Pick a picture to paint'}</h2>
-          <button type="button" aria-expanded={expanded} aria-controls="picture-list" onClick={() => setExpanded(!expanded)}>
-            {expanded ? (my ? 'အနည်းငယ်သာ' : 'Show fewer') : (my ? 'အားလုံးကြည့်ရန်' : 'View all ' + PICTURES.length)}<ArrowRight />
-          </button>
+          {isNativeMobile ? (
+            <a href={paint} data-activity="paint">
+              {my ? `အားလုံး ${toMyanmarDigits(PICTURES.length)}` : `Paint all ${PICTURES.length}`} <ArrowRight />
+            </a>
+          ) : (
+            <button type="button" aria-expanded={expanded} aria-controls="picture-list" onClick={() => setExpanded(!expanded)}>
+              {expanded ? (my ? 'အနည်းငယ်သာ' : 'Show fewer') : (my ? 'အားလုံးကြည့်ရန်' : 'View all ' + PICTURES.length)}<ArrowRight />
+            </button>
+          )}
         </div>
         <div id="picture-list" className="studio-pictures">
           {pics.map(pic => {
@@ -313,6 +354,7 @@ export default function StudioHome() {
           })}
         </div>
       </section>
+      )}
       {import.meta.env.VITE_MOBILE_APP !== '1' && (
         <div className="studio-shop-banner" role="region" aria-label="Print-ready packs for shops and sellers">
           <div>
@@ -331,7 +373,8 @@ export default function StudioHome() {
           </div>
         </div>
       )}
-      <PaidPacksSection lang={lang} />
+      {!storiesView && <PaidPacksSection lang={lang} />}
+      {!storiesView && (
       <footer>
         <a data-activity="follow" href="https://www.facebook.com/1733566293589061" target="_blank" rel="noreferrer">
           {my ? 'မိဘများအတွက် · Facebook' : 'Parents: follow itsolutions.mm on Facebook'} <ArrowRight />
@@ -348,7 +391,8 @@ export default function StudioHome() {
             : 'Official Trendy channels ONLY: trendyshop.app · Telegram @TrendyAppShop_bot · WhatsApp +66 82 567 4570. All unlock codes are server-verified — never buy from fake pages copying our logo.'}
         </p>
       </footer>
+      )}
     </main>
-    <MobileTabBar active="studio" lang={lang} basePrefix="./" />
+    <MobileTabBar active={storiesView ? 'stories' : 'studio'} lang={lang} basePrefix="./" />
   </div>;
 }

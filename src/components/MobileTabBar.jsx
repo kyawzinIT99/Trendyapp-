@@ -16,16 +16,16 @@ function haptic() {
 export default function MobileTabBar({ active = 'studio', lang = 'en', dark = false, basePrefix = './' }) {
   if (import.meta.env.VITE_MOBILE_APP !== '1') return null;
   const my = lang === 'my';
-  const coloringBase = basePrefix === './' ? './' : `${basePrefix}coloring/`;
+  const coloringBase = basePrefix === './' ? './index.html' : `${basePrefix}coloring/index.html`;
   const siblingBase = basePrefix === './' ? '../' : basePrefix;
 
   const tabs = [
     { id: 'studio', icon: Home, label: my ? 'စတူဒီယို' : 'Studio', href: `${coloringBase}${my ? '?lang=my' : ''}` },
     { id: 'paint', icon: Paintbrush, label: my ? 'ဆေးခြယ်' : 'Paint', href: `${coloringBase}?paint=1&lang=${my ? 'my' : 'en'}&theme=all-pictures` },
     { id: 'draw', icon: Pencil, label: my ? 'ခြစ်ဆွဲ' : 'Draw', href: `${coloringBase}?draw=1&lang=${my ? 'my' : 'en'}` },
-    { id: 'stories', icon: BookOpen, label: my ? 'ပုံပြင်' : 'Stories', href: `${coloringBase}${my ? '?lang=my' : ''}#books` },
-    { id: 'birthday', icon: CakeSlice, label: my ? 'မွေးနေ့' : 'Birthday', href: `${siblingBase}birthday/` },
-    { id: 'translate', icon: Globe, label: my ? 'ဘာသာပြန်' : 'Translate', href: `${siblingBase}translate/` },
+    { id: 'stories', icon: BookOpen, label: my ? 'ပုံပြင်' : 'Stories', href: `${coloringBase}?view=stories&lang=${my ? 'my' : 'en'}` },
+    { id: 'birthday', icon: CakeSlice, label: my ? 'မွေးနေ့' : 'Birthday', href: `${siblingBase}birthday/index.html` },
+    { id: 'translate', icon: Globe, label: my ? 'ဘာသာပြန်' : 'Translate', href: `${siblingBase}translate/index.html` },
   ];
 
   return (
@@ -42,16 +42,7 @@ export default function MobileTabBar({ active = 'studio', lang = 'en', dark = fa
             href={href}
             className={`mobile-tab${isActive ? ' is-active' : ''}`}
             aria-current={isActive ? 'page' : undefined}
-            onClick={(e) => {
-              haptic();
-              if (id === 'stories' && active === 'studio') {
-                const el = document.getElementById('books');
-                if (el) {
-                  e.preventDefault();
-                  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
-              }
-            }}
+            onClick={() => haptic()}
           >
             <span className="mobile-tab-icon">
               <Icon size={20} strokeWidth={isActive ? 2.4 : 2} aria-hidden="true" />

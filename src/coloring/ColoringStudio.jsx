@@ -20,15 +20,20 @@ import { artThumbnail, loadArtImage, loadColoringFonts, renderColoringPage } fro
 import { exportColoringPdf } from './pdfExporter.js';
 
 const LANG_OPTIONS = [
-  { id: 'my', label: 'မြန်မာ' },
   { id: 'en', label: 'English' },
-  { id: 'both', label: 'နှစ်မျိုးလုံး · Both' },
+  { id: 'my', label: 'မြန်မာ' },
+  { id: 'both', label: 'Both' },
 ];
 
-const ERROR_TEXT = {
-  required: 'ကလေးနာမည် ထည့်ပါ · Please enter child name',
-  too_long: 'စာလုံးရေ များနေပါတယ် · Too long',
-  invalid_age: `အသက် ${LIMITS.ageMin}–${LIMITS.ageMax} · Age ${LIMITS.ageMin}–${LIMITS.ageMax}`,
+const ERROR_TEXT_EN = {
+  required: 'Please enter a child’s name',
+  too_long: 'Too long',
+  invalid_age: `Age ${LIMITS.ageMin}–${LIMITS.ageMax}`,
+};
+const ERROR_TEXT_MY = {
+  required: 'ကလေးနာမည် ထည့်ပါ',
+  too_long: 'စာလုံးရေ များနေပါတယ်',
+  invalid_age: `အသက် ${LIMITS.ageMin}–${LIMITS.ageMax}`,
 };
 
 function fileSlug(name) {
@@ -219,12 +224,14 @@ export default function ColoringStudio() {
   return (
     <div className={painting ? 'cs-page is-painting' : 'cs-page'}>
       <header className="cs-header">
-        <a className="cs-back" href={language === 'my' ? './?lang=my' : './'}>← Studio</a>
+        <a className="cs-back" href={(import.meta.env.VITE_MOBILE_APP === '1' ? './index.html' : './') + (language === 'my' ? '?lang=my' : '')}>← Studio</a>
         <div className="cs-title">
           <h1>Coloring Book Studio</h1>
-          <p>ဆေးရောင်ခြယ်စာအုပ် · Ages 4–15 · Print-ready {paper.label} PDF</p>
+          <p>{language === 'my'
+            ? `ဆေးရောင်ခြယ်စာအုပ် · အသက် ၄–၁၅ · Print-ready ${paper.label} PDF`
+            : `Ages 4–15 · Print-ready ${paper.label} PDF`}</p>
         </div>
-        <a className="cs-cross" href="../birthday/">🎂 Birthday</a>
+        <a className="cs-cross" href={import.meta.env.VITE_MOBILE_APP === '1' ? '../birthday/index.html' : '../birthday/'}>🎂 Birthday</a>
       </header>
 
       <main className="cs-main">
@@ -270,7 +277,7 @@ export default function ColoringStudio() {
           >
             <canvas ref={canvasRef} className="cs-canvas" />
             {(!fontsReady || !artReady) && !fontError && <div className="cs-loading">Loading illustration…</div>}
-            {fontError && <div className="cs-loading">ဖောင့် မရပါ · Font failed to load. Refresh to retry.</div>}
+            {fontError && <div className="cs-loading">{language === 'my' ? 'ဖောင့် မရပါ။ ပြန်ဖွင့်ကြည့်ပါ။' : 'Font failed to load. Refresh to retry.'}</div>}
           </div>
 
           <div className="cs-pager" role="navigation" aria-label="Flip pages">
@@ -308,32 +315,34 @@ export default function ColoringStudio() {
           </div>
           <p className="cs-caption">
             Page {safePageIdx + 1} of {pages.length} · {activePage?.kind === 'page'
-              ? `${activePage.item.my} · ${activePage.item.en}`
+              ? (language === 'my' ? activePage.item.my : language === 'both' ? `${activePage.item.en} · ${activePage.item.my}` : activePage.item.en)
               : activePage?.label}
           </p>
         </section>
 
         <section className="cs-form" aria-label="Customize coloring book">
           <label className="cs-field">
-            <span className="cs-label">ကလေးနာမည် · Child’s Name <em>*</em></span>
+            <span className="cs-label">{language === 'my' ? 'ကလေးနာမည်' : 'Child’s Name'} <em>*</em></span>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="ဥပမာ – မောင်မောင် / e.g. Mia"
+              placeholder={language === 'my' ? 'ဥပမာ – မောင်မောင်' : 'e.g. Mia'}
               autoComplete="off"
               disabled={rendering}
               aria-invalid={name.length > 0 && Boolean(fieldErrors.name)}
             />
             <span className="cs-meta">
-              {name.length > 0 && fieldErrors.name ? <b className="cs-error">{ERROR_TEXT[fieldErrors.name]}</b> : <span />}
+              {name.length > 0 && fieldErrors.name
+                ? <b className="cs-error">{(language === 'my' ? ERROR_TEXT_MY : ERROR_TEXT_EN)[fieldErrors.name]}</b>
+                : <span />}
               <span className={nameCount > LIMITS.nameMaxGraphemes ? 'cs-error' : ''}>{nameCount}/{LIMITS.nameMaxGraphemes}</span>
             </span>
           </label>
 
           <div className="cs-row">
             <label className="cs-field cs-age">
-              <span className="cs-label">အသက် · Age <small>(opt.)</small></span>
+              <span className="cs-label">{language === 'my' ? 'အသက်' : 'Age'} <small>(opt.)</small></span>
               <input
                 type="text"
                 inputMode="numeric"
@@ -343,11 +352,11 @@ export default function ColoringStudio() {
                 disabled={rendering}
                 aria-invalid={Boolean(fieldErrors.age)}
               />
-              {fieldErrors.age && <b className="cs-error">{ERROR_TEXT.invalid_age}</b>}
+              {fieldErrors.age && <b className="cs-error">{(language === 'my' ? ERROR_TEXT_MY : ERROR_TEXT_EN).invalid_age}</b>}
             </label>
 
             <div className="cs-field">
-              <span className="cs-label">ဘာသာ · Language</span>
+              <span className="cs-label">{language === 'my' ? 'ဘာသာ' : 'Language'}</span>
               <div className="cs-segment" role="radiogroup" aria-label="Language">
                 {LANG_OPTIONS.map((opt) => (
                   <button
@@ -367,7 +376,7 @@ export default function ColoringStudio() {
           </div>
 
           <div className="cs-field">
-              <span className="cs-label">စာအုပ်ပုံစံ · Book Collection <small>{PICTURES.length} pictures</small></span>
+              <span className="cs-label">{language === 'my' ? 'စာအုပ်ပုံစံ' : 'Book Collection'} <small>{PICTURES.length} pictures</small></span>
             <div className="cs-themes" role="radiogroup" aria-label="Theme">
               {THEMES.map((t) => (
                 <button
@@ -383,8 +392,8 @@ export default function ColoringStudio() {
                   <img className="cs-theme-art" alt="" loading="lazy" fetchPriority="low"
                     src={artThumbnail(t.coverArtId)} />
                   <span className="cs-theme-meta">
-                    <strong className="cs-theme-en">{t.label.en}</strong>
-                    <small className="cs-theme-my">{t.label.my}</small>
+                    <strong className="cs-theme-en">{language === 'my' ? t.label.my : t.label.en}</strong>
+                    {language !== 'en' && <small className="cs-theme-my">{language === 'my' ? t.label.en : t.label.my}</small>}
                     <em className="cs-theme-age">{t.ageTag}</em>
                   </span>
                 </button>
@@ -409,7 +418,7 @@ export default function ColoringStudio() {
           </label>
           <div className="cs-split">
             <div className="cs-field">
-              <span className="cs-label">စာရွက် · Paper</span>
+              <span className="cs-label">{language === 'my' ? 'စာရွက်' : 'Paper'}</span>
               <div className="cs-pills">
                 {Object.values(PAPER_SIZES).map((p) => (
                   <button
@@ -427,7 +436,7 @@ export default function ColoringStudio() {
             </div>
 
             <div className="cs-field">
-              <span className="cs-label">စာရေးလေ့ကျင့် · Tracing</span>
+              <span className="cs-label">{language === 'my' ? 'စာရေးလေ့ကျင့်' : 'Tracing'}</span>
               <div className="cs-pills">
                 {Object.values(TRACING_MODES).map((m) => (
                   <button
@@ -466,10 +475,12 @@ export default function ColoringStudio() {
             disabled={!canExport || rendering}
           >
             {rendering
-              ? `PDF ပြုလုပ်နေသည်… ${Math.round((exportState.progress || 0) * 100)}%`
+              ? `${language === 'my' ? 'PDF ပြုလုပ်နေသည်…' : 'Creating PDF…'} ${Math.round((exportState.progress || 0) * 100)}%`
               : (
                 <>
-                  <span>Full {pages.length}-Page {paper.label} Book PDF · စာအုပ်အပြည့်</span>
+                  <span>{language === 'my'
+                    ? `စာအုပ်အပြည့် ${pages.length} မျက်နှာ ${paper.label} PDF`
+                    : `Full ${pages.length}-Page ${paper.label} Book PDF`}</span>
                   {!isClub && <span className="cs-badge-vip">CLUB VIP</span>}
                 </>
               )}
@@ -496,7 +507,7 @@ export default function ColoringStudio() {
 
           {exportState.status === 'failed' && (
             <div className="cs-failed" role="alert">
-              <p>PDF ထုတ်မရပါ · Export failed: {exportState.message}</p>
+              <p>{language === 'my' ? 'PDF ထုတ်မရပါ' : 'Export failed'}: {exportState.message}</p>
             </div>
           )}
 
@@ -546,8 +557,9 @@ export default function ColoringStudio() {
           })()}
 
           <p className="cs-privacy">
-            စာအုပ်တစ်ခုလုံးကို သင့်ဖုန်းထဲမှာပဲ ဖန်တီးပါတယ်။ ကလေးနာမည်ကို ဘယ်နေရာမှ မပို့ပါ။
-            <br />Created on this device. Names are never uploaded.
+            {language === 'my'
+              ? 'စာအုပ်တစ်ခုလုံးကို သင့်ဖုန်းထဲမှာပဲ ဖန်တီးပါတယ်။ ကလေးနာမည်ကို ဘယ်နေရာမှ မပို့ပါ။'
+              : 'Created right on your device. Names are never uploaded.'}
           </p>
         </section>
         </>}

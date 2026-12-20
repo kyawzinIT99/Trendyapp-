@@ -52,9 +52,11 @@ export default function LiveVoiceCardHelper({
   isClub,
   session,
   disabled = false,
+  language = 'en',
   onApplyCard,
   onRequireVip,
 }) {
+  const my = language === 'my';
   const [status, setStatus] = useState('idle'); // idle | fetching | connecting | listening | speaking
   const [secondsLeft, setSecondsLeft] = useState(180);
   const [quota, setQuota] = useState(null); // { used, limit }
@@ -156,10 +158,10 @@ export default function LiveVoiceCardHelper({
 
   const busy = status !== 'idle';
   const statusLabel = {
-    fetching: 'ချိတ်ဆက်နေပါတယ်… · Starting…',
-    connecting: 'မိုက်ခရိုဖုန်း ဖွင့်နေပါတယ်… · Connecting…',
-    listening: 'နားထောင်နေပါတယ်… · Listening…',
-    speaking: 'ပြောနေပါတယ်… · Speaking…',
+    fetching: my ? 'ချိတ်ဆက်နေပါတယ်…' : 'Starting…',
+    connecting: my ? 'မိုက်ခရိုဖုန်း ဖွင့်နေပါတယ်…' : 'Connecting…',
+    listening: my ? 'နားထောင်နေပါတယ်…' : 'Listening…',
+    speaking: my ? 'ပြောနေပါတယ်…' : 'Speaking…',
   }[status] || '';
 
   return (
@@ -168,12 +170,12 @@ export default function LiveVoiceCardHelper({
         <div>
           <strong>
             <Sparkles size={14} aria-hidden="true" />{' '}
-            အသံဖြင့် ကတ်လုပ်ရန် · Live AI Voice Helper
+            {my ? 'အသံဖြင့် ကတ်လုပ်ရန်' : 'Live AI Voice Helper'}
           </strong>
           <small>
-            {isClub
+            {my
               ? 'မြန်မာ / English လိုပြောရုံနဲ့ နာမည်၊ ဆုတောင်းစာနှင့် Theme ကို အလိုအလျောက် ဖြည့်ပေးပါမည်။'
-              : 'Club VIP feature — just speak in Burmese or English to fill out your card automatically.'}
+              : 'Club VIP feature — just speak naturally in your language to fill out your card automatically.'}
           </small>
         </div>
         {!isClub && <em className="bs-vip-pill">VIP</em>}
@@ -189,7 +191,7 @@ export default function LiveVoiceCardHelper({
             data-testid="bs-live-voice-start"
           >
             <Mic size={16} aria-hidden="true" />
-            {isClub ? 'စကားပြောပြီး ကတ်လုပ်မယ် · Speak to Create (3 min)' : '🌟 Unlock Live Voice with Club VIP'}
+            {isClub ? (my ? 'စကားပြောပြီး ကတ်လုပ်မယ် (၃ မိနစ်)' : 'Speak to Create (3 min)') : '🌟 Unlock Live Voice with Club VIP'}
           </button>
         ) : (
           <button
@@ -199,7 +201,7 @@ export default function LiveVoiceCardHelper({
             data-testid="bs-live-voice-stop"
           >
             <Square size={14} aria-hidden="true" />
-            ရပ်မယ် · Stop ({formatTimer(secondsLeft)})
+            {my ? 'ရပ်မယ်' : 'Stop'} ({formatTimer(secondsLeft)})
           </button>
         )}
 

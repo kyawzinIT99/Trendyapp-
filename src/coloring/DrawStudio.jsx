@@ -315,7 +315,7 @@ export default function DrawStudio() {
     <div className={`draw-studio ${expanded ? 'is-expanded' : ''}`} lang={lang}>
       <InAppBrowserBanner lang={lang} />
       <header className="draw-header">
-        <a href={my ? './?lang=my' : './'} className="draw-back">
+        <a href={(import.meta.env.VITE_MOBILE_APP === '1' ? './index.html' : './') + (my ? '?lang=my' : '')} className="draw-back">
           <ArrowLeft size={18} /> {my ? 'ပြန်သွားမယ်' : 'Studio'}
         </a>
         <div>

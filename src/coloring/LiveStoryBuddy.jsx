@@ -145,7 +145,7 @@ export default function LiveStoryBuddy({ lang = 'en' }) {
           <p>
             {my
               ? 'ပုံပြင်တစ်ပုဒ်ရွေးပြီး AI နှင့် အင်္ဂလိပ်လို စကားပြော၊ စာလုံးအသစ်လေ့ကျင့်ပါ (မြန်မာလိုပါ ရှင်းပြပေးပါမည်)။'
-              : 'Pick a storybook and practice English speaking & listening live — with gentle Burmese hints whenever needed.'}
+              : 'Pick a storybook and practice speaking & listening live with a friendly AI tutor.'}
           </p>
         </div>
         {!isClub && <span className="studio-tier-vip">VIP</span>}
@@ -161,7 +161,7 @@ export default function LiveStoryBuddy({ lang = 'en' }) {
           onClick={() => setVoiceMode('en')}
           data-testid="story-buddy-mode-en"
         >
-          🇬🇧 English Only (Best Practice)
+          🇬🇧 English Only (Default)
         </button>
         <button
           type="button"
@@ -172,7 +172,7 @@ export default function LiveStoryBuddy({ lang = 'en' }) {
           onClick={() => setVoiceMode('both')}
           data-testid="story-buddy-mode-both"
         >
-          🇲🇲 + Optional Burmese Hints
+          🌐 + Optional Burmese Hints
         </button>
       </div>
 
@@ -188,7 +188,7 @@ export default function LiveStoryBuddy({ lang = 'en' }) {
               const t = THEMES.find((x) => x.id === `story-${g.id}`);
               return (
                 <option key={g.id} value={g.id}>
-                  {t ? `${t.label.en} · ${t.label.my}` : g.id}
+                  {t ? (my ? `${t.label.my} · ${t.label.en}` : t.label.en) : g.id}
                 </option>
               );
             })}

@@ -82,7 +82,7 @@ function render(gift, lang) {
 <body data-story="${gift.id}" data-paired="${paired}">
   <script defer src="/trendy-count.js"></script>
   <script defer src="/story-actions.js"></script>
-  <header><a href="${process.env.VITE_MOBILE_APP === '1' ? '/coloring/' : '/'}">Trendy</a><nav>${languages.map(id =>
+  <header><a href="${process.env.VITE_MOBILE_APP === '1' ? '/coloring/index.html' : '/'}">Trendy</a><nav>${languages.map(id =>
     `<a data-language lang="${id}" href="${storyPath(gift, id)}" ${lang === id ? 'aria-current="page"' : ''}>${id === 'en' ? 'English' : 'မြန်မာ'}</a>`).join('')}</nav></header>
   <main>
     <section class="opening">

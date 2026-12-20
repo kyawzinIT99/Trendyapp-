@@ -28,8 +28,8 @@ const PHASES = [
   { id: 'hold', t: PNG_TIME, my: 'အဆုံး', en: 'Final' },
 ];
 const LANG_OPTIONS = [
-  { id: 'both', label: 'EN + မြန်မာ' },
   { id: 'en', label: 'English' },
+  { id: 'both', label: 'EN + မြန်မာ' },
   { id: 'my', label: 'မြန်မာ' },
 ];
 
@@ -38,13 +38,19 @@ function getInitialBirthdayLang() {
     const raw = new URLSearchParams(window.location.search).get('lang');
     if (raw === 'en' || raw === 'my' || raw === 'both') return raw;
   } catch { /* ignore */ }
-  return 'both';
+  return 'en';
 }
-const ERROR_TEXT = {
-  required: 'နာမည် ထည့်ပါ · Please enter a name',
-  too_long: 'စာလုံးရေ များနေပါတယ် · Too long',
-  too_many_lines: `စာကြောင်း ${LIMITS.greetingMaxLines} ကြောင်းအထိသာ · Up to ${LIMITS.greetingMaxLines} lines`,
-  invalid_age: `အသက် ${LIMITS.ageMin}–${LIMITS.ageMax} · Age ${LIMITS.ageMin}–${LIMITS.ageMax}`,
+const ERROR_TEXT_EN = {
+  required: 'Please enter a name',
+  too_long: 'Too long',
+  too_many_lines: `Up to ${LIMITS.greetingMaxLines} lines`,
+  invalid_age: `Age ${LIMITS.ageMin}–${LIMITS.ageMax}`,
+};
+const ERROR_TEXT_MY = {
+  required: 'နာမည် ထည့်ပါ',
+  too_long: 'စာလုံးရေ များနေပါတယ်',
+  too_many_lines: `စာကြောင်း ${LIMITS.greetingMaxLines} ကြောင်းအထိသာ`,
+  invalid_age: `အသက် ${LIMITS.ageMin}–${LIMITS.ageMax}`,
 };
 
 const isLocalHost = () => ['localhost', '127.0.0.1'].includes(window.location.hostname);
@@ -472,10 +478,12 @@ export default function BirthdayStudio() {
     <div className="bs-page">
       <InAppBrowserBanner lang={language === 'my' ? 'my' : 'en'} />
       <header className="bs-header">
-        <a className="bs-back" href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/' : '../'}>← Trendy</a>
+        <a className="bs-back" href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html' : '../'}>← Trendy</a>
         <div>
           <h1>Birthday Studio</h1>
-          <p>မွေးနေ့ ဗီဒီယိုကတ် · {comboCount} custom styles</p>
+          <p>{language === 'my'
+            ? `မွေးနေ့ ဗီဒီယိုကတ် · ဒီဇိုင်း ${comboCount} မျိုး`
+            : `30s video cards · ${comboCount} custom styles`}</p>
         </div>
         {isClub
           ? <span className="bs-club-pill">🌟 Club VIP</span>
@@ -509,7 +517,7 @@ export default function BirthdayStudio() {
           >
             <canvas ref={canvasRef} width={STAGE.width} height={STAGE.height} className="bs-canvas" />
             {!fontsReady && !fontError && <div className="bs-preview-loading">Loading…</div>}
-            {fontError && <div className="bs-preview-loading">ဖောင့် မရပါ · Font failed to load. Refresh to try again.</div>}
+            {fontError && <div className="bs-preview-loading">{language === 'my' ? 'ဖောင့် မရပါ။ ပြန်ဖွင့်ကြည့်ပါ။' : 'Font failed to load. Refresh to try again.'}</div>}
           </div>
           <audio ref={soundRef} preload="auto" />
           <div className="bs-play-row">
@@ -527,7 +535,7 @@ export default function BirthdayStudio() {
                 className={`bs-chip ${phase === p.id ? 'is-active' : ''}`}
                 onClick={() => jumpTo(p.t)}
               >
-                {p.my} · {p.en}
+                {language === 'my' ? p.my : language === 'both' ? `${p.en} · ${p.my}` : p.en}
               </button>
             ))}
           </div>
@@ -538,7 +546,7 @@ export default function BirthdayStudio() {
 
         <section className="bs-style-box" aria-label="Choose style">
           <div className="bs-style-head">
-            <span className="bs-label">ဒီဇိုင်း · Design <small>({comboCount} combos)</small></span>
+            <span className="bs-label">{language === 'my' ? 'ဒီဇိုင်း' : 'Design'} <small>({comboCount} combos)</small></span>
             <button type="button" className="bs-shuffle" onClick={shuffleDesign} disabled={editsLocked}>
               🎲 Shuffle
             </button>
@@ -560,8 +568,8 @@ export default function BirthdayStudio() {
                 >
                   {vipLocked && <em className="bs-vip-pill">VIP</em>}
                   <span className="bs-scene-emoji" aria-hidden="true">{s.emoji}</span>
-                  <span className="bs-scene-en">{s.label.en}</span>
-                  <span className="bs-scene-my">{s.label.my}</span>
+                  <span className="bs-scene-en">{language === 'my' ? s.label.my : s.label.en}</span>
+                  {language !== 'en' && <span className="bs-scene-my">{language === 'my' ? s.label.en : s.label.my}</span>}
                 </button>
               );
             })}
@@ -626,7 +634,7 @@ export default function BirthdayStudio() {
                 onClick={() => photoInputRef.current?.click()}
                 disabled={editsLocked}
               >
-                📷 ဓာတ်ပုံ ထည့်ရန် · Optional photo (stays on phone)
+                📷 {language === 'my' ? 'ဓာတ်ပုံ ထည့်ရန် (ဖုန်းထဲမှာသာ သိမ်း)' : 'Optional photo (stays on device)'}
               </button>
             )}
           </div>
@@ -637,31 +645,34 @@ export default function BirthdayStudio() {
             isClub={isClub}
             session={clubSession}
             disabled={editsLocked}
+            language={language}
             onApplyCard={handleVoiceApplyCard}
             onRequireVip={() => setVipFeature('Live AI Voice Card Helper')}
           />
 
           <label className="bs-field">
-            <span className="bs-label">နာမည် · Name <em>*</em></span>
+            <span className="bs-label">{language === 'my' ? 'နာမည်' : 'Name'} <em>*</em></span>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="ဥပမာ – မောင်မောင် / e.g. Mia"
+              placeholder={language === 'my' ? 'ဥပမာ – မောင်မောင်' : 'e.g. Mia'}
               autoComplete="off"
               enterKeyHint="next"
               disabled={editsLocked}
               aria-invalid={name.length > 0 && Boolean(fieldErrors.name)}
             />
             <span className="bs-meta">
-              {name.length > 0 && fieldErrors.name ? <b className="bs-error">{ERROR_TEXT[fieldErrors.name]}</b> : <span />}
+              {name.length > 0 && fieldErrors.name
+                ? <b className="bs-error">{(language === 'my' ? ERROR_TEXT_MY : ERROR_TEXT_EN)[fieldErrors.name]}</b>
+                : <span />}
               <span className={nameCount > LIMITS.nameMaxGraphemes ? 'bs-error' : ''}>{nameCount}/{LIMITS.nameMaxGraphemes}</span>
             </span>
           </label>
 
           <div className="bs-row">
             <label className="bs-field bs-age">
-              <span className="bs-label">အသက် · Age <small>(optional)</small></span>
+              <span className="bs-label">{language === 'my' ? 'အသက်' : 'Age'} <small>(optional)</small></span>
               <input
                 type="text"
                 inputMode="numeric"
@@ -671,10 +682,10 @@ export default function BirthdayStudio() {
                 disabled={editsLocked}
                 aria-invalid={Boolean(fieldErrors.age)}
               />
-              {fieldErrors.age && <b className="bs-error">{ERROR_TEXT.invalid_age}</b>}
+              {fieldErrors.age && <b className="bs-error">{(language === 'my' ? ERROR_TEXT_MY : ERROR_TEXT_EN).invalid_age}</b>}
             </label>
             <div className="bs-field bs-lang">
-              <span className="bs-label">ဘာသာ · Language</span>
+              <span className="bs-label">{language === 'my' ? 'ဘာသာ' : 'Language'}</span>
               <div className="bs-segment" role="radiogroup" aria-label="Language">
                 {LANG_OPTIONS.map((opt) => (
                   <button
@@ -695,7 +706,7 @@ export default function BirthdayStudio() {
 
           <div className="bs-field bs-greeting-card">
             <div className="bs-greeting-head">
-              <span className="bs-label">ဆုတောင်းစာ · Greeting <small>(optional)</small></span>
+              <span className="bs-label">{language === 'my' ? 'ဆုတောင်းစာ' : 'Greeting'} <small>(optional)</small></span>
               {greeting && (
                 <button
                   type="button"
@@ -742,7 +753,7 @@ export default function BirthdayStudio() {
             />
             <span className="bs-meta bs-greeting-meta">
               {fieldErrors.greeting
-                ? <b className="bs-error">{ERROR_TEXT[fieldErrors.greeting]}</b>
+                ? <b className="bs-error">{(language === 'my' ? ERROR_TEXT_MY : ERROR_TEXT_EN)[fieldErrors.greeting]}</b>
                 : <span className="bs-hint">{language === 'en'
                   ? 'Tap a wish above or type your own.'
                   : language === 'my'
@@ -778,19 +789,20 @@ export default function BirthdayStudio() {
         <section className="bs-actions" aria-label="Download">
           {fieldErrors.name === 'required' && (
             <p className="bs-note" role="status" data-testid="bs-name-required-hint">
-              {isClub ? '🌟 Club VIP ဖွင့်ပြီးပါပြီ! ' : ''}
-              နာမည်ထည့်ပြီးမှ PNG နှင့် 30s ဗီဒီယို ထုတ်နိုင်ပါမည်။
-              <br />Type a birthday name above to enable your PNG &amp; 30s MP4 video.
+              {language === 'my'
+                ? `${isClub ? '🌟 Club VIP ဖွင့်ပြီးပါပြီ! ' : ''}နာမည်ထည့်ပြီးမှ PNG နှင့် 30s ဗီဒီယို ထုတ်နိုင်ပါမည်။`
+                : `${isClub ? '🌟 Club VIP active! ' : ''}Type a birthday name above to enable your PNG & 30s MP4 video.`}
             </p>
           )}
           <button type="button" className="bs-btn bs-btn-secondary" onClick={downloadPng} disabled={!canExport || pngBusy || rendering}>
-            {pngBusy ? '…' : 'PNG ဓာတ်ပုံ ဒေါင်းရန် · Download PNG'} <span className="bs-free">FREE</span>
+            {pngBusy ? '…' : (language === 'my' ? 'PNG ဓာတ်ပုံ ဒေါင်းရန်' : 'Download PNG')} <span className="bs-free">FREE</span>
           </button>
 
           {mp4Support === false && (
             <p className="bs-note">
-              ဒီ browser မှာ ဗီဒီယို မထုတ်နိုင်သေးပါ။ Chrome (Android/desktop) သို့မဟုတ် iOS 16.4+ Safari ကို သုံးပါ။
-              <br />This browser can’t make the MP4 yet. PNG still works.
+              {language === 'my'
+                ? 'ဒီ browser မှာ ဗီဒီယို မထုတ်နိုင်သေးပါ။ Chrome (Android/desktop) သို့မဟုတ် iOS 16.4+ Safari ကို သုံးပါ။'
+                : 'This browser can’t export MP4 video yet. PNG download still works.'}
             </p>
           )}
 
@@ -802,10 +814,10 @@ export default function BirthdayStudio() {
               disabled={!canExport || rendering || mp4Support !== true || voiceSupported === null}
             >
               {rendering
-                ? `ဗီဒီယို လုပ်နေသည် · Rendering… ${Math.round((exportState.progress || 0) * 100)}%`
+                ? `${language === 'my' ? 'ဗီဒီယို လုပ်နေသည်…' : 'Rendering…'} ${Math.round((exportState.progress || 0) * 100)}%`
                 : (
                   <>
-                    <span>30s ဗီဒီယို လုပ်ရန် · Create MP4 video</span>
+                    <span>{language === 'my' ? '30s ဗီဒီယို လုပ်ရန်' : 'Create 30s MP4 Video'}</span>
                     {!isClub && <span className="bs-vip-inline">CLUB VIP</span>}
                   </>
                 )}
@@ -831,10 +843,10 @@ export default function BirthdayStudio() {
 
           {exportState.status === 'failed' && (
             <div className="bs-failed" role="alert">
-              <p>ဗီဒီယို မအောင်မြင်ပါ · Video export failed.</p>
+              <p>{language === 'my' ? 'ဗီဒီယို မအောင်မြင်ပါ။' : 'Video export failed.'}</p>
               <small>{exportState.message}</small>
               <button type="button" className="bs-btn bs-btn-primary" onClick={startExport} disabled={!canExport}>
-                ထပ်ကြိုးစားရန် · Retry
+                {language === 'my' ? 'ထပ်ကြိုးစားရန်' : 'Retry'}
               </button>
             </div>
           )}
@@ -847,10 +859,10 @@ export default function BirthdayStudio() {
               </p>
               <div className="bs-ready-actions">
                 <button type="button" className="bs-btn bs-btn-primary" disabled={voiceBusy} onClick={() => triggerDownload(exportState.blob, exportState.filename)}>
-                  MP4 ဒေါင်းရန် · Download MP4
+                  {language === 'my' ? 'MP4 ဒေါင်းရန်' : 'Download MP4'}
                 </button>
                 <button type="button" className="bs-btn bs-btn-secondary" onClick={shareVideo} disabled={voiceBusy}>
-                  မျှဝေရန် · Share
+                  {language === 'my' ? 'မျှဝေရန်' : 'Share'}
                 </button>
               </div>
               <button type="button" className="bs-link" onClick={startExport} disabled={!canExport}>Render again after edits</button>
@@ -892,7 +904,7 @@ export default function BirthdayStudio() {
                     ? '💬 WhatsApp Business မှ ဆက်သွယ်မည်'
                     : '💬 Optional: Order / Ask on WhatsApp Business'}
                 </a>
-                <a className="bs-club-link" href="../coloring/#packs">
+                <a className="bs-club-link" href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html#packs' : '../coloring/#packs'}>
                   {language === 'my'
                     ? '🌟 Trendy Studio Club VIP · မွေးနေ့ + ပုံပြင် + ဆေးခြယ် အားလုံးသုံးခွင့်'
                     : '🌟 Trendy Studio Club VIP · All-Access (Birthday + Stories + Painting)'}
@@ -902,12 +914,13 @@ export default function BirthdayStudio() {
           })()}
 
           <p className="bs-privacy">
-            Card နဲ့ ဗီဒီယိုကို သင့်ဖုန်းထဲမှာပဲ ဖန်တီးပါတယ်။ နာမည်၊ ဓာတ်ပုံနဲ့ စာတွေကို ဘယ်နေရာမှ မပို့ပါ။
-            <br />Made on your device. Names, photos and messages are never uploaded.
+            {language === 'my'
+              ? 'Card နဲ့ ဗီဒီယိုကို သင့်ဖုန်းထဲမှာပဲ ဖန်တီးပါတယ်။ နာမည်၊ ဓာတ်ပုံနဲ့ စာတွေကို ဘယ်နေရာမှ မပို့ပါ။'
+              : 'Made on your device. Names, photos and messages are never uploaded.'}
           </p>
         </section>
       </main>
-      <MobileTabBar active="birthday" lang="en" basePrefix="../" />
+      <MobileTabBar active="birthday" lang={language === 'my' ? 'my' : 'en'} basePrefix="../" />
     </div>
   );
 }

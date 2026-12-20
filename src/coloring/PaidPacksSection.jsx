@@ -80,12 +80,15 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const [fbStatus, setFbStatus] = useState(null);
 
   useEffect(() => {
+    const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches;
     const focusCodeBox = (delay = 120) => {
       setTimeout(() => {
-        const box = document.getElementById('vip-unlock') || document.getElementById('packs');
+        const card = document.querySelector('#packs .studio-mobile-vip-card');
+        const box = card || document.getElementById('vip-unlock') || document.getElementById('packs');
         if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        const input = document.getElementById('pack-unlock-code');
-        if (input) input.focus({ preventScroll: true });
+        if (!isTouch()) {
+          document.getElementById('pack-unlock-code')?.focus({ preventScroll: true });
+        }
       }, delay);
     };
     const openUnlock = () => {
@@ -412,7 +415,9 @@ export default function PaidPacksSection({ lang = 'en' }) {
               setMobileTab('code');
               setUnlockOpen(true);
               setError('');
-              setTimeout(() => document.getElementById('pack-unlock-code')?.focus({ preventScroll: true }), 60);
+              if (!window.matchMedia?.('(pointer: coarse)').matches) {
+                setTimeout(() => document.getElementById('pack-unlock-code')?.focus({ preventScroll: true }), 60);
+              }
             }}
           >
             <KeyRound size={15} />

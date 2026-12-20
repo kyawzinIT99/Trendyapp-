@@ -316,7 +316,7 @@ export default function DrawStudio() {
       <InAppBrowserBanner lang={lang} />
       <header className="draw-header">
         <a href={(import.meta.env.VITE_MOBILE_APP === '1' ? './index.html' : './') + (my ? '?lang=my' : '')} className="draw-back">
-          <ArrowLeft size={18} /> {my ? 'ပြန်သွားမယ်' : 'Studio'}
+          <ArrowLeft size={18} /> {my ? 'ပင်မ' : 'Home'}
         </a>
         <div>
           <h1>{my ? '✏️ ပုံဆွဲနှင့် ရောင်စုံခြစ်ခန်း' : '✏️ Drawing & Scratchboard'}</h1>

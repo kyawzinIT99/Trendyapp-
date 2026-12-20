@@ -478,7 +478,7 @@ export default function BirthdayStudio() {
     <div className="bs-page">
       <InAppBrowserBanner lang={language === 'my' ? 'my' : 'en'} />
       <header className="bs-header">
-        <a className="bs-back" href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html' : '../'}>← Trendy</a>
+        <a className="bs-back" href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html' : '../'}>← Home</a>
         <div>
           <h1>Birthday Studio</h1>
           <p>{language === 'my'

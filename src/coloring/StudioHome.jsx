@@ -207,9 +207,11 @@ export default function StudioHome() {
               </a>
             )}
           </div>
-          <small>{my
-            ? 'အခမဲ့ A4 · အိမ်သုံးအတွက်သာ · ဆိုင်/ပြန်ရောင်းလိုပါက လိုင်စင်မှာယူနိုင်ပါသည်'
-            : 'Free A4 PDF · Personal home use · Shop & seller packs available'}</small>
+          <small>{import.meta.env.VITE_MOBILE_APP === '1'
+            ? (my ? 'အခမဲ့ A4 · အိမ်သုံးအတွက်သာ' : 'Free A4 PDF · Personal home use')
+            : (my
+              ? 'အခမဲ့ A4 · အိမ်သုံးအတွက်သာ · ဆိုင်/ပြန်ရောင်းလိုပါက လိုင်စင်မှာယူနိုင်ပါသည်'
+              : 'Free A4 PDF · Personal home use · Shop & seller packs available')}</small>
         </div>
       </section>
       {requested && (

@@ -211,14 +211,15 @@ export function createPaidPacksHandler({
       throw new RequestError(403, 'This Club membership has expired. Renew on Telegram to continue.');
     }
 
+    const codeMaxDevices = code === 'CLUB-GIRL-2027' ? 10 : CLUB_MAX_DEVICES;
     let devicesUsed = null;
     if (deviceId && typeof store.listSubscriptionDevices === 'function' && typeof store.upsertSubscriptionDevice === 'function') {
       const devices = (await store.listSubscriptionDevices(code)) || [];
       const existing = devices.find((d) => String(d.device_id) === deviceId);
-      if (!existing && devices.length >= CLUB_MAX_DEVICES) {
+      if (!existing && devices.length >= codeMaxDevices) {
         throw new RequestError(
           403,
-          `This CLUB- VIP code has reached its ${CLUB_MAX_DEVICES}-device family limit. Contact Trendy on Telegram or WhatsApp to reset devices.`,
+          `This CLUB- VIP code has reached its ${codeMaxDevices}-device limit. Contact Trendy on Telegram or WhatsApp to reset devices.`,
         );
       }
       await store.upsertSubscriptionDevice(code, deviceId, deviceLabel, now().toISOString());
@@ -255,7 +256,7 @@ export function createPaidPacksHandler({
           memberName: String(sub.member_name || ''),
           renewsAt: sub.renews_at,
           status: sub.status,
-          ...(devicesUsed !== null ? { devicesUsed, maxDevices: CLUB_MAX_DEVICES } : {}),
+          ...(devicesUsed !== null ? { devicesUsed, maxDevices: codeMaxDevices } : {}),
         },
         expiresIn: SIGNED_URL_TTL_SECONDS,
         packs: signedPacks,

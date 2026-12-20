@@ -67,8 +67,7 @@ export function createLiveTranslateSession({
 }) {
   let ws = null;
   let micStream = null;
-  let inputCtx = null;
-  let outputCtx = null;
+  let audioCtx = null;
   let processor = null;
   let sourceNode = null;
   let muteGain = null;
@@ -86,22 +85,23 @@ export function createLiveTranslateSession({
       try { src.stop(); } catch { /* ignore */ }
     }
     activeSources = [];
-    if (outputCtx) nextPlayTime = outputCtx.currentTime;
+    if (audioCtx) nextPlayTime = audioCtx.currentTime;
   }
 
   function playPcm24(base64Data) {
-    if (!outputCtx || closed) return;
-    if (outputCtx.state === 'suspended') outputCtx.resume().catch(() => {});
+    if (!audioCtx || closed) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     const int16 = int16FromBase64(base64Data);
     if (!int16.length) return;
     const float32 = new Float32Array(int16.length);
     for (let i = 0; i < int16.length; i += 1) float32[i] = int16[i] / 0x8000;
-    const buffer = outputCtx.createBuffer(1, float32.length, 24000);
+    // Web Audio automatically resamples a 24kHz buffer to the device's native sample rate.
+    const buffer = audioCtx.createBuffer(1, float32.length, 24000);
     buffer.getChannelData(0).set(float32);
-    const src = outputCtx.createBufferSource();
+    const src = audioCtx.createBufferSource();
     src.buffer = buffer;
-    src.connect(outputCtx.destination);
-    const startAt = Math.max(outputCtx.currentTime, nextPlayTime);
+    src.connect(audioCtx.destination);
+    const startAt = Math.max(audioCtx.currentTime, nextPlayTime);
     src.start(startAt);
     nextPlayTime = startAt + buffer.duration;
     activeSources.push(src);
@@ -141,13 +141,9 @@ export function createLiveTranslateSession({
       for (const track of micStream.getTracks()) track.stop();
       micStream = null;
     }
-    if (inputCtx) {
-      inputCtx.close().catch(() => {});
-      inputCtx = null;
-    }
-    if (outputCtx) {
-      outputCtx.close().catch(() => {});
-      outputCtx = null;
+    if (audioCtx) {
+      audioCtx.close().catch(() => {});
+      audioCtx = null;
     }
     if (ws && ws.readyState <= WebSocket.OPEN) {
       try { ws.close(); } catch { /* ignore */ }
@@ -165,20 +161,21 @@ export function createLiveTranslateSession({
 
     onStatus('connecting');
 
-    // Unlock AudioContext before async getUserMedia so iOS Safari / Telegram WebView allow audio playback.
+    // Use ONE AudioContext at the device's native sample rate (avoids Android WebView renderer crashes
+    // caused by forced 24kHz or dual concurrent AudioContexts).
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    outputCtx = new AudioCtx({ sampleRate: 24000 });
+    audioCtx = new AudioCtx();
     try {
-      await outputCtx.resume();
+      await audioCtx.resume();
       if (closed) return;
-      const buf = outputCtx.createBuffer(1, 1, 24000);
-      const src = outputCtx.createBufferSource();
+      const buf = audioCtx.createBuffer(1, 1, audioCtx.sampleRate || 24000);
+      const src = audioCtx.createBufferSource();
       src.buffer = buf;
-      src.connect(outputCtx.destination);
+      src.connect(audioCtx.destination);
       src.start(0);
     } catch { /* ignore unlock failure */ }
     if (closed) return;
-    nextPlayTime = outputCtx.currentTime;
+    nextPlayTime = audioCtx.currentTime;
 
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -194,8 +191,7 @@ export function createLiveTranslateSession({
       return;
     }
     micStream = stream;
-    inputCtx = new AudioCtx();
-    inputCtx.resume().catch(() => {});
+    audioCtx.resume().catch(() => {});
 
     const url = `${LIVE_WS_BASE}?access_token=${encodeURIComponent(token)}`;
     ws = new WebSocket(url);
@@ -230,8 +226,8 @@ export function createLiveTranslateSession({
       if (msg.setupComplete && !processor) {
         lastActivityMs = Date.now();
         onStatus(isMuted ? 'paused' : 'listening');
-        sourceNode = inputCtx.createMediaStreamSource(micStream);
-        processor = inputCtx.createScriptProcessor(4096, 1, 1);
+        sourceNode = audioCtx.createMediaStreamSource(micStream);
+        processor = audioCtx.createScriptProcessor(4096, 1, 1);
         processor.onaudioprocess = (e) => {
           if (closed || isMuted || !ws || ws.readyState !== WebSocket.OPEN) return;
           const samples = e.inputBuffer.getChannelData(0);
@@ -241,7 +237,7 @@ export function createLiveTranslateSession({
             if (abs > peak) peak = abs;
           }
           if (peak > 0.02) lastActivityMs = Date.now();
-          const pcm16 = downsampleTo16k(samples, inputCtx.sampleRate);
+          const pcm16 = downsampleTo16k(samples, audioCtx.sampleRate);
           sendJson({
             realtimeInput: {
               audio: {
@@ -252,13 +248,13 @@ export function createLiveTranslateSession({
           });
         };
         sourceNode.connect(processor);
-        if (typeof inputCtx.createGain === 'function') {
-          muteGain = inputCtx.createGain();
+        if (typeof audioCtx.createGain === 'function') {
+          muteGain = audioCtx.createGain();
           muteGain.gain.value = 0;
           processor.connect(muteGain);
-          muteGain.connect(inputCtx.destination);
+          muteGain.connect(audioCtx.destination);
         } else {
-          processor.connect(inputCtx.destination);
+          processor.connect(audioCtx.destination);
         }
 
         remainingSeconds = maxSessionSeconds;

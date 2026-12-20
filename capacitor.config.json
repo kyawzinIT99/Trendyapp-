@@ -6,7 +6,8 @@
     "androidScheme": "https"
   },
   "ios": {
-    "contentInset": "automatic",
+    "contentInset": "never",
+    "scrollEnabled": true,
     "allowsLinkPreview": false
   },
   "android": {

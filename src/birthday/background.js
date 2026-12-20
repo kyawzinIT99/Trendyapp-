@@ -866,6 +866,277 @@ function drawGoldenAuroraScene(ctx, t, W, H, style, seed) {
   }
 }
 
+// ── Scene 11: Disco Glam (FREE) ────────────────────────────────────────────
+function drawDiscoSparkleScene(ctx, t, W, H, style, seed) {
+  const { colors } = style;
+  const pack = getPack('disco-sparkle', seed);
+  drawSky(ctx, W, H, colors);
+
+  // Sweeping spotlight beams from top mirror ball
+  const bx = W * 0.5;
+  const by = H * 0.11;
+  ctx.save();
+  for (let i = 0; i < 6; i += 1) {
+    const angle = -Math.PI * 0.5 + Math.sin(t * 0.45 + i * 1.1) * 0.75 + (i - 2.5) * 0.28;
+    const len = H * 1.1;
+    const spread = 0.085;
+    const grad = ctx.createLinearGradient(bx, by, bx + Math.cos(angle) * len, by + Math.sin(angle) * len);
+    grad.addColorStop(0, hexToRgba(colors.particles[i % colors.particles.length], 0.26));
+    grad.addColorStop(1, hexToRgba(colors.particles[i % colors.particles.length], 0));
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx + Math.cos(angle - spread) * len, by + Math.sin(angle - spread) * len);
+    ctx.lineTo(bx + Math.cos(angle + spread) * len, by + Math.sin(angle + spread) * len);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Mirror ball halo + faceted tiles
+  drawGlow(ctx, bx, by, 130, colors.accent, 0.32);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(bx, by, 46, 0, Math.PI * 2);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fill();
+  ctx.clip();
+  for (let ry = -46; ry < 46; ry += 12) {
+    for (let rx = -46; rx < 46; rx += 12) {
+      const shimmer = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.2 + rx * 0.14 + ry * 0.18));
+      ctx.fillStyle = hexToRgba(colors.particles[(Math.abs(rx + ry) / 12 | 0) % colors.particles.length], shimmer * 0.75);
+      ctx.fillRect(bx + rx, by + ry, 10, 10);
+    }
+  }
+  ctx.restore();
+
+  drawTwinklingStars(ctx, W, H, t, pack, '#ffffff', 0.55);
+  for (let i = 0; i < 16; i += 1) {
+    const p = pack.confetti[i];
+    const x = p.x * W + Math.sin(t * 1.1 + p.ph) * 14;
+    const y = ((p.y * H + t * p.fall * 0.85) % H + H) % H;
+    const tw = 0.45 + 0.55 * Math.abs(Math.sin(t * 3 + p.ph));
+    ctx.fillStyle = hexToRgba(colors.particles[i % colors.particles.length], tw * 0.85);
+    drawStar5(ctx, x, y, p.s * (0.7 + tw * 0.6), t + p.ph);
+  }
+}
+
+// ── Scene 12: Tropical Sunset Glow (FREE) ──────────────────────────────────
+function drawTropicalSunsetScene(ctx, t, W, H, style, seed) {
+  const { colors } = style;
+  const pack = getPack('tropical-sunset', seed);
+  drawSky(ctx, W, H, colors);
+
+  // Warm setting sun near upper center-bottom horizon
+  const sx = W * 0.5;
+  const sy = H * 0.77;
+  drawGlow(ctx, sx, sy, 270, '#ffe08a', 0.42);
+  ctx.save();
+  const sunGrad = ctx.createLinearGradient(sx, sy - 95, sx, sy + 95);
+  sunGrad.addColorStop(0, '#fff7d6');
+  sunGrad.addColorStop(0.55, '#ffb677');
+  sunGrad.addColorStop(1, '#ff6b8b');
+  ctx.fillStyle = sunGrad;
+  ctx.beginPath();
+  ctx.arc(sx, sy, 92, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Gentle water horizon + shimmer lines
+  const hy = H * 0.80;
+  ctx.fillStyle = hexToRgba('#220b26', 0.55);
+  ctx.fillRect(0, hy, W, H - hy);
+  for (let i = 0; i < 9; i += 1) {
+    const wy = hy + 16 + i * 24;
+    const ww = 160 - i * 10 + Math.sin(t * 2 + i) * 26;
+    ctx.fillStyle = hexToRgba('#ffe08a', 0.30 - i * 0.025);
+    ctx.fillRect(sx - ww * 0.5, wy, ww, 4);
+  }
+
+  // Soft swaying corner palm leaves
+  const drawLeaf = (ox, oy, dir, len, sway) => {
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(dir * (0.45 + Math.sin(t * 0.7 + sway) * 0.06));
+    ctx.strokeStyle = hexToRgba('#1b0920', 0.65);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(dir * len * 0.55, -24, dir * len, 38);
+    ctx.stroke();
+    ctx.fillStyle = hexToRgba('#2b1130', 0.62);
+    for (let k = 1; k <= 7; k += 1) {
+      const f = k / 8;
+      const lx = dir * len * f;
+      const ly = -12 * Math.sin(f * Math.PI) + 38 * f * f;
+      ctx.beginPath();
+      ctx.ellipse(lx, ly + 14, 18, 5, dir * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+  drawLeaf(-10, H * 0.14, 1, 165, 0);
+  drawLeaf(W + 10, H * 0.16, -1, 175, 1.4);
+
+  drawTwinklingStars(ctx, W, H, t, pack, '#fff7ed', 0.25);
+  for (let i = 0; i < 14; i += 1) {
+    const b = pack.bokeh[i];
+    drawGlow(ctx, b.x * W + Math.sin(t * 0.5 + b.ph) * 14, b.y * H, b.r * 0.55, colors.particles[i % colors.particles.length], 0.14);
+  }
+}
+
+// ── Scene 13: Butterfly Garden (VIP) ───────────────────────────────────────
+function drawButterflyGardenScene(ctx, t, W, H, style, seed) {
+  const { colors } = style;
+  const pack = getPack('butterfly-garden', seed);
+  drawSky(ctx, W, H, colors);
+  drawTwinklingStars(ctx, W, H, t, pack, '#f5f3ff', 0.28);
+
+  for (let i = 0; i < 14; i += 1) {
+    const b = pack.bokeh[i];
+    const x = b.x * W + Math.sin(t * 0.4 + b.ph) * 16;
+    const y = b.y * H + Math.cos(t * 0.35 + b.ph) * 12;
+    drawGlow(ctx, x, y, b.r * 0.72, colors.particles[i % colors.particles.length], 0.17);
+  }
+
+  for (let i = 0; i < 14; i += 1) {
+    const p = pack.petals[i];
+    const x = ((p.x * W + t * (10 + (i % 4) * 5) * (i % 2 ? 1 : -1)) % (W + 80) + (W + 80)) % (W + 80) - 40;
+    const y = ((p.y0 * H - t * 14 + Math.sin(t * 1.4 + p.ph) * 26) % H + H) % H;
+    const flap = 0.28 + 0.72 * Math.abs(Math.sin(t * 5.2 + p.ph));
+    const col = colors.particles[i % colors.particles.length];
+    const size = 11 + (i % 3) * 5;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(t * 1.2 + p.ph) * 0.35);
+    ctx.fillStyle = hexToRgba(col, 0.85);
+    ctx.beginPath();
+    ctx.ellipse(-size * 0.45 * flap, -size * 0.22, size * 0.65 * flap, size * 0.48, -0.45, 0, Math.PI * 2);
+    ctx.ellipse(size * 0.45 * flap, -size * 0.22, size * 0.65 * flap, size * 0.48, 0.45, 0, Math.PI * 2);
+    ctx.ellipse(-size * 0.32 * flap, size * 0.28, size * 0.45 * flap, size * 0.32, 0.35, 0, Math.PI * 2);
+    ctx.ellipse(size * 0.32 * flap, size * 0.28, size * 0.45 * flap, size * 0.32, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-1.2, -size * 0.45, 2.4, size * 0.9);
+    ctx.restore();
+  }
+}
+
+// ── Scene 14: Sweet Hearts (VIP) ───────────────────────────────────────────
+function drawKawaiiHeartsScene(ctx, t, W, H, style, seed) {
+  const { colors } = style;
+  const pack = getPack('kawaii-hearts', seed);
+  drawSky(ctx, W, H, colors);
+
+  for (let i = 0; i < 16; i += 1) {
+    const b = pack.bokeh[i % pack.bokeh.length];
+    drawGlow(ctx, b.x * W + Math.sin(t * 0.45 + b.ph) * 18, b.y * H + Math.cos(t * 0.4 + b.ph) * 14, b.r * 0.85, colors.particles[i % colors.particles.length], 0.18);
+  }
+  for (let i = 0; i < 20; i += 1) {
+    const h = pack.hearts[i % pack.hearts.length];
+    const x = ((h.x + (i > 15 ? 0.12 : 0)) * W + Math.sin(t * 0.9 + h.ph) * h.sway) % W;
+    const y = ((h.y0 * H - t * h.rise * 1.15) % (H + 60) + (H + 60)) % (H + 60) - 30;
+    const col = colors.particles[i % colors.particles.length];
+    drawHeart(ctx, x, y, h.s * (0.95 + (i % 3) * 0.22), col, 0.72);
+  }
+  for (let i = 0; i < 16; i += 1) {
+    const s = pack.stars[i];
+    const tw = 0.45 + 0.55 * Math.sin(t * 2.5 + s.ph);
+    ctx.fillStyle = hexToRgba('#ffffff', tw * 0.75);
+    drawStar5(ctx, s.x * W, s.y * H, 4 + (i % 3) * 1.8, t * 0.7 + s.ph);
+  }
+}
+
+// ── Scene 15: Cyber Prism (VIP) ────────────────────────────────────────────
+function drawCyberPrismScene(ctx, t, W, H, style, seed) {
+  const { colors } = style;
+  const pack = getPack('cyber-prism', seed);
+  drawSky(ctx, W, H, colors);
+  drawTwinklingStars(ctx, W, H, t, pack, '#bae6fd', 0.45);
+
+  // Perspective neon grid floor
+  const horizon = H * 0.74;
+  ctx.save();
+  ctx.strokeStyle = hexToRgba(colors.accent, 0.26);
+  ctx.lineWidth = 1.6;
+  for (let i = -8; i <= 8; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(W * 0.5 + i * 26, horizon);
+    ctx.lineTo(W * 0.5 + i * 115, H + 20);
+    ctx.stroke();
+  }
+  for (let j = 0; j < 10; j += 1) {
+    const prog = ((j / 10) + t * 0.16) % 1;
+    const y = horizon + prog * prog * (H - horizon + 20);
+    ctx.strokeStyle = hexToRgba(colors.particles[1] || '#e879f9', 0.12 + prog * 0.3);
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Floating holographic diamond prisms
+  for (let i = 0; i < 8; i += 1) {
+    const p = pack.confetti[i];
+    const px = p.x * W + Math.sin(t * 0.65 + p.ph) * 20;
+    const py = (0.08 + (i % 4) * 0.22) * H + Math.cos(t * 0.8 + p.ph) * 14;
+    const sz = 20 + (i % 3) * 10;
+    const col = colors.particles[i % colors.particles.length];
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(t * 0.4 * (i % 2 ? 1 : -1) + p.ph);
+    ctx.strokeStyle = hexToRgba(col, 0.65);
+    ctx.fillStyle = hexToRgba(col, 0.16);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -sz);
+    ctx.lineTo(sz * 0.72, 0);
+    ctx.lineTo(0, sz);
+    ctx.lineTo(-sz * 0.72, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// ── Scene 16: Champagne Luxe Gold (VIP) ────────────────────────────────────
+function drawConfettiLuxeScene(ctx, t, W, H, style, seed) {
+  const { colors } = style;
+  const pack = getPack('confetti-luxe', seed);
+  drawSky(ctx, W, H, colors);
+
+  // Subtle champagne spotlight rays
+  drawGlow(ctx, W * 0.5, H * 0.18, 280, '#f5d07a', 0.22);
+  drawGlow(ctx, W * 0.5, H * 0.86, 260, '#d97706', 0.18);
+
+  // Rising golden fizz bubbles
+  for (let i = 0; i < 24; i += 1) {
+    const b = pack.bubbles[i % pack.bubbles.length];
+    const x = b.x * W + Math.sin(t * 1.1 + b.ph) * b.sway;
+    const y = ((b.y0 * H - t * b.rise * 1.1) % (H + 40) + (H + 40)) % (H + 40) - 20;
+    ctx.fillStyle = hexToRgba('#fde68a', 0.18 + (i % 3) * 0.08);
+    ctx.beginPath();
+    ctx.arc(x, y, b.r * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Liquid-gold foil confetti cascade
+  for (let i = 0; i < 30; i += 1) {
+    const c = pack.confetti[i];
+    const x = c.x * W + Math.sin(t * 1.2 + c.ph) * c.sway;
+    const y = ((c.y * H + t * c.fall * 1.2) % (H + 40) + (H + 40)) % (H + 40) - 20;
+    const flip = Math.cos(t * 3 + c.ph);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(t * c.spin + c.ph);
+    ctx.fillStyle = hexToRgba(colors.particles[i % colors.particles.length], 0.85);
+    ctx.fillRect(-c.s * 0.65, -c.s * 0.35 * flip, c.s * 1.3, Math.max(2, Math.abs(c.s * 0.7 * flip)));
+    ctx.restore();
+  }
+}
+
 const SCENE_DRAWERS = {
   space: drawSpace,
   lanterns: drawLanternsScene,
@@ -877,6 +1148,12 @@ const SCENE_DRAWERS = {
   fireworks: drawFireworksScene,
   'pastel-clouds': drawPastelCloudsScene,
   'golden-aurora': drawGoldenAuroraScene,
+  'disco-sparkle': drawDiscoSparkleScene,
+  'tropical-sunset': drawTropicalSunsetScene,
+  'butterfly-garden': drawButterflyGardenScene,
+  'kawaii-hearts': drawKawaiiHeartsScene,
+  'cyber-prism': drawCyberPrismScene,
+  'confetti-luxe': drawConfettiLuxeScene,
 };
 
 export function drawScene(ctx, t, W, H, style = resolveStyle(), seed = 20261211) {

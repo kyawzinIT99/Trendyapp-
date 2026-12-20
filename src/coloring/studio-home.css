@@ -1512,3 +1512,55 @@ html, body {
   border: 1.5px solid rgba(217, 164, 65, 0.55);
   box-shadow: 0 4px 10px rgba(13, 31, 35, 0.12);
 }
+
+/* ── Post-Download Paid PDF Conversion Card ── */
+.studio-post-download {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 2px solid #006956;
+  background: linear-gradient(135deg, #0d1f23 0%, #0b4a3f 100%);
+  color: #f8fafc;
+  display: grid;
+  gap: 12px;
+  box-shadow: 0 12px 28px rgba(13, 31, 35, 0.18);
+}
+.studio-post-download strong {
+  display: block;
+  font-size: 15.5px;
+  color: #ffe28a;
+}
+.studio-post-download small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.48;
+  color: rgba(241, 245, 249, 0.9);
+}
+.studio-post-download-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.studio-post-download-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 8px 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.studio-post-download-actions a.is-primary {
+  background: linear-gradient(135deg, #ffd166, #f59e0b);
+  border-color: transparent;
+  color: #0d1f23;
+  font-weight: 800;
+}

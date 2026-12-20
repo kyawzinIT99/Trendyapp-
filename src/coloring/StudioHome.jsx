@@ -237,7 +237,37 @@ export default function StudioHome() {
           </a>
         </div>
       </div>
-      {requested && <div className="studio-invite"><a href="#parents">{my ? 'မိဘများအတွက် မေးခွန်း' : 'Parents: help choose our next pack'} <ArrowRight /></a></div>}
+      {requested && (
+        <div className="studio-post-download" role="region" aria-label="Paid printable PDF options" data-testid="post-download-upsell">
+          <div>
+            <strong>
+              {my
+                ? '✅ အခမဲ့ PDF ဒေါင်းလုဒ် စတင်နေပါပြီ — နောက်ထပ် Paid စာအုပ်များ လိုအပ်ပါသလား?'
+                : '✅ Free PDF started! Ready for more print-ready books & shop licenses?'}
+            </strong>
+            <small>
+              {my
+                ? 'ရောင်စုံမျက်နှာဖုံး + အဖြူအမည်းအတွင်း A4/A5 (No trim · Edit မလို) Paid စာအုပ် ၄ အုပ်နှင့် ဆိုင်သုံး လိုင်စင်များကို တိုက်ရိုက်ကြည့်ရှုမှာယူနိုင်ပါသည်။'
+                : 'Check out our 4 Paid Collector Books (16p–109p), Zero-Trim A4/A5 Marker-Safe PDFs & Commercial Shop Licenses — no Canva needed.'}
+            </small>
+          </div>
+          <div className="studio-post-download-actions">
+            <a href="#packs" className="is-primary">
+              {my ? 'Paid PDF စာအုပ်များ ကြည့်မယ်' : 'View Paid Print Books'} <ArrowRight />
+            </a>
+            <a href={book} data-activity="book">
+              {my ? 'A4/A5 စိတ်ကြိုက်စာအုပ် လုပ်မယ်' : 'Create A4/A5 Book'}
+            </a>
+            <a
+              href="https://wa.me/66825674570?text=Hi%20Trendy%2C%20I%20downloaded%20the%20free%20PDF%20and%20want%20Paid%20Print-Ready%20Books"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {my ? 'WhatsApp မှာယူမယ်' : 'Buy on WhatsApp'}
+            </a>
+          </div>
+        </div>
+      )}
       <section id="books" className="studio-section">
         <div className="studio-section-title">
           <h2>{my ? 'ပုံပြင်စာအုပ်များ' : 'Storybooks'}</h2>

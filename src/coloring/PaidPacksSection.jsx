@@ -677,7 +677,18 @@ export default function PaidPacksSection({ lang = 'en' }) {
       )}
 
       <div className="studio-single-packs-heading">
-        <h3>{my ? 'တစ်အုပ်ချင်း ဝယ်ယူရန် · Collector Editions' : 'Or Buy Individual Collector Print Packs'}</h3>
+        <h3>{my ? 'တစ်အုပ်ချင်း ဝယ်ယူရန် · Ready-to-Print Collector Books' : 'Ready-to-Print Collector & Shop Books (No Canva Needed)'}</h3>
+        <div className="studio-print-badges" aria-label="Print specifications">
+          <span>{my ? '✂️ ဖြတ်စရာမလို A4 / A5' : '✂️ Zero-Trim A4 / A5'}</span>
+          <span>{my ? '🎨 ရောင်စုံမျက်နှာဖုံး + အဖြူအမည်းအတွင်း' : '🎨 Color Cover + B&W Inside'}</span>
+          <span>{my ? '🖊️ Marker-Safe Blank Backs' : '🖊️ Marker-Safe Single-Sided'}</span>
+          <span>{my ? '⚡ Edit လုပ်စရာမလို Print တိုက်ရိုက်' : '⚡ Instant Print · Zero Editing'}</span>
+        </div>
+        <div className="studio-cover-strip" aria-hidden="true">
+          {['cyber', 'boba', 'galaxy', 'shiba', 'aurora', 'capy', 'bakery', 'dragon'].map((id) => (
+            <img key={id} src={`/story-thumbs/${id}.webp`} alt="" loading="lazy" decoding="async" />
+          ))}
+        </div>
       </div>
 
       <div className="studio-packs">

@@ -106,6 +106,8 @@ export default function AdminIssuer() {
   const [mode, setMode] = useState(initialMode);
   const [planId, setPlanId] = useState(initialPlan);
   const [packId, setPackId] = useState(initialPack);
+  const [transMinutes, setTransMinutes] = useState(60);
+  const [transRefillCode, setTransRefillCode] = useState('');
   const [memberName, setMemberName] = useState((params.get('name') || '').slice(0, 80));
   const [contact, setContact] = useState((params.get('contact') || '').slice(0, 80));
   const [paymentRef, setPaymentRef] = useState((params.get('ref') || '').slice(0, 120));
@@ -162,6 +164,40 @@ export default function AdminIssuer() {
           mode: 'club',
           code: res.memberCode,
           meta: `${planObj.titleEn} · Renews ${String(res.renewsAt || '').slice(0, 10)}`,
+          replyText,
+        });
+      } else if (mode === 'translate') {
+        const endpoint = `${(import.meta.env.VITE_SUPABASE_URL || 'https://ieromrzmwnnhvxufjyqq.supabase.co').replace(/\/$/, '')}/functions/v1/trendy-translate`;
+        const cleanRefill = transRefillCode.trim().toUpperCase();
+        const isRefill = cleanRefill.startsWith('TRANS-');
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-secret': secret,
+          },
+          body: JSON.stringify(
+            isRefill
+              ? { action: 'admin_refill_translate_credit', code: cleanRefill, minutes: Number(transMinutes) || 60 }
+              : { action: 'admin_issue_translate_credit', minutes: Number(transMinutes) || 60, label: memberName || 'Customer' },
+          ),
+        });
+        const res = await response.json().catch(() => ({}));
+        if (!response.ok || !res?.ok) throw new Error(res?.error || `Failed (${response.status})`);
+        const totalMin = Math.round((res.remainingSeconds || 0) / 60);
+        const replyText = [
+          `🌐 ${isRefill ? 'Minutes refilled!' : 'Your Trendy Live Translate AI code is ready!'}`,
+          `Code: ${res.code}`,
+          `Balance: ${totalMin} minutes remaining (74 global languages)`,
+          '',
+          'Open https://trendyshop.app/translate/ -> tap "Refill / Code" -> paste your TRANS- code to start talking!',
+          '',
+          `Note: Live Translate uses its own TRANS- minute wallet (separate from free & CLUB- VIP).`,
+        ].join('\n');
+        setIssued({
+          mode: 'translate',
+          code: res.code,
+          meta: `${isRefill ? `Refilled +${transMinutes}m · ` : ''}${totalMin} min remaining`,
           replyText,
         });
       } else {
@@ -281,6 +317,15 @@ export default function AdminIssuer() {
             >
               👑 Collector Pack (TRN-)
             </button>
+            <button
+              type="button"
+              aria-pressed={mode === 'translate'}
+              className={mode === 'translate' ? 'is-active' : ''}
+              onClick={() => setMode('translate')}
+              data-testid="admin-mode-translate"
+            >
+              🌐 Translate (TRANS-)
+            </button>
           </div>
 
           <div className="cs-field">
@@ -355,6 +400,27 @@ export default function AdminIssuer() {
                 ))}
               </select>
             </label>
+          ) : mode === 'translate' ? (
+            <div className="admin-grid">
+              <label className="cs-field">
+                <span className="cs-label">Translate Minute Pack</span>
+                <select value={transMinutes} onChange={(e) => setTransMinutes(Number(e.target.value))}>
+                  <option value={15}>Starter · 15 min ($1.49 · 49 THB · 5,000 MMK)</option>
+                  <option value={60}>Popular · 60 min ($4.49 · 149 THB · 15,000 MMK)</option>
+                  <option value={180}>Pro · 180 min ($11.99 · 399 THB · 40,000 MMK)</option>
+                  <option value={5}>Test · 5 min (Owner smoke test)</option>
+                </select>
+              </label>
+              <label className="cs-field">
+                <span className="cs-label">Refill Existing Code (Optional)</span>
+                <input
+                  type="text"
+                  value={transRefillCode}
+                  onChange={(e) => setTransRefillCode(e.target.value)}
+                  placeholder="Leave blank for new TRANS- code"
+                />
+              </label>
+            </div>
           ) : (
             <label className="cs-field">
               <span className="cs-label">Collector Print Pack</span>

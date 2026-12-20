@@ -3,7 +3,7 @@ import { createTranslateHandler } from './handler.js';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
 const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-const adminSecret = Deno.env.get('PACK_ADMIN_SECRET') || Deno.env.get('ADMIN_SECRET') || '';
+const adminSecret = Deno.env.get('TRENDY_PACKS_ADMIN_SECRET') || Deno.env.get('PACK_ADMIN_SECRET') || Deno.env.get('ADMIN_SECRET') || '';
 const geminiApiKey = Deno.env.get('GEMINI_API_VOICE') || '';
 const globalDailyLimitSeconds = Number(Deno.env.get('TRANSLATE_GLOBAL_DAILY_LIMIT_SECONDS') || 3600);
 

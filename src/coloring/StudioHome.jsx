@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight, BookOpen, BookPlus, CakeSlice, Check, Download, Languages,
+  ArrowRight, BookOpen, BookPlus, CakeSlice, Check, Download, Globe, Languages,
   Menu, MessageCircle, Palette, Paintbrush, Pencil, ShoppingBag, X,
 } from 'lucide-react';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
@@ -177,6 +177,10 @@ export default function StudioHome() {
         <a href="../birthday/" data-activity="birthday" onClick={() => setMenuOpen(false)}>
           <CakeSlice />
           <span><strong>{my ? 'မွေးနေ့ကတ်' : 'Birthday Studio'}</strong><small>{my ? 'ဗီဒီယိုနှင့် ကတ်ဒီဇိုင်း' : 'Cards & video wishes'}</small></span>
+        </a>
+        <a href="../translate/" onClick={() => setMenuOpen(false)}>
+          <Globe />
+          <span><strong>{my ? 'တိုက်ရိုက်ဘာသာပြန် AI' : 'Live Translate AI'}</strong><small>{my ? 'ဘာသာ ၇၄ မျိုး · TRANS- ကုဒ်' : '74 languages · Voice & subtitles'}</small></span>
         </a>
       </nav>
       <div className="studio-drawer-foot">

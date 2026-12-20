@@ -531,7 +531,7 @@ export default function ColoringStudio() {
             </button>
           </div>
 
-          {(() => {
+          {import.meta.env.VITE_MOBILE_APP !== '1' && (() => {
             const activeThemeObj = THEMES.find((t) => t.id === themeId) || initialTheme;
             const inquiryOpts = {
               serviceType: 'painting',

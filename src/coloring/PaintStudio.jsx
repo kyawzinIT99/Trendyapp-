@@ -553,28 +553,30 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
             onClose={() => setVipPrompt('')}
           />
         )}
-        <a
-          className="cs-btn cs-btn-telegram"
-          href={buildServiceTelegramUrl({
-            serviceType: 'painting',
-            itemId: artId,
-            itemTitle: item.en,
-            itemDetail: 'Paint Live Scene',
-            lang: language === 'my' ? 'my' : 'en',
-          })}
-          target="_blank"
-          rel="noreferrer"
-          onClick={() => submitServiceTelegramAlert({
-            serviceType: 'painting',
-            itemId: artId,
-            itemTitle: item.en,
-            itemDetail: 'Paint Live Scene',
-            lang: language === 'my' ? 'my' : 'en',
-          })}
-        >
-          <Send size={16} />
-          {language === 'my' ? 'Telegram မှ မေး/မှာမည် · Painting' : 'Ask / Order on Telegram (Painting)'}
-        </a>
+        {import.meta.env.VITE_MOBILE_APP !== '1' && (
+          <a
+            className="cs-btn cs-btn-telegram"
+            href={buildServiceTelegramUrl({
+              serviceType: 'painting',
+              itemId: artId,
+              itemTitle: item.en,
+              itemDetail: 'Paint Live Scene',
+              lang: language === 'my' ? 'my' : 'en',
+            })}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => submitServiceTelegramAlert({
+              serviceType: 'painting',
+              itemId: artId,
+              itemTitle: item.en,
+              itemDetail: 'Paint Live Scene',
+              lang: language === 'my' ? 'my' : 'en',
+            })}
+          >
+            <Send size={16} />
+            {language === 'my' ? 'Telegram မှ မေး/မှာမည် · Painting' : 'Ask / Order on Telegram (Painting)'}
+          </a>
+        )}
         {!saved && <small role="alert">Storage unavailable. Download before leaving this page.</small>}
         {error && ready && <small role="alert">{error}</small>}
       </div>

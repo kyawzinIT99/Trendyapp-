@@ -882,28 +882,32 @@ export default function BirthdayStudio() {
             };
             return (
               <>
-                <a
-                  className="bs-btn bs-btn-telegram"
-                  href={buildServiceTelegramUrl(inquiryOpts)}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => submitServiceTelegramAlert(inquiryOpts)}
-                >
-                  <Send size={16} />
-                  {language === 'my'
-                    ? 'Telegram မှ မွေးနေ့ကတ် မေး/မှာမည် · Birthday Card'
-                    : 'Order / Ask Birthday Card on Telegram'}
-                </a>
-                <a
-                  className="bs-btn bs-btn-whatsapp"
-                  href={buildServiceWhatsAppUrl(inquiryOpts)}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {language === 'my'
-                    ? '💬 WhatsApp Business မှ ဆက်သွယ်မည်'
-                    : '💬 Optional: Order / Ask on WhatsApp Business'}
-                </a>
+                {import.meta.env.VITE_MOBILE_APP !== '1' && (
+                  <>
+                    <a
+                      className="bs-btn bs-btn-telegram"
+                      href={buildServiceTelegramUrl(inquiryOpts)}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => submitServiceTelegramAlert(inquiryOpts)}
+                    >
+                      <Send size={16} />
+                      {language === 'my'
+                        ? 'Telegram မှ မွေးနေ့ကတ် မေး/မှာမည် · Birthday Card'
+                        : 'Order / Ask Birthday Card on Telegram'}
+                    </a>
+                    <a
+                      className="bs-btn bs-btn-whatsapp"
+                      href={buildServiceWhatsAppUrl(inquiryOpts)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {language === 'my'
+                        ? '💬 WhatsApp Business မှ ဆက်သွယ်မည်'
+                        : '💬 Optional: Order / Ask on WhatsApp Business'}
+                    </a>
+                  </>
+                )}
                 <a className="bs-club-link" href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html#packs' : '../coloring/#packs'}>
                   {language === 'my'
                     ? '🌟 Trendy Studio Club VIP · မွေးနေ့ + ပုံပြင် + ဆေးခြယ် အားလုံးသုံးခွင့်'

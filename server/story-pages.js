@@ -21,7 +21,8 @@ function render(gift, lang) {
     : ' Paint online or get the free 56-page PDF with five stories in English and Burmese and 50 pictures to colour.'));
   const url = origin + storyPath(gift, lang);
   const editor = giftLink(gift, lang, origin, 'story', 'story').slice(origin.length);
-  const paint = '/coloring/?paint=1&theme=story-' + gift.id + '&lang=' + lang;
+  const isMobile = process.env.VITE_MOBILE_APP === '1';
+  const paint = (isMobile ? '/coloring/index.html' : '/coloring/') + '?paint=1&theme=story-' + gift.id + '&lang=' + lang;
   const orderSummary = `[Trendy Studio · 📚 Story Books]\nService: ${my ? 'ပုံပြင်စာအုပ် (Story Books)' : 'Story Books'}\nItem / Theme: ${label[lang]} (story-${gift.id})\nDetails: Bilingual Story Book (${lang.toUpperCase()})\nCustomer Demand: ${my ? 'ပုံပြင်စာအုပ် ဝန်ဆောင်မှု စုံစမ်း/မှာယူလိုပါသည်' : 'Interested in Story Books'}`;
   const orderTgUrl = 'https://t.me/TrendyAppShop_bot?text=' + encodeURIComponent(orderSummary);
   const whatsappUrl = 'https://wa.me/66825674570?text=' + encodeURIComponent(
@@ -30,7 +31,7 @@ function render(gift, lang) {
       : `Hi Trendy Studio! I read the free "${label.en}" story and would like to ask about the Paid Print Books (A4/A5 & Shop License).`,
   );
   const isFree = FREE_STORY_IDS.has(gift.id);
-  const promoBanner = `<div class="paid-promo${isFree ? '' : ' is-vip'}">
+  const promoBanner = isMobile ? '' : `<div class="paid-promo${isFree ? '' : ' is-vip'}">
     <p class="paid-promo-copy">
       ${isFree
         ? (my
@@ -82,8 +83,8 @@ function render(gift, lang) {
 <body data-story="${gift.id}" data-paired="${paired}">
   <script defer src="/trendy-count.js"></script>
   <script defer src="/story-actions.js"></script>
-  <header><a href="${process.env.VITE_MOBILE_APP === '1' ? '/coloring/index.html' : '/'}">Trendy</a><nav>${languages.map(id =>
-    `<a data-language lang="${id}" href="${storyPath(gift, id)}" ${lang === id ? 'aria-current="page"' : ''}>${id === 'en' ? 'English' : 'မြန်မာ'}</a>`).join('')}</nav></header>
+  <header><a href="${isMobile ? '/coloring/index.html' : '/'}">Trendy</a><nav>${languages.map(id =>
+    `<a data-language lang="${id}" href="${storyPath(gift, id)}${isMobile ? 'index.html' : ''}" ${lang === id ? 'aria-current="page"' : ''}>${id === 'en' ? 'English' : 'မြန်မာ'}</a>`).join('')}</nav></header>
   <main>
     <section class="opening">
       <div>
@@ -112,7 +113,9 @@ function render(gift, lang) {
       </div>
       <img loading="lazy" width="480" height="480" src="/coloring-art/${scene.artId}.png" alt="${escape(scene[lang])}">
       <div class="print-footer">
-        <strong>Trendy Studio</strong> · Free home-use copy · Print-ready Paid Books (A4/A5, 36p–109p Shop License) &amp; 4 Free Samples: <span>trendyshop.app/coloring/#packs</span> · WhatsApp: <span>+66 82 567 4570</span> · Telegram: <span>@TrendyAppShop_bot</span>
+        ${isMobile
+          ? '<strong>Trendy Studio</strong> · Free home-use copy'
+          : '<strong>Trendy Studio</strong> · Free home-use copy · Print-ready Paid Books (A4/A5, 36p–109p Shop License) &amp; 4 Free Samples: <span>trendyshop.app/coloring/#packs</span> · WhatsApp: <span>+66 82 567 4570</span> · Telegram: <span>@TrendyAppShop_bot</span>'}
       </div>
     </section>
     <aside id="parent-poll" hidden data-thanks="${my ? 'ကျေးဇူးတင်ပါတယ်။' : 'Thank you for your feedback.'}"
@@ -125,27 +128,27 @@ function render(gift, lang) {
           `<button data-vote="${id}">${my ? mm : en}</button>`).join('')}</div>
       </div>
       <div role="status"></div>
-      <a data-follow href="https://www.facebook.com/1733566293589061" target="_blank" rel="noreferrer">
+      ${isMobile ? '' : `<a data-follow href="https://www.facebook.com/1733566293589061" target="_blank" rel="noreferrer">
         ${my ? 'ပုံပြင်အသစ်တွေအတွက် Facebook မှာ Follow လုပ်ပါ' : 'Follow itsolutions.mm on Facebook for new stories'}
-      </a>
+      </a>`}
     </aside>
     <section class="finish" id="short-books">
       <h2>${my ? 'ပုံပြင် ၅ ပုဒ်နဲ့ လေ့ကျင့်ခန်းများ' : 'Five story starters and drawing activities'}</h2>
       ${action}
       <div class="sharing">
-        <a data-follow href="https://www.facebook.com/1733566293589061" target="_blank" rel="noreferrer">
+        ${isMobile ? '' : `<a data-follow href="https://www.facebook.com/1733566293589061" target="_blank" rel="noreferrer">
           ${my ? 'မိဘများအတွက် · Facebook' : 'Parents: follow on Facebook'}
         </a>
         <a class="send" href="${escape(telegramLink(url + '?via=telegram', lang))}">${my ? 'Telegram ဖြင့် မျှဝေမယ်' : 'Share on Telegram'}</a>
         <a class="promo-wa-link" href="${escape(whatsappUrl)}" target="_blank" rel="noreferrer">${my ? 'WhatsApp မှ မေး/မှာမည်' : 'WhatsApp Business'}</a>
-        <a class="order-tg send" href="${escape(orderTgUrl)}" target="_blank" rel="noreferrer">${my ? 'Telegram မှ ပုံပြင်စာအုပ် မှာ/မေးမည်' : 'Ask / Order Story Book on Telegram'}</a>
-        <a data-editor href="${escape(editor)}">${my ? 'မွေးနေ့လက်ဆောင် ဖန်တီးမယ်' : 'Personalise a birthday gift'}</a>
+        <a class="order-tg send" href="${escape(orderTgUrl)}" target="_blank" rel="noreferrer">${my ? 'Telegram မှ ပုံပြင်စာအုပ် မှာ/မေးမည်' : 'Ask / Order Story Book on Telegram'}</a>`}
+        <a data-editor href="${escape(isMobile ? '/gift/index.html' + editor.slice('/gift/'.length) : editor)}">${my ? 'မွေးနေ့လက်ဆောင် ဖန်တီးမယ်' : 'Personalise a birthday gift'}</a>
         <button hidden type="button" id="share">${my ? 'မျှဝေမယ်' : 'Share story'}</button>
         <button type="button" id="copy">${my ? 'လင့်ခ်ကူးရန်' : 'Copy link'}</button>
       </div>
     </section>
     <h2>${my ? 'နောက်ထပ်ပုံပြင်များ' : 'More stories'}</h2>
-    <nav class="more">${gifts.filter(g => g !== gift).map(g => `<a href="${storyPath(g, lang)}?via=story">
+    <nav class="more">${gifts.filter(g => g !== gift).map(g => `<a href="${storyPath(g, lang)}${isMobile ? 'index.html' : ''}?via=story">
       <img width="225" height="150" loading="lazy" alt="" src="/story-thumbs/${g.id}.webp">
       ${escape(story(g).label[lang])}</a>`).join('')}</nav>
   </main>

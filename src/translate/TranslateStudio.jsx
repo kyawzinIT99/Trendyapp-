@@ -522,25 +522,31 @@ export default function TranslateStudio() {
               {walletError && <p className="tr-error" role="alert">{walletError}</p>}
             </form>
 
-            <div className="tr-packs">
-              <strong>Refill minute packs</strong>
-              {REFILL_PACKS.map((pack) => (
-                <div key={pack.id} className="tr-pack-row">
-                  <div>
-                    <strong>{pack.label}</strong>
-                    <small>{pack.price}</small>
+            {import.meta.env.VITE_MOBILE_APP !== '1' ? (
+              <div className="tr-packs">
+                <strong>Refill minute packs</strong>
+                {REFILL_PACKS.map((pack) => (
+                  <div key={pack.id} className="tr-pack-row">
+                    <div>
+                      <strong>{pack.label}</strong>
+                      <small>{pack.price}</small>
+                    </div>
+                    <div className="tr-pack-actions">
+                      <a href={buildRefillTelegramUrl({ packLabel: pack.label, code: creditCode })} target="_blank" rel="noreferrer">
+                        <Send size={13} /> Telegram
+                      </a>
+                      <a href={buildRefillWhatsAppUrl({ packLabel: pack.label, code: creditCode })} target="_blank" rel="noreferrer">
+                        WhatsApp
+                      </a>
+                    </div>
                   </div>
-                  <div className="tr-pack-actions">
-                    <a href={buildRefillTelegramUrl({ packLabel: pack.label, code: creditCode })} target="_blank" rel="noreferrer">
-                      <Send size={13} /> Telegram
-                    </a>
-                    <a href={buildRefillWhatsAppUrl({ packLabel: pack.label, code: creditCode })} target="_blank" rel="noreferrer">
-                      WhatsApp
-                    </a>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <p className="tr-note" style={{ marginTop: 12, fontSize: 12.5, opacity: 0.8 }}>
+                Your translation code is emailed automatically after payment.
+              </p>
+            )}
           </div>
         </div>
       )}

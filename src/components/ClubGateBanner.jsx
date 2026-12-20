@@ -85,8 +85,8 @@ export default function ClubGateBanner({
           </strong>
           <small style={{ fontSize: '12px', lineHeight: 1.45, color: '#cbe9df' }}>
             {my
-              ? 'CLUB-XXXX-XXXX တစ်ခုတည်းဖြင့် ဆေးခြယ်ပုံ (၇၉) + ပုံပြင် (၃၀) + မွေးနေ့ (၁၀ ပုံစံ · ၈ သီချင်း · 30s MP4 · Live AI Voice) အားလုံးပွင့်ပါပြီ။'
-              : 'One CLUB-XXXX-XXXX key unlocks Painting (79), Stories (30), Birthday (10 themes · 8 songs · 30s MP4), and Live AI Voice.'}
+              ? 'CLUB-XXXX-XXXX တစ်ခုတည်းဖြင့် ဆေးခြယ်ပုံ (၇၉) + ပုံပြင် (၃၅) + မွေးနေ့ (၁၀ ပုံစံ · ၈ သီချင်း · 30s MP4 · Live AI Voice) အားလုံးပွင့်ပါပြီ။'
+              : 'One CLUB-XXXX-XXXX key unlocks Painting (79), Stories (35), Birthday (10 themes · 8 songs · 30s MP4), and Live AI Voice.'}
           </small>
         </div>
         {onClose && (
@@ -190,23 +190,25 @@ export default function ClubGateBanner({
         </p>
       )}
 
-      <a
-        href={plansHref}
-        {...(openInNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '5px',
-          width: 'fit-content',
-          color: '#f3c86d',
-          fontSize: '12.5px',
-          fontWeight: 700,
-          textDecoration: 'underline',
-        }}
-      >
-        {my ? 'Trendy Club ဝင်ရန် (A$4.99/လ မှစ၍)' : 'Join Trendy Club (from A$4.99/mo)'}
-        <ArrowRight size={14} />
-      </a>
+      {import.meta.env.VITE_MOBILE_APP !== '1' && (
+        <a
+          href={plansHref}
+          {...(openInNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
+            width: 'fit-content',
+            color: '#f3c86d',
+            fontSize: '12.5px',
+            fontWeight: 700,
+            textDecoration: 'underline',
+          }}
+        >
+          {my ? 'Trendy Club ဝင်ရန် (A$4.99/လ မှစ၍)' : 'Join Trendy Club (from A$4.99/mo)'}
+          <ArrowRight size={14} />
+        </a>
+      )}
     </div>
   );
 }

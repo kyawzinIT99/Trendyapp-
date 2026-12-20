@@ -377,19 +377,21 @@ export default function StudioHome() {
       {!storiesView && (
       <footer>
         <a data-activity="follow" href="https://www.facebook.com/1733566293589061" target="_blank" rel="noreferrer">
-          {my ? 'မိဘများအတွက် · Facebook' : 'Parents: follow itsolutions.mm on Facebook'} <ArrowRight />
+          {my ? 'Facebook' : 'Facebook'} <ArrowRight />
         </a>
         {' · '}
         <a href="https://wa.me/66825674570" target="_blank" rel="noreferrer">
-          {my ? '💬 WhatsApp Business' : 'WhatsApp Business'}
+          WhatsApp
         </a>
         {' · '}
-        <a href="/privacy/">{my ? 'လုံခြုံရေးနှင့် စည်းကမ်းချက်များ' : 'Privacy, Terms & Kid-Safety'}</a>
-        <p className="studio-verify-note" style={{ margin: '10px auto 0', maxWidth: 680, fontSize: 12, lineHeight: 1.5, color: '#4b635e' }}>
-          🛡️ {my
-            ? 'တရားဝင် Trendy ချန်နယ်များသာ အသုံးပြုပါ — trendyshop.app · Telegram @TrendyAppShop_bot · WhatsApp +66 82 567 4570။ လိုဂိုတု/အတုအပ ပေ့ချ်များထံမှ ကုဒ်နှင့် PDF များ မဝယ်ယူပါနှင့်။'
-            : 'Official Trendy channels ONLY: trendyshop.app · Telegram @TrendyAppShop_bot · WhatsApp +66 82 567 4570. All unlock codes are server-verified — never buy from fake pages copying our logo.'}
-        </p>
+        <a href="/privacy/">{my ? 'လုံခြုံရေး' : 'Privacy'}</a>
+        {!isNativeMobile && (
+          <p className="studio-verify-note" style={{ margin: '10px auto 0', maxWidth: 680, fontSize: 12, lineHeight: 1.5, color: '#4b635e' }}>
+            🛡️ {my
+              ? 'တရားဝင် Trendy ချန်နယ်များသာ အသုံးပြုပါ — trendyshop.app · Telegram @TrendyAppShop_bot · WhatsApp +66 82 567 4570။ လိုဂိုတု/အတုအပ ပေ့ချ်များထံမှ ကုဒ်နှင့် PDF များ မဝယ်ယူပါနှင့်။'
+              : 'Official Trendy channels ONLY: trendyshop.app · Telegram @TrendyAppShop_bot · WhatsApp +66 82 567 4570. All unlock codes are server-verified — never buy from fake pages copying our logo.'}
+          </p>
+        )}
       </footer>
       )}
     </main>

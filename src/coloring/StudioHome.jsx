@@ -239,7 +239,7 @@ export default function StudioHome() {
         </div>
       </section>
       )}
-      {!storiesView && requested && (
+      {!isNativeMobile && !storiesView && requested && (
         <div className="studio-post-download" role="region" aria-label="Paid printable PDF options" data-testid="post-download-upsell">
           <div>
             <strong>
@@ -376,14 +376,18 @@ export default function StudioHome() {
       {!storiesView && <PaidPacksSection lang={lang} />}
       {!storiesView && (
       <footer>
-        <a data-activity="follow" href="https://www.facebook.com/1733566293589061" target="_blank" rel="noreferrer">
-          {my ? 'Facebook' : 'Facebook'} <ArrowRight />
-        </a>
-        {' · '}
-        <a href="https://wa.me/66825674570" target="_blank" rel="noreferrer">
-          WhatsApp
-        </a>
-        {' · '}
+        {!isNativeMobile && (
+          <>
+            <a data-activity="follow" href="https://www.facebook.com/1733566293589061" target="_blank" rel="noreferrer">
+              Facebook <ArrowRight />
+            </a>
+            {' · '}
+            <a href="https://wa.me/66825674570" target="_blank" rel="noreferrer">
+              WhatsApp
+            </a>
+            {' · '}
+          </>
+        )}
         <a href="/privacy/">{my ? 'လုံခြုံရေး' : 'Privacy'}</a>
         {!isNativeMobile && (
           <p className="studio-verify-note" style={{ margin: '10px auto 0', maxWidth: 680, fontSize: 12, lineHeight: 1.5, color: '#4b635e' }}>

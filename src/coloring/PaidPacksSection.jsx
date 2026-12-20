@@ -428,40 +428,11 @@ export default function PaidPacksSection({ lang = 'en' }) {
           )}
 
           {!isClub && (
-            <div className="studio-mobile-vip-contact" aria-label={my ? 'VIP ကုဒ် တောင်းရန်' : 'Get a VIP code'}>
-              <span className="studio-mobile-vip-contact-label">
-                {my ? 'VIP ကုဒ် တောင်းရန်' : 'Get a VIP code'}
-              </span>
-              <div className="studio-mobile-vip-contact-links">
-                <a
-                  href={buildServiceTelegramUrl({
-                    serviceType: 'club_subscription',
-                    itemId: 'mobile-vip-request',
-                    itemTitle: 'VIP Access Code Request',
-                    customerDemand: 'Hi Trendy, I would like a Club VIP code.',
-                    lang,
-                  })}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Send size={14} />
-                  Telegram
-                </a>
-                <a
-                  href={buildServiceWhatsAppUrl({
-                    serviceType: 'club_subscription',
-                    itemId: 'mobile-vip-request',
-                    itemTitle: 'VIP Access Code Request',
-                    customerDemand: 'Hi Trendy, I would like a Club VIP code.',
-                    lang,
-                  })}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  💬 WhatsApp
-                </a>
-              </div>
-            </div>
+            <p className="studio-mobile-vip-note">
+              {my
+                ? 'ငွေပေးချေပြီးပါက VIP ကုဒ်ကို အီးမေးလ်ဖြင့် အလိုအလျောက် ပို့ပေးပါမည်။'
+                : 'Your VIP code is emailed automatically after payment.'}
+            </p>
           )}
         </div>
       </section>

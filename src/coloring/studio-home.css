@@ -180,6 +180,13 @@
   font-size: 12.5px;
   color: #ffb4ab;
 }
+.studio-mobile-vip-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #b7d6cb;
+  text-align: center;
+}
 .studio-mobile-vip-contact {
   margin-top: 14px;
   padding-top: 12px;

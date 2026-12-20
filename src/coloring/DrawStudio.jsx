@@ -468,7 +468,22 @@ export default function DrawStudio() {
                   value={traceOpacity}
                   onChange={(e) => setTraceOpacity(Number(e.target.value))}
                 />
+                <span>{Math.round(traceOpacity * 100)}%</span>
               </label>
+              <button
+                type="button"
+                className={`draw-tool-btn ${Math.abs(traceOpacity - 0.4) < 0.06 ? 'is-active' : ''}`}
+                onClick={() => { setShowOverlayPhoto(true); setTraceOpacity(0.4); }}
+              >
+                {my ? 'မူကြမ်း 40%' : 'Trace 40%'}
+              </button>
+              <button
+                type="button"
+                className={`draw-tool-btn ${traceOpacity >= 0.99 ? 'is-active' : ''}`}
+                onClick={() => { setShowOverlayPhoto(true); setTraceOpacity(1); }}
+              >
+                {my ? 'အရောင်အပြည့် 100%' : 'Full 100%'}
+              </button>
               <button type="button" className="draw-tool-btn" onClick={() => setShowOverlayPhoto((v) => !v)}>
                 {showOverlayPhoto ? (my ? 'ပုံဖျောက်' : 'Hide Photo') : (my ? 'ပုံပြ' : 'Show Photo')}
               </button>

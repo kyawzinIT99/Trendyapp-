@@ -2,11 +2,15 @@ package app.trendyshop.studio;
 
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Context;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
@@ -79,6 +83,41 @@ public class MainActivity extends BridgeActivity {
                 try {
                     out.put("ok", false);
                     out.put("error", e.getMessage() != null ? e.getMessage() : "Save failed.");
+                } catch (Exception ignored) {
+                }
+                return out.toString();
+            }
+        }
+
+        @JavascriptInterface
+        public String printPage(String jobName) {
+            JSONObject out = new JSONObject();
+            try {
+                final String safeJob = (jobName == null || jobName.trim().isEmpty())
+                        ? "Trendy Studio"
+                        : jobName.trim();
+                runOnUiThread(() -> {
+                    try {
+                        WebView webView = MainActivity.this.bridge != null
+                                ? MainActivity.this.bridge.getWebView()
+                                : null;
+                        PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                        if (webView == null || printManager == null) {
+                            Toast.makeText(MainActivity.this, "Print service unavailable.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter(safeJob);
+                        printManager.print(safeJob, adapter, new PrintAttributes.Builder().build());
+                    } catch (Exception err) {
+                        Toast.makeText(MainActivity.this, "Could not open print dialog.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+                out.put("ok", true);
+                return out.toString();
+            } catch (Exception e) {
+                try {
+                    out.put("ok", false);
+                    out.put("error", e.getMessage() != null ? e.getMessage() : "Print failed.");
                 } catch (Exception ignored) {
                 }
                 return out.toString();

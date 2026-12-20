@@ -186,3 +186,30 @@ export async function saveUrlFile(url, filename = 'trendy-studio-file', mimeType
     return { ok: false, error: err?.message || 'Could not save file.' };
   }
 }
+
+export function printCurrentPage(jobName = 'Trendy Studio') {
+  const safeJob = String(jobName || 'Trendy Studio').trim() || 'Trendy Studio';
+  const androidBridge = typeof window !== 'undefined' ? window.TrendyNative : null;
+  if (androidBridge && typeof androidBridge.printPage === 'function') {
+    try {
+      androidBridge.printPage(safeJob);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  const iosHandler = getIosHandler();
+  if (iosHandler) {
+    try {
+      iosHandler.postMessage({ action: 'printPage', jobName: safeJob });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (typeof window !== 'undefined' && typeof window.print === 'function') {
+    window.print();
+    return true;
+  }
+  return false;
+}

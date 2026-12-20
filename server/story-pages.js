@@ -164,7 +164,15 @@ function render(gift, lang) {
       pairedButton.setAttribute('aria-pressed', String(enabled));
       document.body.dataset.paired = String(enabled);
     };
-    document.getElementById('print').onclick = () => window.print();
+    document.getElementById('print').onclick = () => {
+      if (typeof window.TrendyNative?.printPage === 'function') {
+        window.TrendyNative.printPage(${JSON.stringify(label[lang])});
+      } else if (window.webkit?.messageHandlers?.TrendyNative) {
+        window.webkit.messageHandlers.TrendyNative.postMessage({ action: 'printPage', jobName: ${JSON.stringify(label[lang])} });
+      } else {
+        window.print();
+      }
+    };
     const copyButton = document.getElementById('copy');
     const shareButton = document.getElementById('share');
     copyButton.onclick = async () => {

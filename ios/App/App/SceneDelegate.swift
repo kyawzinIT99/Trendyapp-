@@ -100,6 +100,29 @@ private final class TrendyNativeHandler: NSObject, WKScriptMessageHandler {
             return
         }
 
+        if action == "printPage" {
+            let jobName = ((body["jobName"] as? String) ?? "Trendy Studio").trimmingCharacters(in: .whitespacesAndNewlines)
+            DispatchQueue.main.async { [weak self] in
+                guard let webView = webView else {
+                    self?.reply(webView: nil, id: id, ok: false, error: "Print view unavailable.")
+                    return
+                }
+                let controller = UIPrintInteractionController.shared
+                let info = UIPrintInfo(dictionary: nil)
+                info.jobName = jobName.isEmpty ? "Trendy Studio" : jobName
+                info.outputType = .general
+                controller.printInfo = info
+                controller.printFormatter = webView.viewPrintFormatter()
+                if UIDevice.current.userInterfaceIdiom == .pad, let presenter = self?.topPresenter() {
+                    let rect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+                    controller.present(from: rect, in: presenter.view, animated: true, completionHandler: nil)
+                } else {
+                    controller.present(animated: true, completionHandler: nil)
+                }
+            }
+            return
+        }
+
         if action == "saveBundledFile" {
             guard let rawPath = body["path"] as? String else {
                 reply(webView: webView, id: id, ok: false, error: "Missing file path.")

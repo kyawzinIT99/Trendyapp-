@@ -4,7 +4,7 @@ import PaintStudio from './PaintStudio.jsx';
 import ClubGateBanner from '../components/ClubGateBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { useClubAccess } from '../services/clubAccess.js';
-import { saveBlobFile } from '../services/nativeDownload.js';
+import { printCurrentPage, saveBlobFile } from '../services/nativeDownload.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { paintedImage, readPaint, savePaint } from './paint.js';
 import {
@@ -520,7 +520,7 @@ export default function ColoringStudio() {
             <button type="button" className="cs-btn cs-btn-outline" onClick={downloadCurrentPng} disabled={!canExport || pngBusy || rendering}>
               {pngBusy ? '…' : 'This Page PNG'}
             </button>
-            <button type="button" className="cs-btn cs-btn-outline" onClick={() => window.print()} disabled={!fontsReady || !artReady}>
+            <button type="button" className="cs-btn cs-btn-outline" onClick={() => printCurrentPage('Trendy Coloring Page')} disabled={!fontsReady || !artReady}>
               🖨 Print Page
             </button>
           </div>

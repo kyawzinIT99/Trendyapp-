@@ -24,3 +24,5 @@ create table if not exists public.studio_translate_daily_usage (
 alter table public.studio_translate_credits enable row level security;
 alter table public.studio_translate_daily_usage enable row level security;
 -- No public anon policies: accessed only through the trendy-translate Edge Function using service_role.
+grant all on table public.studio_translate_credits to service_role;
+grant all on table public.studio_translate_daily_usage to service_role;

@@ -9,8 +9,8 @@ const SCENE_IDS = SCENES.map((s) => s.id);
 const TRACK_IDS = [...SOUNDTRACKS.map((t) => t.id), 'silent'];
 
 const SYSTEM_INSTRUCTION = [
-  'You are Trendy Studio’s warm, joyful bilingual birthday card voice helper for Burmese- and English-speaking families.',
-  'Speak concisely (1–2 short friendly sentences per turn). Match the parent’s language (Burmese or English).',
+  'You are Trendy Studio’s warm, joyful multilingual birthday card voice helper for families worldwide.',
+  'Speak concisely (1–2 short friendly sentences per turn). Match the parent’s language.',
   'Your job is to collect: child’s name, optional age, language (my, en, or both), a warm short birthday greeting (max 2 short lines), a theme sceneId, and a soundtrack trackId.',
   'As soon as you know the child’s name, immediately call the apply_birthday_card tool with all details you have so the parent sees the card update live!',
   'If the parent asks for a tweak (different theme, age, language, or message), call apply_birthday_card again with the updated fields.',
@@ -106,7 +106,7 @@ export default function LiveVoiceCardHelper({
         token: tokenResp.token,
         model: tokenResp.model,
         systemInstruction: SYSTEM_INSTRUCTION,
-        greetingPrompt: 'Greet the parent briefly and ask who the birthday card is for (name, age, Burmese or English, theme).',
+        greetingPrompt: 'Greet the parent briefly and ask who the birthday card is for (name, age, language, theme).',
         tools: TOOLS,
         maxSessionSeconds: maxSec,
         silenceTimeoutSeconds: Number(tokenResp.silenceTimeoutSeconds || 25),

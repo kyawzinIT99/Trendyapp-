@@ -494,15 +494,6 @@ export default function BirthdayStudio() {
       </header>
 
       <main className="bs-main">
-        {headerVipOpen && !isClub && (
-          <ClubGateBanner
-            featureLabel="All Birthday VIP Themes, Soundtracks & 30s MP4"
-            lang={language === 'my' ? 'my' : 'en'}
-            plansHref={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html#vip-unlock' : '../coloring/#vip-unlock'}
-            openInNewTab={import.meta.env.VITE_MOBILE_APP !== '1'}
-            onClose={() => setHeaderVipOpen(false)}
-          />
-        )}
         <section className="bs-preview-wrap" aria-label="Preview">
           <div
             className="bs-preview"
@@ -818,14 +809,6 @@ export default function BirthdayStudio() {
             </button>
           )}
 
-          {vipFeature && !isClub && (
-            <ClubGateBanner
-              featureLabel={vipFeature}
-              lang={language === 'my' ? 'my' : 'en'}
-              plansHref={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html#vip-unlock' : '../coloring/#vip-unlock'}
-              onClose={() => setVipFeature('')}
-            />
-          )}
           {rendering && (
             <>
               <div className="bs-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((exportState.progress || 0) * 100)}>
@@ -918,6 +901,33 @@ export default function BirthdayStudio() {
           </p>
         </section>
       </main>
+      {(headerVipOpen || Boolean(vipFeature)) && !isClub && (
+        <div
+          className="bs-vip-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Club VIP Unlock"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setHeaderVipOpen(false);
+              setVipFeature('');
+            }
+          }}
+        >
+          <div className="bs-vip-modal-card">
+            <ClubGateBanner
+              featureLabel={vipFeature || 'All Birthday VIP Themes, Soundtracks & 30s MP4'}
+              lang={language === 'my' ? 'my' : 'en'}
+              plansHref={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html#vip-unlock' : '../coloring/#vip-unlock'}
+              openInNewTab={import.meta.env.VITE_MOBILE_APP !== '1'}
+              onClose={() => {
+                setHeaderVipOpen(false);
+                setVipFeature('');
+              }}
+            />
+          </div>
+        </div>
+      )}
       <MobileTabBar active="birthday" lang={language === 'my' ? 'my' : 'en'} basePrefix="../" />
     </div>
   );

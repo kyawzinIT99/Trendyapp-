@@ -9,7 +9,7 @@ export function recordAction(data, request, day) {
     return true;
   }
   if (!['pdf', 'follow', 'yes', 'maybe', 'no'].includes(action)) return false;
-  if (!['stars', 'sea', 'rain', 'valley', 'cake', 'cyber', 'toys', 'galaxy', 'dino', 'boba', 'reef'].includes(story)) return false;
+  if (!['stars', 'sea', 'cake', 'rain', 'valley', 'cyber', 'toys', 'galaxy', 'dino', 'boba', 'reef', 'skycafe', 'festival', 'shiba', 'aurora', 'capy', 'bakery', 'dragon', 'axolotl', 'panda', 'puppy', 'picnic', 'fox', 'idol', 'mermaid', 'castle', 'ecocity', 'sneaker', 'claw', 'monorail', 'kite', 'teapot', 'firefly', 'bookshop', 'windmill'].includes(story)) return false;
   const days = data.days ||= {};
   const row = days[day] ||= {};
   const counts = row[story] ||= {};

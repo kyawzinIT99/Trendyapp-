@@ -122,9 +122,13 @@ function render(gift, lang) {
       data-error="${my ? 'အဖြေ မရောက်ပါ။ ပြန်စမ်းပါ။' : 'Response not confirmed. Please retry.'}">
       <div class="question">
         <strong>${my ? 'မိဘများအတွက်' : 'For parents and teachers'}</strong>
-        <p>${my ? '၃၆ မျက်နှာ A4/A5 Bold & Easy စာအုပ်ကို A$1.99 နဲ့ ဝယ်ချင်ပါသလား။' : 'Would you pay A$1.99 for a 36-page A4/A5 Bold & Easy book?'}</p>
+        <p>${isMobile
+          ? (my ? 'ဒီလို ၃၆ မျက်နှာ Bold & Easy ပုံပြင်စာအုပ်အသစ်တွေ ထပ်လိုချင်ပါသလား။' : 'Would you like more 36-page Bold & Easy storybooks like this?')
+          : (my ? '၃၆ မျက်နှာ A4/A5 Bold & Easy စာအုပ်ကို A$1.99 နဲ့ ဝယ်ချင်ပါသလား။' : 'Would you pay A$1.99 for a 36-page A4/A5 Bold & Easy book?')}</p>
         <small>${my ? 'ဖြေဆိုရန် မလိုအပ်ပါ။ ငွေမကောက်ပါ။' : 'Optional poll only. No order or charge.'}</small>
-        <div class="votes">${[['yes','Yes','ဝယ်မယ်'],['maybe','Maybe','စဉ်းစားမယ်'],['no','No','မဝယ်ပါ']].map(([id,en,mm]) =>
+        <div class="votes">${(isMobile
+          ? [['yes','Yes','လိုချင်တယ်'],['maybe','Maybe','စဉ်းစားမယ်'],['no','No','မလိုသေးပါ']]
+          : [['yes','Yes','ဝယ်မယ်'],['maybe','Maybe','စဉ်းစားမယ်'],['no','No','မဝယ်ပါ']]).map(([id,en,mm]) =>
           `<button data-vote="${id}">${my ? mm : en}</button>`).join('')}</div>
       </div>
       <div role="status"></div>

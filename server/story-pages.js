@@ -136,7 +136,7 @@ function render(gift, lang) {
         <a data-follow href="https://www.facebook.com/1733566293589061" target="_blank" rel="noreferrer">
           ${my ? 'မိဘများအတွက် · Facebook' : 'Parents: follow on Facebook'}
         </a>
-        <a class="send" href="${escape(telegramLink(url + '?via=telegram', lang))}">Telegram</a>
+        <a class="send" href="${escape(telegramLink(url + '?via=telegram', lang))}">${my ? 'Telegram ဖြင့် မျှဝေမယ်' : 'Share on Telegram'}</a>
         <a class="promo-wa-link" href="${escape(whatsappUrl)}" target="_blank" rel="noreferrer">${my ? 'WhatsApp မှ မေး/မှာမည်' : 'WhatsApp Business'}</a>
         <a class="order-tg send" href="${escape(orderTgUrl)}" target="_blank" rel="noreferrer">${my ? 'Telegram မှ ပုံပြင်စာအုပ် မှာ/မေးမည်' : 'Ask / Order Story Book on Telegram'}</a>
         <a data-editor href="${escape(editor)}">${my ? 'မွေးနေ့လက်ဆောင် ဖန်တီးမယ်' : 'Personalise a birthday gift'}</a>

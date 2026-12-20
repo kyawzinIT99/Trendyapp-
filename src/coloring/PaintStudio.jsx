@@ -417,65 +417,71 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
         </div>
         <Tool label="Next picture" icon={ChevronRight} disabled={accessibleIndices.length <= 1} onClick={() => stepPicture(1)} />
       </div>
-      <div
-        className={`paint-sheet ${cyberActive ? 'is-cyber' : ''} ${zoom > 1 ? 'is-zoomed' : ''} ${panning ? 'is-panning' : ''}`}
-        ref={sheet}
-        onWheel={(event) => {
-          if (!event.ctrlKey && !event.metaKey) return;
-          event.preventDefault();
-          applyZoom(zoom * (event.deltaY < 0 ? 1.15 : 0.87));
-        }}
-      >
+      <div className="paint-sheet-slot">
         <div
-          className="paint-stage"
-          style={{ transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})` }}
+          className={`paint-sheet ${cyberActive ? 'is-cyber' : ''} ${zoom > 1 ? 'is-zoomed' : ''} ${panning ? 'is-panning' : ''}`}
+          ref={sheet}
+          onWheel={(event) => {
+            if (!event.ctrlKey && !event.metaKey) return;
+            event.preventDefault();
+            applyZoom(zoom * (event.deltaY < 0 ? 1.15 : 0.87));
+          }}
         >
-          <canvas ref={canvas} aria-label={item.en} onPointerDown={begin} onPointerMove={move}
-            onPointerUp={finish} onLostPointerCapture={finish} onPointerCancel={finish}
-            onContextMenu={(event) => event.preventDefault()} />
-          {ready ? <img src={loaded.img.src} alt="" draggable="false" />
-            : <div className="cs-loading">{error || 'Loading picture…'}</div>}
-          {mirror && <span className="paint-mirror-axis" aria-hidden="true" />}
+          <div
+            className="paint-stage"
+            style={{ transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})` }}
+          >
+            <canvas ref={canvas} aria-label={item.en} onPointerDown={begin} onPointerMove={move}
+              onPointerUp={finish} onLostPointerCapture={finish} onPointerCancel={finish}
+              onContextMenu={(event) => event.preventDefault()} />
+            {ready ? <img src={loaded.img.src} alt="" draggable="false" />
+              : <div className="cs-loading">{error || 'Loading picture…'}</div>}
+            {mirror && <span className="paint-mirror-axis" aria-hidden="true" />}
+          </div>
         </div>
       </div>
       <div className="paint-viewbar" role="group" aria-label="Picture zoom and view">
-        {expanded && (
-          <a
-            className="paint-exit-home"
-            href={(import.meta.env.VITE_MOBILE_APP === '1' ? './index.html' : './') + (language === 'my' ? '?lang=my' : '')}
-            aria-label="Back to Home"
+        <div className="paint-view-group">
+          <Tool label="Zoom out" icon={ZoomOut} disabled={zoom <= 1} onClick={zoomOut} />
+          <button type="button" className="paint-zoom-readout" aria-label="Reset zoom" disabled={zoom <= 1} onClick={resetView}>
+            {zoomLabel}
+          </button>
+          <Tool label="Zoom in" icon={ZoomIn} disabled={zoom >= 4} onClick={zoomIn} />
+          <button type="button" aria-label="Move picture" disabled={zoom <= 1} aria-pressed={panning}
+            onClick={() => setPanning((p) => !p)}>
+            <Hand size={16} aria-hidden="true" />
+            <span>{language === 'my' ? 'ရွှေ့' : 'Move'}</span>
+          </button>
+        </div>
+        <div className="paint-view-group">
+          {expanded && (
+            <a
+              className="paint-exit-home"
+              href={(import.meta.env.VITE_MOBILE_APP === '1' ? './index.html' : './') + (language === 'my' ? '?lang=my' : '')}
+              aria-label="Back to Home"
+            >
+              ← {language === 'my' ? 'ပင်မ' : 'Home'}
+            </a>
+          )}
+          <button
+            type="button"
+            className={`paint-save-btn ${justSaved ? 'is-saved' : ''}`}
+            aria-label="Save painting"
+            disabled={!ready}
+            onClick={savePng}
+            data-testid="paint-save-top-btn"
           >
-            ← {language === 'my' ? 'ပင်မ' : 'Home'}
-          </a>
-        )}
-        <Tool label="Zoom out" icon={ZoomOut} disabled={zoom <= 1} onClick={zoomOut} />
-        <button type="button" className="paint-zoom-readout" aria-label="Reset zoom" disabled={zoom <= 1} onClick={resetView}>
-          {zoomLabel}
-        </button>
-        <Tool label="Zoom in" icon={ZoomIn} disabled={zoom >= 4} onClick={zoomIn} />
-        <button type="button" aria-label="Move picture" disabled={zoom <= 1} aria-pressed={panning}
-          onClick={() => setPanning((p) => !p)}>
-          <Hand size={16} aria-hidden="true" />
-          <span>Move</span>
-        </button>
-        <button
-          type="button"
-          className={`paint-save-btn ${justSaved ? 'is-saved' : ''}`}
-          aria-label="Save painting"
-          disabled={!ready}
-          onClick={savePng}
-          data-testid="paint-save-top-btn"
-        >
-          {justSaved ? <Check size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
-          <span>{justSaved ? (language === 'my' ? 'သိမ်းပြီး' : 'Saved!') : (language === 'my' ? 'သိမ်းမယ်' : 'Save')}</span>
-        </button>
-        <button type="button" className="paint-expand-btn"
-          aria-label={expanded ? 'Exit expanded view' : 'Expand picture'}
-          aria-pressed={expanded}
-          onClick={() => setExpanded((e) => !e)}>
-          {expanded ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
-          <span>{expanded ? 'Done' : 'Expand'}</span>
-        </button>
+            {justSaved ? <Check size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
+            <span>{justSaved ? (language === 'my' ? 'သိမ်းပြီး' : 'Saved!') : (language === 'my' ? 'သိမ်းမယ်' : 'Save')}</span>
+          </button>
+          <button type="button" className="paint-expand-btn"
+            aria-label={expanded ? 'Exit expanded view' : 'Expand picture'}
+            aria-pressed={expanded}
+            onClick={() => setExpanded((e) => !e)}>
+            {expanded ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
+            <span>{language === 'my' ? (expanded ? 'ပြီးပြီ' : 'ချဲ့မယ်') : (expanded ? 'Done' : 'Expand')}</span>
+          </button>
+        </div>
       </div>
       <div className="paint-tools">
         <div className="paint-toolbar" role="group" aria-label="Painting tools">

@@ -133,6 +133,8 @@ async function main() {
   ];
 
   await s('Page.navigate', { url: BASE });
+  await waitFor(`!!document.querySelector('#books .studio-section-title button')`, 20000, 'story library toggle');
+  await evaluate(`document.querySelector('#books .studio-section-title button').click()`);
   await waitFor(`document.querySelectorAll('.studio-books a').length === ${gifts.length} && !!document.querySelector('a[download][href="/five-colouring-adventures.pdf"]')`, 20000, 'studio library');
   await evaluate(`document.querySelector('#pictures button').click()`);
   await waitFor(`document.querySelectorAll('.studio-pictures a').length === ${PICTURES.length} && document.documentElement.scrollWidth <= innerWidth`, 5000, 'mobile picture library');
@@ -307,9 +309,24 @@ async function main() {
   check('Undo restores zoomed canvas', await centerColor() === zoomBefore);
   await tool('Reset zoom');
   check('Reset zoom returns to 1x', await evaluate('document.querySelector("[aria-label=\\"Reset zoom\\"]").textContent === "1×"'));
+  const toolbarFits = () => evaluate(`(() => {
+    const bar = document.querySelector('.paint-viewbar');
+    const bounds = bar.getBoundingClientRect();
+    return bar.scrollWidth <= bar.clientWidth && [...bar.querySelectorAll('a,button')].every(button => {
+      const rect = button.getBoundingClientRect();
+      return rect.width > 0 && rect.left >= bounds.left && rect.right <= bounds.right
+        && rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+    });
+  })()`);
+  check('Paint toolbar includes Expand without scrolling', await toolbarFits());
   await tool('Expand picture');
   await sleep(150);
   check('Expand picture opens large canvas cleanly', await evaluate('!!document.querySelector(".paint.is-expanded") && document.querySelector(".paint-sheet").getBoundingClientRect().width >= 360 && document.documentElement.scrollWidth <= window.innerWidth'));
+  check('Home, Save and Done fit without scrolling', await toolbarFits());
+  check('Expanded painting stays square', await evaluate(`(() => {
+    const rect = document.querySelector('.paint-sheet').getBoundingClientRect();
+    return Math.abs(rect.width - rect.height) <= 1;
+  })()`));
   await screenshot('paint-expanded-390.png');
   await tool('Exit expanded view');
   await sleep(150);

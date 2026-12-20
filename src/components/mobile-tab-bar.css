@@ -162,6 +162,24 @@ body:has(.mobile-tabbar) .tr-app {
   padding-bottom: calc(92px + env(safe-area-inset-bottom)) !important;
 }
 
+/* Avoid re-blurring the moving page under fixed Android WebView controls. */
+.mobile-tabbar[data-platform="android"],
+body:has(.mobile-tabbar[data-platform="android"]) :is(.studio-top, .cs-header) {
+  background: #fff;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  transform: translateZ(0);
+}
+
+.mobile-tabbar[data-platform="android"].is-dark {
+  background: #0b1026;
+}
+
+.mobile-tabbar[data-platform="android"] .mobile-tab-icon svg {
+  filter: none;
+}
+
 @media print {
   .mobile-tabbar {
     display: none !important;

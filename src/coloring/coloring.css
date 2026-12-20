@@ -690,8 +690,14 @@ body {
   color: var(--cs-indigo-dark);
 }
 
-.paint-sheet {
+.paint-sheet-slot {
   grid-area: sheet;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+
+.paint-sheet {
   position: relative;
   isolation: isolate;
   background: white;
@@ -757,35 +763,32 @@ body {
 .paint-viewbar {
   grid-area: viewbar;
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 5px;
   width: 100%;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
 }
 
-.paint-viewbar::-webkit-scrollbar {
-  display: none;
+/* Wrap the actions together instead of pushing Done off the right edge. */
+.paint-view-group {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 5px;
 }
 
 .paint .paint-viewbar button:not(.cs-btn) {
-  flex: 0 0 auto;
-  height: 36px;
+  flex: 1 0 auto;
+  min-width: 44px;
+  height: 44px;
   font: 700 12px system-ui;
   gap: 4px;
-  padding: 0 9px;
+  padding: 0 7px;
   white-space: nowrap;
 }
 
 .paint .paint-viewbar .paint-zoom-readout {
-  min-width: 40px;
-}
-
-.paint .paint-viewbar .paint-save-btn,
-.paint .paint-viewbar .paint-expand-btn {
-  flex: 1 0 auto;
+  min-width: 54px;
 }
 
 .paint .paint-viewbar .paint-expand-btn {
@@ -826,14 +829,27 @@ body {
 
   .paint.is-expanded .paint-palettes,
   .paint.is-expanded .paint-settings,
+  .paint.is-expanded .scratch-toggle-btn,
+  .paint.is-expanded .scratch-panel,
+  .paint.is-expanded .cs-btn-telegram,
   .paint.is-expanded .cs-btn-primary {
     display: none;
   }
 
+  .paint.is-expanded .paint-sheet-slot {
+    align-self: stretch;
+    container-type: size;
+    min-height: 0;
+  }
+
   .paint.is-expanded .paint-sheet {
-    width: min(100%, calc(100dvh - 205px));
-    max-height: 100%;
-    margin: auto;
+    /* Fit the square to the actual space left by the toolbar and safe areas. */
+    width: min(100cqw, 100cqh);
+  }
+
+  .paint.is-expanded .paint-tools {
+    max-height: 40dvh;
+    overflow-y: auto;
   }
 
   .paint.is-expanded .paint-swatches {

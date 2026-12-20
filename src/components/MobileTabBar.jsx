@@ -151,6 +151,7 @@ export default function MobileTabBar({ active = 'studio', lang = 'en', dark = fa
   return (
     <nav
       className={`mobile-tabbar${dark ? ' is-dark' : ''} is-native`}
+      data-platform={window.Capacitor?.getPlatform?.()}
       aria-label="App navigation"
       data-testid="mobile-tab-bar"
     >

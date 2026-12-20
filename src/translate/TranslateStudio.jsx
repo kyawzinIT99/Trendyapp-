@@ -247,7 +247,7 @@ export default function TranslateStudio() {
         model: data.model || 'models/gemini-4-live-translate',
         sourceLanguageCode: sourceCode,
         targetLanguageCode: targetCode,
-        echoTargetLanguage: true,
+        echoTargetLanguage: false,
         maxSessionSeconds: data.maxSessionSeconds || 180,
         silenceTimeoutSeconds: data.silenceTimeoutSeconds || 30,
         muted: false,
@@ -483,7 +483,7 @@ export default function TranslateStudio() {
             )}
           </div>
           <p className="tr-dock-note">
-            <Globe size={13} /> Powered by Gemini Live Translate · Separate <strong>TRANS-</strong> minute wallet (not included in free or CLUB- VIP).
+            <Globe size={13} /> Powered by Gemini Live Translate · <strong>2:00 free trial</strong> with active CLUB- VIP · Need more? Use a <strong>TRANS-</strong> refill code.
           </p>
         </section>
 

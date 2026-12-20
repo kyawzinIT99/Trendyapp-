@@ -55,7 +55,7 @@ export function createLiveTranslateSession({
   model = 'models/gemini-4-live-translate',
   sourceLanguageCode = 'en',
   targetLanguageCode = 'es',
-  echoTargetLanguage = true,
+  echoTargetLanguage = false,
   maxSessionSeconds = 180,
   silenceTimeoutSeconds = 30,
   muted = false,
@@ -71,6 +71,7 @@ export function createLiveTranslateSession({
   let outputCtx = null;
   let processor = null;
   let sourceNode = null;
+  let muteGain = null;
   let nextPlayTime = 0;
   let activeSources = [];
   let closed = false;
@@ -131,6 +132,10 @@ export function createLiveTranslateSession({
     if (sourceNode) {
       try { sourceNode.disconnect(); } catch { /* ignore */ }
       sourceNode = null;
+    }
+    if (muteGain) {
+      try { muteGain.disconnect(); } catch { /* ignore */ }
+      muteGain = null;
     }
     if (micStream) {
       for (const track of micStream.getTracks()) track.stop();
@@ -247,7 +252,14 @@ export function createLiveTranslateSession({
           });
         };
         sourceNode.connect(processor);
-        processor.connect(inputCtx.destination);
+        if (typeof inputCtx.createGain === 'function') {
+          muteGain = inputCtx.createGain();
+          muteGain.gain.value = 0;
+          processor.connect(muteGain);
+          muteGain.connect(inputCtx.destination);
+        } else {
+          processor.connect(inputCtx.destination);
+        }
 
         remainingSeconds = maxSessionSeconds;
         elapsedSeconds = 0;
@@ -277,6 +289,9 @@ export function createLiveTranslateSession({
             lastActivityMs = Date.now();
             if (!isMuted) onStatus('speaking');
             playPcm24(part.inlineData.data);
+          } else if (part.text) {
+            lastActivityMs = Date.now();
+            onTranscript({ role: 'target', text: part.text });
           }
         }
       }

@@ -313,11 +313,13 @@ async function defaultMintToken({ apiKey, targetLanguageCode }) {
       newSessionExpireTime,
       bidiGenerateContentSetup: {
         model: TRANSLATE_MODEL,
+        inputAudioTranscription: {},
+        outputAudioTranscription: {},
         generationConfig: {
           responseModalities: ['AUDIO'],
           translationConfig: {
             targetLanguageCode,
-            echoTargetLanguage: true,
+            echoTargetLanguage: false,
           },
         },
       },

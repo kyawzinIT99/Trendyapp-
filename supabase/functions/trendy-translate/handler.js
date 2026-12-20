@@ -12,9 +12,10 @@ const DEFAULT_ORIGINS = [
 ];
 const TRANSLATE_MODEL = 'models/gemini-4-live-translate';
 const MAX_SESSION_SECONDS = 180;
+const VIP_FREE_TRIAL_SECONDS = 120; // One-time 2 free minutes per active CLUB- VIP code
 const SILENCE_TIMEOUT_SECONDS = 30;
 const GLOBAL_BUCKET = '__GLOBAL__';
-const DEFAULT_GLOBAL_DAILY_SECONDS = 3600; // 60 min/day kill-switch
+const DEFAULT_GLOBAL_DAILY_SECONDS = 1800; // 30 min/day kill-switch (~$1-$2/day max)
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 class RequestError extends Error {
@@ -87,11 +88,48 @@ export function createTranslateHandler({
 
   async function requireActiveCredit(rawCode) {
     const code = normalizeTranslateCode(rawCode);
-    if (!code || code.startsWith('CLUB-')) {
-      throw new RequestError(403, 'Live Translate requires a dedicated TRANS- refill code (not included in free or CLUB- VIP).');
+    if (!code) {
+      throw new RequestError(400, 'Enter your CLUB- VIP code (2 free min) or a TRANS- refill code.');
     }
+
+    // Active CLUB- VIP members receive a one-time 2-minute free trial row in studio_translate_credits.
+    if (code.startsWith('CLUB-')) {
+      if (!/^CLUB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
+        throw new RequestError(400, 'Invalid CLUB- code format.');
+      }
+      if (typeof store.getSubscription !== 'function') {
+        throw new RequestError(403, 'Live Translate requires a dedicated TRANS- refill code.');
+      }
+      const sub = await store.getSubscription(code);
+      if (!sub || sub.status !== 'active') {
+        throw new RequestError(403, 'Active Club VIP code required for your 2 free trial minutes.');
+      }
+      const renewsMs = sub.renews_at ? new Date(sub.renews_at).getTime() : NaN;
+      if (!Number.isFinite(renewsMs) || renewsMs <= nowFn().getTime()) {
+        throw new RequestError(403, 'Your Club VIP code has expired. Renew or use a TRANS- refill code.');
+      }
+      let credit = await store.getCredit(code);
+      if (!credit) {
+        const nowIso = nowFn().toISOString();
+        credit = await store.createCredit({
+          code,
+          label: 'VIP 2-min free trial',
+          total_seconds: VIP_FREE_TRIAL_SECONDS,
+          used_seconds: 0,
+          status: 'active',
+          expires_at: sub.renews_at || null,
+          created_at: nowIso,
+          updated_at: nowIso,
+        });
+      }
+      if (credit.status !== 'active') {
+        throw new RequestError(403, 'This code is paused or revoked for Live Translate.');
+      }
+      return credit;
+    }
+
     if (!/^TRANS-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
-      throw new RequestError(400, 'Invalid TRANS- credit code format.');
+      throw new RequestError(400, 'Invalid code format. Use CLUB-XXXX-XXXX or TRANS-XXXX-XXXX.');
     }
     const credit = await store.getCredit(code);
     if (!credit) throw new RequestError(404, 'TRANS- credit code not found.');
@@ -108,6 +146,7 @@ export function createTranslateHandler({
     return json(200, {
       ok: true,
       code: credit.code,
+      isTrial: credit.code.startsWith('CLUB-'),
       totalSeconds: credit.total_seconds,
       usedSeconds: credit.used_seconds,
       remainingSeconds,
@@ -119,7 +158,10 @@ export function createTranslateHandler({
     const credit = await requireActiveCredit(body.code);
     const remainingSeconds = remainingOf(credit);
     if (remainingSeconds <= 0) {
-      throw new RequestError(402, 'No minutes remaining. Please refill your TRANS- balance.');
+      const msg = credit.code.startsWith('CLUB-')
+        ? 'Your 2 free trial minutes are used up! Want more? Get a TRANS- refill pack to keep translating.'
+        : 'No minutes remaining. Want more? Refill your TRANS- balance to keep translating.';
+      throw new RequestError(402, msg);
     }
 
     const today = todayIso(nowFn());

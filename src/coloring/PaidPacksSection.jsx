@@ -16,6 +16,7 @@ import {
   CLUB_PLANS,
   FALLBACK_PAID_PACKS,
   fetchPaidPacks,
+  formatPackCompareAt,
   formatPackPrice,
   formatServiceTelegramMessage,
   generatePackOrderRef,
@@ -693,8 +694,20 @@ export default function PaidPacksSection({ lang = 'en' }) {
               <tr>
                 <td>{my ? 'စျေးနှုန်း' : 'Price'}</td>
                 <td>{my ? 'အခမဲ့' : 'Free'}</td>
-                <td className="is-best"><strong>A$1.99 · 69 THB</strong></td>
-                <td><strong>A$14.99 · 499 THB</strong></td>
+                <td className="is-best">
+                  <div className="studio-price-stack">
+                    <span className="studio-price-old">A$4.99 · 169 THB</span>
+                    <span className="studio-price-off">-60% OFF</span>
+                    <strong>A$1.99 · 69 THB</strong>
+                  </div>
+                </td>
+                <td>
+                  <div className="studio-price-stack">
+                    <span className="studio-price-old">A$39.99 · 1,299 THB</span>
+                    <span className="studio-price-off">-63% OFF</span>
+                    <strong>A$14.99 · 499 THB</strong>
+                  </div>
+                </td>
               </tr>
               <tr>
                 <td>{my ? 'စာမျက်နှာ & အရွယ်' : 'Pages & Format'}</td>
@@ -745,6 +758,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
         {packs.map((pack) => {
           const title = my ? pack.title_my : pack.title_en;
           const summary = my ? pack.summary_my : pack.summary_en;
+          const compareAt = formatPackCompareAt(pack, lang);
           const pagesLabel = my
             ? `${toMyanmarDigits(pack.page_count)} မျက်နှာ A4`
             : `${pack.page_count} A4 pages`;
@@ -764,7 +778,15 @@ export default function PaidPacksSection({ lang = 'en' }) {
               <div className="studio-pack-body">
                 <div className="studio-pack-meta">
                   <span>{pagesLabel}</span>
-                  <strong>{formatPackPrice(pack, lang)}</strong>
+                  <div className="studio-price-stack is-right">
+                    {compareAt && (
+                      <div className="studio-price-old-row">
+                        <span className="studio-price-old">{compareAt.shortLabel}</span>
+                        <span className="studio-price-off">-{compareAt.discountPct}% OFF</span>
+                      </div>
+                    )}
+                    <strong>{formatPackPrice(pack, lang)}</strong>
+                  </div>
                 </div>
                 <h3>{title}</h3>
                 <p>{summary}</p>

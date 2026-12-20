@@ -124,6 +124,36 @@ export function getPaidPacksEndpoint() {
   return url ? `${url}/functions/v1/trendy-paid-packs` : '';
 }
 
+export const PACK_COMPARE_AT = {
+  'cozy-cute-bold-easy': {
+    price_aud_cents: 499,
+    price_thb: 169,
+    price_mmk: 16500,
+    discount_pct: 60,
+  },
+  'shop-school-commercial-pack': {
+    price_aud_cents: 3999,
+    price_thb: 1299,
+    price_mmk: 129000,
+    discount_pct: 63,
+  },
+};
+
+export function formatPackCompareAt(pack, lang = 'en') {
+  const compare = PACK_COMPARE_AT[pack?.id];
+  if (!compare) return null;
+  const aud = (compare.price_aud_cents / 100).toFixed(2);
+  const thb = compare.price_thb.toLocaleString('en-US');
+  const mmk = compare.price_mmk.toLocaleString('en-US');
+  return {
+    discountPct: compare.discount_pct,
+    shortLabel: `A$${aud} · ${thb} THB`,
+    fullLabel: lang === 'my'
+      ? `A$${aud} · ${thb} ฿ · ${mmk} ကျပ်`
+      : `A$${aud} · ${thb} THB · ${mmk} MMK`,
+  };
+}
+
 export function formatPackPrice(pack, lang = 'en') {
   const aud = (Number(pack?.price_aud_cents || 0) / 100).toFixed(2);
   const thb = Number(pack?.price_thb || 0).toLocaleString('en-US');

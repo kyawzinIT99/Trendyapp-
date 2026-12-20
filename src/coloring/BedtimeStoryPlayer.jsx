@@ -780,9 +780,9 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
             className="bedtime-cover-pill"
           />
           <div>
-            <strong>{storyTitleEn}</strong>
+            <strong>{my ? storyTitleMy : storyTitleEn}</strong>
             <small>
-              {storyTitleMy} · Scene {sceneIdx + 1}/{pages.length}
+              {my ? `${storyTitleEn} · Scene ${sceneIdx + 1}/${pages.length}` : `Scene ${sceneIdx + 1} / ${pages.length}`}
             </small>
           </div>
         </div>
@@ -933,7 +933,7 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
               const hasAi = Array.isArray(audioManifest[gift.id]) && audioManifest[gift.id].length > 0;
               return (
                 <option key={gift.id} value={gift.id}>
-                  {!free && !isClub ? '🔒 VIP · ' : ''}{hasAi ? '✨ AI Voice · ' : ''}{theme.label.en} ({theme.label.my})
+                  {!free && !isClub ? '🔒 VIP · ' : ''}{hasAi ? '✨ AI Voice · ' : ''}{my ? `${theme.label.my} (${theme.label.en})` : theme.label.en}
                 </option>
               );
             })}
@@ -971,13 +971,15 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
           >
             <Music size={14} /> Lullaby
           </button>
-          <button
-            type="button"
-            className="bedtime-chip is-on"
-            onClick={() => setCaptionMode((m) => (m === 'both' ? 'en' : m === 'en' ? 'my' : 'both'))}
-          >
-            {captionMode === 'both' ? 'EN + MY' : captionMode.toUpperCase()}
-          </button>
+          {my && (
+            <button
+              type="button"
+              className="bedtime-chip is-on"
+              onClick={() => setCaptionMode((m) => (m === 'both' ? 'en' : m === 'en' ? 'my' : 'both'))}
+            >
+              {captionMode === 'both' ? 'EN + MY' : captionMode.toUpperCase()}
+            </button>
+          )}
         </div>
       </div>
     </div>

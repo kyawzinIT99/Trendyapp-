@@ -21,7 +21,7 @@ test('Public story links and sitemap point to complete localized books', () => {
       assert.ok(html.includes('theme=' + gift.id + '&amp;lang=' + lang));
       assert.equal(html.match(/<figure>/g).length, 10);
       assert.equal(html.split('class="translation" lang="' + (lang === 'en' ? 'my' : 'en') + '"').length, 11);
-      assert.ok(html.includes('data-paired="' + (gift.id === 'valley') + '"'));
+      assert.ok(html.includes('data-paired="false"'));
       if (gift.id === 'valley') {
         assert.ok(existsSync('public/lantern-valley-en-my.pdf'));
         assert.ok(html.includes('href="/lantern-valley-en-my.pdf" download'));

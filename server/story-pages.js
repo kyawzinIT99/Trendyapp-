@@ -9,7 +9,8 @@ const story = (gift) => THEMES.find((t) => t.id === 'story-' + gift.id);
 
 function render(gift, lang) {
   const my = lang === 'my';
-  const paired = gift.id === 'valley';
+  const isValley = gift.id === 'valley';
+  const paired = false;
   const second = my ? 'en' : 'my';
   const { label, pages } = story(gift);
   const activity = activities[gift.id];
@@ -18,7 +19,7 @@ function render(gift, lang) {
   const title = escape(label[lang] + (my ? ' | အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင် | Trendy' : ' | Free Printable Coloring Story | Trendy'));
   const description = escape(pages[0].story[lang] + (my
     ? ' အွန်လိုင်းမှာ ဆေးခြယ်ပါ။ နှစ်ဘာသာ ပုံပြင် ၅ ပုဒ်နဲ့ ပုံ ၅၀ ပါတဲ့ ၅၆ မျက်နှာ PDF ကို အခမဲ့ ရယူပါ။'
-    : ' Paint online or get the free 56-page PDF with five stories in English and Burmese and 50 pictures to colour.'));
+    : ' Paint online or get the free 56-page PDF with five illustrated stories and 50 pictures to colour.'));
   const url = origin + storyPath(gift, lang);
   const editor = giftLink(gift, lang, origin, 'story', 'story').slice(origin.length);
   const isMobile = process.env.VITE_MOBILE_APP === '1';
@@ -53,7 +54,7 @@ function render(gift, lang) {
   </div>`;
   const action = `<div class="actions">
     <a href="/colour-together-${lang}.pdf" download>${my ? 'လေ့ကျင့်ခန်း PDF · ၁၂ မျက်နှာ' : 'Activity PDF · 12 pages'}</a>
-    ${paired ? `<a href="/lantern-valley-en-my.pdf" download>${my ? 'မီးပုံးချိုင့်ဝှမ်း PDF · ၁၂ မျက်နှာ' : 'Lantern Valley PDF · 12 pages'}</a>` : ''}
+    ${isValley ? `<a href="/lantern-valley-en-my.pdf" download>${my ? 'မီးပုံးချိုင့်ဝှမ်း PDF · ၁၂ မျက်နှာ' : 'Lantern Valley PDF · 12 pages'}</a>` : ''}
   </div>`;
   const languages = ['en', 'my'];
   const pictures = pages.map((p, i) => `<figure>
@@ -91,14 +92,14 @@ function render(gift, lang) {
         <strong>${isFree ? (my ? 'အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင်' : 'Free coloring story') : (my ? 'VIP ပုံပြင်' : 'VIP story preview')}</strong>
         <h1>${escape(label[lang])}</h1>
         <p>${prompts[0]}</p>
-        <p class="edition">${my ? 'နှစ်ဘာသာ ပုံပြင် ၅ ပုဒ် · ပုံ ၅၀ · 17 MB' : '5 bilingual stories · 50 pictures · 17 MB'}</p>
+        <p class="edition">${my ? 'နှစ်ဘာသာ ပုံပြင် ၅ ပုဒ် · ပုံ ၅၀ · 17 MB' : '5 illustrated stories · 50 pictures · 17 MB'}</p>
         ${opening}
         ${promoBanner}
       </div>
       <img class="cover" fetchpriority="high" src="/cover-${gift.id}.jpg" width="762" height="506" alt="${escape(label[lang])}">
     </section>
     <div class="reading">
-      <button id="paired" aria-pressed="${paired}" aria-controls="scenes">${my ? 'နှစ်ဘာသာဖတ်မယ်' : 'Read in both languages'}</button>
+      <button id="paired" aria-pressed="${paired}" aria-controls="scenes">${my ? 'နှစ်ဘာသာဖတ်မယ်' : 'Show translation'}</button>
     </div>
     <section id="scenes" class="scenes">${pictures.join('')}</section>
     <section id="activity">

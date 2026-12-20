@@ -150,30 +150,32 @@ export default function LiveStoryBuddy({ lang = 'en' }) {
         {!isClub && <span className="studio-tier-vip">VIP</span>}
       </div>
 
-      <div className="studio-story-buddy-mode" role="radiogroup" aria-label={my ? 'AI အသံ ဘာသာစကား' : 'AI voice language'}>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={voiceMode === 'en'}
-          className={voiceMode === 'en' ? 'is-active' : ''}
-          disabled={busy}
-          onClick={() => setVoiceMode('en')}
-          data-testid="story-buddy-mode-en"
-        >
-          🇬🇧 English Only (Default)
-        </button>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={voiceMode === 'both'}
-          className={voiceMode === 'both' ? 'is-active' : ''}
-          disabled={busy}
-          onClick={() => setVoiceMode('both')}
-          data-testid="story-buddy-mode-both"
-        >
-          🌐 + Optional Burmese Hints
-        </button>
-      </div>
+      {my && (
+        <div className="studio-story-buddy-mode" role="radiogroup" aria-label="AI အသံ ဘာသာစကား">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={voiceMode === 'en'}
+            className={voiceMode === 'en' ? 'is-active' : ''}
+            disabled={busy}
+            onClick={() => setVoiceMode('en')}
+            data-testid="story-buddy-mode-en"
+          >
+            🇬🇧 English Only (Default)
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={voiceMode === 'both'}
+            className={voiceMode === 'both' ? 'is-active' : ''}
+            disabled={busy}
+            onClick={() => setVoiceMode('both')}
+            data-testid="story-buddy-mode-both"
+          >
+            🌐 + Optional Burmese Hints
+          </button>
+        </div>
+      )}
 
       <div className="studio-story-buddy-controls">
         <label className="studio-story-buddy-select">

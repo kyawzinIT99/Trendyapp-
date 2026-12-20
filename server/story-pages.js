@@ -93,11 +93,6 @@ function render(gift, lang) {
         <p class="edition">${my ? 'နှစ်ဘာသာ ပုံပြင် ၅ ပုဒ် · ပုံ ၅၀ · 17 MB' : '5 bilingual stories · 50 pictures · 17 MB'}</p>
         ${opening}
         ${promoBanner}
-        <div class="extras">
-          <a class="jump" href="#short-books">${my ? '၁၂ မျက်နှာ PDF' : 'Smaller PDFs'}</a>
-          <a class="jump" href="#activity">${my ? 'မိသားစုလှုပ်ရှားမှု' : 'Family activity sheet'}</a>
-          <a class="jump" data-editor href="${escape(editor)}">${my ? 'မွေးနေ့လက်ဆောင်' : 'Personalise a birthday gift'}</a>
-        </div>
       </div>
       <img class="cover" fetchpriority="high" src="/cover-${gift.id}.jpg" width="762" height="506" alt="${escape(label[lang])}">
     </section>
@@ -144,6 +139,7 @@ function render(gift, lang) {
         <a class="send" href="${escape(telegramLink(url + '?via=telegram', lang))}">Telegram</a>
         <a class="promo-wa-link" href="${escape(whatsappUrl)}" target="_blank" rel="noreferrer">${my ? 'WhatsApp မှ မေး/မှာမည်' : 'WhatsApp Business'}</a>
         <a class="order-tg send" href="${escape(orderTgUrl)}" target="_blank" rel="noreferrer">${my ? 'Telegram မှ ပုံပြင်စာအုပ် မှာ/မေးမည်' : 'Ask / Order Story Book on Telegram'}</a>
+        <a data-editor href="${escape(editor)}">${my ? 'မွေးနေ့လက်ဆောင် ဖန်တီးမယ်' : 'Personalise a birthday gift'}</a>
         <button hidden type="button" id="share">${my ? 'မျှဝေမယ်' : 'Share story'}</button>
         <button type="button" id="copy">${my ? 'လင့်ခ်ကူးရန်' : 'Copy link'}</button>
       </div>

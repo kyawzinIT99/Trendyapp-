@@ -4,6 +4,7 @@ import {
   Mic, MicOff, Search, Send, Trash2, Volume2, Wallet, X,
 } from 'lucide-react';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
+import MobileTabBar from '../components/MobileTabBar.jsx';
 import { LANGUAGES, REFILL_PACKS, getLanguage, searchLanguages } from './languages.js';
 import { createLiveTranslateSession } from './translateClient.js';
 import {
@@ -543,6 +544,7 @@ export default function TranslateStudio() {
           </div>
         </div>
       )}
+      <MobileTabBar active="translate" lang="en" dark basePrefix="../" />
     </div>
   );
 }

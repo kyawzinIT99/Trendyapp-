@@ -7,6 +7,7 @@ import { PICTURES } from './catalog.js';
 import ScratchFactsCard from './ScratchFactsCard.jsx';
 import TraceGuide from './TraceGuide.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
+import MobileTabBar from '../components/MobileTabBar.jsx';
 
 const MODES = [
   { id: 'scratch', en: '🌈 Scratch Foil', my: '🌈 ရောင်စုံခြစ်ဆွဲ' },
@@ -583,6 +584,7 @@ export default function DrawStudio() {
         </div>
         </div>
       </main>
+      <MobileTabBar active="draw" lang={lang} basePrefix="./" />
     </div>
   );
 }

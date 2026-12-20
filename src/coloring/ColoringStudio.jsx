@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Palette, Send } from 'lucide-react';
 import PaintStudio from './PaintStudio.jsx';
 import ClubGateBanner from '../components/ClubGateBanner.jsx';
+import MobileTabBar from '../components/MobileTabBar.jsx';
 import { useClubAccess } from '../services/clubAccess.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { paintedImage, readPaint, savePaint } from './paint.js';
@@ -551,6 +552,7 @@ export default function ColoringStudio() {
         </section>
         </>}
       </main>
+      <MobileTabBar active="paint" lang={language === 'my' ? 'my' : 'en'} basePrefix="./" />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import PaidPacksSection from './PaidPacksSection.jsx';
 import LiveStoryBuddy from './LiveStoryBuddy.jsx';
 import BedtimeStoryPlayer from './BedtimeStoryPlayer.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
+import MobileTabBar from '../components/MobileTabBar.jsx';
 import './studio-home.css';
 
 const params = new URLSearchParams(location.search);
@@ -348,5 +349,6 @@ export default function StudioHome() {
         </p>
       </footer>
     </main>
+    <MobileTabBar active="studio" lang={lang} basePrefix="./" />
   </div>;
 }

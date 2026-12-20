@@ -564,7 +564,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
           <ClubGateBanner
             featureLabel={`${vipPrompt} (50+ VIP Scenes)`}
             lang={language === 'my' ? 'my' : 'en'}
-            plansHref="./#packs"
+            plansHref={import.meta.env.VITE_MOBILE_APP === '1' ? './index.html#vip-unlock' : './#vip-unlock'}
             onClose={() => setVipPrompt('')}
           />
         )}

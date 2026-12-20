@@ -119,8 +119,11 @@ export default function StudioHome() {
           <a
             className="studio-vip-nav"
             data-testid="header-vip-btn"
-            href="#packs"
-            onClick={() => window.dispatchEvent(new Event('trendy-open-unlock'))}
+            href="#vip-unlock"
+            onClick={(e) => {
+              e.preventDefault();
+              window.dispatchEvent(new Event('trendy-open-unlock'));
+            }}
           >
             {isClub ? '🌟 VIP' : (my ? '🔑 VIP ကုဒ်' : '🔑 VIP')}
           </a>
@@ -196,8 +199,9 @@ export default function StudioHome() {
       <div className="studio-drawer-foot">
         <a
           className="studio-drawer-vip"
-          href="#packs"
-          onClick={() => {
+          href="#vip-unlock"
+          onClick={(e) => {
+            e.preventDefault();
             setMenuOpen(false);
             window.dispatchEvent(new Event('trendy-open-unlock'));
           }}
@@ -392,7 +396,7 @@ export default function StudioHome() {
         </div>
       </section>
       )}
-      {!storiesView && <PaidPacksSection lang={lang} />}
+      <PaidPacksSection lang={lang} />
       {!storiesView && (
       <footer>
         {!isNativeMobile && (

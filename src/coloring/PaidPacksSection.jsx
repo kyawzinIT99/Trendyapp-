@@ -80,20 +80,31 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const [fbStatus, setFbStatus] = useState(null);
 
   useEffect(() => {
+    const focusCodeBox = (delay = 120) => {
+      setTimeout(() => {
+        const box = document.getElementById('vip-unlock') || document.getElementById('packs');
+        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const input = document.getElementById('pack-unlock-code');
+        if (input) input.focus({ preventScroll: true });
+      }, delay);
+    };
     const openUnlock = () => {
+      setMobileTab('code');
       setUnlockOpen(true);
       setError('');
-      setTimeout(() => {
-        const box = document.getElementById('vip-unlock');
-        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        document.getElementById('pack-unlock-code')?.focus({ preventScroll: true });
-      }, 100);
+      focusCodeBox(100);
     };
     window.addEventListener('trendy-open-unlock', openUnlock);
     const scrollToHash = () => {
       const targetId = window.location.hash.slice(1);
       if (targetId === 'print-packs' || targetId === 'packs' || targetId === 'vip-unlock') {
-        if (targetId === 'vip-unlock') setUnlockOpen(true);
+        if (targetId === 'packs' || targetId === 'vip-unlock') {
+          setMobileTab('code');
+          setUnlockOpen(true);
+          setError('');
+          requestAnimationFrame(() => focusCodeBox(140));
+          return;
+        }
         requestAnimationFrame(() => {
           setTimeout(() => {
             document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });

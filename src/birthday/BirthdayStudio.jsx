@@ -498,8 +498,8 @@ export default function BirthdayStudio() {
           <ClubGateBanner
             featureLabel="All Birthday VIP Themes, Soundtracks & 30s MP4"
             lang={language === 'my' ? 'my' : 'en'}
-            plansHref="../coloring/#packs"
-            openInNewTab
+            plansHref={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html#vip-unlock' : '../coloring/#vip-unlock'}
+            openInNewTab={import.meta.env.VITE_MOBILE_APP !== '1'}
             onClose={() => setHeaderVipOpen(false)}
           />
         )}
@@ -822,7 +822,7 @@ export default function BirthdayStudio() {
             <ClubGateBanner
               featureLabel={vipFeature}
               lang={language === 'my' ? 'my' : 'en'}
-              plansHref="../coloring/#packs"
+              plansHref={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html#vip-unlock' : '../coloring/#vip-unlock'}
               onClose={() => setVipFeature('')}
             />
           )}
@@ -902,7 +902,7 @@ export default function BirthdayStudio() {
                     </a>
                   </>
                 )}
-                <a className="bs-club-link" href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html#packs' : '../coloring/#packs'}>
+                <a className="bs-club-link" href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html#vip-unlock' : '../coloring/#vip-unlock'}>
                   {language === 'my'
                     ? '🌟 Trendy Studio Club VIP · မွေးနေ့ + ပုံပြင် + ဆေးခြယ် အားလုံးသုံးခွင့်'
                     : '🌟 Trendy Studio Club VIP · All-Access (Birthday + Stories + Painting)'}

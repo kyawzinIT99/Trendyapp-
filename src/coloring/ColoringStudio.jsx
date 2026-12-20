@@ -484,7 +484,7 @@ export default function ColoringStudio() {
             <ClubGateBanner
               featureLabel={clubGateFeature}
               lang={language === 'my' ? 'my' : 'en'}
-              plansHref="./#packs"
+              plansHref={import.meta.env.VITE_MOBILE_APP === '1' ? './index.html#vip-unlock' : './#vip-unlock'}
               openInNewTab
               onClose={() => setClubGateFeature(null)}
             />

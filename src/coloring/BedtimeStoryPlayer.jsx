@@ -671,7 +671,6 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     if (entry && !isClub && !entry.free) {
       closePlayer();
       window.dispatchEvent(new Event('trendy-open-unlock'));
-      document.getElementById('packs')?.scrollIntoView({ behavior: 'smooth' });
       return;
     }
     setStoryId(id);

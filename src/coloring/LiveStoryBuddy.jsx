@@ -50,7 +50,6 @@ export default function LiveStoryBuddy({ lang = 'en' }) {
   async function handleStart() {
     if (!isClub || !session?.memberCode) {
       window.dispatchEvent(new Event('trendy-open-unlock'));
-      document.getElementById('packs')?.scrollIntoView({ behavior: 'smooth' });
       return;
     }
 

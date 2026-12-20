@@ -2,7 +2,8 @@
 import { storyThemes } from './stories.js';
 
 export const PAPER_SIZES = {
-  a4: { id: 'a4', label: 'A4', sub: '210 × 297 mm', ptW: 595.28, ptH: 841.89, pxW: 1654, pxH: 2339 },
+  a4: { id: 'a4', label: 'A4', sub: '210 × 297 mm · No trim', ptW: 595.28, ptH: 841.89, pxW: 1654, pxH: 2339 },
+  a5: { id: 'a5', label: 'A5', sub: '148 × 210 mm · No trim', ptW: 419.53, ptH: 595.28, pxW: 1165, pxH: 1654 },
   letter: { id: 'letter', label: 'US Letter', sub: '8.5 × 11 in', ptW: 612, ptH: 792, pxW: 1700, pxH: 2200 },
 };
 

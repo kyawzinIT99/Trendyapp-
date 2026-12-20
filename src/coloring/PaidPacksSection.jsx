@@ -339,7 +339,9 @@ export default function PaidPacksSection({ lang = 'en' }) {
           <h2>
             {isClub
               ? (my ? 'Club VIP ဖွင့်ပြီးပါပြီ' : 'Club VIP Active')
-              : 'Trendy Club VIP'}
+              : (isNativeMobile
+                ? (my ? 'အခမဲ့ ရက် ၃၀ စမ်းသပ်ခွင့်' : 'Free 30-Day Launch Pass')
+                : 'Trendy Club VIP')}
           </h2>
           <p>
             {isClub
@@ -481,9 +483,13 @@ export default function PaidPacksSection({ lang = 'en' }) {
               setRegName('');
               setRegStatus({
                 ok: true,
-                text: my
-                  ? `✅ မှတ်ပုံတင်ပြီးပါပြီ (${data.requestRef || 'OK'}) — အတည်ပြုပြီးပါက VIP ကုဒ်ကို ${email} သို့ အလိုအလျောက် ပို့ပေးပါမည်။`
-                  : `✅ Registered (${data.requestRef || 'OK'}) — your VIP code will be emailed to ${email} once confirmed.`,
+                text: isNativeMobile
+                  ? (my
+                    ? `✅ မှတ်ပုံတင်ပြီးပါပြီ (${data.requestRef || 'OK'}) — အခမဲ့ ဖွင့်ခွင့်ကုဒ်ကို ${email} သို့ အီးမေးလ်ဖြင့် ပို့ပေးပါမည်။`
+                    : `✅ Registered (${data.requestRef || 'OK'}) — your free unlock code will be emailed to ${email}.`)
+                  : (my
+                    ? `✅ မှတ်ပုံတင်ပြီးပါပြီ (${data.requestRef || 'OK'}) — အတည်ပြုပြီးပါက VIP ကုဒ်ကို ${email} သို့ အလိုအလျောက် ပို့ပေးပါမည်။`
+                    : `✅ Registered (${data.requestRef || 'OK'}) — your VIP code will be emailed to ${email} once confirmed.`),
               });
             } catch (err) {
               setRegStatus({ ok: false, text: err.message });
@@ -528,9 +534,13 @@ export default function PaidPacksSection({ lang = 'en' }) {
 
       {!isClub && (
         <p className="studio-mobile-vip-note">
-          {my
-            ? 'ငွေပေးချေပြီးပါက VIP ကုဒ်ကို အီးမေးလ်ဖြင့် အလိုအလျောက် ပို့ပေးပါမည်။'
-            : 'Your VIP code is emailed automatically after confirmation.'}
+          {isNativeMobile
+            ? (my
+              ? 'အစောပိုင်း မိသားစုများအတွက် အခမဲ့ — အီးမေးလ် မှတ်ပုံတင်လိုက်ပါက ဖွင့်ခွင့်ကုဒ်ကို အီးမေးလ်ဖြင့် ပို့ပေးပါမည်။'
+              : 'Free for early families — register your email and we will send your unlock code.')
+            : (my
+              ? 'ငွေပေးချေပြီးပါက VIP ကုဒ်ကို အီးမေးလ်ဖြင့် အလိုအလျောက် ပို့ပေးပါမည်။'
+              : 'Your VIP code is emailed automatically after confirmation.')}
         </p>
       )}
     </div>

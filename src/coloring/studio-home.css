@@ -1513,6 +1513,55 @@ html, body {
   box-shadow: 0 4px 10px rgba(13, 31, 35, 0.12);
 }
 
+/* ── Clickable 4-Sample Live Preview PDF Cards ── */
+.studio-sample-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0 14px;
+}
+.studio-sample-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid rgba(217, 164, 65, 0.55);
+  background: #ffffff;
+  text-decoration: none;
+  color: #0d1f23;
+  box-shadow: 0 4px 12px rgba(13, 31, 35, 0.08);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.studio-sample-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(13, 31, 35, 0.14);
+}
+.studio-sample-card img {
+  width: 100%;
+  aspect-ratio: 1.42;
+  object-fit: cover;
+  display: block;
+}
+.studio-sample-card > div {
+  padding: 8px 10px;
+  display: grid;
+  gap: 2px;
+}
+.studio-sample-card strong {
+  font-size: 13px;
+  line-height: 1.25;
+}
+.studio-sample-card small {
+  font-size: 11px;
+  color: #006956;
+  font-weight: 700;
+}
+@media (max-width: 780px) {
+  .studio-sample-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* ── Post-Download Paid PDF Conversion Card ── */
 .studio-post-download {
   margin-top: 14px;

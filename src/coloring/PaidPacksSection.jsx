@@ -685,9 +685,20 @@ export default function PaidPacksSection({ lang = 'en' }) {
           <span>{my ? '🖊️ Marker-Safe Blank Backs' : '🖊️ Marker-Safe Single-Sided'}</span>
           <span>{my ? '⚡ Edit လုပ်စရာမလို Print တိုက်ရိုက်' : '⚡ Instant Print · Zero Editing'}</span>
         </div>
-        <div className="studio-cover-strip" aria-hidden="true">
-          {['cyber', 'boba', 'galaxy', 'shiba', 'aurora', 'capy', 'bakery', 'dragon'].map((id) => (
-            <img key={id} src={`/story-thumbs/${id}.webp`} alt="" loading="lazy" decoding="async" />
+        <div className="studio-sample-grid" aria-label="Ready-to-print sample preview PDFs">
+          {[
+            { href: '/samples/cozy-cute-sample.pdf', cover: '/story-thumbs/boba.webp', en: 'Cozy & Cute Sample', my: 'Cozy & Cute နမူနာ', meta: '4p PDF · Zero-trim' },
+            { href: '/samples/shop-license-sample.pdf', cover: '/story-thumbs/shiba.webp', en: 'Shop License Sample', my: 'ဆိုင်လိုင်စင် နမူနာ', meta: '4p PDF · Reseller' },
+            { href: '/samples/fantasy-adventure-sample.pdf', cover: '/story-thumbs/dragon.webp', en: 'Fantasy Dragon Sample', my: 'နဂါးကမ္ဘာ နမူနာ', meta: '4p PDF · Bold A4' },
+            { href: '/samples/kids-future-sample.pdf', cover: '/story-thumbs/cyber.webp', en: 'Future Cyber Sample', my: 'အနာဂတ်ကမ္ဘာ နမူနာ', meta: '4p PDF · Kids A4' },
+          ].map((s) => (
+            <a key={s.href} href={s.href} target="_blank" rel="noreferrer" className="studio-sample-card">
+              <img src={s.cover} alt={s.en} loading="lazy" decoding="async" />
+              <div>
+                <strong>{my ? s.my : s.en}</strong>
+                <small>{s.meta} · Open PDF ↗</small>
+              </div>
+            </a>
           ))}
         </div>
       </div>

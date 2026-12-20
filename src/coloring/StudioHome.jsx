@@ -362,24 +362,6 @@ export default function StudioHome() {
         </div>
       </section>
       )}
-      {import.meta.env.VITE_MOBILE_APP !== '1' && (
-        <div className="studio-shop-banner" role="region" aria-label="Print-ready packs for shops and sellers">
-          <div>
-            <strong>{my
-              ? '🖨️ ဆိုင်ဖွင့်ရန် / ပြန်ရောင်းချရန် Print-Ready ပုံများ'
-              : '🖨️ Own a shop or print business? Ready-to-Sell Print Packs'}</strong>
-            <small>{my
-              ? 'ဆိုင်နှင့် ကျောင်းသုံး PDF ကို ဝယ်ယူပြီး ပုံနှိပ်ထားသော စာအုပ်များကို ရောင်းချနိုင်သည်။ PDF ဖိုင်ကို ပြန်မရောင်းရပါ။'
-              : 'With the Shop & School book you can sell printed copies. The PDF itself is not for resale.'}</small>
-          </div>
-          <div className="studio-shop-banner-actions">
-            <a href="#print-packs" className="is-primary">{my ? 'Paid Packs ကြည့်မယ်' : 'View Paid Packs'}</a>
-            <a href="https://wa.me/66825674570?text=Hi%20Trendy%2C%20I%20want%20Print-Ready%20Shop%20%26%20Seller%20Packs%20license" target="_blank" rel="noreferrer">
-              {my ? 'ဆိုင်လိုင်စင် မေးမယ်' : 'Shop License'}
-            </a>
-          </div>
-        </div>
-      )}
       {!storiesView && <PaidPacksSection lang={lang} />}
       {!storiesView && (
       <footer>

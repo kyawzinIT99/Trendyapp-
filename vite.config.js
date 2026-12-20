@@ -23,6 +23,7 @@ export default defineConfig(({ mode }) => {
       },
     }],
     build: {
+      sourcemap: false,
       rollupOptions: {
         output: {
           codeSplitting: {

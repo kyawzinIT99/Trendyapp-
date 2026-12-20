@@ -331,6 +331,11 @@ export default function StudioHome() {
         </a>
         {' · '}
         <a href="/privacy/">{my ? 'လုံခြုံရေးနှင့် စည်းကမ်းချက်များ' : 'Privacy, Terms & Kid-Safety'}</a>
+        <p className="studio-verify-note" style={{ margin: '10px auto 0', maxWidth: 680, fontSize: 12, lineHeight: 1.5, color: '#4b635e' }}>
+          🛡️ {my
+            ? 'တရားဝင် Trendy ချန်နယ်များသာ အသုံးပြုပါ — trendyshop.app · Telegram @TrendyAppShop_bot · WhatsApp +66 82 567 4570။ လိုဂိုတု/အတုအပ ပေ့ချ်များထံမှ ကုဒ်နှင့် PDF များ မဝယ်ယူပါနှင့်။'
+            : 'Official Trendy channels ONLY: trendyshop.app · Telegram @TrendyAppShop_bot · WhatsApp +66 82 567 4570. All unlock codes are server-verified — never buy from fake pages copying our logo.'}
+        </p>
       </footer>
     </main>
   </div>;

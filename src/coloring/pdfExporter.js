@@ -5,7 +5,10 @@ import { PAPER_SIZES, buildBookPages } from './catalog.js';
 import { loadArtImage, renderColoringPage } from './pageRenderer.js';
 import { paintedImage } from './paint.js';
 
-export async function exportColoringPdf(model, { sampleOnly = false, onProgress, signal, paintings = {}, birthdayCard } = {}) {
+export async function exportColoringPdf(
+  model,
+  { sampleOnly = false, singleSided = false, onProgress, signal, paintings = {}, birthdayCard } = {},
+) {
   const started = performance.now();
   const paper = PAPER_SIZES[model.paperSize] || PAPER_SIZES.a4;
   const allPages = buildBookPages(model);
@@ -41,6 +44,10 @@ export async function exportColoringPdf(model, { sampleOnly = false, onProgress,
     const img = await pdfDoc.embedJpg(await pageBlob.arrayBuffer());
     const pdfPage = pdfDoc.addPage([paper.ptW, paper.ptH]);
     pdfPage.drawImage(img, { x: 0, y: 0, width: paper.ptW, height: paper.ptH });
+    // Coco Wyo / Bold & Easy standard: add blank reverse page after coloring plates for alcohol markers.
+    if (singleSided && page.kind !== 'cover' && page.kind !== 'certificate') {
+      pdfDoc.addPage([paper.ptW, paper.ptH]);
+    }
     onProgress?.((i + 1) / selected.length);
     await new Promise((r) => setTimeout(r, 0));
   }

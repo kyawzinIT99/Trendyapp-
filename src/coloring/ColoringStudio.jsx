@@ -70,6 +70,7 @@ export default function ColoringStudio() {
   const [language, setLanguage] = useState(initialParams.get('lang') === 'en' ? 'en' : 'my');
   const [themeId, setThemeId] = useState(initialTheme.id);
   const [paperSize, setPaperSize] = useState('a4');
+  const [singleSided, setSingleSided] = useState(false);
   const [showTracing, setShowTracing] = useState(false);
   const [pageIdx, setPageIdx] = useState(startPainting ? firstPage : 0);
   const [fontsReady, setFontsReady] = useState(false);
@@ -184,6 +185,7 @@ export default function ColoringStudio() {
       const result = await exportColoringPdf(validation.value, {
         paintings: useColors ? paintings : {},
         sampleOnly,
+        singleSided,
         signal: controller.signal,
         onProgress: (progress) => setExportState({ status: 'rendering', progress, sampleOnly }),
       });
@@ -389,6 +391,21 @@ export default function ColoringStudio() {
             </div>
           </div>
 
+          <label className="cs-color-option">
+            <input
+              type="checkbox"
+              checked={singleSided}
+              onChange={(e) => setSingleSided(e.target.checked)}
+              disabled={rendering}
+              data-testid="cs-single-sided-checkbox"
+            />
+            <span>
+              <strong>Marker-Safe Single-Sided (Blank Back Pages)</strong>
+              <small style={{ display: 'block', opacity: 0.78 }}>
+                Zero trim · Color cover + B&amp;W inside · Best for alcohol markers &amp; shop printing
+              </small>
+            </span>
+          </label>
           <div className="cs-split">
             <div className="cs-field">
               <span className="cs-label">စာရွက် · Paper</span>

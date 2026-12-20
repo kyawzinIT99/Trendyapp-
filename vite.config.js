@@ -6,11 +6,21 @@ import { storyPages } from './server/story-pages.js'
 import { tracingArt } from './server/tracing-art.js'
 
 export default defineConfig(({ mode }) => {
+  const isMobile = process.env.VITE_MOBILE_APP === '1'
   const env = loadEnv(mode, process.cwd(), 'CLOUDFLARE_')
   const catalogSearch = createCatalogSearch({
     accountId: env.CLOUDFLARE_ACCOUNT_ID,
     token: env.CLOUDFLARE_API_TOKEN,
   })
+  const input = {
+    birthday: fileURLToPath(new URL('./birthday/index.html', import.meta.url)),
+    coloring: fileURLToPath(new URL('./coloring/index.html', import.meta.url)),
+    gift: fileURLToPath(new URL('./gift/index.html', import.meta.url)),
+    translate: fileURLToPath(new URL('./translate/index.html', import.meta.url)),
+  }
+  if (!isMobile) {
+    input.main = fileURLToPath(new URL('./index.html', import.meta.url))
+  }
   return {
     base: './',
     plugins: [react(), storyPages(), tracingArt(), {
@@ -30,13 +40,7 @@ export default defineConfig(({ mode }) => {
             groups: [{ name: 'icons', test: /node_modules\/lucide-react\//, includeDependenciesRecursively: false }],
           },
         },
-        input: {
-          main: fileURLToPath(new URL('./index.html', import.meta.url)),
-          birthday: fileURLToPath(new URL('./birthday/index.html', import.meta.url)),
-          coloring: fileURLToPath(new URL('./coloring/index.html', import.meta.url)),
-          gift: fileURLToPath(new URL('./gift/index.html', import.meta.url)),
-          translate: fileURLToPath(new URL('./translate/index.html', import.meta.url)),
-        },
+        input,
       },
     },
     server: {

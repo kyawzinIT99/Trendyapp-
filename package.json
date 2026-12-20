@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "trigger:dev": "trigger dev",
-    "mobile:sync": "vite build && npx cap sync",
+    "mobile:sync": "node scripts/build-mobile.mjs",
     "mobile:ios": "npx cap open ios",
     "mobile:android": "npx cap open android"
   },

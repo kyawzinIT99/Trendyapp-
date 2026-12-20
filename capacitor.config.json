@@ -1,7 +1,7 @@
 {
   "appId": "app.trendyshop.studio",
   "appName": "Trendy Studio",
-  "webDir": "dist",
+  "webDir": "dist-mobile",
   "server": {
     "androidScheme": "https",
     "iosScheme": "https"

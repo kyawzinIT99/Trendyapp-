@@ -305,7 +305,7 @@ export default function TranslateStudio() {
       <InAppBrowserBanner lang="en" />
 
       <header className="tr-header">
-        <a href="../" className="tr-brand">
+        <a href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/' : '../'} className="tr-brand">
           <span className="tr-logo-mark"><Languages size={18} /></span>
           <span>
             <strong>Trendy Translate</strong>

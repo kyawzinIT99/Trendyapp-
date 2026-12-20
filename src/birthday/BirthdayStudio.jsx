@@ -471,7 +471,7 @@ export default function BirthdayStudio() {
     <div className="bs-page">
       <InAppBrowserBanner lang={language === 'my' ? 'my' : 'en'} />
       <header className="bs-header">
-        <a className="bs-back" href="../">← Trendy</a>
+        <a className="bs-back" href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/' : '../'}>← Trendy</a>
         <div>
           <h1>Birthday Studio</h1>
           <p>မွေးနေ့ ဗီဒီယိုကတ် · {comboCount} custom styles</p>

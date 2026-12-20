@@ -131,7 +131,7 @@ function Gift() {
 
   return <>
     <header>
-      <a href="../"><ArrowLeft size={18} /> Trendy</a>
+      <a href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/' : '../'}><ArrowLeft size={18} /> Trendy</a>
       <div className="lang">
         {['en', 'my'].map((id) => <button key={id} disabled={busy} aria-pressed={lang === id}
           onClick={() => setLang(id)}>{id === 'my' ? 'မြန်မာ' : 'English'}</button>)}

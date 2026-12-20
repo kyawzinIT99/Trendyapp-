@@ -180,9 +180,11 @@ export default function StudioHome() {
           <a href={'./?' + other} lang={my ? 'en' : 'my'} onClick={() => setMenuOpen(false)}>
             <Languages />{my ? 'English' : 'မြန်မာ'}
           </a>
-          <a href="../" onClick={() => setMenuOpen(false)}>
-            <ShoppingBag />{my ? 'Trendy ဆိုင်' : 'Trendy Shop'}
-          </a>
+          {import.meta.env.VITE_MOBILE_APP !== '1' && (
+            <a href="../" onClick={() => setMenuOpen(false)}>
+              <ShoppingBag />{my ? 'Trendy ဆိုင်' : 'Trendy Shop'}
+            </a>
+          )}
         </div>
       </div>
     </aside>

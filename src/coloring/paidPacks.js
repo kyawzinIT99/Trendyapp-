@@ -110,6 +110,40 @@ export const FALLBACK_PAID_PACKS = [
     active: true,
     sort_order: 2,
   },
+  {
+    id: 'cozy-cute-bold-easy',
+    title_en: 'Cozy & Cute Bold & Easy Pack (A4 & A5)',
+    title_my: 'ချစ်စရာ Cozy & Cute ဆေးခြယ်စာအုပ် (A4 & A5)',
+    summary_en:
+      'Bestseller Format (36 pages): Zero-trim A4/A5, thick clean outlines, cozy cafes & cute pets, Marker-Safe Single-Sided ready — no editing needed.',
+    summary_my:
+      'ကမ္ဘာကျော် Bold & Easy စတိုင် ၃၆ မျက်နှာ — ဖြတ်တောက်စရာမလို A4/A5၊ ကော်ဖီဆိုင်နှင့် ချစ်စရာ တိရစ္ဆာန်ပုံများ၊ Marker အတွက် အဆင်သင့်။',
+    price_aud_cents: 199,
+    price_thb: 69,
+    price_mmk: 6500,
+    page_count: 36,
+    cover_path: '/cover-boba.jpg',
+    stripe_payment_link: '',
+    active: true,
+    sort_order: 3,
+  },
+  {
+    id: 'shop-school-commercial-pack',
+    title_en: 'Shop & School Commercial Print License',
+    title_my: 'ဆိုင်နှင့် ကျောင်းသုံး ပြန်ရောင်းချခွင့် လိုင်စင်အစုံ',
+    summary_en:
+      'B2B Reseller Bundle (109 pages): All 30 colorful covers + 79 zero-trim A4/A5 B&W plates licensed for stationery shops, copy shops & teachers to print & sell legally.',
+    summary_my:
+      'စာအုပ်ဆိုင်၊ မိတ္တူဆိုင်နှင့် ကျောင်းများ တရားဝင် print ထုတ်ရောင်းနိုင်သော ရောင်စုံမျက်နှာဖုံး ၃၀ + အတွင်းပုံ ၇၉ ပုံ အစုံလိုက်။',
+    price_aud_cents: 1499,
+    price_thb: 499,
+    price_mmk: 49000,
+    page_count: 109,
+    cover_path: '/cover-shiba.jpg',
+    stripe_payment_link: '',
+    active: true,
+    sort_order: 4,
+  },
 ];
 
 function getSupabaseEnv() {

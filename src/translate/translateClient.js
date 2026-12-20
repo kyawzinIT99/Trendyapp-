@@ -191,11 +191,10 @@ export function createLiveTranslateSession({
         model,
         generationConfig: {
           responseModalities: ['AUDIO'],
-        },
-        translationConfig: {
-          targetLanguageCode,
-          echoTargetLanguage,
-          ...(sourceLanguageCode ? { sourceLanguageCode } : {}),
+          translationConfig: {
+            targetLanguageCode,
+            echoTargetLanguage,
+          },
         },
         inputAudioTranscription: {},
         outputAudioTranscription: {},

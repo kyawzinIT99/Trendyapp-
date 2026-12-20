@@ -254,7 +254,7 @@ export function createTranslateHandler({
   };
 }
 
-async function defaultMintToken({ apiKey, sourceLanguageCode, targetLanguageCode }) {
+async function defaultMintToken({ apiKey, targetLanguageCode }) {
   const expireTime = new Date(Date.now() + 5 * 60 * 1000).toISOString();
   const newSessionExpireTime = new Date(Date.now() + 60 * 1000).toISOString();
   const res = await fetch('https://generativelanguage.googleapis.com/v1beta/auth_tokens', {
@@ -271,11 +271,10 @@ async function defaultMintToken({ apiKey, sourceLanguageCode, targetLanguageCode
         model: TRANSLATE_MODEL,
         generationConfig: {
           responseModalities: ['AUDIO'],
-        },
-        translationConfig: {
-          targetLanguageCode,
-          echoTargetLanguage: true,
-          ...(sourceLanguageCode ? { sourceLanguageCode } : {}),
+          translationConfig: {
+            targetLanguageCode,
+            echoTargetLanguage: true,
+          },
         },
       },
     }),

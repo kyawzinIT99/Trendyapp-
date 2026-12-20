@@ -162,7 +162,9 @@ body:has(.mobile-tabbar) .tr-app {
   padding-bottom: calc(92px + env(safe-area-inset-bottom)) !important;
 }
 
-/* Avoid re-blurring the moving page under fixed Android WebView controls. */
+/* Avoid re-blurring the moving page under fixed Android WebView controls,
+ * and simplify nested button shadows/gradients that can stall or blank tiles
+ * on Skia/ANGLE Android WebView during scroll. */
 .mobile-tabbar[data-platform="android"],
 body:has(.mobile-tabbar[data-platform="android"]) :is(.studio-top, .cs-header) {
   background: #fff;
@@ -178,6 +180,26 @@ body:has(.mobile-tabbar[data-platform="android"]) :is(.studio-top, .cs-header) {
 
 .mobile-tabbar[data-platform="android"] .mobile-tab-icon svg {
   filter: none;
+}
+
+body:has(.mobile-tabbar[data-platform="android"]) .paint-fx button[aria-pressed="true"]:not(.paint-swatches button),
+body:has(.mobile-tabbar[data-platform="android"]) .paint-expand-btn[aria-pressed="true"] {
+  background: #0284c7;
+  box-shadow: none;
+}
+
+body:has(.mobile-tabbar[data-platform="android"]) .paint-sheet,
+body:has(.mobile-tabbar[data-platform="android"]) .paint-sheet.is-cyber {
+  box-shadow: none;
+}
+
+body:has(.mobile-tabbar[data-platform="android"]) .paint-tools button {
+  box-shadow: none;
+}
+
+body:has(.mobile-tabbar[data-platform="android"]) :is(.bedtime-top, .bedtime-badge, .bedtime-subtitles, .bedtime-controls, .studio-drawer-backdrop) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 @media print {

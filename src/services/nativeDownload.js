@@ -187,6 +187,62 @@ export async function saveUrlFile(url, filename = 'trendy-studio-file', mimeType
   }
 }
 
+export async function shareBlobFile(blob, filename = 'trendy-studio-file', title = 'Trendy Studio') {
+  if (!blob) return { ok: false, error: 'Empty file.' };
+  const safeName = String(filename || 'trendy-studio-file').trim() || 'trendy-studio-file';
+  const mimeType = blob.type || (
+    safeName.toLowerCase().endsWith('.png') ? 'image/png'
+      : safeName.toLowerCase().endsWith('.mp4') ? 'video/mp4'
+        : safeName.toLowerCase().endsWith('.pdf') ? 'application/pdf'
+          : 'application/octet-stream'
+  );
+
+  // 1) Android native ACTION_SEND + FileProvider chooser (all social apps)
+  const bridge = typeof window !== 'undefined' ? window.TrendyNative : null;
+  if (bridge && typeof bridge.shareFile === 'function') {
+    try {
+      const base64 = await blobToBase64(blob);
+      const raw = bridge.shareFile(base64, safeName, mimeType, String(title || 'Trendy Studio'));
+      const parsed = raw ? JSON.parse(raw) : { ok: false, error: 'No response from device.' };
+      if (!parsed?.ok) {
+        return { ok: false, error: parsed?.error || 'Could not open Share sheet.' };
+      }
+      return { ok: true, method: 'android-share' };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Could not open Share sheet.' };
+    }
+  }
+
+  // 2) iOS native UIActivityViewController (all social apps, AirDrop, Messages, Save Image)
+  if (getIosHandler()) {
+    try {
+      const base64 = await blobToBase64(blob);
+      const res = await postIosSave({ action: 'saveFile', base64, filename: safeName, mimeType });
+      if (res?.ok) return { ok: true, method: 'ios-native-share' };
+      if (res?.cancelled) return { ok: false, cancelled: true };
+      return { ok: false, error: res?.error || 'Could not open Share sheet.' };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Could not open Share sheet.' };
+    }
+  }
+
+  // 3) Mobile/desktop browsers with Web Share Level 2
+  if (typeof File === 'function' && navigator.canShare) {
+    try {
+      const file = new File([blob], safeName, { type: mimeType });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: String(title || 'Trendy Studio') });
+        return { ok: true, method: 'web-share' };
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') return { ok: false, cancelled: true };
+    }
+  }
+
+  // 4) Fallback download when sharing isn't supported
+  return saveBlobFile(blob, safeName);
+}
+
 export function printCurrentPage(jobName = 'Trendy Studio') {
   const safeJob = String(jobName || 'Trendy Studio').trim() || 'Trendy Studio';
   const androidBridge = typeof window !== 'undefined' ? window.TrendyNative : null;

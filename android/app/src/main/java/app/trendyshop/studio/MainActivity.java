@@ -3,6 +3,7 @@ package app.trendyshop.studio;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -16,6 +17,8 @@ import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.Toast;
+
+import androidx.core.content.FileProvider;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -83,6 +86,69 @@ public class MainActivity extends BridgeActivity {
                 try {
                     out.put("ok", false);
                     out.put("error", e.getMessage() != null ? e.getMessage() : "Save failed.");
+                } catch (Exception ignored) {
+                }
+                return out.toString();
+            }
+        }
+
+        @JavascriptInterface
+        public String shareFile(String base64Data, String filename, String mimeType, String title) {
+            JSONObject out = new JSONObject();
+            try {
+                if (base64Data == null || base64Data.isEmpty()) {
+                    out.put("ok", false);
+                    out.put("error", "Empty file data.");
+                    return out.toString();
+                }
+
+                final String safeName = sanitizeFilename(filename);
+                final String safeMime = (mimeType == null || mimeType.trim().isEmpty())
+                        ? "application/octet-stream"
+                        : mimeType.trim();
+                final String safeTitle = (title == null || title.trim().isEmpty())
+                        ? "Share Trendy Studio"
+                        : title.trim();
+                final byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
+
+                File shareDir = new File(getCacheDir(), "shared");
+                if (!shareDir.exists() && !shareDir.mkdirs()) {
+                    throw new IllegalStateException("Could not create share folder.");
+                }
+                final File target = new File(shareDir, safeName);
+                try (FileOutputStream fos = new FileOutputStream(target)) {
+                    fos.write(bytes);
+                    fos.flush();
+                }
+
+                final Uri contentUri = FileProvider.getUriForFile(
+                        MainActivity.this,
+                        getPackageName() + ".fileprovider",
+                        target
+                );
+
+                runOnUiThread(() -> {
+                    try {
+                        Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                        sendIntent.setType(safeMime);
+                        sendIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+                        sendIntent.putExtra(Intent.EXTRA_SUBJECT, safeTitle);
+                        sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        Intent chooser = Intent.createChooser(sendIntent, safeTitle);
+                        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(chooser);
+                    } catch (Exception err) {
+                        Toast.makeText(MainActivity.this, "Could not open Share sheet.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+
+                out.put("ok", true);
+                out.put("method", "android-share");
+                return out.toString();
+            } catch (Exception e) {
+                try {
+                    out.put("ok", false);
+                    out.put("error", e.getMessage() != null ? e.getMessage() : "Share failed.");
                 } catch (Exception ignored) {
                 }
                 return out.toString();

@@ -19,7 +19,7 @@ import { VoiceGreeting } from './VoiceGreeting.jsx';
 import LiveVoiceCardHelper from './LiveVoiceCardHelper.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
-import { saveBlobFile } from '../services/nativeDownload.js';
+import { saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
 import { findSoundtrack, loadSoundtrack, mixVoiceWithMusic } from './soundtracks.js';
 import { canExportMp4, exportMp4, voiceCodec } from './encoder.js';
 
@@ -70,12 +70,8 @@ function triggerDownload(blob, filename) {
 }
 
 async function shareFile(blob, filename, title) {
-  const file = new File([blob], filename, { type: blob.type });
-  if (navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ files: [file], title });
-    return true;
-  }
-  return false;
+  const res = await shareBlobFile(blob, filename, title);
+  return Boolean(res?.ok || res?.cancelled);
 }
 
 export default function BirthdayStudio() {
@@ -359,17 +355,36 @@ export default function BirthdayStudio() {
     };
   };
 
-  const downloadPng = async () => {
+  const renderPngBlob = async () => {
     const ctxObj = exportContext();
-    if (!ctxObj || pngBusy) return;
+    if (!ctxObj) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = STAGE.width;
+    canvas.height = STAGE.height;
+    drawFrame(canvas.getContext('2d', { alpha: false }), PNG_TIME, ctxObj.layout, ctxObj.renderOpts);
+    return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG failed'))), 'image/png'));
+  };
+
+  const downloadPng = async () => {
+    if (pngBusy) return;
     setPngBusy(true);
     try {
-      const canvas = document.createElement('canvas');
-      canvas.width = STAGE.width;
-      canvas.height = STAGE.height;
-      drawFrame(canvas.getContext('2d', { alpha: false }), PNG_TIME, ctxObj.layout, ctxObj.renderOpts);
-      const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG failed'))), 'image/png'));
-      triggerDownload(blob, `${fileSlug(validation.value.name)}-${sceneId}.png`);
+      const blob = await renderPngBlob();
+      if (blob) triggerDownload(blob, `${fileSlug(validation.value.name)}-${sceneId}.png`);
+    } finally {
+      setPngBusy(false);
+    }
+  };
+
+  const sharePng = async () => {
+    if (pngBusy) return;
+    setPngBusy(true);
+    try {
+      const blob = await renderPngBlob();
+      if (blob) {
+        const filename = `${fileSlug(validation.value.name)}-${sceneId}.png`;
+        await shareFile(blob, filename, 'Happy Birthday');
+      }
     } finally {
       setPngBusy(false);
     }
@@ -779,9 +794,14 @@ export default function BirthdayStudio() {
                 : `${isClub ? '🌟 Club VIP active! ' : ''}Type a birthday name above to enable your PNG & 30s MP4 video.`}
             </p>
           )}
-          <button type="button" className="bs-btn bs-btn-secondary" onClick={downloadPng} disabled={!canExport || pngBusy || rendering}>
-            {pngBusy ? '…' : (language === 'my' ? 'PNG ဓာတ်ပုံ ဒေါင်းရန်' : 'Download PNG')} <span className="bs-free">FREE</span>
-          </button>
+          <div className="bs-ready-actions">
+            <button type="button" className="bs-btn bs-btn-secondary" onClick={downloadPng} disabled={!canExport || pngBusy || rendering}>
+              {pngBusy ? '…' : (language === 'my' ? 'PNG ဒေါင်းရန်' : 'Download PNG')} <span className="bs-free">FREE</span>
+            </button>
+            <button type="button" className="bs-btn bs-btn-secondary" onClick={sharePng} disabled={!canExport || pngBusy || rendering} data-testid="bs-share-png">
+              {language === 'my' ? 'ကတ် မျှဝေမယ်' : 'Share Card'}
+            </button>
+          </div>
 
           {mp4Support === false && (
             <p className="bs-note">

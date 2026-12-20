@@ -29,6 +29,11 @@ export const gifts = [
   { id: 'sneaker', en: 'Cloud Sneaker Race', my: 'တိမ်ဖိနပ်ပြိုင်ပွဲ', scene: 'balloons', theme: 'toys-cartoons', art: 'char-skate-shiba' },
   { id: 'claw', en: 'Claw Machine Luck', my: 'အရုပ်ညှပ်စက်လေး', scene: 'cake', theme: 'toys-cartoons', art: 'char-plush-monster' },
   { id: 'monorail', en: 'Moon Monorail Ride', my: 'လမင်းမိုနိုရထား', scene: 'space', theme: 'future-worlds', art: 'moon-rocket' },
+  { id: 'kite', en: 'Sky Kite Village', my: 'ကောင်းကင်စွန်ရွာလေး', scene: 'golden-aurora', theme: 'places-buildings', art: 'moon-kite' },
+  { id: 'teapot', en: 'Tiny Teapot Hotel', my: 'လက်ဖက်ရည်အိုး ဟိုတယ်လေး', scene: 'pastel-clouds', theme: 'cozy-adventure', art: 'cafe-teapot' },
+  { id: 'firefly', en: 'Firefly River Boat', my: 'ပိုးစုန်းကြူး မြစ်လှေလေး', scene: 'lanterns', theme: 'ocean', art: 'ocean-whale' },
+  { id: 'bookshop', en: 'Sleepy Owl Bookshop', my: 'ဇီးကွက်လေးရဲ့ စာအုပ်ဆိုင်', scene: 'blossom', theme: 'cozy-adventure', art: 'cafe-books' },
+  { id: 'windmill', en: 'Lavender Windmill Hill', my: 'လာဗင်ဒါ လေရဟတ်တောင်ကုန်း', scene: 'rainbow', theme: 'places-buildings', art: 'cafe-tent' },
 ];
 
 export const sources = ['store', 'telegram', 'copy', 'share', 'print', 'story', 'seller', 'facebook', 'whatsapp'];

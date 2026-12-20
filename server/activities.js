@@ -150,4 +150,29 @@ export const activities = {
     en: ['Which planet would you wave to from the Moon Monorail?', 'Blend midnight indigo, silver glow, and golden starlight.', 'Draw the view from a round train window looking at the moon.'],
     my: ['လမင်းမိုနိုရထားပေါ်ကနေ ဘယ်ဂြိုဟ်ကို လက်ပြနှုတ်ဆက်မလဲ။', 'အပြာရင့်၊ ငွေရောင်နဲ့ ရွှေကြယ်ရောင်လေးတွေ တွဲခြယ်ကြည့်ပါ။', 'လမင်းကို မြင်ရတဲ့ ရထားပြတင်းပေါက်လေး ဆွဲကြည့်ပါ။'],
   },
+  kite: {
+    scene: 1,
+    en: ['What colors would you paint your favorite floating sky kite?', 'Mix sunset gold, soft sky blue, coral pink, and crisp white.', 'Draw a cheerful kite with long fluttering paper ribbons.'],
+    my: ['ကိုယ်အကြိုက်ဆုံး မိုးပျံစွန်လေးကို ဘယ်အရောင်ခြယ်မလဲ။', 'နေဝင်ရွှေရောင်၊ ကောင်းကင်ပြာ၊ သန္တာပန်းရောင်နဲ့ အဖြူလေးတွေ ရောခြယ်ပါ။', 'ဖဲကြိုးရှည်လေးတွေပါတဲ့ ချစ်စရာ စွန်လေး ဆွဲကြည့်ပါ။'],
+  },
+  teapot: {
+    scene: 1,
+    en: ['Who would you invite for warm chamomile tea at the Teapot Hotel?', 'Use cream, pastel mint, rose pink, and cozy butter yellow.', 'Draw a tiny hotel shaped like a smiling teapot.'],
+    my: ['လက်ဖက်ရည်အိုး ဟိုတယ်လေးမှာ ဘယ်သူ့ကို လက်ဖက်ရည်ဖိတ်သောက်မလဲ။', 'ခရင်မ်ရောင်၊ စိမ်းနု၊ ပန်းရောင်နဲ့ အဝါနုလေးတွေ သုံးခြယ်ပါ။', 'ပြုံးနေတဲ့ လက်ဖက်ရည်အိုးပုံစံ ဟိုတယ်လေး ဆွဲကြည့်ပါ။'],
+  },
+  firefly: {
+    scene: 1,
+    en: ['How many glowing golden fireflies can you count over the river?', 'Paint deep twilight teal, river blue, warm yellow, and moonlight silver.', 'Draw a gentle wooden boat glowing with tiny firefly lights.'],
+    my: ['မြစ်ပြင်ပေါ်က ပိုးစုန်းကြူးလေးတွေ ဘယ်နှစ်ကောင် တွေ့နိုင်မလဲ။', 'ညဉ့်စိမ်းပြာ၊ မြစ်ပြာ၊ အဝါနွေးနွေးနဲ့ လရောင်ငွေရောင်လေးတွေ ခြယ်ပါ။', 'ပိုးစုန်းကြူးမီးလေးတွေ လင်းနေတဲ့ မြစ်လှေလေး ဆွဲကြည့်ပါ။'],
+  },
+  bookshop: {
+    scene: 1,
+    en: ['What magical story would you borrow from Sleepy Owl?', 'Blend warm amber lamp glow, soft plum, forest green, and cream.', 'Draw a cozy bookshelf filled with colorful bedtime books.'],
+    my: ['ဇီးကွက်လေးဆီက ဘယ်ပုံပြင်စာအုပ်လေး ငှားဖတ်ချင်သလဲ။', 'မီးအိမ်ရွှေရောင်၊ ခရမ်းနု၊ သစ်တောစိမ်းနဲ့ ခရင်မ်ရောင်လေးတွေ တွဲခြယ်ပါ။', 'ရောင်စုံပုံပြင်စာအုပ်လေးတွေ ပြည့်နေတဲ့ စာအုပ်စင်လေး ဆွဲကြည့်ပါ။'],
+  },
+  windmill: {
+    scene: 1,
+    en: ['Does your hill breeze smell like lavender, mint, or sweet berries?', 'Layer soft lavender purple, sage green, sunset peach, and sky blue.', 'Draw a sleepy wooden windmill on top of a purple flower hill.'],
+    my: ['တောင်ကုန်းလေပြေလေးက လာဗင်ဒါ၊ ပူစီနံ ဒါမှမဟုတ် ဘယ်ရီသီးနံ့ မွှေးမလဲ။', 'လာဗင်ဒါခရမ်းရောင်၊ စိမ်းဖျော့၊ မက်မွန်ရောင်နဲ့ ကောင်းကင်ပြာလေးတွေ ခြယ်ပါ။', 'ခရမ်းရောင်ပန်းတောင်ကုန်းပေါ်က လေရဟတ်အိမ်လေး ဆွဲကြည့်ပါ။'],
+  },
 };

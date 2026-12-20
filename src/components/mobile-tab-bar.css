@@ -197,6 +197,12 @@ body:has(.mobile-tabbar[data-platform="android"]) .paint-tools button {
   box-shadow: none;
 }
 
+/* Give each Paint control row its own compositor layer on Android WebView
+ * to prevent Chromium/Skia partial-raster clipping across colors and Redo. */
+body:has(.mobile-tabbar[data-platform="android"]) :is(.paint-toolbar, .paint-fx, .paint-palettes, .paint-swatches) {
+  transform: translateZ(0);
+}
+
 body:has(.mobile-tabbar[data-platform="android"]) :is(.bedtime-top, .bedtime-badge, .bedtime-subtitles, .bedtime-controls, .studio-drawer-backdrop) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

@@ -322,6 +322,115 @@ export default function PaidPacksSection({ lang = 'en' }) {
         ? `${(STUDIO_SERVICES[serviceType] || STUDIO_SERVICES.club_subscription).my} စုံစမ်း / မှာယူမှု`
         : `${(STUDIO_SERVICES[serviceType] || STUDIO_SERVICES.club_subscription).en} Inquiry`);
 
+  if (import.meta.env.VITE_MOBILE_APP === '1') {
+    return (
+      <section id="packs" className="studio-mobile-vip" aria-label={my ? 'Trendy VIP အသုံးပြုခွင့်' : 'Trendy Club VIP Access'}>
+        <div className="studio-mobile-vip-card">
+          <div className="studio-mobile-vip-head">
+            <span className="studio-mobile-vip-icon" aria-hidden="true">
+              <Crown size={20} />
+            </span>
+            <div className="studio-mobile-vip-copy">
+              <h2>
+                {isClub
+                  ? (my ? 'Club VIP ဖွင့်ပြီးပါပြီ' : 'Club VIP Active')
+                  : (my ? 'Trendy Club VIP' : 'Trendy Club VIP')}
+              </h2>
+              <p>
+                {isClub
+                  ? `${session?.memberCode ? `${session.memberCode}` : (my ? 'အကန့်အသတ်မရှိ သုံးနိုင်ပါပြီ' : 'All studios unlocked')}${session?.renewsAt ? ` · ${session.renewsAt.slice(0, 10)}` : ''}`
+                  : (my
+                    ? 'ပုံပြင် ၃၅ · ပုံ ၇၉ · ဗီဒီယိုကတ် · AI အသံ'
+                    : 'All 35 stories · 79 pictures · HD videos · AI Voice')}
+              </p>
+            </div>
+          </div>
+
+          {autoUnlockState?.status && autoUnlockState.status !== 'idle' && (
+            <p className={autoUnlockState.status === 'error' ? 'studio-unlock-error' : 'studio-mobile-vip-status'} role="status">
+              {autoUnlockState.status === 'unlocking' && (my ? 'VIP ဖွင့်နေပါသည်…' : 'Activating VIP…')}
+              {autoUnlockState.status === 'unlocked' && (my ? 'VIP ဖွင့်ပြီးပါပြီ!' : 'VIP unlocked!')}
+              {autoUnlockState.status === 'error' && autoUnlockState.error}
+            </p>
+          )}
+
+          {isClub ? (
+            <div className="studio-mobile-vip-actions">
+              {session?.memberCode && (
+                <button
+                  type="button"
+                  className="studio-mobile-vip-btn is-secondary"
+                  onClick={() => {
+                    if (navigator.clipboard?.writeText) {
+                      navigator.clipboard.writeText(session.memberCode).then(() => setCopiedClubCode(true)).catch(() => {});
+                    }
+                  }}
+                >
+                  {copiedClubCode ? <Check size={16} /> : <Copy size={16} />}
+                  {copiedClubCode ? (my ? 'ကူးပြီး' : 'Copied') : (my ? 'ကုဒ်ကူးမည်' : 'Copy Code')}
+                </button>
+              )}
+              <button
+                type="button"
+                className="studio-mobile-vip-btn is-ghost"
+                onClick={() => {
+                  signOutClub();
+                  setUnlocked(null);
+                  setCode('');
+                  setCopiedClubCode(false);
+                }}
+              >
+                {my ? 'ထွက်မည်' : 'Sign out'}
+              </button>
+            </div>
+          ) : (
+            <div className="studio-mobile-vip-actions">
+              <button
+                type="button"
+                className="studio-mobile-vip-btn is-primary"
+                onClick={() => {
+                  setUnlockOpen((open) => !open);
+                  setError('');
+                  setTimeout(() => document.getElementById('pack-unlock-code')?.focus({ preventScroll: true }), 80);
+                }}
+              >
+                <KeyRound size={16} />
+                {my ? 'VIP ကုဒ်ထည့်မည်' : 'Enter Access Code'}
+              </button>
+            </div>
+          )}
+
+          {unlockOpen && !isClub && (
+            <form id="vip-unlock" className="studio-mobile-vip-form" onSubmit={handleRedeem}>
+              <div className="studio-mobile-vip-input-row">
+                <input
+                  id="pack-unlock-code"
+                  type="text"
+                  value={code}
+                  onChange={(e) => {
+                    setCode(e.target.value.toUpperCase());
+                    setUnlocked(null);
+                    setError('');
+                  }}
+                  disabled={busy}
+                  placeholder={lastCode || 'CLUB-XXXX-XXXX'}
+                  autoComplete="off"
+                  spellCheck="false"
+                  aria-label="VIP access code"
+                />
+                <button type="submit" disabled={busy}>
+                  <LockOpen size={16} />
+                  {busy ? '…' : (my ? 'ဖွင့်မည်' : 'Unlock')}
+                </button>
+              </div>
+              {error && <p className="studio-unlock-error" role="alert">{error}</p>}
+            </form>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section id="packs" className="studio-packs-section" aria-label={my ? 'Trendy Studio Club နှင့် အထူးစာအုပ်များ' : 'Trendy Studio Club & Print Packs'}>
       <div className="studio-collector-banner">

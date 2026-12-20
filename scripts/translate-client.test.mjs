@@ -7,8 +7,10 @@ function fakeSession(t) {
   const permission = Promise.withResolvers();
   const track = { enabled: true, stop: t.mock.fn() };
   const sockets = [];
+  const audioCtxOptions = [];
   const node = { connect() {}, disconnect() {}, start() {} };
   class AudioContext {
+    constructor(options) { audioCtxOptions.push(options); }
     async resume() {}
     async close() {}
     createBuffer() { return {}; }
@@ -39,7 +41,7 @@ function fakeSession(t) {
   const onTick = t.mock.fn();
   const session = createLiveTranslateSession({ token: 'test', maxSessionSeconds: 5, onClose, onTick });
   const grant = () => permission.resolve({ getTracks: () => [track] });
-  return { session, grant, track, requested: requested.promise, sockets, onClose, onTick };
+  return { session, grant, track, requested: requested.promise, sockets, audioCtxOptions, onClose, onTick };
 }
 
 test('Stop releases late microphone permission without starting a connection', async t => {
@@ -58,9 +60,10 @@ test('Stop releases late microphone permission without starting a connection', a
 
 test('Paused translation freezes the timer and bills only active seconds', async t => {
   t.mock.timers.enable({ apis: ['setInterval'] });
-  const { session, grant, track, sockets, onClose, onTick } = fakeSession(t);
+  const { session, grant, track, sockets, audioCtxOptions, onClose, onTick } = fakeSession(t);
   grant();
   await session.start();
+  assert.deepEqual(audioCtxOptions, [{ latencyHint: 'playback' }]);
   await sockets[0].onmessage({ data: JSON.stringify({ setupComplete: true }) });
   t.mock.timers.tick(2000);
   session.setMuted(true);

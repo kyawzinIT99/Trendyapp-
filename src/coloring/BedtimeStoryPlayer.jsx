@@ -258,7 +258,12 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return undefined;
     try {
-      const ctx = new AudioCtx();
+      let ctx;
+      try {
+        ctx = new AudioCtx({ latencyHint: 'playback' });
+      } catch {
+        ctx = new AudioCtx();
+      }
       audioCtxRef.current = ctx;
       ctx.resume().catch(() => {});
 

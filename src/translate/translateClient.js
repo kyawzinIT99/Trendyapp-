@@ -161,10 +161,15 @@ export function createLiveTranslateSession({
 
     onStatus('connecting');
 
-    // Use ONE AudioContext at the device's native sample rate (avoids Android WebView renderer crashes
-    // caused by forced 24kHz or dual concurrent AudioContexts).
+    // Use ONE AudioContext at the device's native sample rate with latencyHint: 'playback'.
+    // Default 'interactive' uses AAudio MMAP on Android WebView, which stalls on Samsung Android 17
+    // (PAL GetMmapPosition: 0) and freezes onaudioprocess callbacks; 'playback' uses the buffered AudioTrack path.
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new AudioCtx();
+    try {
+      audioCtx = new AudioCtx({ latencyHint: 'playback' });
+    } catch {
+      audioCtx = new AudioCtx();
+    }
     try {
       await audioCtx.resume();
       if (closed) return;

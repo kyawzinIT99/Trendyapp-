@@ -24,6 +24,28 @@ function render(gift, lang) {
   const paint = '/coloring/?paint=1&theme=story-' + gift.id + '&lang=' + lang;
   const orderSummary = `[Trendy Studio · 📚 Story Books]\nService: ${my ? 'ပုံပြင်စာအုပ် (Story Books)' : 'Story Books'}\nItem / Theme: ${label[lang]} (story-${gift.id})\nDetails: Bilingual Story Book (${lang.toUpperCase()})\nCustomer Demand: ${my ? 'ပုံပြင်စာအုပ် ဝန်ဆောင်မှု စုံစမ်း/မှာယူလိုပါသည်' : 'Interested in Story Books'}`;
   const orderTgUrl = 'https://t.me/TrendyAppShop_bot?text=' + encodeURIComponent(orderSummary);
+  const whatsappUrl = 'https://wa.me/66825674570?text=' + encodeURIComponent(
+    my
+      ? `မင်္ဂလာပါ Trendy Studio! "${label.en}" အခမဲ့ပုံပြင်မှတဆင့် A4/A5 အဆင်သင့်ထုတ်နိုင်သော Paid Print Books / ဆိုင်လိုင်စင် အကြောင်း စုံစမ်းလိုပါသည်။`
+      : `Hi Trendy Studio! I read the free "${label.en}" story and would like to ask about the Paid Print Books (A4/A5 & Shop License).`,
+  );
+  const isFree = FREE_STORY_IDS.has(gift.id);
+  const promoBanner = `<div class="paid-promo${isFree ? '' : ' is-vip'}">
+    <p class="paid-promo-copy">
+      ${isFree
+        ? (my
+          ? '🖨️ <strong>အခမဲ့</strong> ကိုယ်တိုင်သုံးရန်သာ · ဆိုင်/ကျောင်းသုံး A4/A5 စာအုပ်အစုံနှင့် အစမ်း PDF ၄ အုပ်ကို ကြည့်ပါ'
+          : '🖨️ <strong>Free</strong> for home use · Need print-ready A4/A5 books, Shop License & 4 sample PDFs?')
+        : (my
+          ? '🌟 <strong>VIP Story Preview</strong> · ပုံပြင် PDF အပြည့်နှင့် ဆေးခြယ်ပုံအားလုံးအတွက် Trendy Studio Club'
+          : '🌟 <strong>VIP Story Preview</strong> · Full Collector PDF & all painting scenes in Trendy Studio Club')}
+    </p>
+    <div class="paid-promo-links">
+      <a class="promo-packs" href="/coloring/#packs">${my ? 'Paid Books & နမူနာကြည့်မယ် →' : 'Paid Books & Samples →'}</a>
+      <a class="promo-wa" href="${escape(whatsappUrl)}" target="_blank" rel="noreferrer">WhatsApp</a>
+      <a class="promo-tg order-tg-top" href="${escape(orderTgUrl)}" target="_blank" rel="noreferrer">Telegram</a>
+    </div>
+  </div>`;
   const opening = `<div class="actions">
     <a class="primary" href="/five-colouring-adventures.pdf" download>${my ? 'အခမဲ့ PDF · ၅၆ မျက်နှာ' : 'Free 56-page PDF'}</a>
     <a href="${escape(paint)}">${my ? 'ဆေးခြယ်မယ်' : 'Paint online'}</a>
@@ -65,14 +87,12 @@ function render(gift, lang) {
   <main>
     <section class="opening">
       <div>
-        <strong>${FREE_STORY_IDS.has(gift.id) ? (my ? 'အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင်' : 'Free coloring story') : (my ? 'VIP ပုံပြင်' : 'VIP story preview')}</strong>
-        ${!FREE_STORY_IDS.has(gift.id)
-          ? `<p class="vip-banner" style="margin:6px 0;font-size:13px;font-weight:700;color:#0d1f23;background:#fef3c7;border:1px solid #d9a441;border-radius:8px;padding:6px 10px;">🌟 ${my ? 'VIP Story Preview · ပုံပြင် PDF အပြည့်နှင့် ဆေးခြယ်ပုံအားလုံးအတွက်' : 'VIP Story Preview · Full Collector PDF & all painting scenes in'} <a href="/coloring/#packs" style="color:#006956;text-decoration:underline;">Trendy Studio Club</a></p>`
-          : ''}
+        <strong>${isFree ? (my ? 'အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင်' : 'Free coloring story') : (my ? 'VIP ပုံပြင်' : 'VIP story preview')}</strong>
         <h1>${escape(label[lang])}</h1>
         <p>${prompts[0]}</p>
         <p class="edition">${my ? 'နှစ်ဘာသာ ပုံပြင် ၅ ပုဒ် · ပုံ ၅၀ · 17 MB' : '5 bilingual stories · 50 pictures · 17 MB'}</p>
         ${opening}
+        ${promoBanner}
         <div class="extras">
           <a class="jump" href="#short-books">${my ? '၁၂ မျက်နှာ PDF' : 'Smaller PDFs'}</a>
           <a class="jump" href="#activity">${my ? 'မိသားစုလှုပ်ရှားမှု' : 'Family activity sheet'}</a>
@@ -96,6 +116,9 @@ function render(gift, lang) {
         </div>
       </div>
       <img loading="lazy" width="480" height="480" src="/coloring-art/${scene.artId}.png" alt="${escape(scene[lang])}">
+      <div class="print-footer">
+        <strong>Trendy Studio</strong> · Free home-use copy · Print-ready Paid Books (A4/A5, 36p–109p Shop License) &amp; 4 Free Samples: <span>trendyshop.app/coloring/#packs</span> · WhatsApp: <span>+66 82 567 4570</span> · Telegram: <span>@TrendyAppShop_bot</span>
+      </div>
     </section>
     <aside id="parent-poll" hidden data-thanks="${my ? 'ကျေးဇူးတင်ပါတယ်။' : 'Thank you for your feedback.'}"
       data-error="${my ? 'အဖြေ မရောက်ပါ။ ပြန်စမ်းပါ။' : 'Response not confirmed. Please retry.'}">
@@ -119,6 +142,7 @@ function render(gift, lang) {
           ${my ? 'မိဘများအတွက် · Facebook' : 'Parents: follow on Facebook'}
         </a>
         <a class="send" href="${escape(telegramLink(url + '?via=telegram', lang))}">Telegram</a>
+        <a class="promo-wa-link" href="${escape(whatsappUrl)}" target="_blank" rel="noreferrer">${my ? 'WhatsApp မှ မေး/မှာမည်' : 'WhatsApp Business'}</a>
         <a class="order-tg send" href="${escape(orderTgUrl)}" target="_blank" rel="noreferrer">${my ? 'Telegram မှ ပုံပြင်စာအုပ် မှာ/မေးမည်' : 'Ask / Order Story Book on Telegram'}</a>
         <button hidden type="button" id="share">${my ? 'မျှဝေမယ်' : 'Share story'}</button>
         <button type="button" id="copy">${my ? 'လင့်ခ်ကူးရန်' : 'Copy link'}</button>
@@ -153,8 +177,7 @@ function render(gift, lang) {
         catch (err) { if (err.name !== 'AbortError') copyButton.click(); }
       };
     }
-    const orderTgBtn = document.querySelector('.order-tg');
-    if (orderTgBtn) {
+    for (const orderTgBtn of document.querySelectorAll('.order-tg, .order-tg-top')) {
       orderTgBtn.addEventListener('click', () => {
         try {
           fetch('https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-studio-pack-order', {

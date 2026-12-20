@@ -36,6 +36,10 @@ test('Public story links and sitemap point to complete localized books', () => {
       assert.ok(html.includes('id="parent-poll" hidden'));
       assert.equal(html.match(/data-vote=/g).length, 3);
       assert.ok(html.includes('href="https://www.facebook.com/1733566293589061"'));
+      assert.ok(html.includes('href="/coloring/#packs"'));
+      assert.ok(html.includes('https://wa.me/66825674570?text='));
+      assert.ok(html.includes('https://t.me/TrendyAppShop_bot?text='));
+      assert.ok(html.includes('class="print-footer"'));
       for (const [, src] of html.matchAll(/src="(\/coloring-art\/[^"]+)"/g)) {
         assert.ok(existsSync('public' + src), src);
         if (src.endsWith('.png')) art.add(src);

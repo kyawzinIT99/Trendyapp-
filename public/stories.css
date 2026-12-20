@@ -15,6 +15,16 @@ p { max-width: 38ch; margin: 16px 0 24px; font-size: 19px; color: #445c58; }
 .actions { flex-wrap: wrap; }
 .actions a { padding: 12px 18px; border: 1px solid #10684e; color: #10684e; border-radius: 8px; }
 .actions .primary { background: #10684e; color: white; }
+.paid-promo { margin: 14px 0 6px; padding: 11px 13px; border: 1px solid #d9a441; border-radius: 10px; background: #fffbeb; }
+.paid-promo.is-vip { background: #fef3c7; }
+.paid-promo-copy { margin: 0 0 8px; max-width: none; font-size: 13px; line-height: 1.5; color: #172e2b; }
+.paid-promo-links { display: flex; flex-wrap: wrap; gap: 7px; }
+.paid-promo-links a { min-height: 36px; padding: 6px 11px; border-radius: 7px; font-size: 13px; font-weight: 700; text-decoration: none; }
+.promo-packs { background: #10684e; color: #fff; }
+.promo-wa, .promo-wa-link { background: #16a34a; color: #fff; }
+.promo-wa-link { min-height: 38px; padding: 6px 12px; border-radius: 7px; font-weight: 700; }
+.promo-tg { background: #0284c7; color: #fff; }
+.print-footer { display: none; }
 figure { margin: 0; }
 img { display: block; width: 100%; height: auto; object-fit: contain; }
 .cover, .more img { border-radius: 8px; }
@@ -68,7 +78,8 @@ figcaption span { display: block; margin-bottom: 6px; font: 700 13px/1.5 system-
   figcaption { font-size: 19px; }
 }
 @media (max-width: 640px) {
-  .extras { justify-content: center; }
+  .extras, .paid-promo-links { justify-content: center; }
+  .paid-promo-copy { text-align: center; }
   #activity { grid-template-columns: 1fr; }
   #activity img { max-width: 310px; margin: auto; }
   main { max-width: 420px; }
@@ -85,5 +96,7 @@ figcaption span { display: block; margin-bottom: 6px; font: 700 13px/1.5 system-
   header, main > :not(#activity), #activity .actions { display: none; }
   main { width: 100%; max-width: none; }
   #activity { display: grid; grid-template-columns: 1.3fr 1fr; gap: 6mm; padding: 0; border: none; font-size: 11pt; }
-  #activity::after { content: ''; grid-column: 1/-1; height: 112mm; border: 1px dashed #888; }
+  #activity::after { content: ''; grid-column: 1/-1; height: 104mm; border: 1px dashed #888; }
+  .print-footer { display: block; grid-column: 1/-1; order: 3; margin-top: 4mm; padding-top: 3mm; border-top: 1px solid #bbb; font-size: 9pt; color: #333; text-align: center; }
+  .print-footer span { font-weight: 700; color: #000; }
 }

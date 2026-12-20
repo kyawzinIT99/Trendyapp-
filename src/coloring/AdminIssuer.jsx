@@ -5,6 +5,7 @@ import {
 import {
   CLUB_PLANS,
   FALLBACK_PAID_PACKS,
+  adminIssueAndEmailViaN8n,
   adminIssueClubSubscription,
   adminIssuePackOrder,
   adminListSubscriptions,
@@ -113,6 +114,7 @@ export default function AdminIssuer() {
   const [paymentRef, setPaymentRef] = useState((params.get('ref') || '').slice(0, 120));
   const [channel, setChannel] = useState('telegram');
   const [busy, setBusy] = useState(false);
+  const [autoEmailBusy, setAutoEmailBusy] = useState(false);
   const [error, setError] = useState('');
   const [issued, setIssued] = useState(null);
   const [copiedField, setCopiedField] = useState('');
@@ -225,6 +227,56 @@ export default function AdminIssuer() {
       setError(err.message || 'Could not issue code.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  const contactIsEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.trim());
+
+  async function handleIssueAndAutoEmail() {
+    const secret = normalizeAdminSecret(adminSecret);
+    if (!secret) {
+      setError('Enter your 64-character TRENDY_PACKS_ADMIN_SECRET from line 19 of .env first.');
+      return;
+    }
+    if (!contactIsEmail) {
+      setError('Enter a valid customer email in Customer Contact first.');
+      return;
+    }
+
+    setAutoEmailBusy(true);
+    setError('');
+    setAdminSecret(secret);
+    saveStoredSecret(secret, rememberDevice);
+
+    try {
+      const cleanEmail = contact.trim().toLowerCase();
+      const res = await adminIssueAndEmailViaN8n({
+        adminSecret: secret,
+        planId,
+        memberName,
+        buyerEmail: cleanEmail,
+        paymentRef,
+        durationDays: planId === 'club-yearly' ? 365 : 30,
+      });
+      const planObj = CLUB_PLANS.find((p) => p.id === planId) || CLUB_PLANS[0];
+      const replyText = buildCustomerReplyMessage({
+        code: res.memberCode,
+        isClubMode: true,
+        planLabel: planObj.titleEn,
+        renewsAt: res.renewsAt,
+      });
+      setIssued({
+        mode: 'club',
+        code: res.memberCode,
+        meta: `✅ Auto-emailed to ${cleanEmail} · ${planObj.titleEn} · Valid until ${String(res.renewsAt || '').slice(0, 10)}`,
+        replyText,
+        emailedViaN8n: true,
+      });
+      setCopiedField('');
+    } catch (err) {
+      setError(err.message || 'Could not issue and email code via n8n.');
+    } finally {
+      setAutoEmailBusy(false);
     }
   }
 
@@ -477,10 +529,31 @@ export default function AdminIssuer() {
             </label>
           </div>
 
-          <button type="submit" className="cs-btn cs-btn-primary" disabled={busy} data-testid="admin-issue-submit">
-            <KeyRound size={16} />
-            {busy ? 'Issuing Unlock Code…' : 'Confirm Paid & Issue Code'}
-          </button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {mode === 'club' && contactIsEmail && (
+              <button
+                type="button"
+                className="cs-btn cs-btn-primary"
+                style={{ background: '#0e6f53', borderColor: '#0e6f53', flex: '1 1 220px' }}
+                disabled={busy || autoEmailBusy}
+                onClick={handleIssueAndAutoEmail}
+                data-testid="admin-issue-email-n8n"
+              >
+                <Mail size={16} />
+                {autoEmailBusy ? 'Issuing & Emailing…' : `Issue & Auto-Email (${planId === 'club-yearly' ? '1 Year' : '1 Month'})`}
+              </button>
+            )}
+            <button
+              type="submit"
+              className={mode === 'club' && contactIsEmail ? 'cs-btn cs-btn-secondary' : 'cs-btn cs-btn-primary'}
+              style={{ flex: '1 1 200px' }}
+              disabled={busy || autoEmailBusy}
+              data-testid="admin-issue-submit"
+            >
+              <KeyRound size={16} />
+              {busy ? 'Issuing Unlock Code…' : 'Confirm Paid & Issue Code'}
+            </button>
+          </div>
 
           <small className="admin-note">
             <ShieldCheck size={14} /> Only issue after confirming transfer in your KBZPay, PromptPay, or bank account.

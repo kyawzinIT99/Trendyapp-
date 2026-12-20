@@ -679,6 +679,44 @@ export default function PaidPacksSection({ lang = 'en' }) {
 
       <div className="studio-single-packs-heading">
         <h3>{my ? 'တစ်အုပ်ချင်း ဝယ်ယူရန် · Ready-to-Print Collector Books' : 'Ready-to-Print Collector & Shop Books (No Canva Needed)'}</h3>
+        <div className="studio-compare-wrap" role="region" aria-label="Compare Free vs Paid vs Shop License">
+          <table className="studio-compare">
+            <thead>
+              <tr>
+                <th>{my ? 'အချက်အလက်' : 'Feature'}</th>
+                <th>{my ? 'အခမဲ့ PDF' : 'Free Home'}</th>
+                <th className="is-best">{my ? 'Cozy & Cute 36p' : 'Cozy & Cute 36p'}</th>
+                <th>{my ? 'Shop License 109p' : 'Shop License 109p'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>{my ? 'စျေးနှုန်း' : 'Price'}</td>
+                <td>{my ? 'အခမဲ့' : 'Free'}</td>
+                <td className="is-best"><strong>A$1.99 · 69 THB</strong></td>
+                <td><strong>A$14.99 · 499 THB</strong></td>
+              </tr>
+              <tr>
+                <td>{my ? 'စာမျက်နှာ & အရွယ်' : 'Pages & Format'}</td>
+                <td>56p · A4</td>
+                <td className="is-best">36p · A4/A5 No-trim</td>
+                <td>109p (30 covers + 79 B&amp;W)</td>
+              </tr>
+              <tr>
+                <td>{my ? 'Canva / Edit မလိုဘဲ Print' : 'Zero-Edit Instant Print'}</td>
+                <td>✓</td>
+                <td className="is-best">✓ Marker-Safe</td>
+                <td>✓ Marker-Safe</td>
+              </tr>
+              <tr>
+                <td>{my ? 'ဆိုင် / ကျောင်း ပြန်ရောင်းခွင့်' : 'Commercial Resell License'}</td>
+                <td>{my ? 'အိမ်သုံးသာ' : 'Home only'}</td>
+                <td className="is-best">{my ? 'ကိုယ်တိုင်သုံး' : 'Personal'}</td>
+                <td><strong>{my ? '✓ ပြန်ရောင်းနိုင်' : '✓ Print & Sell'}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <div className="studio-print-badges" aria-label="Print specifications">
           <span>{my ? '✂️ ဖြတ်စရာမလို A4 / A5' : '✂️ Zero-Trim A4 / A5'}</span>
           <span>{my ? '🎨 ရောင်စုံမျက်နှာဖုံး + အဖြူအမည်းအတွင်း' : '🎨 Color Cover + B&W Inside'}</span>

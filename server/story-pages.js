@@ -119,7 +119,7 @@ function render(gift, lang) {
       data-error="${my ? 'အဖြေ မရောက်ပါ။ ပြန်စမ်းပါ။' : 'Response not confirmed. Please retry.'}">
       <div class="question">
         <strong>${my ? 'မိဘများအတွက်' : 'For parents and teachers'}</strong>
-        <p>${my ? 'ပုံအသစ် ၁၀ ပုံပါတဲ့ စာအုပ်ကို A$0.99 နဲ့ ဝယ်ချင်ပါသလား။' : 'Would you pay A$0.99 for a new pack of 10 colouring pages?'}</p>
+        <p>${my ? '၃၆ မျက်နှာ A4/A5 Bold & Easy စာအုပ်ကို A$1.99 နဲ့ ဝယ်ချင်ပါသလား။' : 'Would you pay A$1.99 for a 36-page A4/A5 Bold & Easy book?'}</p>
         <small>${my ? 'ဖြေဆိုရန် မလိုအပ်ပါ။ ငွေမကောက်ပါ။' : 'Optional poll only. No order or charge.'}</small>
         <div class="votes">${[['yes','Yes','ဝယ်မယ်'],['maybe','Maybe','စဉ်းစားမယ်'],['no','No','မဝယ်ပါ']].map(([id,en,mm]) =>
           `<button data-vote="${id}">${my ? mm : en}</button>`).join('')}</div>

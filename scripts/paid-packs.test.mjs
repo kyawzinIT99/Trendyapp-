@@ -670,7 +670,7 @@ test('CLUB VIP enforces 3-device family limit and supports admin device reset', 
   const r4 = await post({ action: 'redeem', unlockCode: 'CLUB-FAM1-2345', deviceId: 'dev_4', deviceLabel: 'Tablet' });
   assert.equal(r4.status, 403);
   const d4 = await r4.json();
-  assert.match(d4.error, /3-device family limit/);
+  assert.match(d4.error, /3-device limit/);
 
   // Admin resets devices -> Device 4 now succeeds (1/3)
   const rReset = await post(

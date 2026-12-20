@@ -54,7 +54,7 @@ function ParentQuestion() {
   return <section id="parents" className="studio-parents">
     <div>
       <strong><MessageCircle size={18} />{my ? 'မိဘနှင့် ဆရာ၊ ဆရာမများအတွက်' : 'For parents and teachers'}</strong>
-      <h2>{my ? 'ပုံအသစ် ၁၀ ပုံပါတဲ့ စာအုပ်ကို A$0.99 နဲ့ ဝယ်ချင်ပါသလား။' : 'Would you pay A$0.99 for 10 new colouring pages?'}</h2>
+      <h2>{my ? '၃၆ မျက်နှာ A4/A5 Bold & Easy စာအုပ်ကို A$1.99 နဲ့ ဝယ်ချင်ပါသလား။' : 'Would you pay A$1.99 for a 36-page A4/A5 Bold & Easy book?'}</h2>
       <small>{my ? 'ဆန္ဒအလျောက် ဖြေဆိုနိုင်ပါတယ်။ ငွေမကောက်ပါ။' : 'Optional poll. No order or charge.'}</small>
     </div>
     <div aria-live="polite">

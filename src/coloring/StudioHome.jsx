@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight, BookOpen, BookPlus, CakeSlice, Check, Download, Globe, Languages,
-  Menu, MessageCircle, Palette, Paintbrush, Pencil, ShoppingBag, X,
+  ArrowRight, BookOpen, BookPlus, CakeSlice, Download, Globe, Languages,
+  Menu, Palette, Paintbrush, Pencil, ShoppingBag, X,
 } from 'lucide-react';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
 import { gifts, storyPath, sources } from '../gift/offers.js';
@@ -45,28 +45,6 @@ async function record(action, key = action) {
   finally { pending.delete(key); }
 }
 
-function ParentQuestion() {
-  const [status, setStatus] = useState(() => counted('vote') ? 'sent' : '');
-  async function respond(value) {
-    setStatus('sending');
-    setStatus(await record(value, 'vote') ? 'sent' : 'error');
-  }
-  return <section id="parents" className="studio-parents">
-    <div>
-      <strong><MessageCircle size={18} />{my ? 'မိဘနှင့် ဆရာ၊ ဆရာမများအတွက်' : 'For parents and teachers'}</strong>
-      <h2>{my ? '၃၆ မျက်နှာ A4/A5 Bold & Easy စာအုပ်ကို A$1.99 နဲ့ ဝယ်ချင်ပါသလား။' : 'Would you pay A$1.99 for a 36-page A4/A5 Bold & Easy book?'}</h2>
-      <small>{my ? 'ဆန္ဒအလျောက် ဖြေဆိုနိုင်ပါတယ်။ ငွေမကောက်ပါ။' : 'Optional poll. No order or charge.'}</small>
-    </div>
-    <div aria-live="polite">
-      {status === 'sent' ? <strong><Check size={18} />{my ? 'ကျေးဇူးတင်ပါတယ်။' : 'Thanks for your feedback.'}</strong> :
-        <div className="studio-votes">
-          {[['yes', 'Yes', 'ဝယ်မယ်'], ['maybe', 'Maybe', 'စဉ်းစားမယ်'], ['no', 'No', 'မဝယ်ပါ']].map(([value, en, mm]) =>
-            <button type="button" key={value} disabled={status === 'sending'} onClick={() => respond(value)}>{my ? mm : en}</button>)}
-        </div>}
-      {status === 'error' && <small role="alert">{my ? 'ပြန်စမ်းပါ။' : 'Response not confirmed. Please retry.'}</small>}
-    </div>
-  </section>;
-}
 
 export default function StudioHome() {
   const { isClub } = useClubAccess();
@@ -227,8 +205,8 @@ export default function StudioHome() {
             ? '🖨️ ဆိုင်ဖွင့်ရန် / ပြန်ရောင်းချရန် Print-Ready ပုံများ'
             : '🖨️ Own a shop or print business? Ready-to-Sell Print Packs'}</strong>
           <small>{my
-            ? 'Canva / edit လုပ်စရာမလိုဘဲ တိုက်ရိုက် print ထုတ်ရောင်းနိုင်တဲ့ အရည်အသွေးမြင့် PDF / PNG စာအုပ်များ မှာယူနိုင်ပါသည်။'
-            : 'No editing needed — high-resolution printable PDF/PNG bundles licensed for stationery shops, teachers & resellers.'}</small>
+            ? 'ဆိုင်နှင့် ကျောင်းသုံး PDF ကို ဝယ်ယူပြီး ပုံနှိပ်ထားသော စာအုပ်များကို ရောင်းချနိုင်သည်။ PDF ဖိုင်ကို ပြန်မရောင်းရပါ။'
+            : 'With the Shop & School book you can sell printed copies. The PDF itself is not for resale.'}</small>
         </div>
         <div className="studio-shop-banner-actions">
           <a href="#print-packs" className="is-primary">{my ? 'Paid Packs ကြည့်မယ်' : 'View Paid Packs'}</a>
@@ -247,8 +225,8 @@ export default function StudioHome() {
             </strong>
             <small>
               {my
-                ? 'ရောင်စုံမျက်နှာဖုံး + အဖြူအမည်းအတွင်း A4/A5 (No trim · Edit မလို) Paid စာအုပ်များနှင့် ဆိုင်သုံး လိုင်စင်များကို တိုက်ရိုက်ကြည့်ရှုမှာယူနိုင်ပါသည်။'
-                : 'Check out our Cozy & Cute Bold & Easy Pack (36p), Zero-Trim A4/A5 Marker-Safe PDFs & Commercial Shop License (109p) — no Canva needed.'}
+                ? 'အိမ်သုံးနှင့် ဆိုင်သုံး PDF နမူနာများကို အခမဲ့ ကြည့်နိုင်ပါသည်။ VIP ဝယ်ရန် မလိုပါ။'
+                : 'Preview the home and shop editions for free. Neither requires VIP.'}
             </small>
           </div>
           <div className="studio-post-download-actions">
@@ -336,7 +314,6 @@ export default function StudioHome() {
         </div>
       </section>
       <PaidPacksSection lang={lang} />
-      <ParentQuestion />
       <footer>
         <a data-activity="follow" href="https://www.facebook.com/1733566293589061" target="_blank" rel="noreferrer">
           {my ? 'မိဘများအတွက် · Facebook' : 'Parents: follow itsolutions.mm on Facebook'} <ArrowRight />

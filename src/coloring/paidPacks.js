@@ -46,8 +46,8 @@ export const STUDIO_SERVICES = {
 export const CLUB_PLANS = [
   {
     id: 'club-monthly',
-    badgeEn: 'MOST POPULAR',
-    badgeMy: 'လူကြိုက်အများဆုံး',
+    badgeEn: 'MONTHLY',
+    badgeMy: 'လစဉ်',
     titleEn: 'Trendy Club Monthly',
     titleMy: 'လစဉ် VIP အဖွဲ့ဝင်',
     priceEn: 'A$4.99/mo · 149 THB · 15,000 MMK',
@@ -69,9 +69,9 @@ export const CLUB_PLANS = [
 ];
 
 export const PAYMENT_METHODS = [
-  { id: 'KBZPay / WavePay', en: 'KBZPay / WavePay (MMK)', my: 'KBZPay / WavePay (ကျပ်)' },
-  { id: 'PromptPay (THB)', en: 'PromptPay QR (THB)', my: 'PromptPay QR (ဘတ်)' },
-  { id: 'PayID / Bank (AUD)', en: 'PayID / Bank (AUD)', my: 'PayID / ဘဏ်လွှဲ (AUD)' },
+  { id: 'KBZPay / WavePay', currency: 'MMK', en: 'KBZPay / WavePay (MMK)', my: 'KBZPay / WavePay (ကျပ်)' },
+  { id: 'PromptPay (THB)', currency: 'THB', en: 'PromptPay QR (THB)', my: 'PromptPay QR (ဘတ်)' },
+  { id: 'PayID / Bank (AUD)', currency: 'AUD', en: 'PayID / Bank (AUD)', my: 'PayID / ဘဏ်လွှဲ (AUD)' },
   { id: 'Card / Stripe', en: 'Card / Stripe Link', my: 'ကတ် / Stripe' },
 ];
 
@@ -124,34 +124,12 @@ export function getPaidPacksEndpoint() {
   return url ? `${url}/functions/v1/trendy-paid-packs` : '';
 }
 
-export const PACK_COMPARE_AT = {
-  'cozy-cute-bold-easy': {
-    price_aud_cents: 499,
-    price_thb: 169,
-    price_mmk: 16500,
-    discount_pct: 60,
-  },
-  'shop-school-commercial-pack': {
-    price_aud_cents: 3999,
-    price_thb: 1299,
-    price_mmk: 129000,
-    discount_pct: 92,
-  },
-};
-
-export function formatPackCompareAt(pack, lang = 'en') {
-  const compare = PACK_COMPARE_AT[pack?.id];
-  if (!compare) return null;
-  const aud = (compare.price_aud_cents / 100).toFixed(2);
-  const thb = compare.price_thb.toLocaleString('en-US');
-  const mmk = compare.price_mmk.toLocaleString('en-US');
-  return {
-    discountPct: compare.discount_pct,
-    shortLabel: `A$${aud} · ${thb} THB`,
-    fullLabel: lang === 'my'
-      ? `A$${aud} · ${thb} ฿ · ${mmk} ကျပ်`
-      : `A$${aud} · ${thb} THB · ${mmk} MMK`,
-  };
+export function packPaymentPrice(pack, method, lang) {
+  const currency = PAYMENT_METHODS.find(m => m.id === method)?.currency;
+  if (currency === 'MMK') return Number(pack.price_mmk).toLocaleString('en-US') + (lang === 'my' ? ' ကျပ်' : ' MMK');
+  if (currency === 'THB') return Number(pack.price_thb).toLocaleString('en-US') + (lang === 'my' ? ' ฿' : ' THB');
+  if (currency === 'AUD') return 'A$' + (pack.price_aud_cents / 100).toFixed(2);
+  return formatPackPrice(pack, lang);
 }
 
 export function formatPackPrice(pack, lang = 'en') {
@@ -210,7 +188,7 @@ export function formatServiceTelegramMessage({
 export function buildOwnerAdminUrl({
   mode = 'club',
   planId = 'club-monthly',
-  packId = 'future-worlds-deluxe',
+  packId = FALLBACK_PAID_PACKS[0].id,
   buyerName = '',
   buyerContact = '',
   orderRef = '',
@@ -226,7 +204,7 @@ export function buildOwnerAdminUrl({
   url.searchParams.set('admin', '1');
   url.searchParams.set('mode', resolvedMode);
   if (resolvedMode === 'pack') {
-    url.searchParams.set('pack', String(packId || 'future-worlds-deluxe').trim());
+    url.searchParams.set('pack', String(packId || FALLBACK_PAID_PACKS[0].id).trim());
   } else {
     url.searchParams.set('plan', planId === 'club-yearly' ? 'club-yearly' : 'club-monthly');
   }
@@ -287,7 +265,8 @@ export async function submitPackOrderAlert(payload) {
       signal: controller.signal,
     });
     const data = await res.json().catch(() => ({}));
-    return { ok: res.ok && data?.ok !== false, data };
+    return { ok: res.ok && data?.ok === true && data.notified === true
+      && Boolean(payload.orderRef) && data.orderRef === payload.orderRef, data };
   } catch {
     return { ok: false, data: null };
   } finally {
@@ -352,12 +331,10 @@ async function callPaidPacksFunction(payload, extraHeaders = {}) {
 
 export async function fetchPaidPacks() {
   const { getSupabase, isSupabaseConfigured } = await import('../services/supabaseClient.js');
-  if (!isSupabaseConfigured()) return FALLBACK_PAID_PACKS;
+  if (!isSupabaseConfigured()) return import.meta.env.DEV ? FALLBACK_PAID_PACKS : [];
   try {
     const data = await callPaidPacksFunction({ action: 'catalog' });
-    if (Array.isArray(data?.packs) && data.packs.length > 0) {
-      return data.packs;
-    }
+    if (Array.isArray(data?.packs)) return data.packs;
   } catch {
     try {
       const supabase = getSupabase();
@@ -366,12 +343,12 @@ export async function fetchPaidPacks() {
         .select('id,title_en,title_my,summary_en,summary_my,price_aud_cents,price_thb,price_mmk,page_count,cover_path,stripe_payment_link,active,sort_order')
         .eq('active', true)
         .order('sort_order', { ascending: true });
-      if (Array.isArray(data) && data.length > 0) return data;
+      if (Array.isArray(data)) return data;
     } catch {
-      // Keep starter packs visible when database table is not migrated yet.
+      // Only offer books confirmed available by the live catalogue.
     }
   }
-  return FALLBACK_PAID_PACKS;
+  return [];
 }
 
 export const DEVICE_ID_STORAGE_KEY = 'trendy_device_id_v1';
@@ -504,7 +481,7 @@ export function adminIssueClubSubscription({
 
 export function adminIssuePackOrder({
   adminSecret = '',
-  packId = 'future-worlds-deluxe',
+  packId = FALLBACK_PAID_PACKS[0].id,
   buyerEmail = '',
   paymentRef = '',
   channel = 'telegram',

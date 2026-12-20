@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createPaidPacksHandler, generateUnlockCode } from '../supabase/functions/trendy-paid-packs/handler.js';
 import {
   STUDIO_SERVICES,
+  FALLBACK_PAID_PACKS,
+  submitPackOrderAlert,
   adminIssueClubSubscription,
   adminIssuePackOrder,
   buildOwnerAdminUrl,
@@ -198,6 +200,39 @@ test('admin_issue requires constant-time secret and issues unlock codes', async 
   assert.equal(issued.unlockCode, generateUnlockCode(() => Uint8Array.from([0, 1, 2, 3, 4, 5, 6, 7])));
   assert.equal(store.orders.length, 1);
   assert.equal(store.orders[0].channel, 'telegram');
+});
+
+test('each printable book code returns only the ordered edition', async () => {
+  const store = makeStore({ extraPacks: FALLBACK_PAID_PACKS.map(pack => ({
+    ...pack, storage_path: 'packs/' + pack.id + '.pdf',
+  })) });
+  const adminSecret = 'test-only';
+  const handler = createPaidPacksHandler({ store, adminSecret });
+  for (const { id } of FALLBACK_PAID_PACKS) {
+    const issued = await handler(makeReq({
+      headers: { 'x-trendy-admin-secret': adminSecret },
+      body: { action: 'admin_issue', packId: id, channel: 'telegram' },
+    }));
+    assert.equal(issued.status, 201);
+    const { unlockCode } = await issued.json();
+    const response = await handler(makeReq({ body: { action: 'redeem', unlockCode } }));
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.pack.id, id);
+    assert.equal(result.packs, undefined);
+    assert.ok(new URL(result.downloadUrl).pathname.endsWith('/packs/' + id + '.pdf'));
+  }
+});
+
+test('order confirmation requires a matching Telegram receipt', async (t) => {
+  const payload = { orderRef: 'PACK-TEST' };
+  const receipt = { ok: true, notified: true, ...payload };
+  const mock = t.mock.method(globalThis, 'fetch', async () => Response.json(receipt));
+  assert.equal((await submitPackOrderAlert(payload)).ok, true);
+  for (const data of [{}, { ...receipt, orderRef: 'other' }, { ...receipt, notified: false }]) {
+    mock.mock.mockImplementation(async () => Response.json(data));
+    assert.equal((await submitPackOrderAlert(payload)).ok, false);
+  }
 });
 
 test('verify_stripe verifies paid Checkout sessions idempotently and rejects unpaid ones', async () => {

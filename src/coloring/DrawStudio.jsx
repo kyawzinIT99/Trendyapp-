@@ -213,6 +213,7 @@ export default function DrawStudio() {
     setUploadedUrl(url);
     setMode('trace');
     setShowOverlayPhoto(true);
+    setTraceOpacity(1);
   }
 
   async function handleDownload() {
@@ -232,32 +233,37 @@ export default function DrawStudio() {
       octx.fillRect(0, 0, CANVAS_W, CANVAS_H);
       if (mode === 'trace' && showOverlayPhoto) {
         const bgEl = canvasRef.current?.parentElement?.querySelector('img.draw-trace-bg');
-        const bgSrc = tracingPhoto ? uploadedUrl : bgEl?.currentSrc || bgEl?.src;
-        if (bgSrc) {
-          try {
-            const img = await new Promise((resolve, reject) => {
-              const el = new Image();
-              if (!bgSrc.startsWith('blob:') && !bgSrc.startsWith('data:')) {
-                el.crossOrigin = 'anonymous';
-              }
-              el.onload = () => resolve(el);
-              el.onerror = reject;
-              el.src = bgSrc;
-            });
-            const iw = img.naturalWidth || img.width;
-            const ih = img.naturalHeight || img.height;
-            if (iw && ih) {
-              const scale = Math.min(CANVAS_W / iw, CANVAS_H / ih);
-              const dw = iw * scale;
-              const dh = ih * scale;
-              const dx = (CANVAS_W - dw) / 2;
-              const dy = (CANVAS_H - dh) / 2;
-              octx.save();
-              octx.globalAlpha = traceOpacity;
-              octx.drawImage(img, dx, dy, dw, dh);
-              octx.restore();
-            }
-          } catch { /* Fallback to strokes only if background image cannot be drawn. */ }
+        let img = bgEl && bgEl.complete && (bgEl.naturalWidth || bgEl.width) ? bgEl : null;
+        if (!img) {
+          const bgSrc = tracingPhoto ? uploadedUrl : bgEl?.currentSrc || bgEl?.src;
+          if (bgSrc) {
+            try {
+              img = await new Promise((resolve, reject) => {
+                const el = new Image();
+                if (!bgSrc.startsWith('blob:') && !bgSrc.startsWith('data:')) {
+                  el.crossOrigin = 'anonymous';
+                }
+                el.onload = () => resolve(el);
+                el.onerror = reject;
+                el.src = bgSrc;
+              });
+            } catch { img = null; }
+          }
+        }
+        if (img) {
+          const iw = img.naturalWidth || img.width;
+          const ih = img.naturalHeight || img.height;
+          if (iw && ih) {
+            const scale = Math.min(CANVAS_W / iw, CANVAS_H / ih);
+            const dw = iw * scale;
+            const dh = ih * scale;
+            const dx = (CANVAS_W - dw) / 2;
+            const dy = (CANVAS_H - dh) / 2;
+            octx.save();
+            octx.globalAlpha = tracingPhoto ? traceOpacity : Math.max(0.15, traceOpacity);
+            octx.drawImage(img, dx, dy, dw, dh);
+            octx.restore();
+          }
         }
       }
     }
@@ -457,7 +463,7 @@ export default function DrawStudio() {
                 <input
                   type="range"
                   min="0.15"
-                  max="0.85"
+                  max="1"
                   step="0.05"
                   value={traceOpacity}
                   onChange={(e) => setTraceOpacity(Number(e.target.value))}

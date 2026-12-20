@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BRUSH_TOOLS, drawPoint, readDrawing, replayDrawing, saveDrawing } from './drawing.js';
 import {
-  ArrowLeft, Download, Eraser, Image as ImageIcon, Maximize2, Minimize2, Pencil, RotateCcw, Sparkles, Trash2,
+  ArrowLeft, Check, Download, Eraser, Image as ImageIcon, Maximize2, Minimize2, Pencil, RotateCcw, Save, Sparkles, Trash2,
 } from 'lucide-react';
 import { PICTURES } from './catalog.js';
 import ScratchFactsCard from './ScratchFactsCard.jsx';
@@ -58,6 +58,8 @@ export default function DrawStudio() {
   const [uploadedUrl, setUploadedUrl] = useState('');
   const [showOverlayPhoto, setShowOverlayPhoto] = useState(true);
   const [unsaved, setUnsaved] = useState(false);
+  const [savedToast, setSavedToast] = useState(false);
+  const savedTimerRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const [cursorPt, setCursorPt] = useState(null); // { x, y } in % for desktop preview ring
 
@@ -188,6 +190,19 @@ export default function DrawStudio() {
     if (activeStroke.current?.id === e.pointerId) appendPoint(e);
   }
 
+  function handleManualSave() {
+    const draft = drafts.current.get(draftKey);
+    if (!draft) return;
+    const ok = saveDrawing(draftKey, draft.strokes);
+    draft.unsaved = !ok;
+    setUnsaved(!ok);
+    if (ok) {
+      setSavedToast(true);
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = setTimeout(() => setSavedToast(false), 2000);
+    }
+  }
+
   function handleUploadPhoto(e) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -289,7 +304,7 @@ export default function DrawStudio() {
             {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
           </button>
           <button type="button" className="draw-dl-btn" onClick={handleDownload}>
-            <Download size={16} /> PNG
+            <Download size={16} /> {my ? 'PNG သိမ်း' : 'Save PNG'}
           </button>
         </div>
       </header>
@@ -487,8 +502,24 @@ export default function DrawStudio() {
             <button type="button" className="draw-tool-btn" onClick={clearDrawing}>
               <Trash2 size={16} /> {my ? 'ရှင်း' : 'Clear'}
             </button>
+            <button
+              type="button"
+              className={`draw-tool-btn ${savedToast ? 'is-active' : ''}`}
+              onClick={handleManualSave}
+              data-testid="draw-save-btn"
+            >
+              {savedToast ? <Check size={16} /> : <Save size={16} />}
+              {savedToast ? (my ? 'သိမ်းပြီး' : 'Saved!') : (my ? 'သိမ်းမယ်' : 'Save')}
+            </button>
           </div>
 
+          {!unsaved && (
+            <p className="draw-autosave-note" role="status" style={{ margin: '4px 0 0', fontSize: 12, fontWeight: 600, color: '#0e6f53' }}>
+              ✓ {savedToast
+                ? (my ? 'ဤစက်တွင် သိမ်းဆည်းပြီးပါပြီ။' : 'Saved on this device!')
+                : (my ? 'အလိုအလျောက် သိမ်းဆည်းပေးနေသည် · PNG ဖြင့်လည်း ဒေါင်းလုဒ်လုပ်နိုင်သည်' : 'Auto-saved on this device · Tap Save PNG to download')}
+            </p>
+          )}
           {unsaved && <p role="status">{my ? 'ပုံကို မသိမ်းနိုင်ပါ။ PNG ဒေါင်းလုဒ်လုပ်ပါ။' : 'Not saved on this device. Download a PNG before leaving.'}</p>}
           {mode === 'trace' && tracingPhoto && !uploadedUrl && <p role="status">{my ? 'ကိုယ်ပိုင်ဓာတ်ပုံကို ပြန်ရွေးပါ။' : 'Tracing restored. Choose the original photo again to see it underneath.'}</p>}
           <ScratchFactsCard

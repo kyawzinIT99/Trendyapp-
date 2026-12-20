@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Check, Copy, Crown, Eye, EyeOff, KeyRound, RefreshCw, Search, Send, ShieldCheck, Trash2,
+  Check, Copy, Crown, Eye, EyeOff, KeyRound, Mail, RefreshCw, Search, Send, ShieldCheck, Trash2,
 } from 'lucide-react';
 import {
   CLUB_PLANS,
@@ -526,6 +526,15 @@ export default function AdminIssuer() {
                 <Send size={15} />
                 Open Telegram
               </a>
+              {/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.trim()) && (
+                <a
+                  className="cs-btn cs-btn-secondary"
+                  href={`mailto:${encodeURIComponent(contact.trim())}?subject=${encodeURIComponent('Your Trendy Club VIP Access Code')}&body=${encodeURIComponent(issued.replyText)}`}
+                >
+                  <Mail size={15} />
+                  Send Email
+                </a>
+              )}
             </div>
 
             <textarea

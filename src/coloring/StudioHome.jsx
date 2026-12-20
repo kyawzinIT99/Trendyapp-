@@ -53,6 +53,7 @@ async function record(action, key = action) {
 export default function StudioHome() {
   const { isClub } = useClubAccess();
   const [expanded, setExpanded] = useState(false);
+  const [booksExpanded, setBooksExpanded] = useState(false);
   const [requested, setRequested] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [bookFilter, setBookFilter] = useState('all'); // all | free | vip | ai
@@ -86,8 +87,8 @@ export default function StudioHome() {
     if (bookFilter === 'ai') return aiStoryIds.includes(gift.id);
     return true;
   });
-  const displayedBooks = isNativeMobile && !storiesView && bookFilter === 'all'
-    ? filteredBooks.slice(0, 4)
+  const displayedBooks = !storiesView && !booksExpanded && bookFilter === 'all'
+    ? filteredBooks.slice(0, isNativeMobile ? 4 : 6)
     : filteredBooks;
   const freeCount = gifts.filter((g) => isStoryFree(g.id)).length;
   const vipCount = gifts.length - freeCount;
@@ -277,11 +278,17 @@ export default function StudioHome() {
             <a href={pageFile + '?view=stories&lang=' + lang}>
               {my ? `အားလုံး ${toMyanmarDigits(gifts.length)}` : `See all ${gifts.length}`} <ArrowRight />
             </a>
+          ) : !storiesView ? (
+            <button type="button" onClick={() => setBooksExpanded((v) => !v)}>
+              {booksExpanded
+                ? (my ? 'အနည်းငယ်သာ' : 'Show fewer')
+                : (my ? `အားလုံး ${toMyanmarDigits(gifts.length)}` : `See all ${gifts.length}`)} <ArrowRight />
+            </button>
           ) : (
             <a href={book} data-activity="book"><BookPlus />{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create your book'}</a>
           )}
         </div>
-        {(!isNativeMobile || storiesView) && (
+        {(storiesView || booksExpanded) && (
           <>
             <BedtimeStoryPlayer lang={lang} />
             <details className="studio-buddy-accordion">

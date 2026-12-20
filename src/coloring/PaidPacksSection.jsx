@@ -327,218 +327,229 @@ export default function PaidPacksSection({ lang = 'en' }) {
         ? `${(STUDIO_SERVICES[serviceType] || STUDIO_SERVICES.club_subscription).my} စုံစမ်း / မှာယူမှု`
         : `${(STUDIO_SERVICES[serviceType] || STUDIO_SERVICES.club_subscription).en} Inquiry`);
 
-  if (import.meta.env.VITE_MOBILE_APP === '1') {
-    return (
-      <section id="packs" className="studio-mobile-vip" aria-label={my ? 'Trendy VIP အသုံးပြုခွင့်' : 'Trendy Club VIP Access'}>
-        <div className="studio-mobile-vip-card">
-          <div className="studio-mobile-vip-head">
-            <span className="studio-mobile-vip-icon" aria-hidden="true">
-              <Crown size={20} />
-            </span>
-            <div className="studio-mobile-vip-copy">
-              <h2>
-                {isClub
-                  ? (my ? 'Club VIP ဖွင့်ပြီးပါပြီ' : 'Club VIP Active')
-                  : (my ? 'Trendy Club VIP' : 'Trendy Club VIP')}
-              </h2>
-              <p>
-                {isClub
-                  ? `${session?.memberCode ? `${session.memberCode}` : (my ? 'အကန့်အသတ်မရှိ သုံးနိုင်ပါပြီ' : 'All studios unlocked')}${session?.renewsAt ? ` · ${session.renewsAt.slice(0, 10)}` : ''}`
-                  : (my
-                    ? 'ပုံပြင် ၃၅ · ပုံ ၇၉ · ဗီဒီယိုကတ် · AI အသံ'
-                    : 'All 35 stories · 79 pictures · HD videos · AI Voice')}
-              </p>
-            </div>
-          </div>
+  const isNativeMobile = import.meta.env.VITE_MOBILE_APP === '1';
 
-          {autoUnlockState?.status && autoUnlockState.status !== 'idle' && (
-            <p className={autoUnlockState.status === 'error' ? 'studio-unlock-error' : 'studio-mobile-vip-status'} role="status">
-              {autoUnlockState.status === 'unlocking' && (my ? 'VIP ဖွင့်နေပါသည်…' : 'Activating VIP…')}
-              {autoUnlockState.status === 'unlocked' && (my ? 'VIP ဖွင့်ပြီးပါပြီ!' : 'VIP unlocked!')}
-              {autoUnlockState.status === 'error' && autoUnlockState.error}
-            </p>
-          )}
+  const vipCard = (
+    <div className="studio-mobile-vip-card">
+      <div className="studio-mobile-vip-head">
+        <span className="studio-mobile-vip-icon" aria-hidden="true">
+          <Crown size={20} />
+        </span>
+        <div className="studio-mobile-vip-copy">
+          <h2>
+            {isClub
+              ? (my ? 'Club VIP ဖွင့်ပြီးပါပြီ' : 'Club VIP Active')
+              : 'Trendy Club VIP'}
+          </h2>
+          <p>
+            {isClub
+              ? `${session?.memberCode ? `${session.memberCode}` : (my ? 'အကန့်အသတ်မရှိ သုံးနိုင်ပါပြီ' : 'All studios unlocked')}${session?.renewsAt ? ` · ${session.renewsAt.slice(0, 10)}` : ''}`
+              : (my
+                ? 'ပုံပြင် ၃၅ · ပုံ ၇၉ · ဗီဒီယိုကတ် · AI အသံ'
+                : 'All 35 stories · 79 pictures · HD videos · AI Voice')}
+          </p>
+        </div>
+      </div>
 
-          {isClub ? (
-            <div className="studio-mobile-vip-actions">
-              {session?.memberCode && (
-                <button
-                  type="button"
-                  className="studio-mobile-vip-btn is-secondary"
-                  onClick={() => {
-                    if (navigator.clipboard?.writeText) {
-                      navigator.clipboard.writeText(session.memberCode).then(() => setCopiedClubCode(true)).catch(() => {});
-                    }
-                  }}
-                >
-                  {copiedClubCode ? <Check size={16} /> : <Copy size={16} />}
-                  {copiedClubCode ? (my ? 'ကူးပြီး' : 'Copied') : (my ? 'ကုဒ်ကူးမည်' : 'Copy Code')}
-                </button>
-              )}
-              <button
-                type="button"
-                className="studio-mobile-vip-btn is-ghost"
-                onClick={() => {
-                  signOutClub();
-                  setUnlocked(null);
-                  setCode('');
-                  setCopiedClubCode(false);
-                }}
-              >
-                {my ? 'ထွက်မည်' : 'Sign out'}
-              </button>
-            </div>
-          ) : (
-            <div className="studio-mobile-vip-tabs" role="tablist" aria-label={my ? 'VIP ရွေးချယ်မှု' : 'VIP options'}>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mobileTab === 'code'}
-                className={mobileTab === 'code' ? 'is-active' : ''}
-                onClick={() => {
-                  setMobileTab('code');
-                  setUnlockOpen(true);
-                  setError('');
-                  setTimeout(() => document.getElementById('pack-unlock-code')?.focus({ preventScroll: true }), 60);
-                }}
-              >
-                <KeyRound size={15} />
-                {my ? 'ကုဒ်ထည့်မည်' : 'Enter Code'}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mobileTab === 'register'}
-                className={mobileTab === 'register' ? 'is-active' : ''}
-                onClick={() => {
-                  setMobileTab('register');
-                  setUnlockOpen(true);
-                  setRegStatus(null);
-                }}
-              >
-                <Send size={15} />
-                {my ? 'Gmail ဖြင့် မှတ်ပုံတင်' : 'Register Email'}
-              </button>
-            </div>
-          )}
+      {autoUnlockState?.status && autoUnlockState.status !== 'idle' && (
+        <p className={autoUnlockState.status === 'error' ? 'studio-unlock-error' : 'studio-mobile-vip-status'} role="status">
+          {autoUnlockState.status === 'unlocking' && (my ? 'VIP ဖွင့်နေပါသည်…' : 'Activating VIP…')}
+          {autoUnlockState.status === 'unlocked' && (my ? 'VIP ဖွင့်ပြီးပါပြီ!' : 'VIP unlocked!')}
+          {autoUnlockState.status === 'error' && autoUnlockState.error}
+        </p>
+      )}
 
-          {unlockOpen && !isClub && mobileTab === 'code' && (
-            <form id="vip-unlock" className="studio-mobile-vip-form" onSubmit={handleRedeem}>
-              <div className="studio-mobile-vip-input-row">
-                <input
-                  id="pack-unlock-code"
-                  type="text"
-                  value={code}
-                  onChange={(e) => {
-                    setCode(e.target.value.toUpperCase());
-                    setUnlocked(null);
-                    setError('');
-                  }}
-                  disabled={busy}
-                  placeholder={lastCode || 'CLUB-XXXX-XXXX'}
-                  autoComplete="off"
-                  spellCheck="false"
-                  aria-label="VIP access code"
-                />
-                <button type="submit" disabled={busy}>
-                  <LockOpen size={16} />
-                  {busy ? '…' : (my ? 'ဖွင့်မည်' : 'Unlock')}
-                </button>
-              </div>
-              {error && <p className="studio-unlock-error" role="alert">{error}</p>}
-            </form>
-          )}
-          {unlockOpen && !isClub && mobileTab === 'register' && (
-            <form
-              className="studio-mobile-vip-form studio-mobile-vip-register"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const email = regEmail.trim().toLowerCase();
-                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-                  setRegStatus({ ok: false, text: my ? 'မှန်ကန်သော အီးမေးလ် ထည့်ပါ။' : 'Please enter a valid email address.' });
-                  return;
-                }
-                setRegBusy(true);
-                setRegStatus(null);
-                try {
-                  const isAndroid = /Android/i.test(navigator.userAgent || '');
-                  const res = await fetch('https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-vip-request', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      buyerEmail: email,
-                      memberName: regName.trim() || 'Trendy Family',
-                      platform: isAndroid ? 'android' : 'ios',
-                    }),
-                  });
-                  const data = await res.json().catch(() => ({}));
-                  if (!res.ok || !data?.ok) {
-                    throw new Error(data?.message || (my ? 'ပေးပို့၍ မရသေးပါ။ နောက်မှ ပြန်စမ်းပါ။' : 'Request could not be sent yet. Please try again.'));
-                  }
-                  setRegEmail('');
-                  setRegName('');
-                  setRegStatus({
-                    ok: true,
-                    text: my
-                      ? `✅ မှတ်ပုံတင်ပြီးပါပြီ (${data.requestRef || 'OK'}) — အတည်ပြုပြီးပါက VIP ကုဒ်ကို ${email} သို့ အလိုအလျောက် ပို့ပေးပါမည်။`
-                      : `✅ Registered (${data.requestRef || 'OK'}) — your VIP code will be emailed to ${email} once confirmed.`,
-                  });
-                } catch (err) {
-                  setRegStatus({ ok: false, text: err.message });
-                } finally {
-                  setRegBusy(false);
+      {isClub ? (
+        <div className="studio-mobile-vip-actions">
+          {session?.memberCode && (
+            <button
+              type="button"
+              className="studio-mobile-vip-btn is-secondary"
+              onClick={() => {
+                if (navigator.clipboard?.writeText) {
+                  navigator.clipboard.writeText(session.memberCode).then(() => setCopiedClubCode(true)).catch(() => {});
                 }
               }}
             >
-              <input
-                type="text"
-                value={regName}
-                onChange={(e) => setRegName(e.target.value)}
-                disabled={regBusy}
-                placeholder={my ? 'နာမည် (ထည့်လိုက)' : 'Your name (optional)'}
-                maxLength={80}
-                autoComplete="name"
-                aria-label="Your name"
-              />
-              <div className="studio-mobile-vip-input-row">
-                <input
-                  type="email"
-                  required
-                  value={regEmail}
-                  onChange={(e) => setRegEmail(e.target.value)}
-                  disabled={regBusy}
-                  placeholder={my ? 'example@gmail.com' : 'name@gmail.com'}
-                  maxLength={254}
-                  autoComplete="email"
-                  aria-label="Email address"
-                />
-                <button type="submit" disabled={regBusy}>
-                  {regBusy ? '…' : (my ? 'ပို့မည်' : 'Submit')}
-                </button>
-              </div>
-              {regStatus && (
-                <p className={regStatus.ok ? 'studio-mobile-vip-status' : 'studio-unlock-error'} role="status">
-                  {regStatus.text}
-                </p>
-              )}
-            </form>
+              {copiedClubCode ? <Check size={16} /> : <Copy size={16} />}
+              {copiedClubCode ? (my ? 'ကူးပြီး' : 'Copied') : (my ? 'ကုဒ်ကူးမည်' : 'Copy Code')}
+            </button>
           )}
+          <button
+            type="button"
+            className="studio-mobile-vip-btn is-ghost"
+            onClick={() => {
+              signOutClub();
+              setUnlocked(null);
+              setCode('');
+              setCopiedClubCode(false);
+            }}
+          >
+            {my ? 'ထွက်မည်' : 'Sign out'}
+          </button>
+        </div>
+      ) : (
+        <div className="studio-mobile-vip-tabs" role="tablist" aria-label={my ? 'VIP ရွေးချယ်မှု' : 'VIP options'}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileTab === 'code'}
+            className={mobileTab === 'code' ? 'is-active' : ''}
+            onClick={() => {
+              setMobileTab('code');
+              setUnlockOpen(true);
+              setError('');
+              setTimeout(() => document.getElementById('pack-unlock-code')?.focus({ preventScroll: true }), 60);
+            }}
+          >
+            <KeyRound size={15} />
+            {my ? 'ကုဒ်ထည့်မည်' : 'Enter Code'}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileTab === 'register'}
+            className={mobileTab === 'register' ? 'is-active' : ''}
+            onClick={() => {
+              setMobileTab('register');
+              setUnlockOpen(true);
+              setRegStatus(null);
+            }}
+          >
+            <Send size={15} />
+            {my ? 'Gmail ဖြင့် မှတ်ပုံတင်' : 'Register Email'}
+          </button>
+        </div>
+      )}
 
-          {!isClub && (
-            <p className="studio-mobile-vip-note">
-              {my
-                ? 'ငွေပေးချေပြီးပါက VIP ကုဒ်ကို အီးမေးလ်ဖြင့် အလိုအလျောက် ပို့ပေးပါမည်။'
-                : 'Your VIP code is emailed automatically after confirmation.'}
+      {unlockOpen && !isClub && mobileTab === 'code' && (
+        <form id="vip-unlock" className="studio-mobile-vip-form" onSubmit={handleRedeem}>
+          <div className="studio-mobile-vip-input-row">
+            <input
+              id="pack-unlock-code"
+              type="text"
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value.toUpperCase());
+                setUnlocked(null);
+                setError('');
+              }}
+              disabled={busy}
+              placeholder={lastCode || 'CLUB-XXXX-XXXX'}
+              autoComplete="off"
+              spellCheck="false"
+              aria-label="VIP access code"
+            />
+            <button type="submit" disabled={busy}>
+              <LockOpen size={16} />
+              {busy ? '…' : (my ? 'ဖွင့်မည်' : 'Unlock')}
+            </button>
+          </div>
+          {error && <p className="studio-unlock-error" role="alert">{error}</p>}
+        </form>
+      )}
+      {unlockOpen && !isClub && mobileTab === 'register' && (
+        <form
+          className="studio-mobile-vip-form studio-mobile-vip-register"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const email = regEmail.trim().toLowerCase();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              setRegStatus({ ok: false, text: my ? 'မှန်ကန်သော အီးမေးလ် ထည့်ပါ။' : 'Please enter a valid email address.' });
+              return;
+            }
+            setRegBusy(true);
+            setRegStatus(null);
+            try {
+              const platform = isNativeMobile
+                ? (/Android/i.test(navigator.userAgent || '') ? 'android' : 'ios')
+                : 'web';
+              const res = await fetch('https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-vip-request', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  buyerEmail: email,
+                  memberName: regName.trim() || 'Trendy Family',
+                  platform,
+                }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok || !data?.ok) {
+                throw new Error(data?.message || (my ? 'ပေးပို့၍ မရသေးပါ။ နောက်မှ ပြန်စမ်းပါ။' : 'Request could not be sent yet. Please try again.'));
+              }
+              setRegEmail('');
+              setRegName('');
+              setRegStatus({
+                ok: true,
+                text: my
+                  ? `✅ မှတ်ပုံတင်ပြီးပါပြီ (${data.requestRef || 'OK'}) — အတည်ပြုပြီးပါက VIP ကုဒ်ကို ${email} သို့ အလိုအလျောက် ပို့ပေးပါမည်။`
+                  : `✅ Registered (${data.requestRef || 'OK'}) — your VIP code will be emailed to ${email} once confirmed.`,
+              });
+            } catch (err) {
+              setRegStatus({ ok: false, text: err.message });
+            } finally {
+              setRegBusy(false);
+            }
+          }}
+        >
+          <input
+            type="text"
+            value={regName}
+            onChange={(e) => setRegName(e.target.value)}
+            disabled={regBusy}
+            placeholder={my ? 'နာမည် (ထည့်လိုက)' : 'Your name (optional)'}
+            maxLength={80}
+            autoComplete="name"
+            aria-label="Your name"
+          />
+          <div className="studio-mobile-vip-input-row">
+            <input
+              type="email"
+              required
+              value={regEmail}
+              onChange={(e) => setRegEmail(e.target.value)}
+              disabled={regBusy}
+              placeholder={my ? 'example@gmail.com' : 'name@gmail.com'}
+              maxLength={254}
+              autoComplete="email"
+              aria-label="Email address"
+            />
+            <button type="submit" disabled={regBusy}>
+              {regBusy ? '…' : (my ? 'ပို့မည်' : 'Submit')}
+            </button>
+          </div>
+          {regStatus && (
+            <p className={regStatus.ok ? 'studio-mobile-vip-status' : 'studio-unlock-error'} role="status">
+              {regStatus.text}
             </p>
           )}
-        </div>
+        </form>
+      )}
+
+      {!isClub && (
+        <p className="studio-mobile-vip-note">
+          {my
+            ? 'ငွေပေးချေပြီးပါက VIP ကုဒ်ကို အီးမေးလ်ဖြင့် အလိုအလျောက် ပို့ပေးပါမည်။'
+            : 'Your VIP code is emailed automatically after confirmation.'}
+        </p>
+      )}
+    </div>
+  );
+
+  if (isNativeMobile) {
+    return (
+      <section id="packs" className="studio-mobile-vip" aria-label={my ? 'Trendy VIP အသုံးပြုခွင့်' : 'Trendy Club VIP Access'}>
+        {vipCard}
       </section>
     );
   }
 
   return (
     <section id="packs" className="studio-packs-section" aria-label={my ? 'Trendy Studio Club နှင့် အထူးစာအုပ်များ' : 'Trendy Studio Club & Print Packs'}>
-      <div className="studio-collector-banner">
+      <div className="studio-mobile-vip studio-web-vip">
+        {vipCard}
+      </div>
+      <div className="studio-collector-banner" hidden>
         <div className="studio-collector-head">
           <div className="studio-collector-title">
             <span className="studio-gold-pill">
@@ -682,9 +693,9 @@ export default function PaidPacksSection({ lang = 'en' }) {
         </div>
       </div>
 
-      {unlockOpen && (
-        <form id="vip-unlock" className="studio-unlock-form" onSubmit={handleRedeem}>
-          <label htmlFor="pack-unlock-code">
+      {false && unlockOpen && (
+        <form id="vip-unlock-legacy" className="studio-unlock-form" onSubmit={handleRedeem}>
+          <label htmlFor="pack-unlock-code-legacy">
             {my
               ? 'တစ်အုပ်အတွက် TRN- ကုဒ်၊ VIP အဖွဲ့ဝင်အတွက် CLUB- ကုဒ် ထည့်ပါ။'
               : 'Enter a TRN- code for one book or a CLUB- code for VIP access.'}
@@ -714,7 +725,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
           )}
           <div className="studio-unlock-row">
             <input
-              id="pack-unlock-code"
+              id="pack-unlock-code-legacy"
               type="text"
               value={code}
               onChange={e => {

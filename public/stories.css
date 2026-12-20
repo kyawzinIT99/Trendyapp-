@@ -34,7 +34,7 @@ header {
   justify-content: space-between;
   gap: 12px;
   width: 100%;
-  padding: 10px max(4%, calc((100% - 1120px) / 2));
+  padding: calc(10px + env(safe-area-inset-top)) max(4%, calc((100% - 1120px) / 2)) 10px;
   background: rgba(255, 255, 255, 0.88);
   border-bottom: 1px solid var(--st-line);
   backdrop-filter: blur(12px);

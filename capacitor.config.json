@@ -3,8 +3,7 @@
   "appName": "Trendy Studio",
   "webDir": "dist-mobile",
   "server": {
-    "androidScheme": "https",
-    "iosScheme": "https"
+    "androidScheme": "https"
   },
   "ios": {
     "contentInset": "automatic",

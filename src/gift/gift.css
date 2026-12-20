@@ -58,7 +58,7 @@ header {
   z-index: 20;
   max-width: 100%;
   margin: auto;
-  padding: 10px max(20px, calc((100% - 1040px) / 2));
+  padding: calc(10px + env(safe-area-inset-top)) max(20px, calc((100% - 1040px) / 2)) 10px;
   background: rgba(255, 255, 255, 0.86);
   border-bottom: 1px solid var(--gf-line);
   backdrop-filter: blur(12px);

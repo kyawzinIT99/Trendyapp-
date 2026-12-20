@@ -8,9 +8,15 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "trigger:dev": "trigger dev"
+    "trigger:dev": "trigger dev",
+    "mobile:sync": "vite build && npx cap sync",
+    "mobile:ios": "npx cap open ios",
+    "mobile:android": "npx cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
     "@fontsource-variable/noto-sans-myanmar": "^5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
@@ -25,6 +31,7 @@
     "react-dom": "^19.2.8"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",

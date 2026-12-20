@@ -71,6 +71,15 @@
 .studio-actions { flex-wrap: wrap; gap: 10px; }
 .studio-actions a { border-radius: 8px; padding: 12px 19px; min-height: 50px; background: white; font-weight: 700; }
 .studio-actions a:first-child, .studio-votes button:hover { background: var(--green); color: white; }
+.studio-home .studio-actions a[href="#print-packs"] {
+  background: #fffbeb;
+  color: #0d1f23;
+  border: 1.5px solid #d9a441;
+}
+.studio-home .studio-actions a[href="#print-packs"]:hover {
+  background: #fef3c7;
+  color: #0d1f23;
+}
 .studio-actions a:hover { box-shadow: 0 4px 12px #4c320528; }
 .studio-intro small { display: block; margin-top: 12px; font-size: 14px; }
 .studio-section { margin: 30px 0 40px; scroll-margin-top: 20px; }
@@ -1737,13 +1746,21 @@ html, body {
   text-decoration: none;
   cursor: pointer;
 }
-.studio-unlock-jump-btn {
-  background: #0d1f23 !important;
-  color: #ffe28a !important;
-  border: 1px solid #d9a441 !important;
+.studio-home .studio-unlock-jump-btn {
+  background: #0d1f23;
+  color: #ffe28a;
+  border: 1.5px solid #d9a441;
 }
-.studio-print-jump-btn {
-  background: #ffffff;
-  color: #0e6f53;
+.studio-home .studio-unlock-jump-btn:hover {
+  background: #14363d;
+  color: #fff3c4;
+}
+.studio-home a.studio-print-jump-btn {
+  background: #ecfaf3;
+  color: #09523d;
   border: 1.5px solid #0e6f53;
+}
+.studio-home a.studio-print-jump-btn:hover {
+  background: #d1f2e3;
+  color: #063d2d;
 }

@@ -5,6 +5,8 @@
 const DEFAULT_ORIGINS = [
   'https://trendyshop.app',
   'https://www.trendyshop.app',
+  'capacitor://localhost',
+  'https://localhost',
   'http://127.0.0.1:5174',
   'http://localhost:5174',
 ];

@@ -160,10 +160,12 @@ export default function StudioHome() {
           <Globe />
           <span><strong>{my ? 'တိုက်ရိုက်ဘာသာပြန် AI' : 'Live Translate AI'}</strong><small>{my ? 'ဘာသာ ၇၄ မျိုး · TRANS- ကုဒ်' : '74 languages · Voice & subtitles'}</small></span>
         </a>
-        <a href="#print-packs" onClick={() => setMenuOpen(false)}>
-          <ShoppingBag />
-          <span><strong>{my ? 'စာအုပ်ဝယ်မယ် (Print Books)' : 'Buy Print Books'}</strong><small>{my ? 'A4/A5 PDF · နမူနာ အခမဲ့ကြည့်ပါ' : 'Single books & Shop License'}</small></span>
-        </a>
+        {import.meta.env.VITE_MOBILE_APP !== '1' && (
+          <a href="#print-packs" onClick={() => setMenuOpen(false)}>
+            <ShoppingBag />
+            <span><strong>{my ? 'စာအုပ်ဝယ်မယ် (Print Books)' : 'Buy Print Books'}</strong><small>{my ? 'A4/A5 PDF · နမူနာ အခမဲ့ကြည့်ပါ' : 'Single books & Shop License'}</small></span>
+          </a>
+        )}
       </nav>
       <div className="studio-drawer-foot">
         <a
@@ -199,9 +201,11 @@ export default function StudioHome() {
             <a href="/five-colouring-adventures.pdf" download data-activity="pdf" onClick={() => setRequested(true)}>
               <Download />{my ? 'အခမဲ့ PDF · ၅၆ မျက်နှာ' : 'Free 56-page PDF'}
             </a>
-            <a href="#print-packs">
-              <ShoppingBag />{my ? 'စာအုပ်ဝယ်မယ်' : 'Buy Print Books'}
-            </a>
+            {import.meta.env.VITE_MOBILE_APP !== '1' && (
+              <a href="#print-packs">
+                <ShoppingBag />{my ? 'စာအုပ်ဝယ်မယ်' : 'Buy Print Books'}
+              </a>
+            )}
           </div>
           <small>{my
             ? 'အခမဲ့ A4 · အိမ်သုံးအတွက်သာ · ဆိုင်/ပြန်ရောင်းလိုပါက လိုင်စင်မှာယူနိုင်ပါသည်'

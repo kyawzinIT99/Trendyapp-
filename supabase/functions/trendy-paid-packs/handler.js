@@ -2,6 +2,8 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'https://trendyshop.app',
   'https://www.trendyshop.app',
   'https://kyawzinit99.github.io',
+  'capacitor://localhost',
+  'https://localhost',
   'http://localhost:5173',
   'http://127.0.0.1:4175',
 ];

@@ -66,6 +66,8 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Trendy Studio uses the microphone for Live Translate AI and the optional AI Voice Story Buddy.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

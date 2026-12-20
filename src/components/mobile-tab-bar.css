@@ -8,69 +8,134 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
   align-items: center;
   gap: 2px;
-  padding: 6px 6px max(8px, env(safe-area-inset-bottom));
-  background: rgba(255, 255, 254, 0.9);
-  border-top: 1px solid rgba(18, 46, 51, 0.1);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  box-shadow: 0 -6px 24px rgba(18, 38, 36, 0.08);
+  padding: 7px 6px max(10px, env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.96);
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.08);
 }
 
 .mobile-tabbar.is-dark {
-  background: rgba(11, 16, 38, 0.88);
+  background: rgba(11, 16, 38, 0.95);
   border-top-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
 }
 
 .mobile-tab {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-height: 48px;
-  padding: 4px 2px;
-  border-radius: 12px;
-  color: #5b726d;
+  gap: 3px;
+  min-height: 54px;
+  padding: 3px 2px 2px;
+  border-radius: 14px;
+  color: #475569;
   text-decoration: none;
   font-family: Outfit, 'Plus Jakarta Sans', 'Noto Sans Myanmar', system-ui, sans-serif;
-  transition: transform 0.12s ease, color 0.15s ease, background-color 0.15s ease;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .mobile-tabbar.is-dark .mobile-tab {
-  color: rgba(203, 213, 225, 0.72);
+  color: rgba(226, 232, 240, 0.78);
 }
 
 .mobile-tab:active {
-  transform: scale(0.92);
+  transform: scale(0.9);
 }
 
+/* Vivid glossy squircle badge for every tab */
 .mobile-tab-icon {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 38px;
-  height: 26px;
-  border-radius: 999px;
-  transition: background-color 0.18s ease;
+  height: 36px;
+  border-radius: 12px;
+  overflow: hidden;
+  opacity: 0.86;
+  transform: scale(0.92);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, opacity 0.18s ease;
 }
 
-.mobile-tab.is-active {
-  color: #0e6f53;
+/* Specular glossy sheen across the top edge */
+.mobile-tab-icon::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 48% 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0));
+  pointer-events: none;
 }
 
+.mobile-tab-icon svg {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.16));
+}
+
+/* Per-tab vivid gradient identities */
+.is-tab-studio .mobile-tab-icon {
+  background: linear-gradient(135deg, #059669 0%, #10b981 55%, #34d399 100%);
+}
+.is-tab-paint .mobile-tab-icon {
+  background: linear-gradient(135deg, #f43f5e 0%, #fb7185 52%, #f59e0b 100%);
+}
+.is-tab-draw .mobile-tab-icon {
+  background: linear-gradient(135deg, #7c3aed 0%, #a855f7 52%, #ec4899 100%);
+}
+.is-tab-stories .mobile-tab-icon {
+  background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 55%, #06b6d4 100%);
+}
+.is-tab-birthday .mobile-tab-icon {
+  background: linear-gradient(135deg, #f59e0b 0%, #fb923c 50%, #f43f5e 100%);
+}
+.is-tab-translate .mobile-tab-icon {
+  background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 52%, #2dd4bf 100%);
+}
+
+/* Active state pops with lift, saturated glow & vivid label */
 .mobile-tab.is-active .mobile-tab-icon {
-  background: #dcf5e8;
+  opacity: 1;
+  transform: translateY(-2px) scale(1.06);
 }
 
-.mobile-tabbar.is-dark .mobile-tab.is-active {
-  color: #38bdf8;
+.is-tab-studio.is-active .mobile-tab-icon {
+  box-shadow: 0 7px 16px rgba(16, 185, 129, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.is-tab-paint.is-active .mobile-tab-icon {
+  box-shadow: 0 7px 16px rgba(244, 63, 94, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.is-tab-draw.is-active .mobile-tab-icon {
+  box-shadow: 0 7px 16px rgba(168, 85, 247, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.is-tab-stories.is-active .mobile-tab-icon {
+  box-shadow: 0 7px 16px rgba(59, 130, 246, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.is-tab-birthday.is-active .mobile-tab-icon {
+  box-shadow: 0 7px 16px rgba(249, 115, 22, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.is-tab-translate.is-active .mobile-tab-icon {
+  box-shadow: 0 7px 16px rgba(14, 165, 233, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
-.mobile-tabbar.is-dark .mobile-tab.is-active .mobile-tab-icon {
-  background: rgba(56, 189, 248, 0.18);
-}
+.is-tab-studio.is-active { color: #059669; }
+.is-tab-paint.is-active { color: #e11d48; }
+.is-tab-draw.is-active { color: #7c3aed; }
+.is-tab-stories.is-active { color: #2563eb; }
+.is-tab-birthday.is-active { color: #ea580c; }
+.is-tab-translate.is-active { color: #0284c7; }
+
+.mobile-tabbar.is-dark .is-tab-translate.is-active { color: #38bdf8; }
+.mobile-tabbar.is-dark .is-tab-studio.is-active { color: #34d399; }
+.mobile-tabbar.is-dark .is-tab-paint.is-active { color: #fb7185; }
+.mobile-tabbar.is-dark .is-tab-draw.is-active { color: #c084fc; }
+.mobile-tabbar.is-dark .is-tab-stories.is-active { color: #60a5fa; }
+.mobile-tabbar.is-dark .is-tab-birthday.is-active { color: #fbbf24; }
 
 .mobile-tab-label {
   font-size: 10.5px;
@@ -83,6 +148,10 @@
   max-width: 100%;
 }
 
+.mobile-tab.is-active .mobile-tab-label {
+  font-weight: 800;
+}
+
 /* Safe bottom padding ONLY when native MobileTabBar is rendered (web app untouched).
  * IMPORTANT: Never set overflow-y on BOTH html and body in iOS WKWebView — it locks scrolling. */
 body:has(.mobile-tabbar) .studio-home,
@@ -90,7 +159,7 @@ body:has(.mobile-tabbar) .cs-page,
 body:has(.mobile-tabbar) .draw-studio,
 body:has(.mobile-tabbar) .bs-page,
 body:has(.mobile-tabbar) .tr-app {
-  padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important;
+  padding-bottom: calc(92px + env(safe-area-inset-bottom)) !important;
 }
 
 @media print {

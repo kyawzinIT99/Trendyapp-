@@ -756,18 +756,36 @@ body {
 
 .paint-viewbar {
   grid-area: viewbar;
-  display: grid;
-  grid-template-columns: 38px minmax(46px, auto) 38px 1fr 1fr;
+  display: flex;
+  align-items: center;
   gap: 5px;
   width: 100%;
   min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.paint-viewbar::-webkit-scrollbar {
+  display: none;
 }
 
 .paint .paint-viewbar button:not(.cs-btn) {
+  flex: 0 0 auto;
   height: 36px;
   font: 700 12px system-ui;
-  gap: 5px;
-  padding: 0 8px;
+  gap: 4px;
+  padding: 0 9px;
+  white-space: nowrap;
+}
+
+.paint .paint-viewbar .paint-zoom-readout {
+  min-width: 40px;
+}
+
+.paint .paint-viewbar .paint-save-btn,
+.paint .paint-viewbar .paint-expand-btn {
+  flex: 1 0 auto;
 }
 
 .paint .paint-viewbar .paint-expand-btn {

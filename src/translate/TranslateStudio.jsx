@@ -545,7 +545,7 @@ export default function TranslateStudio() {
               </div>
             ) : (
               <p className="tr-note" style={{ marginTop: 12, fontSize: 12.5, opacity: 0.8 }}>
-                Your translation code is emailed automatically after payment.
+                Your translation code is emailed to you after registration.
               </p>
             )}
           </div>

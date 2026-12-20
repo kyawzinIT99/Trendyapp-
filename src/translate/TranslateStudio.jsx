@@ -1,0 +1,537 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeftRight, Check, ChevronDown, Copy, Globe, KeyRound, Languages,
+  Mic, MicOff, Search, Send, Trash2, Volume2, Wallet, X,
+} from 'lucide-react';
+import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
+import { LANGUAGES, REFILL_PACKS, getLanguage, searchLanguages } from './languages.js';
+import { createLiveTranslateSession } from './translateClient.js';
+import {
+  buildRefillTelegramUrl,
+  buildRefillWhatsAppUrl,
+  fetchTranslateBalance,
+  normalizeTranslateCode,
+  readSavedTranslateCode,
+  reportTranslateUsage,
+  requestTranslateToken,
+  saveTranslateCode,
+} from './translateApi.js';
+import './translate.css';
+
+function formatTimer(sec = 0) {
+  const s = Math.max(0, Math.round(sec));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function LanguagePickerModal({ open, title, selectedCode, onSelect, onClose }) {
+  const [query, setQuery] = useState('');
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (open) {
+      setQuery('');
+      setTimeout(() => inputRef.current?.focus(), 60);
+    }
+  }, [open]);
+
+  const filtered = useMemo(() => searchLanguages(query), [query]);
+  const popular = useMemo(() => LANGUAGES.filter((l) => l.popular), []);
+
+  if (!open) return null;
+
+  return (
+    <div className="tr-modal-backdrop" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
+      <div className="tr-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="tr-modal-head">
+          <strong>{title}</strong>
+          <button type="button" className="tr-icon-btn" onClick={onClose} aria-label="Close language picker">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="tr-search-wrap">
+          <Search size={16} aria-hidden="true" />
+          <input
+            ref={inputRef}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`Search ${LANGUAGES.length} languages…`}
+            aria-label="Search languages"
+          />
+        </div>
+        {!query && (
+          <div className="tr-popular-row">
+            {popular.map((l) => (
+              <button
+                key={l.code}
+                type="button"
+                className={`tr-chip ${l.code === selectedCode ? 'is-active' : ''}`}
+                onClick={() => { onSelect(l.code); onClose(); }}
+              >
+                {l.native}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="tr-lang-list">
+          {filtered.map((l) => {
+            const active = l.code === selectedCode;
+            return (
+              <button
+                key={l.code}
+                type="button"
+                className={`tr-lang-item ${active ? 'is-active' : ''}`}
+                onClick={() => { onSelect(l.code); onClose(); }}
+              >
+                <span className="tr-lang-names" dir="auto">
+                  <strong>{l.native}</strong>
+                  <small>{l.name} · {l.code.toUpperCase()}</small>
+                </span>
+                {active && <Check size={17} aria-hidden="true" />}
+              </button>
+            );
+          })}
+          {filtered.length === 0 && (
+            <p className="tr-empty">No matching language found.</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function TranslateStudio() {
+  const [sourceCode, setSourceCode] = useState('en');
+  const [targetCode, setTargetCode] = useState('es');
+  const [pickerSide, setPickerSide] = useState(null); // 'source' | 'target' | null
+  const [walletOpen, setWalletOpen] = useState(false);
+
+  const [creditCode, setCreditCode] = useState(() => readSavedTranslateCode());
+  const [codeDraft, setCodeDraft] = useState(() => readSavedTranslateCode());
+  const [balance, setBalance] = useState(null); // { remainingSeconds, totalSeconds, expiresAt }
+  const [walletBusy, setWalletBusy] = useState(false);
+  const [walletError, setWalletError] = useState('');
+
+  const [status, setStatus] = useState('idle'); // idle | connecting | listening | speaking | paused | error
+  const [muted, setMuted] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [remainingSec, setRemainingSec] = useState(180);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const [sourceText, setSourceText] = useState('');
+  const [targetText, setTargetText] = useState('');
+  const [history, setHistory] = useState([]);
+  const [copiedId, setCopiedId] = useState(null);
+
+  const sessionRef = useRef(null);
+  const activeCodeRef = useRef(creditCode);
+  activeCodeRef.current = creditCode;
+
+  const sourceLang = getLanguage(sourceCode);
+  const targetLang = getLanguage(targetCode);
+  const isLive = status === 'connecting' || status === 'listening' || status === 'speaking' || status === 'paused';
+
+  useEffect(() => {
+    if (!creditCode) return;
+    fetchTranslateBalance(creditCode)
+      .then((data) => {
+        if (data?.ok) setBalance(data);
+      })
+      .catch(() => {});
+  }, [creditCode]);
+
+  useEffect(() => () => {
+    sessionRef.current?.stop();
+  }, []);
+
+  function commitCurrentTurnToHistory(src, tgt) {
+    if (!src.trim() && !tgt.trim()) return;
+    setHistory((prev) => [
+      {
+        id: `${Date.now()}-${prev.length}`,
+        from: sourceCode,
+        to: targetCode,
+        source: src.trim(),
+        target: tgt.trim(),
+      },
+      ...prev.slice(0, 24),
+    ]);
+  }
+
+  function swapLanguages() {
+    if (isLive) stopSession();
+    setSourceCode(targetCode);
+    setTargetCode(sourceCode);
+    setSourceText(targetText);
+    setTargetText(sourceText);
+  }
+
+  async function applyCreditCode(e) {
+    e?.preventDefault();
+    const cleaned = normalizeTranslateCode(codeDraft);
+    setWalletError('');
+    if (!cleaned.startsWith('TRANS-')) {
+      setWalletError('Live Translate uses its own TRANS- refill code (not included in free or CLUB- VIP codes).');
+      return;
+    }
+    setWalletBusy(true);
+    try {
+      const data = await fetchTranslateBalance(cleaned);
+      if (!data?.ok) throw new Error(data?.error || 'Could not verify code.');
+      saveTranslateCode(cleaned);
+      setCreditCode(cleaned);
+      setBalance(data);
+      setWalletOpen(false);
+    } catch (err) {
+      setWalletError(err?.message || 'Unable to verify TRANS- code.');
+    } finally {
+      setWalletBusy(false);
+    }
+  }
+
+  function signOutCredit() {
+    stopSession();
+    saveTranslateCode('');
+    setCreditCode('');
+    setCodeDraft('');
+    setBalance(null);
+    setWalletError('');
+  }
+
+  async function startSession() {
+    setErrorMsg('');
+    if (!creditCode) {
+      setWalletOpen(true);
+      setWalletError('Enter a TRANS- minute credit code to start live translation.');
+      return;
+    }
+
+    // Commit previous turn before starting fresh
+    if (sourceText || targetText) {
+      commitCurrentTurnToHistory(sourceText, targetText);
+      setSourceText('');
+      setTargetText('');
+    }
+
+    setStatus('connecting');
+    try {
+      const data = await requestTranslateToken({
+        code: creditCode,
+        sourceLanguageCode: sourceCode,
+        targetLanguageCode: targetCode,
+      });
+
+      const session = createLiveTranslateSession({
+        token: data.token,
+        model: data.model || 'models/gemini-4-live-translate',
+        sourceLanguageCode: sourceCode,
+        targetLanguageCode: targetCode,
+        echoTargetLanguage: true,
+        maxSessionSeconds: data.maxSessionSeconds || 180,
+        silenceTimeoutSeconds: data.silenceTimeoutSeconds || 30,
+        muted: false,
+        onStatus: (next) => setStatus(next),
+        onTranscript: ({ role, text }) => {
+          if (role === 'source') setSourceText((prev) => `${prev}${text}`);
+          else setTargetText((prev) => `${prev}${text}`);
+        },
+        onTick: ({ remainingSeconds, elapsedSeconds }) => {
+          setRemainingSec(remainingSeconds);
+          setElapsedSec(elapsedSeconds);
+        },
+        onError: (msg) => setErrorMsg(msg),
+        onClose: (reason, totalElapsed) => {
+          sessionRef.current = null;
+          setStatus('idle');
+          setMuted(false);
+          if (totalElapsed > 0 && activeCodeRef.current) {
+            reportTranslateUsage({ code: activeCodeRef.current, elapsedSeconds: totalElapsed })
+              .then((updated) => {
+                if (updated?.ok) setBalance(updated);
+              });
+          }
+          if (reason === 'silence') setErrorMsg('Paused after silence to protect your minute balance.');
+          if (reason === 'limit') setErrorMsg('Session limit reached. Tap Start to continue.');
+        },
+      });
+
+      sessionRef.current = session;
+      await session.start();
+    } catch (err) {
+      sessionRef.current = null;
+      setStatus('error');
+      setErrorMsg(err?.message || 'Could not start live translation.');
+    }
+  }
+
+  function stopSession() {
+    if (sessionRef.current) {
+      sessionRef.current.stop();
+      sessionRef.current = null;
+    } else {
+      setStatus('idle');
+    }
+  }
+
+  function toggleMute() {
+    const next = !muted;
+    setMuted(next);
+    sessionRef.current?.setMuted(next);
+  }
+
+  async function copyText(id, text) {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 1500);
+    } catch { /* ignore */ }
+  }
+
+  const remainingMin = balance ? Math.max(0, Math.floor((balance.remainingSeconds || 0) / 60)) : null;
+
+  return (
+    <div className="tr-app">
+      <InAppBrowserBanner lang="en" />
+
+      <header className="tr-header">
+        <a href="../" className="tr-brand">
+          <span className="tr-logo-mark"><Languages size={18} /></span>
+          <span>
+            <strong>Trendy Translate</strong>
+            <small>{LANGUAGES.length} languages · Real-time AI</small>
+          </span>
+        </a>
+        <button
+          type="button"
+          className={`tr-wallet-pill ${creditCode ? 'is-ready' : ''}`}
+          onClick={() => setWalletOpen(true)}
+          data-testid="translate-wallet-btn"
+        >
+          <Wallet size={15} />
+          <span>{remainingMin !== null ? `${remainingMin} min left` : (creditCode ? 'Wallet' : 'Refill / Code')}</span>
+        </button>
+      </header>
+
+      <main className="tr-main">
+        {/* Google-Translate-style Any-to-Any Language Bar */}
+        <section className="tr-lang-bar" aria-label="Language selection">
+          <button
+            type="button"
+            className="tr-lang-btn"
+            onClick={() => setPickerSide('source')}
+            data-testid="translate-source-btn"
+          >
+            <small>Speak</small>
+            <strong>{sourceLang.native}</strong>
+            <ChevronDown size={16} />
+          </button>
+
+          <button
+            type="button"
+            className="tr-swap-btn"
+            onClick={swapLanguages}
+            aria-label="Swap languages"
+            title="Swap languages"
+          >
+            <ArrowLeftRight size={18} />
+          </button>
+
+          <button
+            type="button"
+            className="tr-lang-btn"
+            onClick={() => setPickerSide('target')}
+            data-testid="translate-target-btn"
+          >
+            <small>Translate to</small>
+            <strong>{targetLang.native}</strong>
+            <ChevronDown size={16} />
+          </button>
+        </section>
+
+        {/* Live Dual Transcript Stage */}
+        <section className="tr-stage">
+          <div className="tr-card">
+            <div className="tr-card-head">
+              <span>{sourceLang.name} ({sourceLang.code.toUpperCase()})</span>
+              {sourceText && (
+                <button type="button" className="tr-mini-btn" onClick={() => copyText('src', sourceText)}>
+                  {copiedId === 'src' ? <Check size={13} /> : <Copy size={13} />} Copy
+                </button>
+              )}
+            </div>
+            <p className={`tr-transcript ${sourceText ? '' : 'is-placeholder'}`} dir="auto">
+              {sourceText || (isLive ? 'Listening… speak naturally into your microphone.' : 'Tap the microphone below to speak in any language.')}
+            </p>
+          </div>
+
+          <div className="tr-card is-target">
+            <div className="tr-card-head">
+              <span><Volume2 size={14} /> {targetLang.name} ({targetLang.code.toUpperCase()})</span>
+              {targetText && (
+                <button type="button" className="tr-mini-btn" onClick={() => copyText('tgt', targetText)}>
+                  {copiedId === 'tgt' ? <Check size={13} /> : <Copy size={13} />} Copy
+                </button>
+              )}
+            </div>
+            <p className={`tr-transcript is-large ${targetText ? '' : 'is-placeholder'}`} dir="auto">
+              {targetText || 'Live translated voice & subtitles will appear here in real time.'}
+            </p>
+          </div>
+        </section>
+
+        {/* Status, Timer & Live Mic Dock */}
+        <section className="tr-dock">
+          <div className="tr-status-row">
+            <span className={`tr-status-pill is-${status}`}>
+              <i /> {status === 'idle' ? 'Ready' : status}
+            </span>
+            <span className="tr-timer">
+              {isLive ? `${formatTimer(elapsedSec)} · ${formatTimer(remainingSec)} left` : 'Max 3:00 / session'}
+            </span>
+          </div>
+
+          {errorMsg && <p className="tr-error" role="alert">{errorMsg}</p>}
+
+          <div className="tr-mic-controls">
+            {isLive && (
+              <button
+                type="button"
+                className={`tr-side-btn ${muted ? 'is-muted' : ''}`}
+                onClick={toggleMute}
+                aria-label={muted ? 'Resume microphone' : 'Mute microphone'}
+              >
+                {muted ? <MicOff size={20} /> : <Mic size={20} />}
+                <span>{muted ? 'Paused' : 'Mute'}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              className={`tr-mic-btn ${isLive ? 'is-live' : ''}`}
+              onClick={isLive ? stopSession : startSession}
+              aria-label={isLive ? 'Stop translation' : 'Start live translation'}
+              data-testid="translate-mic-btn"
+            >
+              {status === 'speaking' ? <Volume2 size={30} /> : <Mic size={30} />}
+            </button>
+
+            {isLive && (
+              <button
+                type="button"
+                className="tr-side-btn is-swap"
+                onClick={swapLanguages}
+                aria-label="Switch speaker direction"
+              >
+                <ArrowLeftRight size={20} />
+                <span>Turn</span>
+              </button>
+            )}
+          </div>
+          <p className="tr-dock-note">
+            <Globe size={13} /> Powered by Gemini Live Translate · Separate <strong>TRANS-</strong> minute wallet (not included in free or CLUB- VIP).
+          </p>
+        </section>
+
+        {/* Recent Conversation Log */}
+        {history.length > 0 && (
+          <section className="tr-history">
+            <div className="tr-history-head">
+              <strong>Recent conversation</strong>
+              <button type="button" className="tr-mini-btn" onClick={() => setHistory([])}>
+                <Trash2 size={13} /> Clear
+              </button>
+            </div>
+            {history.map((item) => (
+              <article key={item.id} className="tr-history-item">
+                <small>{item.from.toUpperCase()} → {item.to.toUpperCase()}</small>
+                {item.source && <p dir="auto">{item.source}</p>}
+                {item.target && <p className="is-target-line" dir="auto">{item.target}</p>}
+              </article>
+            ))}
+          </section>
+        )}
+      </main>
+
+      {/* Searchable 70+ Language Picker Modal */}
+      <LanguagePickerModal
+        open={Boolean(pickerSide)}
+        title={pickerSide === 'source' ? 'Speak Language' : 'Translate To'}
+        selectedCode={pickerSide === 'source' ? sourceCode : targetCode}
+        onSelect={(code) => {
+          if (pickerSide === 'source') setSourceCode(code);
+          else setTargetCode(code);
+        }}
+        onClose={() => setPickerSide(null)}
+      />
+
+      {/* Dedicated TRANS- Refill & Wallet Sheet */}
+      {walletOpen && (
+        <div className="tr-modal-backdrop" role="dialog" aria-modal="true" aria-label="Translate Credit Wallet" onClick={() => setWalletOpen(false)}>
+          <div className="tr-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="tr-modal-head">
+              <strong><Wallet size={17} /> Translate Credit Wallet</strong>
+              <button type="button" className="tr-icon-btn" onClick={() => setWalletOpen(false)} aria-label="Close wallet">
+                <X size={18} />
+              </button>
+            </div>
+            <p className="tr-wallet-copy">
+              Live speech translation uses its own refillable <strong>TRANS-</strong> minute balance.
+              It is separate from Trendy’s free tier and <strong>CLUB-</strong> all-services VIP plan.
+            </p>
+
+            {balance && (
+              <div className="tr-balance-box">
+                <div>
+                  <small>Active code: {creditCode}</small>
+                  <strong>{formatTimer(balance.remainingSeconds)} remaining</strong>
+                </div>
+                <button type="button" className="tr-mini-btn" onClick={signOutCredit}>Sign out</button>
+              </div>
+            )}
+
+            <form className="tr-code-form" onSubmit={applyCreditCode}>
+              <label htmlFor="trans-code-input">
+                <KeyRound size={14} /> Enter TRANS- refill code
+              </label>
+              <div className="tr-code-row">
+                <input
+                  id="trans-code-input"
+                  value={codeDraft}
+                  onChange={(e) => setCodeDraft(e.target.value)}
+                  placeholder="TRANS-XXXX-XXXX"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                />
+                <button type="submit" className="tr-primary-btn" disabled={walletBusy}>
+                  {walletBusy ? '…' : 'Apply'}
+                </button>
+              </div>
+              {walletError && <p className="tr-error" role="alert">{walletError}</p>}
+            </form>
+
+            <div className="tr-packs">
+              <strong>Refill minute packs</strong>
+              {REFILL_PACKS.map((pack) => (
+                <div key={pack.id} className="tr-pack-row">
+                  <div>
+                    <strong>{pack.label}</strong>
+                    <small>{pack.price}</small>
+                  </div>
+                  <div className="tr-pack-actions">
+                    <a href={buildRefillTelegramUrl({ packLabel: pack.label, code: creditCode })} target="_blank" rel="noreferrer">
+                      <Send size={13} /> Telegram
+                    </a>
+                    <a href={buildRefillWhatsAppUrl({ packLabel: pack.label, code: creditCode })} target="_blank" rel="noreferrer">
+                      WhatsApp
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

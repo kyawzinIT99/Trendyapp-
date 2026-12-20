@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { LANGUAGES, REFILL_PACKS, searchLanguages } from '../src/translate/languages.js';
+import { createTranslateHandler, generateTranslateCode } from '../supabase/functions/trendy-translate/handler.js';
+
+function makeMemoryStore() {
+  const credits = new Map();
+  const daily = new Map();
+  return {
+    getCredit: async (code) => credits.get(code) || null,
+    createCredit: async (row) => { credits.set(row.code, { ...row }); return credits.get(row.code); },
+    refillCredit: async (code, addSec) => {
+      const c = credits.get(code);
+      if (!c) return null;
+      c.total_seconds += addSec;
+      return { ...c };
+    },
+    addUsedSeconds: async (code, delta) => {
+      const c = credits.get(code);
+      c.used_seconds = Math.min(c.total_seconds, c.used_seconds + delta);
+      return { ...c };
+    },
+    getDailyUsage: async (bucket, date) => daily.get(`${bucket}:${date}`) || 0,
+    bumpDailyUsage: async (bucket, date, delta) => {
+      const k = `${bucket}:${date}`;
+      daily.set(k, (daily.get(k) || 0) + delta);
+    },
+  };
+}
+
+function post(handler, body, headers = {}) {
+  return handler(new Request('https://example.supabase.co/functions/v1/trendy-translate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', origin: 'https://trendyshop.app', ...headers },
+    body: JSON.stringify(body),
+  }));
+}
+
+test('global language registry supports 70+ unique languages with search & RTL', () => {
+  assert.ok(LANGUAGES.length >= 70, `Expected 70+ languages, got ${LANGUAGES.length}`);
+  const codes = new Set(LANGUAGES.map((l) => l.code));
+  assert.equal(codes.size, LANGUAGES.length, 'Duplicate language codes found');
+  assert.ok(codes.has('en') && codes.has('my') && codes.has('es') && codes.has('ja') && codes.has('ar'));
+  assert.equal(LANGUAGES.find((l) => l.code === 'ar')?.rtl, true);
+  assert.ok(searchLanguages('myanmar').some((l) => l.code === 'my'));
+  assert.ok(searchLanguages('Español').some((l) => l.code === 'es'));
+  assert.equal(REFILL_PACKS.length, 3);
+});
+
+test('TRANS- wallet strictly rejects free/CLUB- codes, supports issue, token, usage commit, refill, and daily cap', async () => {
+  const store = makeMemoryStore();
+  const handler = createTranslateHandler({
+    store,
+    adminSecret: 'test-secret',
+    globalDailyLimitSeconds: 200,
+    mintEphemeralToken: async () => 'auth_tokens/mock-123',
+  });
+
+  // Reject CLUB- code
+  const clubRes = await post(handler, { action: 'translate_token', code: 'CLUB-ABCD-EFGH' });
+  assert.equal(clubRes.status, 403);
+
+  // Admin secret required
+  const unauth = await post(handler, { action: 'admin_issue_translate_credit', minutes: 15 });
+  assert.equal(unauth.status, 401);
+
+  // Issue 2-minute TRANS- credit
+  const issuedCode = generateTranslateCode();
+  const issueRes = await post(handler, {
+    action: 'admin_issue_translate_credit',
+    code: issuedCode,
+    minutes: 2,
+  }, { 'x-admin-secret': 'test-secret' });
+  assert.equal(issueRes.status, 201);
+  const issued = await issueRes.json();
+  assert.equal(issued.remainingSeconds, 120);
+
+  // Mint token
+  const tokRes = await post(handler, {
+    action: 'translate_token',
+    code: issuedCode,
+    sourceLanguageCode: 'en',
+    targetLanguageCode: 'ja',
+  });
+  assert.equal(tokRes.status, 200);
+  const tokData = await tokRes.json();
+  assert.equal(tokData.token, 'auth_tokens/mock-123');
+  assert.equal(tokData.maxSessionSeconds, 120);
+
+  // Commit 120s usage -> 0 left
+  const usedRes = await post(handler, { action: 'translate_commit_usage', code: issuedCode, elapsedSeconds: 120 });
+  const usedData = await usedRes.json();
+  assert.equal(usedData.remainingSeconds, 0);
+
+  // Blocked when empty (402 Payment Required)
+  const emptyRes = await post(handler, { action: 'translate_token', code: issuedCode });
+  assert.equal(emptyRes.status, 402);
+
+  // Refill +5 min
+  const refillRes = await post(handler, {
+    action: 'admin_refill_translate_credit',
+    code: issuedCode,
+    minutes: 5,
+  }, { 'x-admin-secret': 'test-secret' });
+  const refillData = await refillRes.json();
+  assert.equal(refillData.remainingSeconds, 300);
+
+  // Global daily cap blocks once >= 200s used
+  await post(handler, { action: 'translate_commit_usage', code: issuedCode, elapsedSeconds: 90 });
+  const cappedRes = await post(handler, { action: 'translate_token', code: issuedCode });
+  assert.equal(cappedRes.status, 429);
+});

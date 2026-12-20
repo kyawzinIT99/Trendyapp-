@@ -724,7 +724,7 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
           <h3>{my ? 'ညအိပ်ရာဝင် ပုံပြင်ဗီဒီယို ဖွင့်မယ်' : 'Vivid Bedtime Story Cinema'}</h3>
           <p>
             {my
-              ? 'စာလုံးတိုင်း အလင်းပြပေးပြီး အသံနှင့်ဗီဒီယို အချိန်ကိုက်ပြောင်းပေးမည့် ပုံပြင် ၃၀ — ဇာတ်ကောင်အစစ် ၁၀ ပုံစီ၊ သာယာတဲ့ ဂီတသံနှင့် အိပ်ချိန်သတ်မှတ်စက် ပါဝင်သည်။'
+              ? 'စာလုံးတိုင်း အလင်းပြပေးပြီး အသံနှင့်ဗီဒီယို အချိန်ကိုက်ပြောင်းပေးမည့် ပုံပြင် ၃၅ — ဇာတ်ကောင်အစစ် ၁၀ ပုံစီ၊ သာယာတဲ့ ဂီတသံနှင့် အိပ်ချိန်သတ်မှတ်စက် ပါဝင်သည်။'
               : 'Zero-gap voice-synced story video with glowing karaoke word highlights, 10-scene visual index strip, soft lullaby chimes & twilight starlight UI.'}
           </p>
         </div>

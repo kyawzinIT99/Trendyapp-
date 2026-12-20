@@ -146,7 +146,7 @@ export default function StudioHome() {
         </a>
         <a href="#books" onClick={() => setMenuOpen(false)}>
           <BookOpen />
-          <span><strong>{my ? 'ပုံပြင်များ' : 'Storybooks'}</strong><small>{my ? 'ပုံပြင် ၃၀ · အိပ်ရာဝင်ဗီဒီယို' : '30 books · Bedtime Cinema'}</small></span>
+          <span><strong>{my ? 'ပုံပြင်များ' : 'Storybooks'}</strong><small>{my ? 'ပုံပြင် ၃၅ · အိပ်ရာဝင်ဗီဒီယို' : '35 books · Bedtime Cinema'}</small></span>
         </a>
         <a href={book} data-activity="book" onClick={() => setMenuOpen(false)}>
           <BookPlus />

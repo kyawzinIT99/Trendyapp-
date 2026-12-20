@@ -93,10 +93,24 @@ function buildCustomerReplyMessage({ code, isClubMode, planLabel, packLabel, ren
   ].join('\n');
 }
 
+const DURATION_PRESETS = [
+  { days: 7, label: '7 days (1 Week Trial)' },
+  { days: 14, label: '14 days (2 Weeks Trial)' },
+  { days: 30, label: '30 days (1 Month / Free Launch)' },
+  { days: 60, label: '60 days (2 Months)' },
+  { days: 90, label: '90 days (3 Months)' },
+  { days: 180, label: '180 days (6 Months)' },
+  { days: 365, label: '365 days (1 Year)' },
+];
+
 export default function AdminIssuer() {
   const params = new URLSearchParams(window.location.search);
   const initialMode = params.get('mode') === 'pack' ? 'pack' : 'club';
   const initialPlan = CLUB_PLANS.some((p) => p.id === params.get('plan')) ? params.get('plan') : 'club-monthly';
+  const paramDays = Number(params.get('days'));
+  const initialDays = Number.isFinite(paramDays) && paramDays >= 1 && paramDays <= 1095
+    ? Math.round(paramDays)
+    : (initialPlan === 'club-yearly' ? 365 : 30);
   const initialPack = FALLBACK_PAID_PACKS.some((p) => p.id === params.get('pack'))
     ? params.get('pack')
     : FALLBACK_PAID_PACKS[0].id;
@@ -106,6 +120,7 @@ export default function AdminIssuer() {
   const [rememberDevice, setRememberDevice] = useState(hasDeviceSecret);
   const [mode, setMode] = useState(initialMode);
   const [planId, setPlanId] = useState(initialPlan);
+  const [durationDays, setDurationDays] = useState(initialDays);
   const [packId, setPackId] = useState(initialPack);
   const [transMinutes, setTransMinutes] = useState(60);
   const [transRefillCode, setTransRefillCode] = useState('');
@@ -154,6 +169,7 @@ export default function AdminIssuer() {
           memberName,
           contact,
           channel,
+          durationDays,
         });
         const planObj = CLUB_PLANS.find((p) => p.id === planId) || CLUB_PLANS[0];
         const replyText = buildCustomerReplyMessage({
@@ -256,7 +272,7 @@ export default function AdminIssuer() {
         memberName,
         buyerEmail: cleanEmail,
         paymentRef,
-        durationDays: planId === 'club-yearly' ? 365 : 30,
+        durationDays,
       });
       const planObj = CLUB_PLANS.find((p) => p.id === planId) || CLUB_PLANS[0];
       const replyText = buildCustomerReplyMessage({
@@ -442,16 +458,49 @@ export default function AdminIssuer() {
           </div>
 
           {mode === 'club' ? (
-            <label className="cs-field">
-              <span className="cs-label">Club VIP Plan (All Services + New Features + All Paintings)</span>
-              <select value={planId} onChange={(e) => setPlanId(e.target.value)} data-testid="admin-plan-select">
-                {CLUB_PLANS.map((plan) => (
-                  <option key={plan.id} value={plan.id}>
-                    {plan.titleEn} ({plan.priceEn})
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="admin-grid">
+              <label className="cs-field">
+                <span className="cs-label">Club VIP Plan (All Services + New Features + All Paintings)</span>
+                <select
+                  value={planId}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setPlanId(next);
+                    setDurationDays(next === 'club-yearly' ? 365 : 30);
+                  }}
+                  data-testid="admin-plan-select"
+                >
+                  {CLUB_PLANS.map((plan) => (
+                    <option key={plan.id} value={plan.id}>
+                      {plan.titleEn} ({plan.priceEn})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="cs-field">
+                <span className="cs-label">Access Duration (Free Trial / Charity / Custom)</span>
+                <select
+                  value={DURATION_PRESETS.some((d) => d.days === durationDays) ? String(durationDays) : 'custom'}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === 'custom') return;
+                    const days = Number(v);
+                    setDurationDays(days);
+                    setPlanId(days >= 365 ? 'club-yearly' : 'club-monthly');
+                  }}
+                  data-testid="admin-duration-select"
+                >
+                  {DURATION_PRESETS.map((opt) => (
+                    <option key={opt.days} value={String(opt.days)}>
+                      {opt.label}
+                    </option>
+                  ))}
+                  {!DURATION_PRESETS.some((d) => d.days === durationDays) && (
+                    <option value="custom">{durationDays} days (Custom)</option>
+                  )}
+                </select>
+              </label>
+            </div>
           ) : mode === 'translate' ? (
             <div className="admin-grid">
               <label className="cs-field">
@@ -540,7 +589,7 @@ export default function AdminIssuer() {
                 data-testid="admin-issue-email-n8n"
               >
                 <Mail size={16} />
-                {autoEmailBusy ? 'Issuing & Emailing…' : `Issue & Auto-Email (${planId === 'club-yearly' ? '1 Year' : '1 Month'})`}
+                {autoEmailBusy ? 'Issuing & Emailing…' : `Issue & Auto-Email (${durationDays === 365 ? '1 Year' : durationDays === 30 ? '1 Month' : `${durationDays} days`})`}
               </button>
             )}
             <button

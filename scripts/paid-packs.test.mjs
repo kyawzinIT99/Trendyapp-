@@ -443,14 +443,17 @@ test('Hybrid Freemium allowances and Club session expiry behave accurately', () 
   assert.equal(isStoryFree('festival'), true);
   assert.equal(isStoryFree('cyber'), false);
   assert.equal(isStoryFree('skycafe'), false);
-  assert.equal(FREE_BIRTHDAY_SCENES.size, 5);
+  assert.equal(FREE_BIRTHDAY_SCENES.size, 7);
   assert.equal(isBirthdaySceneFree('space'), true);
   assert.equal(isBirthdaySceneFree('pastel-clouds'), true);
   assert.equal(isBirthdaySceneFree('disco-sparkle'), true);
   assert.equal(isBirthdaySceneFree('tropical-sunset'), true);
+  assert.equal(isBirthdaySceneFree('retro-arcade'), true);
+  assert.equal(isBirthdaySceneFree('stadium-lights'), true);
   assert.equal(isBirthdaySceneFree('lanterns'), false);
   assert.equal(isBirthdaySceneFree('golden-aurora'), false);
   assert.equal(isBirthdaySceneFree('confetti-luxe'), false);
+  assert.equal(isBirthdaySceneFree('emerald-crown'), false);
   assert.equal(FREE_BIRTHDAY_TRACKS.size, 3);
   assert.equal(isBirthdayTrackFree('chimes'), true);
   assert.equal(isBirthdayTrackFree('lullaby-harp'), true);

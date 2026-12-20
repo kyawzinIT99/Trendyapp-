@@ -340,6 +340,74 @@ function drawPanel(ctx, p, style) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('★  WISH  ★', p.x + p.width / 2, p.y + 1);
+  } else if (fid === 'cyber-hud') {
+    const pad = 10;
+    const arm = 34;
+    ctx.save();
+    ctx.strokeStyle = colors.accent;
+    ctx.lineWidth = 4;
+    const corners = [
+      [p.x - pad, p.y - pad, 1, 1],
+      [p.x + p.width + pad, p.y - pad, -1, 1],
+      [p.x - pad, p.y + p.height + pad, 1, -1],
+      [p.x + p.width + pad, p.y + p.height + pad, -1, -1],
+    ];
+    corners.forEach(([cx, cy, sx, sy]) => {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * arm, cy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy + sy * arm);
+      ctx.stroke();
+    });
+    ctx.strokeStyle = `${colors.accent}88`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(p.x - 10, p.y + p.height * 0.5 - 24);
+    ctx.lineTo(p.x - 10, p.y + p.height * 0.5 + 24);
+    ctx.moveTo(p.x + p.width + 10, p.y + p.height * 0.5 - 24);
+    ctx.lineTo(p.x + p.width + 10, p.y + p.height * 0.5 + 24);
+    ctx.stroke();
+    ctx.restore();
+  } else if (fid === 'cinema') {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(p.x + 28, p.y + 16);
+    ctx.lineTo(p.x + p.width - 28, p.y + 16);
+    ctx.moveTo(p.x + 28, p.y + p.height - 16);
+    ctx.lineTo(p.x + p.width - 28, p.y + p.height - 16);
+    ctx.stroke();
+    ctx.fillStyle = colors.accent;
+    ctx.font = fontString(700, 12);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('●  FEATURE  REEL  ●', p.x + p.width / 2, p.y - 14);
+    ctx.restore();
+  } else if (fid === 'crown-gold') {
+    const inset = 9;
+    const inner = { x: p.x + inset, y: p.y + inset, width: p.width - inset * 2, height: p.height - inset * 2, radius: Math.max(8, p.radius - 7) };
+    ctx.save();
+    ctx.strokeStyle = colors.accent;
+    ctx.lineWidth = 2;
+    roundRect(ctx, inner);
+    ctx.stroke();
+    // Top gold diamond crest
+    const cx = p.x + p.width / 2;
+    const cy = p.y - 2;
+    ctx.fillStyle = colors.accent;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 16);
+    ctx.lineTo(cx + 18, cy);
+    ctx.lineTo(cx, cy + 12);
+    ctx.lineTo(cx - 18, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = colors.pillText;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 2, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 }
 

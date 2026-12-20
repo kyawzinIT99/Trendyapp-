@@ -45,7 +45,7 @@ export const FREE_STORY_IDS = new Set([
   'shiba', 'capy', 'bakery',
   'puppy', 'picnic', 'fox',
 ]);
-export const FREE_BIRTHDAY_SCENES = new Set(['space', 'balloons', 'pastel-clouds', 'disco-sparkle', 'tropical-sunset']);
+export const FREE_BIRTHDAY_SCENES = new Set(['space', 'balloons', 'pastel-clouds', 'disco-sparkle', 'tropical-sunset', 'retro-arcade', 'stadium-lights']);
 export const FREE_BIRTHDAY_TRACKS = new Set(['chimes', 'lullaby-harp', 'silent']);
 export const FREE_PAINT_IDS = new Set([
   'ocean-turtle',

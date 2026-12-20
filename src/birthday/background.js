@@ -1137,6 +1137,232 @@ function drawConfettiLuxeScene(ctx, t, W, H, style, seed) {
   }
 }
 
+// ── Scene 17: Retro Gamer Arena (FREE) ─────────────────────────────────────
+function drawRetroArcadeScene(ctx, t, W, H, style, seed) {
+  const { colors } = style;
+  const pack = getPack('retro-arcade', seed);
+  drawSky(ctx, W, H, colors);
+  drawTwinklingStars(ctx, W, H, t, pack, '#cffafe', 0.45);
+
+  // Retro neon synthwave horizon grid
+  const hy = H * 0.72;
+  drawGlow(ctx, W * 0.5, hy, 220, colors.particles[1] || '#a855f7', 0.34);
+  ctx.save();
+  ctx.strokeStyle = hexToRgba(colors.accent, 0.34);
+  ctx.lineWidth = 1.8;
+  for (let i = -7; i <= 7; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(W * 0.5 + i * 24, hy);
+    ctx.lineTo(W * 0.5 + i * 120, H + 20);
+    ctx.stroke();
+  }
+  for (let j = 0; j < 9; j += 1) {
+    const p = ((j / 9) + t * 0.24) % 1;
+    const y = hy + p * p * (H - hy + 20);
+    ctx.strokeStyle = hexToRgba(colors.particles[2] || '#f43f5e', 0.14 + p * 0.36);
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Rising glowing arcade pixel squares
+  for (let i = 0; i < 22; i += 1) {
+    const c = pack.confetti[i];
+    const x = c.x * W + Math.sin(t * 0.8 + c.ph) * 10;
+    const y = ((c.y * H - t * c.fall * 1.15) % (H + 40) + (H + 40)) % (H + 40) - 20;
+    const sz = 7 + (i % 4) * 5;
+    ctx.fillStyle = hexToRgba(colors.particles[i % colors.particles.length], 0.72);
+    ctx.fillRect(x, y, sz, sz);
+  }
+}
+
+// ── Scene 18: Stadium Floodlights (FREE) ───────────────────────────────────
+function drawStadiumLightsScene(ctx, t, W, H, style, seed) {
+  const { colors } = style;
+  const pack = getPack('stadium-lights', seed);
+  drawSky(ctx, W, H, colors);
+
+  // Dual sweeping stadium floodlight beams from upper corners
+  const towers = [
+    { x: W * 0.08, y: H * 0.06, base: 0.72 },
+    { x: W * 0.92, y: H * 0.06, base: Math.PI - 0.72 },
+  ];
+  towers.forEach((tw, idx) => {
+    drawGlow(ctx, tw.x, tw.y, 170, '#fef9c3', 0.48);
+    ctx.save();
+    for (let k = 0; k < 2; k += 1) {
+      const a = tw.base + Math.sin(t * 0.5 + idx * 1.6 + k * 0.8) * 0.22;
+      const len = H * 1.05;
+      const grad = ctx.createLinearGradient(tw.x, tw.y, tw.x + Math.cos(a) * len, tw.y + Math.sin(a) * len);
+      grad.addColorStop(0, hexToRgba(k === 0 ? '#fef9c3' : colors.accent, 0.22));
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(tw.x, tw.y);
+      ctx.lineTo(tw.x + Math.cos(a - 0.13) * len, tw.y + Math.sin(a - 0.13) * len);
+      ctx.lineTo(tw.x + Math.cos(a + 0.13) * len, tw.y + Math.sin(a + 0.13) * len);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+
+  drawTwinklingStars(ctx, W, H, t, pack, '#ffffff', 0.25);
+  for (let i = 0; i < 24; i += 1) {
+    const c = pack.confetti[i];
+    const x = c.x * W + Math.sin(t * 1.1 + c.ph) * c.sway;
+    const y = ((c.y * H + t * c.fall * 1.25) % (H + 30) + (H + 30)) % (H + 30) - 15;
+    ctx.fillStyle = hexToRgba(colors.particles[i % colors.particles.length], 0.78);
+    ctx.beginPath();
+    ctx.arc(x, y, 2.2 + (i % 3) * 1.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ── Scene 19: Midnight City Skyline (VIP) ──────────────────────────────────
+function drawMidnightCityScene(ctx, t, W, H, style, seed) {
+  const { colors } = style;
+  const pack = getPack('midnight-city', seed);
+  drawSky(ctx, W, H, colors);
+  drawTwinklingStars(ctx, W, H, t, pack, '#dbeafe', 0.22);
+
+  // Subtle ambient city glow at horizon
+  drawGlow(ctx, W * 0.5, H * 0.86, 360, colors.accent, 0.24);
+
+  // Sleek skyline silhouette along bottom
+  const buildings = [
+    [0.0, 0.10, 0.16], [0.09, 0.08, 0.22], [0.16, 0.12, 0.19], [0.27, 0.09, 0.27],
+    [0.35, 0.11, 0.21], [0.45, 0.13, 0.30], [0.57, 0.09, 0.24], [0.65, 0.12, 0.20],
+    [0.76, 0.10, 0.28], [0.85, 0.10, 0.22], [0.93, 0.08, 0.17],
+  ];
+  buildings.forEach(([bx, bw, bh], bi) => {
+    const x = bx * W;
+    const w = bw * W;
+    const h = bh * H;
+    const y = H - h;
+    ctx.fillStyle = '#070b14';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = hexToRgba(colors.accent, 0.28);
+    ctx.fillRect(x, y, w, 2);
+    for (let wy = y + 16; wy < H - 16; wy += 18) {
+      for (let wx = x + 8; wx < x + w - 10; wx += 14) {
+        const lit = Math.sin(bi * 13 + wx * 0.3 + wy * 0.2 + Math.floor(t * 0.3)) > 0.15;
+        if (!lit) continue;
+        ctx.fillStyle = hexToRgba(colors.particles[(bi + wx) % colors.particles.length | 0], 0.55);
+        ctx.fillRect(wx, wy, 5, 7);
+      }
+    }
+  });
+
+  // Floating golden rooftop bokeh
+  for (let i = 0; i < 12; i += 1) {
+    const b = pack.bokeh[i];
+    drawGlow(ctx, b.x * W + Math.sin(t * 0.35 + b.ph) * 14, b.y * H * 0.72, b.r * 0.6, colors.particles[i % colors.particles.length], 0.14);
+  }
+}
+
+// ── Scene 20: Turbo Speed Lines (VIP) ──────────────────────────────────────
+function drawSpeedLinesScene(ctx, t, W, H, style, seed) {
+  const { colors } = style;
+  const pack = getPack('speed-lines', seed);
+  drawSky(ctx, W, H, colors);
+  drawGlow(ctx, W * 0.85, H * 0.15, 240, '#f97316', 0.24);
+  drawGlow(ctx, W * 0.15, H * 0.85, 260, '#ef4444', 0.22);
+
+  // Diagonal dynamic racing streaks
+  ctx.save();
+  ctx.rotate(-0.42);
+  for (let i = 0; i < 26; i += 1) {
+    const len = 140 + (i % 5) * 90;
+    const spd = 280 + (i % 4) * 140;
+    const y = ((i * 68) % (H * 1.4)) - H * 0.15;
+    const x = (((pack.confetti[i % pack.confetti.length].x * W * 1.8) + t * spd) % (W * 2.2)) - W * 0.7;
+    const col = colors.particles[i % colors.particles.length];
+    const grad = ctx.createLinearGradient(x, y, x + len, y);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(0.7, hexToRgba(col, 0.42));
+    grad.addColorStop(1, hexToRgba('#ffffff', 0.78));
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = i % 3 === 0 ? 4 : 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + len, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ── Scene 21: Royal Emerald Crown (VIP) ────────────────────────────────────
+function drawEmeraldCrownScene(ctx, t, W, H, style, seed) {
+  const { colors } = style;
+  const pack = getPack('emerald-crown', seed);
+  drawSky(ctx, W, H, colors);
+  drawGlow(ctx, W * 0.5, H * 0.12, 260, '#f5d07a', 0.24);
+
+  // Soft radiating royal spotlight rays
+  ctx.save();
+  for (let i = 0; i < 12; i += 1) {
+    const a = -Math.PI * 0.5 + (i - 5.5) * 0.22 + Math.sin(t * 0.25) * 0.04;
+    const len = H * 1.05;
+    ctx.fillStyle = hexToRgba('#f5d07a', i % 2 === 0 ? 0.055 : 0.025);
+    ctx.beginPath();
+    ctx.moveTo(W * 0.5, -20);
+    ctx.lineTo(W * 0.5 + Math.cos(a - 0.05) * len, Math.sin(a - 0.05) * len);
+    ctx.lineTo(W * 0.5 + Math.cos(a + 0.05) * len, Math.sin(a + 0.05) * len);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Rising golden sparkle motes
+  for (let i = 0; i < 24; i += 1) {
+    const b = pack.bubbles[i % pack.bubbles.length];
+    const x = b.x * W + Math.sin(t * 0.7 + b.ph) * 14;
+    const y = ((b.y0 * H - t * b.rise * 0.9) % (H + 30) + (H + 30)) % (H + 30) - 15;
+    const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 2 + b.ph));
+    ctx.fillStyle = hexToRgba(colors.particles[i % colors.particles.length], tw * 0.85);
+    drawStar5(ctx, x, y, 4 + (i % 3) * 1.8, t * 0.5 + b.ph);
+  }
+}
+
+// ── Scene 22: Electric Cyber Pulse (VIP) ───────────────────────────────────
+function drawMatrixCyberScene(ctx, t, W, H, style, seed) {
+  const { colors } = style;
+  const pack = getPack('matrix-cyber', seed);
+  drawSky(ctx, W, H, colors);
+
+  // Vertical falling neon light-bars
+  for (let i = 0; i < 18; i += 1) {
+    const x = (i + 0.5) * (W / 18);
+    const len = 110 + (i % 4) * 55;
+    const spd = 85 + (i % 5) * 35;
+    const y = ((pack.stars[i].y * H * 1.3 + t * spd) % (H + len + 40)) - len;
+    const col = colors.particles[i % colors.particles.length];
+    const grad = ctx.createLinearGradient(x, y, x, y + len);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(0.85, hexToRgba(col, 0.36));
+    grad.addColorStop(1, hexToRgba('#ffffff', 0.82));
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = i % 3 === 0 ? 3 : 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y + len);
+    ctx.stroke();
+  }
+
+  // Subtle pulsing neon ring near top center
+  const pulse = 1 + Math.sin(t * 1.8) * 0.08;
+  ctx.save();
+  ctx.strokeStyle = hexToRgba(colors.accent, 0.28);
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(W * 0.5, H * 0.16, 68 * pulse, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 const SCENE_DRAWERS = {
   space: drawSpace,
   lanterns: drawLanternsScene,
@@ -1154,6 +1380,12 @@ const SCENE_DRAWERS = {
   'kawaii-hearts': drawKawaiiHeartsScene,
   'cyber-prism': drawCyberPrismScene,
   'confetti-luxe': drawConfettiLuxeScene,
+  'retro-arcade': drawRetroArcadeScene,
+  'stadium-lights': drawStadiumLightsScene,
+  'midnight-city': drawMidnightCityScene,
+  'speed-lines': drawSpeedLinesScene,
+  'emerald-crown': drawEmeraldCrownScene,
+  'matrix-cyber': drawMatrixCyberScene,
 };
 
 export function drawScene(ctx, t, W, H, style = resolveStyle(), seed = 20261211) {

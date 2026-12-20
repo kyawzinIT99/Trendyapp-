@@ -85,7 +85,23 @@ export default function PaidPacksSection({ lang = 'en' }) {
       }, 100);
     };
     window.addEventListener('trendy-open-unlock', openUnlock);
-    return () => window.removeEventListener('trendy-open-unlock', openUnlock);
+    const scrollToHash = () => {
+      const targetId = window.location.hash.slice(1);
+      if (targetId === 'print-packs' || targetId === 'packs' || targetId === 'vip-unlock') {
+        if (targetId === 'vip-unlock') setUnlockOpen(true);
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 120);
+        });
+      }
+    };
+    scrollToHash();
+    window.addEventListener('hashchange', scrollToHash);
+    return () => {
+      window.removeEventListener('trendy-open-unlock', openUnlock);
+      window.removeEventListener('hashchange', scrollToHash);
+    };
   }, []);
 
   useEffect(() => {
@@ -438,7 +454,15 @@ export default function PaidPacksSection({ lang = 'en' }) {
             <LockOpen size={16} />
             {my ? 'VIP ကုဒ်ရှိပြီးသားလား? အောက်တွင် ဖွင့်ပါ ↓' : 'Already have a VIP code? Unlock below ↓'}
           </button>
-          <a href="#print-packs" className="studio-print-jump-btn">
+          <a
+            href="#print-packs"
+            className="studio-print-jump-btn"
+            onClick={(e) => {
+              e.preventDefault();
+              window.history.replaceState(null, '', '#print-packs');
+              document.getElementById('print-packs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+          >
             {my ? 'တစ်အုပ်ချင်း ဝယ်ယူရန် ↓' : 'Buy a single book ↓'}
           </a>
         </div>

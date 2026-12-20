@@ -231,7 +231,7 @@ export default function StudioHome() {
             : 'No editing needed — high-resolution printable PDF/PNG bundles licensed for stationery shops, teachers & resellers.'}</small>
         </div>
         <div className="studio-shop-banner-actions">
-          <a href="#packs" className="is-primary">{my ? 'Paid Packs ကြည့်မယ်' : 'View Paid Packs'}</a>
+          <a href="#print-packs" className="is-primary">{my ? 'Paid Packs ကြည့်မယ်' : 'View Paid Packs'}</a>
           <a href="https://wa.me/66825674570?text=Hi%20Trendy%2C%20I%20want%20Print-Ready%20Shop%20%26%20Seller%20Packs%20license" target="_blank" rel="noreferrer">
             {my ? 'ဆိုင်လိုင်စင် မေးမယ်' : 'Shop License'}
           </a>
@@ -252,7 +252,7 @@ export default function StudioHome() {
             </small>
           </div>
           <div className="studio-post-download-actions">
-            <a href="#packs" className="is-primary">
+            <a href="#print-packs" className="is-primary">
               {my ? 'Paid PDF စာအုပ်များ ကြည့်မယ်' : 'View Paid Print Books'} <ArrowRight />
             </a>
             <a href={book} data-activity="book">

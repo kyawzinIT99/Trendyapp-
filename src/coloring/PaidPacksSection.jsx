@@ -79,8 +79,10 @@ export default function PaidPacksSection({ lang = 'en' }) {
       setUnlockOpen(true);
       setError('');
       setTimeout(() => {
-        document.getElementById('pack-unlock-code')?.focus();
-      }, 120);
+        const box = document.getElementById('vip-unlock');
+        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('pack-unlock-code')?.focus({ preventScroll: true });
+      }, 100);
     };
     window.addEventListener('trendy-open-unlock', openUnlock);
     return () => window.removeEventListener('trendy-open-unlock', openUnlock);
@@ -422,10 +424,23 @@ export default function PaidPacksSection({ lang = 'en' }) {
             <span>{my ? '၇ ရက် စိတ်ကျေနပ်မှု အာမခံ · အချိန်မရွေး ပယ်ဖျက်နိုင်' : '7-day satisfaction promise · Cancel anytime'}</span>
           </div>
         </div>
+        <div className="studio-unlock-jump-row">
+          <button
+            type="button"
+            className="studio-unlock-jump-btn"
+            onClick={() => window.dispatchEvent(new Event('trendy-open-unlock'))}
+          >
+            <LockOpen size={16} />
+            {my ? 'VIP ကုဒ်ရှိပြီးသားလား? အောက်တွင် ဖွင့်ပါ ↓' : 'Already have a VIP code? Unlock below ↓'}
+          </button>
+          <a href="#print-packs" className="studio-print-jump-btn">
+            {my ? 'Ready-to-Print Paid Books (69–100 THB) ↓' : 'Print-Ready Books (69–100 THB) ↓'}
+          </a>
+        </div>
       </div>
 
       {unlockOpen && (
-        <form className="studio-unlock-form" onSubmit={handleRedeem}>
+        <form id="vip-unlock" className="studio-unlock-form" onSubmit={handleRedeem}>
           <label htmlFor="pack-unlock-code">
             {my
               ? `ကုဒ်တစ်ခုတည်းဖြင့် အားလုံးဖွင့်မည် (ပုံ ${toMyanmarDigits(PICTURES.length)} ပုံ + ပုံပြင် ${toMyanmarDigits(gifts.length)} ပုဒ် + Birthday 30s MP4)`
@@ -678,7 +693,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
         </form>
       )}
 
-      <div className="studio-single-packs-heading">
+      <div id="print-packs" className="studio-single-packs-heading">
         <h3>{my ? 'တစ်အုပ်ချင်း ဝယ်ယူရန် · Ready-to-Print Collector Books' : 'Ready-to-Print Collector & Shop Books (No Canva Needed)'}</h3>
         <div className="studio-compare-wrap" role="region" aria-label="Compare Free vs Paid vs Shop License">
           <table className="studio-compare">

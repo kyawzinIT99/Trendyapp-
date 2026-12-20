@@ -1429,3 +1429,52 @@ html, body {
     height: min(62vh, 88vw);
   }
 }
+
+/* ── Print-Ready Shop & Seller Upsell Banner ── */
+.studio-shop-banner {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(217, 164, 65, 0.55);
+  background: linear-gradient(135deg, #fffdf5 0%, #f1f8f5 100%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.studio-shop-banner strong {
+  display: block;
+  font-size: 14.5px;
+  color: #0d1f23;
+}
+.studio-shop-banner small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #3f5954;
+}
+.studio-shop-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.studio-shop-banner-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #0d1f23;
+  background: #ffffff;
+  color: #0d1f23;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.studio-shop-banner-actions a.is-primary {
+  background: #0d1f23;
+  color: #f3c86d;
+}

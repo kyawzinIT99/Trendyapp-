@@ -216,9 +216,27 @@ export default function StudioHome() {
               <Download />{my ? 'အခမဲ့ PDF · ၅၆ မျက်နှာ' : 'Free 56-page PDF'}
             </a>
           </div>
-          <small>{my ? 'A4 · 17 MB · အကောင့်ဖွင့်စရာမလိုပါ' : 'Printable A4 · 17 MB · No sign-up'}</small>
+          <small>{my
+            ? 'အခမဲ့ A4 · အိမ်သုံးအတွက်သာ · ဆိုင်/ပြန်ရောင်းလိုပါက လိုင်စင်မှာယူနိုင်ပါသည်'
+            : 'Free A4 PDF · Personal home use · Shop & seller packs available'}</small>
         </div>
       </section>
+      <div className="studio-shop-banner" role="region" aria-label="Print-ready packs for shops and sellers">
+        <div>
+          <strong>{my
+            ? '🖨️ ဆိုင်ဖွင့်ရန် / ပြန်ရောင်းချရန် Print-Ready ပုံများ'
+            : '🖨️ Own a shop or print business? Ready-to-Sell Print Packs'}</strong>
+          <small>{my
+            ? 'Canva / edit လုပ်စရာမလိုဘဲ တိုက်ရိုက် print ထုတ်ရောင်းနိုင်တဲ့ အရည်အသွေးမြင့် PDF / PNG စာအုပ်များ မှာယူနိုင်ပါသည်။'
+            : 'No editing needed — high-resolution printable PDF/PNG bundles licensed for stationery shops, teachers & resellers.'}</small>
+        </div>
+        <div className="studio-shop-banner-actions">
+          <a href="#packs" className="is-primary">{my ? 'Paid Packs ကြည့်မယ်' : 'View Paid Packs'}</a>
+          <a href="https://wa.me/66825674570?text=Hi%20Trendy%2C%20I%20want%20Print-Ready%20Shop%20%26%20Seller%20Packs%20license" target="_blank" rel="noreferrer">
+            {my ? 'ဆိုင်လိုင်စင် မေးမယ်' : 'Shop License'}
+          </a>
+        </div>
+      </div>
       {requested && <div className="studio-invite"><a href="#parents">{my ? 'မိဘများအတွက် မေးခွန်း' : 'Parents: help choose our next pack'} <ArrowRight /></a></div>}
       <section id="books" className="studio-section">
         <div className="studio-section-title">

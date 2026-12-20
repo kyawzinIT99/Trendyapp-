@@ -1,0 +1,188 @@
+/**
+ * Cross-platform file downloader for Web, Android Capacitor, and iOS Capacitor.
+ * - Android native: saves directly to Gallery (Pictures/Trendy Studio),
+ *   Movies/Trendy Studio, or Downloads/Trendy Studio via MediaStore bridge
+ *   (and streams bundled assets directly from APK assets to save memory).
+ * - iOS native: presents UIActivityViewController ("Save Image" / "Save to Files")
+ *   via WKScriptMessageHandler (no user-gesture timeout after async fetch/export),
+ *   falling back to navigator.share when unavailable.
+ * - Web browsers: triggers a standard <a download> blob download.
+ */
+
+let reqCounter = 0;
+
+function getIosHandler() {
+  if (typeof window === 'undefined') return null;
+  return window.webkit?.messageHandlers?.TrendyNative || null;
+}
+
+function postIosSave(payload, timeoutMs = 120_000) {
+  const handler = getIosHandler();
+  if (!handler) return Promise.resolve(null);
+  reqCounter += 1;
+  const id = `save-${Date.now()}-${reqCounter}`;
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      window.removeEventListener('trendy-native-save-result', onResult);
+      clearTimeout(timer);
+      resolve(result);
+    };
+    const onResult = (event) => {
+      const detail = event?.detail;
+      if (!detail || detail.id !== id) return;
+      finish(detail);
+    };
+    const timer = setTimeout(() => finish({ ok: false, error: 'Save timed out.' }), timeoutMs);
+    window.addEventListener('trendy-native-save-result', onResult);
+    try {
+      handler.postMessage({ ...payload, id });
+    } catch (err) {
+      finish({ ok: false, error: err?.message || 'Could not open Share sheet.' });
+    }
+  });
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = String(reader.result || '');
+      const comma = result.indexOf(',');
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error || new Error('Could not read file data.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function browserAnchorDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+export async function saveBlobFile(blob, filename = 'trendy-studio-file') {
+  if (!blob) return { ok: false, error: 'Empty file.' };
+  const safeName = String(filename || 'trendy-studio-file').trim() || 'trendy-studio-file';
+  const mimeType = blob.type || (
+    safeName.toLowerCase().endsWith('.png') ? 'image/png'
+      : safeName.toLowerCase().endsWith('.mp4') ? 'video/mp4'
+        : safeName.toLowerCase().endsWith('.pdf') ? 'application/pdf'
+          : 'application/octet-stream'
+  );
+
+  // 1) Android native bridge -> MediaStore (Gallery / Movies / Downloads)
+  const bridge = typeof window !== 'undefined' ? window.TrendyNative : null;
+  if (bridge && typeof bridge.saveFile === 'function') {
+    try {
+      const base64 = await blobToBase64(blob);
+      const raw = bridge.saveFile(base64, safeName, mimeType);
+      const parsed = raw ? JSON.parse(raw) : { ok: false, error: 'No response from device.' };
+      if (!parsed?.ok) {
+        return { ok: false, error: parsed?.error || 'Could not save file on device.' };
+      }
+      return { ok: true, method: 'android-mediastore', location: parsed.location || 'Gallery' };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Could not save file on Android.' };
+    }
+  }
+
+  // 2) iOS native bridge -> UIActivityViewController ("Save Image" / "Save to Files")
+  if (getIosHandler()) {
+    try {
+      const base64 = await blobToBase64(blob);
+      const res = await postIosSave({ action: 'saveFile', base64, filename: safeName, mimeType });
+      if (res?.ok) return { ok: true, method: 'ios-native-share', location: res.location || 'Share sheet' };
+      if (res?.cancelled) return { ok: false, cancelled: true };
+      return { ok: false, error: res?.error || 'Could not save file on iPhone.' };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Could not save file on iPhone.' };
+    }
+  }
+
+  // 3) Fallback iOS WKWebView navigator.share if handler missing
+  const isIosNative = typeof window !== 'undefined' && window.Capacitor?.getPlatform?.() === 'ios';
+  if (isIosNative && typeof File === 'function' && navigator.canShare) {
+    try {
+      const file = new File([blob], safeName, { type: mimeType });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: safeName });
+        return { ok: true, method: 'ios-share' };
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') return { ok: false, cancelled: true };
+    }
+  }
+
+  // 4) Standard web browsers
+  browserAnchorDownload(blob, safeName);
+  return { ok: true, method: 'browser-download' };
+}
+
+export async function saveUrlFile(url, filename = 'trendy-studio-file', mimeType = '') {
+  const safeName = String(filename || 'trendy-studio-file').trim() || 'trendy-studio-file';
+  const androidBridge = typeof window !== 'undefined' ? window.TrendyNative : null;
+  const iosHandler = getIosHandler();
+  const isBundledPath = typeof url === 'string' && url.startsWith('/') && !url.startsWith('//');
+
+  // Stream bundled assets directly from native package (avoids 17 MB PDF base64 spikes)
+  if (isBundledPath && androidBridge && typeof androidBridge.saveBundledFile === 'function') {
+    try {
+      const raw = androidBridge.saveBundledFile(url, safeName, mimeType || 'application/octet-stream');
+      const parsed = raw ? JSON.parse(raw) : { ok: false, error: 'No response from device.' };
+      if (!parsed?.ok) {
+        return { ok: false, error: parsed?.error || 'Could not save file on device.' };
+      }
+      return { ok: true, method: 'android-mediastore-bundled', location: parsed.location || 'Downloads' };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Could not save bundled file on Android.' };
+    }
+  }
+
+  if (isBundledPath && iosHandler) {
+    const res = await postIosSave({
+      action: 'saveBundledFile',
+      path: url,
+      filename: safeName,
+      mimeType: mimeType || 'application/octet-stream',
+    });
+    if (res?.ok) return { ok: true, method: 'ios-native-share-bundled', location: res.location || 'Share sheet' };
+    if (res?.cancelled) return { ok: false, cancelled: true };
+    return { ok: false, error: res?.error || 'Could not save bundled file on iPhone.' };
+  }
+
+  const isNative = Boolean(
+    (androidBridge && typeof androidBridge.saveFile === 'function')
+    || iosHandler
+    || (typeof window !== 'undefined' && window.Capacitor?.getPlatform?.() === 'ios')
+  );
+  if (!isNative) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = safeName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return { ok: true, method: 'browser-download' };
+  }
+
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return { ok: false, error: `Could not load file (${res.status}).` };
+    const raw = await res.blob();
+    const typed = mimeType && raw.type !== mimeType
+      ? new Blob([raw], { type: mimeType })
+      : raw;
+    return await saveBlobFile(typed, safeName);
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Could not save file.' };
+  }
+}

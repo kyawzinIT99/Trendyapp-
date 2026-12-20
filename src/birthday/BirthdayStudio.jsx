@@ -19,6 +19,7 @@ import { VoiceGreeting } from './VoiceGreeting.jsx';
 import LiveVoiceCardHelper from './LiveVoiceCardHelper.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
+import { saveBlobFile } from '../services/nativeDownload.js';
 import { findSoundtrack, loadSoundtrack, mixVoiceWithMusic } from './soundtracks.js';
 import { canExportMp4, exportMp4, voiceCodec } from './encoder.js';
 
@@ -65,14 +66,7 @@ function formatBytes(bytes) {
 }
 
 function triggerDownload(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  void saveBlobFile(blob, filename);
 }
 
 async function shareFile(blob, filename, title) {

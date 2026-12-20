@@ -11,6 +11,7 @@ import LiveStoryBuddy from './LiveStoryBuddy.jsx';
 import BedtimeStoryPlayer from './BedtimeStoryPlayer.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
+import { saveUrlFile } from '../services/nativeDownload.js';
 import './studio-home.css';
 
 const params = new URLSearchParams(location.search);
@@ -55,6 +56,8 @@ export default function StudioHome() {
   const [expanded, setExpanded] = useState(false);
   const [booksExpanded, setBooksExpanded] = useState(false);
   const [requested, setRequested] = useState(false);
+  const [pdfSaving, setPdfSaving] = useState(false);
+  const [pdfSaved, setPdfSaved] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [bookFilter, setBookFilter] = useState('all'); // all | free | vip | ai
   const [aiStoryIds, setAiStoryIds] = useState([]);
@@ -223,8 +226,35 @@ export default function StudioHome() {
             `${PICTURES.length} pictures, 80 colours & ${gifts.length} illustrated stories.`}</p>
           <div className="studio-actions">
             <a href={paint} data-activity="paint"><Paintbrush />{my ? 'ဆေးခြယ်မယ်' : 'Start Painting'}</a>
-            <a href="/five-colouring-adventures.pdf" download data-activity="pdf" onClick={() => setRequested(true)}>
-              <Download />{my ? 'အခမဲ့ PDF · ၅၆ မျက်နှာ' : 'Free 56-page PDF'}
+            <a
+              href="/five-colouring-adventures.pdf"
+              download
+              data-activity="pdf"
+              onClick={async (e) => {
+                setRequested(true);
+                if (!isNativeMobile) return;
+                e.preventDefault();
+                if (pdfSaving) return;
+                setPdfSaving(true);
+                setPdfSaved(false);
+                const res = await saveUrlFile(
+                  '/five-colouring-adventures.pdf',
+                  'five-colouring-adventures.pdf',
+                  'application/pdf',
+                );
+                setPdfSaving(false);
+                if (res?.ok) {
+                  setPdfSaved(true);
+                  window.setTimeout(() => setPdfSaved(false), 3000);
+                }
+              }}
+            >
+              <Download />
+              {pdfSaving
+                ? (my ? 'သိမ်းနေသည်…' : 'Saving PDF…')
+                : pdfSaved
+                  ? (my ? 'Downloads ထဲသိမ်းပြီး!' : 'Saved to Downloads!')
+                  : (my ? 'အခမဲ့ PDF · ၅၆ မျက်နှာ' : 'Free 56-page PDF')}
             </a>
             {import.meta.env.VITE_MOBILE_APP !== '1' && (
               <a href="#print-packs">

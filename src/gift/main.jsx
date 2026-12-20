@@ -7,6 +7,8 @@ import { computeLayout, drawFrame, loadFonts, PNG_TIME } from '../birthday/rende
 import { THEMES, validateColoringInput } from '../coloring/catalog.js';
 import { artThumbnail, loadColoringFonts } from '../coloring/pageRenderer.js';
 import { gifts, giftLink, publicLink, sources, storyPath, telegramLink } from './offers.js';
+import { saveBlobFile } from '../services/nativeDownload.js';
+import { submitStudioFeedback } from '../coloring/paidPacks.js';
 import './gift.css';
 
 const query = new URLSearchParams(location.search);
@@ -15,26 +17,35 @@ const source = sources.includes(query.get('via')) ? query.get('via') : 'unknown'
 
 function ParentFeedback({ gift, edition, my }) {
   const [status, setStatus] = useState('');
-  const [sessionId] = useState(() => 'gift_' + crypto.randomUUID());
-  const choices = [['Yes', 'ဝယ်မယ်'], ['Maybe', 'စဉ်းစားမယ်'], ['No', 'မဝယ်ပါ']];
+  const isNative = import.meta.env.VITE_MOBILE_APP === '1';
+  const choices = isNative
+    ? [['Yes', 'လိုချင်တယ်'], ['Maybe', 'စဉ်းစားမယ်'], ['No', 'မလိုသေးပါ']]
+    : [['Yes', 'ဝယ်မယ်'], ['Maybe', 'စဉ်းစားမယ်'], ['No', 'မဝယ်ပါ']];
   async function vote(answer) {
     setStatus('sending');
     try {
-      const { askTrendyBotRemote } = await import('../services/n8nService.js');
-      const result = await askTrendyBotRemote({
-        message: 'Feedback: Trendy gift / ' + gift.id + ' / ' + edition + ' / new themed pack at AUD 0.99 / ' + answer + ' (interest only, not an order) / via ' + source,
-        sessionId,
+      const rating = answer === 'Yes' ? 5 : answer === 'Maybe' ? 3 : 1;
+      await submitStudioFeedback({
+        serviceType: 'story_books',
+        rating,
+        displayName: 'Gift Poll',
+        comment: `Trendy gift / ${gift.id} / ${edition} / new themed pack (${isNative ? 'free launch' : 'AUD 0.99'}) / ${answer} / via ${source}`,
+        lang: my ? 'my' : 'en',
       });
-      setStatus(result.ok && result.isFeedback ? 'sent' : 'unconfirmed');
-    } catch { setStatus('unconfirmed'); }
+      setStatus('sent');
+    } catch {
+      setStatus('unconfirmed');
+    }
   }
   return <section className="poll" aria-live="polite">
-    {status === 'sent' ? <p>{my ? 'ကျေးဇူးတင်ပါတယ်။' : 'Thanks for your feedback!'}</p> : <>
-      <p>{my ? 'မိဘများအတွက် · ပုံအသစ်တစ်စုံကို A$0.99 နဲ့ ဝယ်မလား။' : 'Parents: would you pay A$0.99 for a new themed pack?'}</p>
+    {status === 'sent' ? <p>{my ? 'ကျေးဇူးတင်ပါတယ်။ အကြံပြုချက် ရရှိပါပြီ။' : 'Thanks! Your feedback was received.'}</p> : <>
+      <p>{isNative
+        ? (my ? 'မိဘများအတွက် · ဒီလို ပုံပြင်စာအုပ်အသစ်တွေ ထပ်လိုချင်ပါသလား။' : 'Parents: would you like more themed story packs like this?')
+        : (my ? 'မိဘများအတွက် · ပုံအသစ်တစ်စုံကို A$0.99 နဲ့ ဝယ်မလား။' : 'Parents: would you pay A$0.99 for a new themed pack?')}</p>
       <small>{my ? 'ဆန္ဒအလျောက်သာ ဖြေဆိုရန်။ ငွေမကောက်ပါ။' : 'Optional feedback to Trendy. No purchase or charge.'}</small>
       <div className="votes">{choices.map(([en, mm]) =>
         <button key={en} disabled={status === 'sending'} onClick={() => vote(en)}>{my ? mm : en}</button>)}</div>
-      {status === 'unconfirmed' && <small role="alert">{my ? 'အတည်ပြုချက် မရပါ။' : 'Feedback receipt not confirmed.'}</small>}
+      {status === 'unconfirmed' && <small role="alert">{my ? 'အတည်ပြုချက် မရပါ။ ပြန်စမ်းပါ။' : 'Could not send feedback. Please try again.'}</small>}
     </>}
   </section>;
 }
@@ -117,14 +128,10 @@ function Gift() {
         const result = await exportColoringPdf(book.value, { birthdayCard: png, onProgress: setProgress });
         blob = result.blob;
       }
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'trendy-' + gift.id + (asPdf ? '-' + edition + '.pdf' : '-card.png');
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setDownloaded({ gift, edition: asPdf ? edition : 'card' });
-      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      const filename = 'trendy-' + gift.id + (asPdf ? '-' + edition + '.pdf' : '-card.png');
+      const saved = await saveBlobFile(blob, filename);
+      if (!saved?.ok && !saved?.cancelled) throw new Error(saved?.error || 'Save failed');
+      if (saved?.ok) setDownloaded({ gift, edition: asPdf ? edition : 'card' });
     } catch { setError(retry); }
     finally { setBusy(false); }
   }
@@ -184,7 +191,9 @@ function Gift() {
         <footer>
           <p>{my ? 'နာမည်နဲ့ ဆုတောင်းစာကို လင့်ခ်မှာ မထည့်ပါ။' : 'Shared links exclude the name and birthday wish.'}</p>
           <div>
-            <a href={telegramLink(share('telegram'), lang)} target="_blank" rel="noreferrer"><Send size={16} />Telegram</a>
+            {import.meta.env.VITE_MOBILE_APP !== '1' && (
+              <a href={telegramLink(share('telegram'), lang)} target="_blank" rel="noreferrer"><Send size={16} />Telegram</a>
+            )}
             {navigator.share && <button onClick={async () => {
               try { await navigator.share({ title: theme.label[lang], url: share('share') }); }
               catch (err) { if (err.name !== 'AbortError') window.prompt('Copy link', share('copy')); }

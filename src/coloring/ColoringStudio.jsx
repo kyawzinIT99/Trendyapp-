@@ -4,6 +4,7 @@ import PaintStudio from './PaintStudio.jsx';
 import ClubGateBanner from '../components/ClubGateBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { useClubAccess } from '../services/clubAccess.js';
+import { saveBlobFile } from '../services/nativeDownload.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { paintedImage, readPaint, savePaint } from './paint.js';
 import {
@@ -46,14 +47,7 @@ function formatBytes(bytes) {
 }
 
 function triggerDownload(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  void saveBlobFile(blob, filename);
 }
 
 const initialParams = new URLSearchParams(window.location.search);

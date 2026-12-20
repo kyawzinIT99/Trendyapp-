@@ -1,5 +1,159 @@
 import UIKit
+import WebKit
 import Capacitor
+
+private final class TrendyNativeHandler: NSObject, WKScriptMessageHandler {
+    private weak var host: UIViewController?
+
+    init(host: UIViewController) {
+        self.host = host
+        super.init()
+    }
+
+    private func sanitizeFilename(_ raw: String?) -> String {
+        let base = (raw ?? "trendy-studio-file").trimmingCharacters(in: .whitespacesAndNewlines)
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+        let cleaned = String(base.unicodeScalars.map { allowed.contains($0) ? Character($0) : "_" })
+        if cleaned.isEmpty || cleaned.hasPrefix(".") {
+            return "trendy-studio-file"
+        }
+        return cleaned
+    }
+
+    private func reply(webView: WKWebView?, id: String, ok: Bool, location: String = "", error: String = "", cancelled: Bool = false) {
+        guard let webView = webView else { return }
+        var payload: [String: Any] = ["id": id, "ok": ok, "cancelled": cancelled]
+        if !location.isEmpty { payload["location"] = location }
+        if !error.isEmpty { payload["error"] = error }
+        guard let jsonData = try? JSONSerialization.data(withJSONObject: payload, options: []),
+              let json = String(data: jsonData, encoding: .utf8) else { return }
+        DispatchQueue.main.async {
+            webView.evaluateJavaScript(
+                "window.dispatchEvent(new CustomEvent('trendy-native-save-result', { detail: \(json) }));",
+                completionHandler: nil
+            )
+        }
+    }
+
+    private func presentShare(url: URL, cleanupUrl: URL?, id: String, webView: WKWebView?) {
+        DispatchQueue.main.async { [weak self] in
+            guard let presenter = self?.topPresenter() else {
+                if let cleanupUrl = cleanupUrl { try? FileManager.default.removeItem(at: cleanupUrl) }
+                self?.reply(webView: webView, id: id, ok: false, error: "Could not open Share sheet.")
+                return
+            }
+            let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            if let popover = activity.popoverPresentationController {
+                popover.sourceView = presenter.view
+                popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+                popover.permittedArrowDirections = []
+            }
+            activity.completionWithItemsHandler = { [weak self] _, completed, _, err in
+                if let cleanupUrl = cleanupUrl {
+                    try? FileManager.default.removeItem(at: cleanupUrl)
+                }
+                if let err = err {
+                    self?.reply(webView: webView, id: id, ok: false, error: err.localizedDescription)
+                } else if completed {
+                    self?.reply(webView: webView, id: id, ok: true, location: "Share sheet")
+                } else {
+                    self?.reply(webView: webView, id: id, ok: false, cancelled: true)
+                }
+            }
+            presenter.present(activity, animated: true, completion: nil)
+        }
+    }
+
+    private func topPresenter() -> UIViewController? {
+        var vc = host
+        while let presented = vc?.presentedViewController {
+            vc = presented
+        }
+        return vc
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any],
+              let action = body["action"] as? String else { return }
+        let id = (body["id"] as? String) ?? ""
+        let webView = message.webView
+
+        if action == "saveFile" {
+            guard let base64 = body["base64"] as? String, !base64.isEmpty,
+                  let data = Data(base64Encoded: base64, options: .ignoreUnknownCharacters) else {
+                reply(webView: webView, id: id, ok: false, error: "Invalid file data.")
+                return
+            }
+            let safeName = sanitizeFilename(body["filename"] as? String)
+            let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("trendy-exports", isDirectory: true)
+            let targetUrl = tempDir.appendingPathComponent(safeName)
+            do {
+                try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true, attributes: nil)
+                if FileManager.default.fileExists(atPath: targetUrl.path) {
+                    try FileManager.default.removeItem(at: targetUrl)
+                }
+                try data.write(to: targetUrl, options: .atomic)
+                presentShare(url: targetUrl, cleanupUrl: targetUrl, id: id, webView: webView)
+            } catch {
+                reply(webView: webView, id: id, ok: false, error: error.localizedDescription)
+            }
+            return
+        }
+
+        if action == "saveBundledFile" {
+            guard let rawPath = body["path"] as? String else {
+                reply(webView: webView, id: id, ok: false, error: "Missing file path.")
+                return
+            }
+            let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            if trimmed.isEmpty || trimmed.contains("..") {
+                reply(webView: webView, id: id, ok: false, error: "Invalid file path.")
+                return
+            }
+            let nsPath = trimmed as NSString
+            let dir = nsPath.deletingLastPathComponent
+            let file = nsPath.lastPathComponent as NSString
+            let name = file.deletingPathExtension
+            let ext = file.pathExtension
+            let subdir = dir.isEmpty ? "public" : "public/\(dir)"
+            guard let bundleUrl = Bundle.main.url(forResource: name, withExtension: ext.isEmpty ? nil : ext, subdirectory: subdir) else {
+                reply(webView: webView, id: id, ok: false, error: "Bundled file not found.")
+                return
+            }
+            let safeName = sanitizeFilename((body["filename"] as? String) ?? (file as String))
+            let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("trendy-exports", isDirectory: true)
+            let targetUrl = tempDir.appendingPathComponent(safeName)
+            do {
+                try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true, attributes: nil)
+                if FileManager.default.fileExists(atPath: targetUrl.path) {
+                    try FileManager.default.removeItem(at: targetUrl)
+                }
+                try FileManager.default.copyItem(at: bundleUrl, to: targetUrl)
+                presentShare(url: targetUrl, cleanupUrl: targetUrl, id: id, webView: webView)
+            } catch {
+                reply(webView: webView, id: id, ok: false, error: error.localizedDescription)
+            }
+        }
+    }
+}
+
+final class TrendyBridgeViewController: CAPBridgeViewController {
+    private var nativeHandler: TrendyNativeHandler?
+
+    override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
+        let config = super.webViewConfiguration(for: instanceConfiguration)
+        let handler = TrendyNativeHandler(host: self)
+        nativeHandler = handler
+        config.userContentController.removeScriptMessageHandler(forName: "TrendyNative")
+        config.userContentController.add(handler, name: "TrendyNative")
+        return config
+    }
+
+    deinit {
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "TrendyNative")
+    }
+}
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -7,7 +161,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
 
-        let bridgeVC = CAPBridgeViewController()
+        let bridgeVC = TrendyBridgeViewController()
         window = UIWindow(windowScene: windowScene)
         window?.rootViewController = bridgeVC
         window?.makeKeyAndVisible()

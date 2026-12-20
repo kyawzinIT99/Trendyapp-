@@ -1,5 +1,221 @@
 package app.trendyshop.studio;
 
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.media.MediaScannerConnection;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import android.widget.Toast;
+
 import com.getcapacitor.BridgeActivity;
 
-public class MainActivity extends BridgeActivity {}
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            WebView webView = this.bridge.getWebView();
+            webView.addJavascriptInterface(new TrendyNativeBridge(), "TrendyNative");
+        }
+    }
+
+    private String sanitizeFilename(String input) {
+        String name = (input == null ? "trendy-studio.png" : input.trim());
+        name = name.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (name.isEmpty() || name.startsWith(".")) {
+            name = "trendy-studio.png";
+        }
+        return name;
+    }
+
+    private class TrendyNativeBridge {
+        @JavascriptInterface
+        public String saveFile(String base64Data, String filename, String mimeType) {
+            JSONObject out = new JSONObject();
+            try {
+                if (base64Data == null || base64Data.isEmpty()) {
+                    out.put("ok", false);
+                    out.put("error", "Empty file data.");
+                    return out.toString();
+                }
+
+                final String safeName = sanitizeFilename(filename);
+                final String safeMime = (mimeType == null || mimeType.trim().isEmpty())
+                        ? "application/octet-stream"
+                        : mimeType.trim();
+                final byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
+
+                String savedLocation;
+                try (InputStream in = new ByteArrayInputStream(bytes)) {
+                    savedLocation = saveStream(in, safeName, safeMime);
+                }
+
+                final String label = savedLocation;
+                runOnUiThread(() -> Toast.makeText(
+                        MainActivity.this,
+                        "Saved to " + label + ": " + safeName,
+                        Toast.LENGTH_LONG
+                ).show());
+
+                out.put("ok", true);
+                out.put("location", savedLocation);
+                out.put("filename", safeName);
+                return out.toString();
+            } catch (Exception e) {
+                try {
+                    out.put("ok", false);
+                    out.put("error", e.getMessage() != null ? e.getMessage() : "Save failed.");
+                } catch (Exception ignored) {
+                }
+                return out.toString();
+            }
+        }
+
+        @JavascriptInterface
+        public String saveBundledFile(String relativePath, String filename, String mimeType) {
+            JSONObject out = new JSONObject();
+            try {
+                if (relativePath == null) {
+                    out.put("ok", false);
+                    out.put("error", "Missing file path.");
+                    return out.toString();
+                }
+                String trimmed = relativePath.trim();
+                while (trimmed.startsWith("/")) {
+                    trimmed = trimmed.substring(1);
+                }
+                if (trimmed.isEmpty() || trimmed.contains("..")) {
+                    out.put("ok", false);
+                    out.put("error", "Invalid file path.");
+                    return out.toString();
+                }
+
+                final String safeName = sanitizeFilename(filename);
+                final String safeMime = (mimeType == null || mimeType.trim().isEmpty())
+                        ? "application/octet-stream"
+                        : mimeType.trim();
+
+                String savedLocation;
+                try (InputStream in = getAssets().open("public/" + trimmed)) {
+                    savedLocation = saveStream(in, safeName, safeMime);
+                }
+
+                final String label = savedLocation;
+                runOnUiThread(() -> Toast.makeText(
+                        MainActivity.this,
+                        "Saved to " + label + ": " + safeName,
+                        Toast.LENGTH_LONG
+                ).show());
+
+                out.put("ok", true);
+                out.put("location", savedLocation);
+                out.put("filename", safeName);
+                return out.toString();
+            } catch (Exception e) {
+                try {
+                    out.put("ok", false);
+                    out.put("error", e.getMessage() != null ? e.getMessage() : "Save failed.");
+                } catch (Exception ignored) {
+                }
+                return out.toString();
+            }
+        }
+
+        private String saveStream(InputStream in, String name, String mime) throws Exception {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                return saveWithMediaStore(in, name, mime);
+            }
+            return saveLegacyFile(in, name, mime);
+        }
+
+        private void copyStream(InputStream in, OutputStream os) throws Exception {
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) >= 0) {
+                if (n > 0) os.write(buf, 0, n);
+            }
+            os.flush();
+        }
+
+        private String saveWithMediaStore(InputStream in, String name, String mime) throws Exception {
+            ContentResolver resolver = getContentResolver();
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+            Uri collection;
+            String relativePath;
+            String label;
+            if (mime.startsWith("image/")) {
+                collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                relativePath = Environment.DIRECTORY_PICTURES + "/Trendy Studio";
+                label = "Gallery (Pictures/Trendy Studio)";
+            } else if (mime.startsWith("video/")) {
+                collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                relativePath = Environment.DIRECTORY_MOVIES + "/Trendy Studio";
+                label = "Gallery (Movies/Trendy Studio)";
+            } else {
+                collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                relativePath = Environment.DIRECTORY_DOWNLOADS + "/Trendy Studio";
+                label = "Downloads/Trendy Studio";
+            }
+
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath);
+            Uri itemUri = resolver.insert(collection, values);
+            if (itemUri == null) {
+                throw new IllegalStateException("Could not create MediaStore entry.");
+            }
+
+            try (OutputStream os = resolver.openOutputStream(itemUri)) {
+                if (os == null) {
+                    throw new IllegalStateException("Could not open output stream.");
+                }
+                copyStream(in, os);
+            } catch (Exception e) {
+                resolver.delete(itemUri, null, null);
+                throw e;
+            }
+
+            ContentValues doneValues = new ContentValues();
+            doneValues.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            resolver.update(itemUri, doneValues, null, null);
+            return label;
+        }
+
+        private String saveLegacyFile(InputStream in, String name, String mime) throws Exception {
+            String dirType = mime.startsWith("image/")
+                    ? Environment.DIRECTORY_PICTURES
+                    : Environment.DIRECTORY_DOWNLOADS;
+            File base = new File(Environment.getExternalStoragePublicDirectory(dirType), "Trendy Studio");
+            if (!base.exists() && !base.mkdirs()) {
+                base = getExternalFilesDir(dirType);
+            }
+            File target = new File(base, name);
+            try (FileOutputStream fos = new FileOutputStream(target)) {
+                copyStream(in, fos);
+            }
+            MediaScannerConnection.scanFile(
+                    MainActivity.this,
+                    new String[]{target.getAbsolutePath()},
+                    new String[]{mime},
+                    null
+            );
+            return mime.startsWith("image/") ? "Pictures/Trendy Studio" : "Downloads/Trendy Studio";
+        }
+    }
+}

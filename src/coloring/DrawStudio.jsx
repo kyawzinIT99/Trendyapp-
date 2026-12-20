@@ -8,6 +8,7 @@ import ScratchFactsCard from './ScratchFactsCard.jsx';
 import TraceGuide from './TraceGuide.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
+import { saveBlobFile } from '../services/nativeDownload.js';
 
 const MODES = [
   { id: 'scratch', en: '🌈 Scratch Foil', my: '🌈 ရောင်စုံခြစ်ဆွဲ' },
@@ -294,16 +295,17 @@ export default function DrawStudio() {
 
     if (canvasRef.current) octx.drawImage(canvasRef.current, 0, 0);
 
-    out.toBlob((blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `trendy-drawing-${mode}.png`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    out.toBlob(async (blob) => {
+      if (!blob) {
+        setPhotoError(true);
+        return;
+      }
+      const res = await saveBlobFile(blob, `trendy-drawing-${mode}.png`);
+      if (res?.ok) {
+        setSavedToast(true);
+        if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+        savedTimerRef.current = setTimeout(() => setSavedToast(false), 2600);
+      }
     }, 'image/png');
   }
 

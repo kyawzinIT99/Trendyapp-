@@ -704,8 +704,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
                 <td>
                   <div className="studio-price-stack">
                     <span className="studio-price-old">A$39.99 · 1,299 THB</span>
-                    <span className="studio-price-off">-63% OFF</span>
-                    <strong>A$14.99 · 499 THB</strong>
+                    <span className="studio-price-off">-92% OFF</span>
+                    <strong>A$2.99 · 100 THB</strong>
                   </div>
                 </td>
               </tr>

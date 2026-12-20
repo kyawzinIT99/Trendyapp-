@@ -101,9 +101,9 @@ export const FALLBACK_PAID_PACKS = [
       'B2B Reseller Bundle (109 pages): All 30 colorful covers + 79 zero-trim A4/A5 B&W plates licensed for stationery shops, copy shops & teachers to print & sell legally.',
     summary_my:
       'စာအုပ်ဆိုင်၊ မိတ္တူဆိုင်နှင့် ကျောင်းများ တရားဝင် print ထုတ်ရောင်းနိုင်သော ရောင်စုံမျက်နှာဖုံး ၃၀ + အတွင်းပုံ ၇၉ ပုံ အစုံလိုက်။',
-    price_aud_cents: 1499,
-    price_thb: 499,
-    price_mmk: 49000,
+    price_aud_cents: 299,
+    price_thb: 100,
+    price_mmk: 9900,
     page_count: 109,
     cover_path: '/cover-shiba.jpg',
     stripe_payment_link: '',
@@ -135,7 +135,7 @@ export const PACK_COMPARE_AT = {
     price_aud_cents: 3999,
     price_thb: 1299,
     price_mmk: 129000,
-    discount_pct: 63,
+    discount_pct: 92,
   },
 };
 

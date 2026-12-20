@@ -29,7 +29,8 @@ async function restFetch(path, init = {}) {
     throw new Error(`Supabase REST error ${res.status}: ${detail.slice(0, 180)}`);
   }
   if (res.status === 204) return null;
-  return res.json();
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
 }
 
 const store = {
@@ -139,7 +140,7 @@ const store = {
   },
 
   async upsertSubscriptionDevice(memberCode, deviceId, deviceLabel, lastSeenAt) {
-    await restFetch('studio_subscription_devices', {
+    await restFetch('studio_subscription_devices?on_conflict=member_code,device_id', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
       body: JSON.stringify({

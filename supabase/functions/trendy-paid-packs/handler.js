@@ -231,15 +231,15 @@ export function createPaidPacksHandler({
     const signedPacks = [];
     for (const pack of activePacks) {
       if (!pack?.active || !pack?.storage_path) continue;
-      const downloadUrl = await store.createSignedDownloadUrl(pack.storage_path, SIGNED_URL_TTL_SECONDS);
-      signedPacks.push({
-        pack: sanitizePack(pack),
-        downloadUrl,
-      });
-    }
-
-    if (signedPacks.length === 0) {
-      throw new RequestError(404, 'No active printable packs are currently available.');
+      try {
+        const downloadUrl = await store.createSignedDownloadUrl(pack.storage_path, SIGNED_URL_TTL_SECONDS);
+        signedPacks.push({
+          pack: sanitizePack(pack),
+          downloadUrl,
+        });
+      } catch {
+        // Keep CLUB- VIP unlock working for all apps even if an optional PDF isn't uploaded yet.
+      }
     }
 
     if (typeof store.markSubscriptionUnlocked === 'function') {

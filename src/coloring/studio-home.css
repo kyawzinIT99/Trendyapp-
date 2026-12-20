@@ -187,6 +187,47 @@
   color: #b7d6cb;
   text-align: center;
 }
+.studio-mobile-vip-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+}
+.studio-mobile-vip-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e4f2ed;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+}
+.studio-mobile-vip-tabs button.is-active {
+  background: linear-gradient(135deg, #f3c86d, #e5a93c);
+  color: #102420;
+  border-color: transparent;
+}
+.studio-mobile-vip-register {
+  display: grid;
+  gap: 8px;
+}
+.studio-mobile-vip-register > input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.studio-mobile-vip-register > input::placeholder { color: rgba(220, 238, 232, 0.58); }
 .studio-mobile-vip-contact {
   margin-top: 14px;
   padding-top: 12px;

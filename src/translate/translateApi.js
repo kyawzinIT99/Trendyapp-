@@ -103,21 +103,25 @@ export function buildOwnerTranslateAdminUrl({ minutes = 60, buyerName = '', buye
   return url.toString();
 }
 
-export async function submitTranslateOrderAlert({ packLabel = '60 min', minutes = 60, price = '', code = '', buyerName = '', buyerContact = '', paymentMethod = 'PromptPay / KBZPay' } = {}) {
+export async function submitTranslateOrderAlert({ packLabel = '60 min', minutes = 60, price = '', code = '', refillMode = 'same', buyerName = '', buyerContact = '', paymentMethod = 'PromptPay / KBZPay' } = {}) {
   const orderRef = generateTranslateOrderRef();
-  const adminUrl = buildOwnerTranslateAdminUrl({ minutes, buyerName, buyerContact, orderRef, existingCode: code });
+  const isSameCode = Boolean(code) && refillMode !== 'new';
+  const adminCode = isSameCode ? code : '';
+  const adminUrl = buildOwnerTranslateAdminUrl({ minutes, buyerName, buyerContact, orderRef, existingCode: adminCode });
   const payload = {
     orderRef,
     serviceType: 'translate_credit',
     serviceLabel: 'Live Translate AI (TRANS-)',
     itemId: `trans-${minutes}m`,
-    itemTitle: code ? `Refill ${packLabel} (${code})` : `New TRANS- Code · ${packLabel}`,
-    itemDetail: `${minutes} minutes · Separate TRANS- wallet`,
+    itemTitle: isSameCode ? `TOP UP SAME CODE: ${code} (+${packLabel})` : `NEW SEPARATE TRANS- CODE · ${packLabel}`,
+    itemDetail: isSameCode
+      ? `Add +${minutes} min to EXISTING code ${code}`
+      : `Issue a BRAND-NEW ${minutes}-min TRANS- code (separate from ${code || 'existing'})`,
     priceLabel: price,
     buyerName: String(buyerName || 'Customer').trim(),
     buyerContact: String(buyerContact || '-').trim(),
     paymentMethod,
-    customerDemand: `${code ? `Refill existing ${code} with ` : 'New TRANS- code: '}${packLabel}\nAdmin 1-Tap Approve: ${adminUrl}`,
+    customerDemand: `${isSameCode ? `SAME CODE REFILL (${code}): add +${packLabel}` : `NEW SEPARATE TRANS- CODE: ${packLabel}`}\nReply back via Email or Telegram.\nAdmin 1-Tap Approve: ${adminUrl}`,
     adminUrl,
     lang: 'en',
   };
@@ -131,28 +135,32 @@ export async function submitTranslateOrderAlert({ packLabel = '60 min', minutes 
       signal: controller.signal,
     });
     const data = await res.json().catch(() => ({}));
-    return { ok: res.ok && data?.ok === true, orderRef, adminUrl };
+    return { ok: res.ok && data?.ok === true, orderRef, adminUrl, isSameCode };
   } catch {
-    return { ok: false, orderRef, adminUrl };
+    return { ok: false, orderRef, adminUrl, isSameCode };
   } finally {
     clearTimeout(timer);
   }
 }
 
-export function buildRefillTelegramUrl({ packLabel = 'Refill Minutes', code = '', orderRef = '' } = {}) {
+export function buildRefillTelegramUrl({ packLabel = 'Refill Minutes', code = '', refillMode = 'same', contact = '', orderRef = '' } = {}) {
+  const isSameCode = Boolean(code) && refillMode !== 'new';
   const text = [
     `[Trendy Live Translate AI · ${orderRef || 'TRANS- Request'}]`,
+    `Mode: ${isSameCode ? `Add minutes to SAME code (${code})` : 'Issue a NEW separate TRANS- code'}`,
     `Pack: ${packLabel}`,
-    code ? `Existing Code: ${code}` : 'New TRANS- credit code',
+    contact ? `Reply via: ${contact}` : 'Reply via: Email or Telegram',
   ].join('\n');
   return `${TELEGRAM_BOT_URL}?text=${encodeURIComponent(text)}`;
 }
 
-export function buildRefillWhatsAppUrl({ packLabel = 'Refill Minutes', code = '' } = {}) {
+export function buildRefillWhatsAppUrl({ packLabel = 'Refill Minutes', code = '', refillMode = 'same', contact = '' } = {}) {
+  const isSameCode = Boolean(code) && refillMode !== 'new';
   const text = [
     'Trendy Live Translate AI — Refill Request',
+    `Mode: ${isSameCode ? `Add minutes to SAME code (${code})` : 'Issue a NEW separate TRANS- code'}`,
     `Pack: ${packLabel}`,
-    code ? `Existing Code: ${code}` : 'New TRANS- credit code',
+    contact ? `Reply via: ${contact}` : 'Reply via: Email or Telegram',
   ].join('\n');
   return `https://wa.me/66825674570?text=${encodeURIComponent(text)}`;
 }

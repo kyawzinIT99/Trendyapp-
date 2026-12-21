@@ -208,9 +208,10 @@ export default function AdminIssuer() {
         if (!response.ok || !res?.ok) throw new Error(res?.error || `Failed (${response.status})`);
         const totalMin = Math.round((res.remainingSeconds || 0) / 60);
         const replyText = [
-          `🌐 ${isRefill ? 'Minutes refilled!' : 'Your Trendy Live Translate AI code is ready!'}`,
+          `🌐 ${isRefill ? `Refilled! +${transMinutes} min added to your SAME code.` : 'Your NEW Trendy Live Translate AI code is ready!'}`,
           `Code: ${res.code}`,
           `Balance: ${totalMin} minutes remaining (74 global languages)`,
+          isRefill ? 'Use the SAME code — no need to change anything in the app.' : 'This is a NEW separate TRANS- code.',
           '',
           'Open https://trendyshop.app/translate/ -> tap "Refill / Code" -> paste your TRANS- code to start talking!',
           '',

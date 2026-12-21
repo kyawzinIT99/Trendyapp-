@@ -113,6 +113,10 @@ export default function TranslateStudio() {
   const [balance, setBalance] = useState(null); // { remainingSeconds, totalSeconds, expiresAt }
   const [walletBusy, setWalletBusy] = useState(false);
   const [walletError, setWalletError] = useState('');
+  const [refillMode, setRefillMode] = useState('same'); // 'same' | 'new'
+  const [orderContact, setOrderContact] = useState('');
+  const [orderNotice, setOrderNotice] = useState(null); // { ok, text }
+  const noticeRef = useRef(null);
 
   const [status, setStatus] = useState('idle'); // idle | connecting | listening | speaking | paused | error
   const [muted, setMuted] = useState(false);
@@ -541,10 +545,38 @@ export default function TranslateStudio() {
                 <div>
                   <small>Active code: {creditCode}</small>
                   <strong>{formatTimer(balance.remainingSeconds)} remaining</strong>
+                  {balance.expiresAt && (
+                    <small className="tr-balance-exp">Valid until {String(balance.expiresAt).slice(0, 10)}</small>
+                  )}
                 </div>
                 <button type="button" className="tr-mini-btn" onClick={signOutCredit}>Sign out</button>
               </div>
             )}
+
+            {creditCode && (
+              <div className="tr-refill-mode" role="group" aria-label="Refill option">
+                <button
+                  type="button"
+                  className={refillMode === 'same' ? 'is-active' : ''}
+                  onClick={() => { setRefillMode('same'); setOrderNotice(null); }}
+                >
+                  Same code (add minutes)
+                </button>
+                <button
+                  type="button"
+                  className={refillMode === 'new' ? 'is-active' : ''}
+                  onClick={() => { setRefillMode('new'); setOrderNotice(null); }}
+                >
+                  New separate code
+                </button>
+              </div>
+            )}
+
+            <p className="tr-refill-hint">
+              {creditCode && refillMode === 'same'
+                ? `Refill adds minutes to your SAME code (${creditCode}). You will receive confirmation back via email or Telegram.`
+                : 'Requesting a new code gives you a DIFFERENT separate TRANS- code (for another phone or gift), sent back via email or Telegram.'}
+            </p>
 
             <form className="tr-code-form" onSubmit={applyCreditCode}>
               <label htmlFor="trans-code-input">
@@ -568,39 +600,92 @@ export default function TranslateStudio() {
 
             {import.meta.env.VITE_MOBILE_APP !== '1' ? (
               <div className="tr-packs">
-                <strong>Refill minute packs</strong>
-                {REFILL_PACKS.map((pack) => (
-                  <div key={pack.id} className="tr-pack-row">
-                    <div>
-                      <strong>{pack.label}</strong>
-                      <small>{pack.price}</small>
-                    </div>
-                    <div className="tr-pack-actions">
-                      <a
-                        href={buildRefillTelegramUrl({ packLabel: pack.label, code: creditCode })}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={() => {
-                          submitTranslateOrderAlert({
+                <strong>
+                  {creditCode && refillMode === 'same'
+                    ? `Top up ${creditCode}`
+                    : 'Order a new TRANS- minute pack'}
+                </strong>
+                <input
+                  className="tr-contact-input"
+                  type="text"
+                  value={orderContact}
+                  onChange={(e) => setOrderContact(e.target.value)}
+                  placeholder="Email or @telegram to receive your code (optional)"
+                  maxLength={80}
+                />
+                {REFILL_PACKS.map((pack) => {
+                  const packMinutes = pack.minutes || (pack.id === 'starter' ? 15 : pack.id === 'pro' ? 180 : 60);
+                  const fireAlert = () => {
+                    submitTranslateOrderAlert({
+                      packLabel: pack.label,
+                      minutes: packMinutes,
+                      price: pack.price,
+                      code: creditCode,
+                      refillMode: creditCode ? refillMode : 'new',
+                      buyerContact: orderContact.trim(),
+                    }).then((res) => {
+                      const same = res.isSameCode;
+                      setOrderNotice({
+                        ok: res.ok,
+                        text: res.ok
+                          ? (same
+                            ? `✅ Refill request sent (${res.orderRef}). After confirmation, +${packMinutes} min will be added to your SAME code (${creditCode}) and sent back via email or Telegram.`
+                            : `✅ New code request sent (${res.orderRef}). After confirmation, your NEW separate TRANS- code (${packMinutes} min) will be sent back via email or Telegram.`)
+                          : `Request opened (${res.orderRef}). Send the message in Telegram/WhatsApp so we can reply with your ${same ? 'refilled' : 'new'} TRANS- code via email or Telegram.`,
+                      });
+                      setTimeout(() => noticeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+                    }).catch(() => {});
+                  };
+                  return (
+                    <div key={pack.id} className="tr-pack-row">
+                      <div>
+                        <strong>{pack.label}</strong>
+                        <small>{pack.price}</small>
+                      </div>
+                      <div className="tr-pack-actions">
+                        <a
+                          href={buildRefillTelegramUrl({
                             packLabel: pack.label,
-                            minutes: pack.minutes || (pack.id === 'starter' ? 15 : pack.id === 'pro' ? 180 : 60),
-                            price: pack.price,
                             code: creditCode,
-                          }).catch(() => {});
-                        }}
-                      >
-                        <Send size={13} /> Telegram
-                      </a>
-                      <a href={buildRefillWhatsAppUrl({ packLabel: pack.label, code: creditCode })} target="_blank" rel="noreferrer">
-                        WhatsApp
-                      </a>
+                            refillMode: creditCode ? refillMode : 'new',
+                            contact: orderContact.trim(),
+                          })}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={fireAlert}
+                        >
+                          <Send size={13} /> Telegram
+                        </a>
+                        <a
+                          href={buildRefillWhatsAppUrl({
+                            packLabel: pack.label,
+                            code: creditCode,
+                            refillMode: creditCode ? refillMode : 'new',
+                            contact: orderContact.trim(),
+                          })}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={fireAlert}
+                        >
+                          WhatsApp
+                        </a>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
+                {orderNotice && (
+                  <p
+                    ref={noticeRef}
+                    className={orderNotice.ok ? 'tr-order-ok' : 'tr-refill-hint'}
+                    role="status"
+                  >
+                    {orderNotice.text}
+                  </p>
+                )}
               </div>
             ) : (
               <p className="tr-note" style={{ marginTop: 12, fontSize: 12.5, opacity: 0.85 }}>
-                Enter your TRANS- minute credit code above to start translating.
+                Enter your TRANS- minute credit code above. When topped up, your minutes appear automatically on the same code — or switch to a new separate code anytime.
               </p>
             )}
           </div>

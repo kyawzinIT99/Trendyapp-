@@ -457,6 +457,14 @@ export default function PaidPacksSection({ lang = 'en' }) {
           >
             {my ? 'ထွက်မည်' : 'Sign out'}
           </button>
+          <a
+            className="studio-mobile-vip-trans"
+            href={isNativeMobile ? '../translate/index.html' : '../translate/'}
+          >
+            {my
+              ? '🌐 Live Translate AI အတွက် သီးခြား TRANS- ကုဒ် လိုပါသည် →'
+              : '🌐 Need Live Translate? Get a separate TRANS- code →'}
+          </a>
         </div>
       ) : (
         <div className="studio-mobile-vip-tabs" role="tablist" aria-label={my ? 'VIP ရွေးချယ်မှု' : 'VIP options'}>

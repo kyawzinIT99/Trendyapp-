@@ -308,73 +308,92 @@ for (const { pages } of storyBooks) {
   }
 }
 
+const BY_ART_ID = new Map(PICTURES.map((item) => [item.artId, item]));
+function pickArt(...ids) {
+  const seen = new Set();
+  const out = [];
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    const item = BY_ART_ID.get(id);
+    if (item) {
+      seen.add(id);
+      out.push(item);
+    }
+  }
+  return out;
+}
+
 export const THEMES = [
   {
     id: 'trendy-vibes',
     emoji: '🧸',
-    ageTag: 'Ages 4–15',
+    ageTag: '20 Pages · 4–15',
     label: { en: 'Trendy & Viral', my: 'ခေတ်စား ဇာတ်ကောင်များ' },
     coverArtId: 'char-chill-capybara',
-    pages: [
-      ART_ITEMS['fantasy-luna-squid'],
-      ART_ITEMS['char-chill-capybara'],
-      ART_ITEMS['cool-sneaker-pop'],
-      ART_ITEMS['cozy-boba-panda'],
-      ART_ITEMS['fantasy-mermaid-reef'],
-    ],
+    pages: pickArt(
+      'fantasy-luna-squid', 'char-chill-capybara', 'cool-sneaker-pop', 'cozy-boba-panda',
+      'fantasy-mermaid-reef', 'char-skate-shiba', 'char-bubble-axolotl', 'char-kpop-idol',
+      'char-gamer-pop', 'char-plush-monster', 'char-claw-machine', 'char-pocket-fox',
+      'char-astro-cat', 'cozy-cloud-cafe', 'cozy-ramen-shop', 'cozy-cat-room',
+      'bldg-tokyo-street', 'park-boba', 'party-balloons', 'festival-lantern-parade',
+    ),
   },
   {
     id: 'toys-cartoons',
     emoji: '🤖',
-    ageTag: 'Ages 4–15',
+    ageTag: '20 Pages · 4–15',
     label: { en: 'Toys & Cartoons', my: 'အရုပ်နှင့် ကာတွန်းများ' },
     coverArtId: 'char-plush-monster',
-    pages: [
-      ART_ITEMS['char-plush-monster'],
-      ART_ITEMS['char-claw-machine'],
-      ART_ITEMS['char-mecha-robot'],
-      ART_ITEMS['char-skate-shiba'],
-      ART_ITEMS['char-kpop-idol'],
-      ART_ITEMS['char-astro-cat'],
-      ART_ITEMS['char-pocket-fox'],
-      ART_ITEMS['char-gamer-pop'],
-    ],
+    pages: pickArt(
+      'char-plush-monster', 'char-claw-machine', 'char-mecha-robot', 'char-skate-shiba',
+      'char-kpop-idol', 'char-astro-cat', 'char-pocket-fox', 'char-gamer-pop',
+      'char-bubble-axolotl', 'char-chill-capybara', 'future-robo-puppy', 'future-hover-board',
+      'park-bike', 'park-balloons', 'park-catch', 'park-jump',
+      'party-band', 'town-train', 'town-bike', 'cool-sneaker-pop',
+    ),
   },
   {
     id: 'future-worlds',
     emoji: '🚀',
-    ageTag: 'Ages 4–15',
+    ageTag: '20 Pages · 4–15',
     label: { en: 'Future Worlds', my: 'အနာဂတ်ကမ္ဘာ' },
     coverArtId: 'future-hover-board',
-    pages: [
-      ART_ITEMS['future-hover-board'],
-      ART_ITEMS['future-robo-puppy'],
-      ART_ITEMS['future-sky-train'],
-      ART_ITEMS['future-crystal-train'],
-      ART_ITEMS['future-mech-dragon'],
-      ART_ITEMS['future-space-cafe'],
-      ART_ITEMS['future-holo-sub'],
-      ART_ITEMS['bldg-future-city'],
-      ART_ITEMS['char-mecha-robot'],
-    ],
+    pages: pickArt(
+      'future-hover-board', 'future-robo-puppy', 'future-sky-train', 'future-crystal-train',
+      'future-mech-dragon', 'future-space-cafe', 'future-holo-sub', 'bldg-future-city',
+      'char-mecha-robot', 'char-astro-cat', 'moon-rocket', 'moon-rover',
+      'moon-scope', 'moon-rings', 'moon-comet', 'moon-kite',
+      'moon-ladder', 'moon-garden', 'moon-home', 'fantasy-luna-squid',
+    ),
   },
   {
     id: 'ocean',
-    ageTag: 'Ages 4–10',
+    ageTag: '16 Pages · 4–10',
     label: { en: 'Ocean Adventures', my: 'ပင်လယ်ခရီးစဉ်' },
     coverArtId: 'ocean-turtle',
-    pages: PICTURES.filter((item) => item.artId.startsWith('ocean-')),
+    pages: pickArt(
+      'ocean-turtle', 'ocean-submarine', 'ocean-whale', 'ocean-crab',
+      'reef-bottle', 'reef-ray', 'reef-octo', 'reef-chest',
+      'reef-light', 'fantasy-mermaid-reef', 'future-holo-sub', 'valley-boat',
+      'char-bubble-axolotl', 'fantasy-luna-squid', 'cafe-umbrella', 'valley-lantern',
+    ),
   },
   {
     id: 'town',
-    ageTag: 'Ages 4–10',
+    ageTag: '18 Pages · 4–10',
     label: { en: 'Around Town', my: 'မြို့ထဲလည်မယ်' },
     coverArtId: 'town-bakery',
-    pages: PICTURES.filter((item) => item.artId.startsWith('town-')),
+    pages: pickArt(
+      'town-bakery', 'town-train', 'town-garden', 'town-bike',
+      'cozy-boba-panda', 'cozy-cloud-cafe', 'cozy-ramen-shop', 'cozy-picnic-bear',
+      'party-market', 'party-balloons', 'party-band', 'party-table',
+      'party-letter', 'cafe-books', 'cafe-teapot', 'cafe-umbrella',
+      'park-boba', 'park-cakes',
+    ),
   },
   {
     id: 'all-pictures',
-    ageTag: 'Ages 4–15',
+    ageTag: `${PICTURES.length} Pages · 4–15`,
     label: { en: 'All Pictures', my: 'ပုံအားလုံး' },
     coverArtId: 'ocean-whale',
     pages: PICTURES,
@@ -383,54 +402,49 @@ export const THEMES = [
   {
     id: 'places-buildings',
     emoji: '🏯',
-    ageTag: 'Ages 6–15',
+    ageTag: '18 Pages · 6–15',
     label: { en: 'Places & Buildings', my: 'အဆောက်အဦနှင့် နေရာများ' },
     coverArtId: 'bldg-tokyo-street',
-    pages: [
-      ART_ITEMS['bldg-tokyo-street'],
-      ART_ITEMS['bldg-future-city'],
-      ART_ITEMS['fantasy-dragon-pagoda'],
-      ART_ITEMS['fantasy-unicorn-castle'],
-      ART_ITEMS['cozy-ramen-shop'],
-      ART_ITEMS['cozy-cat-room'],
-    ],
+    pages: pickArt(
+      'bldg-tokyo-street', 'bldg-future-city', 'fantasy-dragon-pagoda', 'fantasy-unicorn-castle',
+      'cozy-ramen-shop', 'cozy-cat-room', 'cozy-cloud-cafe', 'town-bakery',
+      'town-garden', 'cafe-books', 'cafe-clock', 'cafe-tent',
+      'moon-home', 'park-home', 'valley-gate', 'valley-bridge',
+      'reef-light', 'party-market',
+    ),
   },
   {
     id: 'cozy-adventure',
     emoji: '🧋',
-    ageTag: 'Ages 4–12',
+    ageTag: '24 Pages · 4–12',
     label: { en: 'Cozy Kawaii & Dino', my: 'ကာတွန်း ချစ်စရာ' },
     coverArtId: 'cozy-boba-panda',
-    pages: [
-      ART_ITEMS['cozy-boba-panda'],
-      ART_ITEMS['cozy-cloud-cafe'],
-      ART_ITEMS['char-bubble-axolotl'],
-      ART_ITEMS['cozy-picnic-bear'],
-      ART_ITEMS['fantasy-dino-jungle'],
-      ART_ITEMS['cozy-ramen-shop'],
-      ART_ITEMS['festival-lantern-parade'],
-    ],
+    pages: pickArt(
+      'cozy-boba-panda', 'cozy-cloud-cafe', 'char-bubble-axolotl', 'cozy-picnic-bear',
+      'fantasy-dino-jungle', 'cozy-ramen-shop', 'festival-lantern-parade', 'cozy-cat-room',
+      'cafe-books', 'cafe-clock', 'cafe-teapot', 'cafe-tent',
+      'cafe-umbrella', 'char-chill-capybara', 'char-pocket-fox', 'char-astro-cat',
+      'town-bakery', 'town-garden', 'party-table', 'party-letter',
+      'park-cakes', 'park-mango', 'valley-lantern', 'valley-balloon',
+    ),
   },
   {
     id: 'mega-allstars',
     emoji: '🌟',
-    ageTag: '12 Pages · 4–15',
-    label: { en: 'Mega 12-Page Mix', my: 'စုစည်းမှု ၁၂ မျက်နှာ' },
+    ageTag: '36 Pages · 4–15',
+    label: { en: 'Mega 36-Page Bestseller', my: 'စုစည်းမှု ၃၆ မျက်နှာ' },
     coverArtId: 'char-plush-monster',
-    pages: [
-      ART_ITEMS['char-plush-monster'],
-      ART_ITEMS['char-claw-machine'],
-      ART_ITEMS['char-mecha-robot'],
-      ART_ITEMS['char-chill-capybara'],
-      ART_ITEMS['char-kpop-idol'],
-      ART_ITEMS['char-gamer-pop'],
-      ART_ITEMS['char-skate-shiba'],
-      ART_ITEMS['future-hover-board'],
-      ART_ITEMS['bldg-tokyo-street'],
-      ART_ITEMS['bldg-future-city'],
-      ART_ITEMS['fantasy-dragon-pagoda'],
-      ART_ITEMS['cozy-boba-panda'],
-    ],
+    pages: pickArt(
+      'char-plush-monster', 'char-claw-machine', 'char-mecha-robot', 'char-chill-capybara',
+      'char-kpop-idol', 'char-gamer-pop', 'char-skate-shiba', 'char-bubble-axolotl',
+      'char-pocket-fox', 'char-astro-cat', 'future-hover-board', 'future-robo-puppy',
+      'future-sky-train', 'future-crystal-train', 'future-mech-dragon', 'future-space-cafe',
+      'future-holo-sub', 'bldg-tokyo-street', 'bldg-future-city', 'fantasy-dragon-pagoda',
+      'fantasy-unicorn-castle', 'fantasy-mermaid-reef', 'fantasy-dino-jungle', 'fantasy-luna-squid',
+      'cozy-boba-panda', 'cozy-cloud-cafe', 'cozy-ramen-shop', 'cozy-cat-room',
+      'cozy-picnic-bear', 'cool-sneaker-pop', 'festival-lantern-parade', 'ocean-turtle',
+      'ocean-whale', 'ocean-submarine', 'town-bakery', 'valley-balloon',
+    ),
   },
 ];
 

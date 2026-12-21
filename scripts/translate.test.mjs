@@ -164,3 +164,23 @@ test('admin issue/refill reject zero or invalid minutes and non-object JSON', as
   }));
   assert.equal(arrBody.status, 400);
 });
+
+test('onSessionReport fires once per verified session commit and never on replay', async () => {
+  const reports = [];
+  const store = makeMemoryStore();
+  const handler = createTranslateHandler({
+    store,
+    adminSecret: 'test-secret',
+    mintEphemeralToken: async () => 'auth_tokens/mock',
+    onSessionReport: (p) => reports.push(p),
+  });
+  const issue = await (await post(handler, { action: 'admin_issue_translate_credit', minutes: 10, label: 'Test' }, { 'x-admin-secret': 'test-secret' })).json();
+  const tok = await (await post(handler, { action: 'translate_token', code: issue.code })).json();
+  await post(handler, { action: 'translate_commit_usage', code: issue.code, sessionId: tok.sessionId, elapsedSeconds: 25 });
+  await post(handler, { action: 'translate_commit_usage', code: issue.code, sessionId: tok.sessionId, elapsedSeconds: 0 });
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].code, issue.code);
+  assert.equal(reports[0].billedSeconds, 25);
+  assert.equal(reports[0].refundedSeconds, 155);
+  assert.equal(reports[0].remainingSeconds, 575);
+});

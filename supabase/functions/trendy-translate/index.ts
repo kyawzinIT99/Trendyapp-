@@ -5,6 +5,7 @@ const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
 const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 const adminSecret = Deno.env.get('TRENDY_PACKS_ADMIN_SECRET') || Deno.env.get('PACK_ADMIN_SECRET') || Deno.env.get('ADMIN_SECRET') || '';
 const geminiApiKey = Deno.env.get('GEMINI_API_VOICE') || '';
+const reportWebhookUrl = Deno.env.get('TRANSLATE_REPORT_WEBHOOK_URL') || 'https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-translate-report';
 const globalDailyLimitSeconds = Number(Deno.env.get('TRANSLATE_GLOBAL_DAILY_LIMIT_SECONDS') || 1800);
 
 const db = createClient(supabaseUrl, serviceRoleKey, {
@@ -85,6 +86,17 @@ const handler = createTranslateHandler({
   adminSecret,
   geminiApiKey,
   globalDailyLimitSeconds,
+  onSessionReport: (payload) => {
+    if (!reportWebhookUrl) return;
+    const req = fetch(reportWebhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+    if (typeof EdgeRuntime !== 'undefined' && typeof EdgeRuntime.waitUntil === 'function') {
+      EdgeRuntime.waitUntil(req);
+    }
+  },
 });
 
 Deno.serve(handler);

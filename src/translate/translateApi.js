@@ -36,7 +36,7 @@ export function saveTranslateCode(raw = '') {
   } catch { /* ignore storage restrictions */ }
 }
 
-async function postTranslate(body) {
+async function postTranslate(body, { keepalive = false } = {}) {
   if (!DEFAULT_ENDPOINT) {
     throw new Error('Live Translate backend is not yet deployed. Configure VITE_SUPABASE_URL or VITE_TRANSLATE_ENDPOINT.');
   }
@@ -44,6 +44,7 @@ async function postTranslate(body) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    keepalive,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -79,7 +80,7 @@ export async function reportTranslateUsage({ code, elapsedSeconds, sessionId = '
     code: normalizeTranslateCode(code),
     sessionId,
     elapsedSeconds: Math.max(0, Math.round(elapsedSeconds || 0)),
-  }).catch(() => null);
+  }, { keepalive: true }).catch(() => null);
 }
 
 export const PACK_ORDER_WEBHOOK_URL =

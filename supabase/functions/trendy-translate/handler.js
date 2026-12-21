@@ -91,6 +91,7 @@ export function createTranslateHandler({
   geminiApiKey = '',
   globalDailyLimitSeconds = DEFAULT_GLOBAL_DAILY_SECONDS,
   mintEphemeralToken,
+  onSessionReport,
   nowFn = () => new Date(),
 }) {
   const originSet = new Set(allowedOrigins);
@@ -268,11 +269,32 @@ export function createTranslateHandler({
       Math.max(clientElapsed, Math.ceil(wallSeconds * MIN_BILLED_WALL_RATIO)),
     );
     const refund = Math.max(0, session.reserved - billed);
-    if (refund <= 0) return json(200, snapshot(credit), origin);
+    const updated = refund > 0 ? await store.addUsedSeconds(credit.code, -refund) : credit;
+    if (refund > 0) {
+      await store.bumpDailyUsage(GLOBAL_BUCKET, issueDay, -refund);
+      await store.bumpDailyUsage(credit.code, issueDay, -refund);
+    }
 
-    const updated = await store.addUsedSeconds(credit.code, -refund);
-    await store.bumpDailyUsage(GLOBAL_BUCKET, issueDay, -refund);
-    await store.bumpDailyUsage(credit.code, issueDay, -refund);
+    if (typeof onSessionReport === 'function') {
+      const globalDailyUsedSeconds = await store.getDailyUsage(GLOBAL_BUCKET, issueDay).catch(() => 0);
+      try {
+        await onSessionReport({
+          event: 'session_commit',
+          code: updated.code,
+          label: updated.label || 'Customer',
+          billedSeconds: billed,
+          reservedSeconds: session.reserved,
+          refundedSeconds: refund,
+          clientElapsedSeconds: clientElapsed,
+          wallSeconds: Math.round(wallSeconds),
+          remainingSeconds: remainingOf(updated),
+          totalSeconds: updated.total_seconds,
+          globalDailyUsedSeconds,
+          globalDailyLimitSeconds,
+        });
+      } catch { /* never block usage refund on alert errors */ }
+    }
+
     return json(200, snapshot(updated), origin);
   }
 

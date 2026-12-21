@@ -319,7 +319,7 @@ await buildBook({
   title: 'Cozy & Cute Bold & Easy',
   author: 'Trendy Coloring Studio',
   kicker: 'True A5 Pocket Edition',
-  subtitle: '6 relaxing illustrations · Swatch test · Award page',
+  subtitle: '12 relaxing illustrations · Swatch test · Award page',
   coverArt: 'cozy-boba-panda.png',
   coverFile: 'cover-boba.jpg',
   sheets: [
@@ -329,6 +329,12 @@ await buildBook({
     { file: 'cozy-ramen-shop.png', caption: 'Cozy Ramen Corner' },
     { file: 'cozy-picnic-bear.png', caption: 'Sunny Picnic Bear' },
     { file: 'char-bubble-axolotl.png', caption: 'Bubble Axolotl Friend' },
+    { file: 'cozy-cat-room.png', caption: 'Cozy Cat Bedroom' },
+    { file: 'cafe-books.png', caption: 'Owl Bookshop Nook' },
+    { file: 'cafe-teapot.png', caption: 'Warm Teapot Corner' },
+    { file: 'cafe-tent.png', caption: 'Blanket Fort Hideout' },
+    { file: 'town-bakery.png', caption: 'Bunny Morning Bakery' },
+    { file: 'festival-lantern-parade.png', caption: 'Star Lantern Parade' },
   ],
 });
 
@@ -338,7 +344,7 @@ await buildBook({
   title: 'Future Worlds & Cool Heroes',
   author: 'Trendy Coloring Studio',
   kicker: 'True A5 Pocket Edition',
-  subtitle: '6 action illustrations · Swatch test · Award page',
+  subtitle: '12 action illustrations · Swatch test · Award page',
   coverArt: 'future-hover-board.png',
   coverFile: 'cover-cyber.jpg',
   sheets: [
@@ -348,6 +354,12 @@ await buildBook({
     { file: 'char-gamer-pop.png', caption: 'Arcade Gamer Hero' },
     { file: 'char-skate-shiba.png', caption: 'Skate Shiba Park' },
     { file: 'char-mecha-robot.png', caption: 'Mecha Guardian Bot' },
+    { file: 'future-sky-train.png', caption: 'Cloud Monorail Line' },
+    { file: 'future-crystal-train.png', caption: 'Aurora Sky Express' },
+    { file: 'future-space-cafe.png', caption: 'Orbital Star Cafe' },
+    { file: 'future-holo-sub.png', caption: 'Holo Explorer Sub' },
+    { file: 'bldg-future-city.png', caption: 'Solarpunk Skyline' },
+    { file: 'char-astro-cat.png', caption: 'Astro Cat Explorer' },
   ],
 });
 
@@ -357,7 +369,7 @@ await buildBook({
   title: 'Marker & Color Test Pack',
   author: 'Trendy Coloring Studio',
   kicker: 'Pro Coloring Companion',
-  subtitle: 'Swatch charts, blending drills & 3 cozy test sheets',
+  subtitle: 'Swatch charts, blending drills & 8 cozy test sheets',
   coverArt: 'cool-sneaker-pop.png',
   coverFile: 'cover-sneaker.jpg',
   includeBlending: true,
@@ -365,5 +377,10 @@ await buildBook({
     { file: 'cool-sneaker-pop.png', caption: 'Street Sneaker Pop' },
     { file: 'char-astro-cat.png', caption: 'Astro Cat Explorer' },
     { file: 'cozy-cat-room.png', caption: 'Cozy Cat Room' },
+    { file: 'ocean-turtle.png', caption: 'Little Sea Turtle' },
+    { file: 'char-pocket-fox.png', caption: 'Pocket Fox Friend' },
+    { file: 'char-kpop-idol.png', caption: 'Star Stage Idol' },
+    { file: 'party-balloons.png', caption: 'Festival Balloons' },
+    { file: 'fantasy-unicorn-castle.png', caption: 'Crystal Castle Skies' },
   ],
 });

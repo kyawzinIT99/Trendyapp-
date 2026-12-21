@@ -16,6 +16,11 @@ const SILENCE_TIMEOUT_SECONDS = 30;
 const GLOBAL_BUCKET = '__GLOBAL__';
 const DEFAULT_GLOBAL_DAILY_SECONDS = 1800; // 30 min/day kill-switch (~$1-$2/day max)
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const MAX_FAILED_GUESSES_PER_IP_PER_DAY = 100;
+const SESSION_MAX_AGE_MS = 15 * 60 * 1000;
+// A tampered client could under-report usage. The server therefore never bills less than this
+// share of the wall-clock time between token issue and usage report (honest idle time is cheap).
+const MIN_BILLED_WALL_RATIO = 0.4;
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -28,9 +33,38 @@ export function normalizeTranslateCode(raw = '') {
   return String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
 }
 
-export function generateTranslateCode(randomFn = Math.random) {
+function secureRandomFn() {
+  const buf = new Uint32Array(1);
+  return () => {
+    globalThis.crypto.getRandomValues(buf);
+    return buf[0] / 0x100000000;
+  };
+}
+
+export function generateTranslateCode(randomFn = secureRandomFn()) {
   const part = () => Array.from({ length: 4 }, () => CODE_ALPHABET[Math.floor(randomFn() * CODE_ALPHABET.length)]).join('');
   return `TRANS-${part()}-${part()}`;
+}
+
+async function hmacHex(secret, message) {
+  const enc = new TextEncoder();
+  const key = await globalThis.crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await globalThis.crypto.subtle.sign('HMAC', key, enc.encode(message));
+  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function randomNonce() {
+  const bytes = new Uint8Array(9);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function clientIp(request) {
+  const raw = request.headers.get('cf-connecting-ip')
+    || (request.headers.get('x-forwarded-for') || '').split(',')[0]
+    || request.headers.get('x-real-ip')
+    || '';
+  return raw.trim().slice(0, 64);
 }
 
 function constantTimeEqual(a, b) {
@@ -60,6 +94,36 @@ export function createTranslateHandler({
   nowFn = () => new Date(),
 }) {
   const originSet = new Set(allowedOrigins);
+  const signingSecret = adminSecret || geminiApiKey || '';
+
+  async function signSession(code, reserved, issuedMs, nonce) {
+    return hmacHex(signingSecret, `${code}|${reserved}|${issuedMs}|${nonce}`);
+  }
+
+  async function parseSession(sessionId, code) {
+    if (!signingSecret || typeof sessionId !== 'string') return null;
+    const [reservedRaw, issuedRaw, nonce, sig] = sessionId.split('.');
+    const reserved = Number(reservedRaw);
+    const issuedMs = Number(issuedRaw);
+    if (!Number.isFinite(reserved) || !Number.isFinite(issuedMs) || !nonce || !sig) return null;
+    const expected = await signSession(code, reserved, issuedMs, nonce);
+    if (!constantTimeEqual(sig, expected)) return null;
+    if (nowFn().getTime() - issuedMs > SESSION_MAX_AGE_MS) return null;
+    return { reserved, issuedMs, nonce };
+  }
+
+  async function assertNotBruteForcing(ip) {
+    if (!ip) return;
+    const failed = await store.getDailyUsage(`fail:${ip}`, todayIso(nowFn()));
+    if (failed >= MAX_FAILED_GUESSES_PER_IP_PER_DAY) {
+      throw new RequestError(429, 'Too many invalid codes from this network. Please try again tomorrow.');
+    }
+  }
+
+  async function noteFailedGuess(ip) {
+    if (!ip) return;
+    try { await store.bumpDailyUsage(`fail:${ip}`, todayIso(nowFn()), 1); } catch { /* best effort */ }
+  }
 
   function headers(origin) {
     const h = {
@@ -85,16 +149,21 @@ export function createTranslateHandler({
     }
   }
 
-  async function requireActiveCredit(rawCode) {
+  async function requireActiveCredit(rawCode, ip = '') {
     const code = normalizeTranslateCode(rawCode);
     if (!code || code.startsWith('CLUB-')) {
       throw new RequestError(403, 'Live Translate requires a dedicated TRANS- refill code (not included in free or CLUB- VIP).');
     }
+    await assertNotBruteForcing(ip);
     if (!/^TRANS-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
+      await noteFailedGuess(ip);
       throw new RequestError(400, 'Invalid TRANS- credit code format.');
     }
     const credit = await store.getCredit(code);
-    if (!credit) throw new RequestError(404, 'TRANS- credit code not found.');
+    if (!credit) {
+      await noteFailedGuess(ip);
+      throw new RequestError(404, 'TRANS- credit code not found.');
+    }
     if (credit.status !== 'active') throw new RequestError(403, 'This TRANS- credit code is paused or revoked.');
     if (credit.expires_at && new Date(credit.expires_at).getTime() <= nowFn().getTime()) {
       throw new RequestError(403, 'This TRANS- credit code has expired.');
@@ -102,8 +171,8 @@ export function createTranslateHandler({
     return credit;
   }
 
-  async function handleUsage(body, origin) {
-    const credit = await requireActiveCredit(body.code);
+  async function handleUsage(body, origin, ip) {
+    const credit = await requireActiveCredit(body.code, ip);
     const remainingSeconds = remainingOf(credit);
     return json(200, {
       ok: true,
@@ -115,8 +184,8 @@ export function createTranslateHandler({
     }, origin);
   }
 
-  async function handleToken(body, origin) {
-    const credit = await requireActiveCredit(body.code);
+  async function handleToken(body, origin, ip) {
+    const credit = await requireActiveCredit(body.code, ip);
     const remainingSeconds = remainingOf(credit);
     if (remainingSeconds <= 0) {
       throw new RequestError(402, 'No minutes remaining. Please refill your TRANS- balance.');
@@ -140,44 +209,71 @@ export function createTranslateHandler({
       ? await mintEphemeralToken({ sourceLanguageCode, targetLanguageCode, model: TRANSLATE_MODEL })
       : await defaultMintToken({ apiKey: geminiApiKey, sourceLanguageCode, targetLanguageCode });
 
+    // Charge the whole session UP FRONT so a modified client cannot skip reporting usage.
+    // The unused part is refunded exactly once when the session is committed.
+    const reserved = Math.max(1, Math.round(sessionLimit));
+    let sessionId = null;
+    let remainingAfter = remainingSeconds;
+    if (signingSecret) {
+      const issuedMs = nowFn().getTime();
+      const nonce = randomNonce();
+      const sig = await signSession(credit.code, reserved, issuedMs, nonce);
+      sessionId = `${reserved}.${issuedMs}.${nonce}.${sig}`;
+      const charged = await store.addUsedSeconds(credit.code, reserved);
+      await store.bumpDailyUsage(GLOBAL_BUCKET, today, reserved);
+      await store.bumpDailyUsage(credit.code, today, reserved);
+      remainingAfter = remainingOf(charged);
+    }
+
     return json(200, {
       ok: true,
       token,
+      sessionId,
       model: TRANSLATE_MODEL,
       sourceLanguageCode,
       targetLanguageCode,
       maxSessionSeconds: sessionLimit,
       silenceTimeoutSeconds: SILENCE_TIMEOUT_SECONDS,
-      remainingSeconds,
+      remainingSeconds: remainingAfter,
     }, origin);
   }
 
-  async function handleCommitUsage(body, origin) {
-    const credit = await requireActiveCredit(body.code);
-    const delta = Math.max(0, Math.min(MAX_SESSION_SECONDS, Math.round(Number(body.elapsedSeconds) || 0)));
-    if (delta <= 0) {
-      return json(200, {
-        ok: true,
-        code: credit.code,
-        totalSeconds: credit.total_seconds,
-        usedSeconds: credit.used_seconds,
-        remainingSeconds: remainingOf(credit),
-      }, origin);
-    }
-
-    const updated = await store.addUsedSeconds(credit.code, delta);
-    const today = todayIso(nowFn());
-    await store.bumpDailyUsage(GLOBAL_BUCKET, today, delta);
-    await store.bumpDailyUsage(credit.code, today, delta);
-
-    return json(200, {
+  async function handleCommitUsage(body, origin, ip) {
+    const credit = await requireActiveCredit(body.code, ip);
+    const snapshot = (c) => ({
       ok: true,
-      code: updated.code,
-      totalSeconds: updated.total_seconds,
-      usedSeconds: updated.used_seconds,
-      remainingSeconds: remainingOf(updated),
-      expiresAt: updated.expires_at || null,
-    }, origin);
+      code: c.code,
+      totalSeconds: c.total_seconds,
+      usedSeconds: c.used_seconds,
+      remainingSeconds: remainingOf(c),
+      expiresAt: c.expires_at || null,
+    });
+
+    // Usage was already charged when the token was issued. Here we only refund the unused part,
+    // once per signed session, and never below a share of the real elapsed wall-clock time.
+    const session = await parseSession(body.sessionId, credit.code);
+    if (!session) return json(200, snapshot(credit), origin);
+
+    const markerBucket = `sess:${session.nonce}`;
+    const issueDay = todayIso(new Date(session.issuedMs));
+    if (await store.getDailyUsage(markerBucket, issueDay) > 0) {
+      return json(200, snapshot(credit), origin);
+    }
+    await store.bumpDailyUsage(markerBucket, issueDay, 1);
+
+    const clientElapsed = Math.max(0, Math.round(Number(body.elapsedSeconds) || 0));
+    const wallSeconds = Math.max(0, (nowFn().getTime() - session.issuedMs) / 1000);
+    const billed = Math.min(
+      session.reserved,
+      Math.max(clientElapsed, Math.ceil(wallSeconds * MIN_BILLED_WALL_RATIO)),
+    );
+    const refund = Math.max(0, session.reserved - billed);
+    if (refund <= 0) return json(200, snapshot(credit), origin);
+
+    const updated = await store.addUsedSeconds(credit.code, -refund);
+    await store.bumpDailyUsage(GLOBAL_BUCKET, issueDay, -refund);
+    await store.bumpDailyUsage(credit.code, issueDay, -refund);
+    return json(200, snapshot(updated), origin);
   }
 
   async function handleAdminIssue(request, body, origin) {
@@ -234,6 +330,7 @@ export function createTranslateHandler({
       return json(405, { error: 'Method not allowed.' }, origin);
     }
 
+    const ip = clientIp(request);
     let body = {};
     try {
       body = await request.json();
@@ -243,9 +340,9 @@ export function createTranslateHandler({
 
     try {
       const action = String(body.action || '');
-      if (action === 'translate_usage') return await handleUsage(body, origin);
-      if (action === 'translate_token') return await handleToken(body, origin);
-      if (action === 'translate_commit_usage') return await handleCommitUsage(body, origin);
+      if (action === 'translate_usage') return await handleUsage(body, origin, ip);
+      if (action === 'translate_token') return await handleToken(body, origin, ip);
+      if (action === 'translate_commit_usage') return await handleCommitUsage(body, origin, ip);
       if (action === 'admin_issue_translate_credit') return await handleAdminIssue(request, body, origin);
       if (action === 'admin_refill_translate_credit') return await handleAdminRefill(request, body, origin);
       return json(400, { error: 'Unknown translate action.' }, origin);

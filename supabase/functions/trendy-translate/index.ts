@@ -48,7 +48,7 @@ const store = {
   },
   async addUsedSeconds(code, deltaSeconds) {
     const cur = await store.getCredit(code);
-    const nextUsed = Math.min(cur.total_seconds, cur.used_seconds + deltaSeconds);
+    const nextUsed = Math.max(0, Math.min(cur.total_seconds, cur.used_seconds + deltaSeconds));
     const { data, error } = await db
       .from('studio_translate_credits')
       .update({ used_seconds: nextUsed, updated_at: new Date().toISOString() })
@@ -74,7 +74,7 @@ const store = {
       .upsert({
         bucket,
         usage_date: usageDate,
-        used_seconds: cur + deltaSeconds,
+        used_seconds: Math.max(0, cur + deltaSeconds),
         updated_at: new Date().toISOString(),
       });
   },

@@ -275,7 +275,17 @@ export default function TranslateStudio() {
         targetLanguageCode: targetCode,
       });
 
-      if (id !== startId.current) return;
+      if (id !== startId.current) {
+        // User stopped while the token was loading: give the reserved minutes back.
+        reportTranslateUsage({ code: creditCode, elapsedSeconds: 0, sessionId: data.sessionId || '' }).then((u) => {
+          if (u?.ok && activeCodeRef.current === creditCode) setBalance(u);
+        });
+        return;
+      }
+      const sessionBillingId = data.sessionId || '';
+      if (data.sessionId && Number.isFinite(Number(data.remainingSeconds))) {
+        setBalance((prev) => (prev ? { ...prev, remainingSeconds: Number(data.remainingSeconds) } : prev));
+      }
       const session = createLiveTranslateSession({
         token: data.token,
         model: data.model || 'models/gemini-4-live-translate',
@@ -306,20 +316,18 @@ export default function TranslateStudio() {
           setMuted(false);
           setHolding(false);
           setMicLevel(0);
-          if (totalElapsed > 0) {
-            reportTranslateUsage({ code: creditCode, elapsedSeconds: totalElapsed })
-              .then((updated) => {
-                if (updated?.ok && activeCodeRef.current === creditCode) {
-                  setBalance(updated);
-                  if (Number(updated.remainingSeconds) <= 0) {
-                    const msg = 'No minutes remaining. Refill your TRANS- balance to keep translating.';
-                    setErrorMsg(msg);
-                    setWalletError(msg);
-                    setWalletOpen(true);
-                  }
+          reportTranslateUsage({ code: creditCode, elapsedSeconds: totalElapsed, sessionId: sessionBillingId })
+            .then((updated) => {
+              if (updated?.ok && activeCodeRef.current === creditCode) {
+                setBalance(updated);
+                if (Number(updated.remainingSeconds) <= 0) {
+                  const msg = 'No minutes remaining. Refill your TRANS- balance to keep translating.';
+                  setErrorMsg(msg);
+                  setWalletError(msg);
+                  setWalletOpen(true);
                 }
-              });
-          }
+              }
+            });
           if (reason === 'silence') setErrorMsg('Paused after silence to protect your minute balance.');
           if (reason === 'limit') setErrorMsg('Session limit reached. Tap Start to continue.');
         },

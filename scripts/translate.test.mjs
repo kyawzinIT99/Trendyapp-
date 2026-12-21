@@ -93,14 +93,26 @@ test('rejects CLUB- VIP codes, supports TRANS- wallet issue, token, usage, refil
   assert.equal(tokData.token, 'auth_tokens/mock-123');
   assert.equal(tokData.maxSessionSeconds, 120);
 
-  // Commit 120s usage -> 0 left
-  const usedRes = await post(handler, { action: 'translate_commit_usage', code: issuedCode, elapsedSeconds: 120 });
-  const usedData = await usedRes.json();
-  assert.equal(usedData.remainingSeconds, 0);
+  // Token charges the whole session up front (client cannot skip reporting)
+  assert.ok(tokData.sessionId, 'sessionId issued');
+  assert.equal(tokData.remainingSeconds, 0);
 
-  // Blocked when empty (402 Payment Required)
+  // Blocked when empty (402 Payment Required) while the session is still reserved
   const emptyRes = await post(handler, { action: 'translate_token', code: issuedCode });
   assert.equal(emptyRes.status, 402);
+
+  // Commit with 30s real use -> unused part refunded (wall time ~0, so only the client number counts)
+  const usedRes = await post(handler, { action: 'translate_commit_usage', code: issuedCode, sessionId: tokData.sessionId, elapsedSeconds: 30 });
+  const usedData = await usedRes.json();
+  assert.equal(usedData.remainingSeconds, 90);
+
+  // Replaying the same session cannot refund twice
+  const replay = await post(handler, { action: 'translate_commit_usage', code: issuedCode, sessionId: tokData.sessionId, elapsedSeconds: 0 });
+  assert.equal((await replay.json()).remainingSeconds, 90);
+
+  // Forged / foreign session ids are ignored (no refund)
+  const forged = await post(handler, { action: 'translate_commit_usage', code: issuedCode, sessionId: '120.1.abc.deadbeef', elapsedSeconds: 0 });
+  assert.equal((await forged.json()).remainingSeconds, 90);
 
   // Refill +5 min
   const refillRes = await post(handler, {
@@ -109,10 +121,28 @@ test('rejects CLUB- VIP codes, supports TRANS- wallet issue, token, usage, refil
     minutes: 5,
   }, { 'x-admin-secret': 'test-secret' });
   const refillData = await refillRes.json();
-  assert.equal(refillData.remainingSeconds, 300);
+  assert.equal(refillData.remainingSeconds, 390);
 
-  // Global daily cap blocks once >= 200s used
-  await post(handler, { action: 'translate_commit_usage', code: issuedCode, elapsedSeconds: 90 });
-  const cappedRes = await post(handler, { action: 'translate_token', code: issuedCode });
-  assert.equal(cappedRes.status, 429);
+  // Global daily cap (200s) counts reserved seconds: 120 reserved - 90 refunded = 30; mint 180 more -> capped
+  const second = await post(handler, { action: 'translate_token', code: issuedCode });
+  assert.equal(second.status, 200);
+  const third = await post(handler, { action: 'translate_token', code: issuedCode });
+  assert.equal(third.status, 429);
+});
+
+test('limits wrong-code guessing per IP and never leaks CLUB codes', async () => {
+  const handler = createTranslateHandler({
+    store: makeMemoryStore(),
+    adminSecret: 'test-secret',
+    mintEphemeralToken: async () => 'auth_tokens/mock',
+  });
+  const ipHeader = { 'x-forwarded-for': '203.0.113.9' };
+  let last = 0;
+  for (let i = 0; i < 101; i += 1) {
+    const res = await post(handler, { action: 'translate_usage', code: `TRANS-AAAA-${(1000 + i).toString(32).toUpperCase().padStart(4, 'B').replace(/[01IO]/g, 'B')}` }, ipHeader);
+    last = res.status;
+  }
+  assert.equal(last, 429);
+  const otherIp = await post(handler, { action: 'translate_usage', code: 'TRANS-AAAA-BBBB' }, { 'x-forwarded-for': '198.51.100.7' });
+  assert.equal(otherIp.status, 404);
 });

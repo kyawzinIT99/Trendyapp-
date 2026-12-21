@@ -72,12 +72,13 @@ export async function requestTranslateToken({
   });
 }
 
-export async function reportTranslateUsage({ code, elapsedSeconds }) {
-  if (!code || !elapsedSeconds || elapsedSeconds < 1) return null;
+export async function reportTranslateUsage({ code, elapsedSeconds, sessionId = '' }) {
+  if (!code || !sessionId) return null;
   return postTranslate({
     action: 'translate_commit_usage',
     code: normalizeTranslateCode(code),
-    elapsedSeconds: Math.max(1, Math.round(elapsedSeconds)),
+    sessionId,
+    elapsedSeconds: Math.max(0, Math.round(elapsedSeconds || 0)),
   }).catch(() => null);
 }
 

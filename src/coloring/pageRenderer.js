@@ -216,9 +216,16 @@ function drawCover(ctx, W, H, model, page, artMap, issues) {
   const img = artMap?.get(page.artId) || null;
   drawArtBox(ctx, img, { x: (W - artSize) / 2, y: artTop, w: artSize, h: artSize }, 22);
 
-  ctx.font = fontStr(600, 20);
-  ctx.fillStyle = '#444444';
-  ctx.fillText('Trendy Coloring Studio · trendyshop.app', W / 2, H - 80);
+  const footerText = model.subtitle
+    ? model.subtitle
+    : model.hideBrand
+      ? ''
+      : 'Trendy Coloring Studio · trendyshop.app';
+  if (footerText) {
+    ctx.font = fontStr(600, 20);
+    ctx.fillStyle = '#444444';
+    ctx.fillText(footerText, W / 2, H - 80);
+  }
 }
 
 function drawActivityPage(ctx, W, H, model, page, artMap, issues) {
@@ -320,10 +327,203 @@ function drawActivityPage(ctx, W, H, model, page, artMap, issues) {
     }
   }
 
-  ctx.fillStyle = '#555555';
-  ctx.font = fontStr(500, 18);
+  if (!model.hideBrand) {
+    ctx.fillStyle = '#555555';
+    ctx.font = fontStr(500, 18);
+    ctx.textAlign = 'center';
+    ctx.fillText('Trendy Coloring Studio · trendyshop.app', W / 2, H - 74);
+  }
+}
+
+function drawBelongsTo(ctx, W, H, model) {
+  const m = 52;
+  ctx.save();
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 5;
+  strokeRoundRect(ctx, m, m, W - m * 2, H - m * 2, 28);
+  ctx.lineWidth = 2;
+  strokeRoundRect(ctx, m + 16, m + 16, W - (m + 16) * 2, H - (m + 16) * 2, 20);
+  [[m + 36, m + 36], [W - m - 36, m + 36], [m + 36, H - m - 36], [W - m - 36, H - m - 36]].forEach(([sx, sy]) => {
+    drawHollowStar(ctx, sx, sy, 16);
+  });
+  ctx.restore();
+
+  const my = model.language === 'my';
+  ctx.fillStyle = '#000000';
   ctx.textAlign = 'center';
-  ctx.fillText('Trendy Coloring Studio · trendyshop.app', W / 2, H - 74);
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = fontStr(800, 42);
+  ctx.fillText(my ? 'ဤစာအုပ် ပိုင်ရှင်' : 'THIS BOOK BELONGS TO', W / 2, 200);
+  ctx.font = fontStr(600, 24);
+  ctx.fillStyle = '#444444';
+  ctx.fillText(model.subtitle || (my ? 'ပျော်ရွှင်စွာ ဆေးရောင်ခြယ်ကြပါစို့' : 'Happy Coloring & Creative Play'), W / 2, 250);
+
+  const fields = [
+    { label: my ? 'နာမည် · NAME' : 'NAME', y: 400 },
+    { label: my ? 'အသက် / အတန်း · AGE / CLASS' : 'AGE / CLASS', y: 550 },
+    { label: my ? 'အကြိုက်ဆုံးအရောင် · FAVORITE COLOR' : 'FAVORITE COLOR', y: 700 },
+    { label: my ? 'စတင်သည့်နေ့ · STARTED ON' : 'STARTED ON', y: 850 },
+  ];
+  const lineW = 620;
+  fields.forEach((f) => {
+    ctx.fillStyle = '#444444';
+    ctx.font = fontStr(700, 20);
+    ctx.fillText(f.label, W / 2, f.y - 22);
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - lineW / 2, f.y);
+    ctx.lineTo(W / 2 + lineW / 2, f.y);
+    ctx.stroke();
+  });
+
+  if (model.name) {
+    ctx.fillStyle = '#222222';
+    ctx.font = fontStr(700, 34);
+    ctx.fillText(model.name, W / 2, 390);
+  }
+  if (model.age) {
+    ctx.fillStyle = '#222222';
+    ctx.font = fontStr(700, 30);
+    ctx.fillText(my ? `${toMyanmarDigits(model.age)} နှစ်` : String(model.age), W / 2, 540);
+  }
+
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 2.5;
+  strokeRoundRect(ctx, W / 2 - 220, H - 310, 440, 165, 18);
+  ctx.fillStyle = '#555555';
+  ctx.font = fontStr(700, 18);
+  ctx.fillText(my ? 'သင့်အကြိုက်ဆုံး ပုံလေး ဆွဲပါ' : 'DRAW YOUR FAVORITE DOODLE HERE', W / 2, H - 270);
+
+  if (!model.hideBrand) {
+    ctx.font = fontStr(500, 18);
+    ctx.fillText('Trendy Coloring Studio · trendyshop.app', W / 2, H - 82);
+  }
+}
+
+function drawSwatchTest(ctx, W, H, model) {
+  const m = 48;
+  ctx.save();
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 3.5;
+  strokeRoundRect(ctx, m, m, W - m * 2, H - m * 2, 26);
+  ctx.restore();
+
+  const my = model.language === 'my';
+  ctx.fillStyle = '#000000';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = fontStr(800, 38);
+  ctx.fillText(my ? 'အရောင်စမ်းသပ် စာမျက်နှာ' : 'COLOR TEST & SWATCH PAGE', W / 2, 118);
+  ctx.font = fontStr(500, 21);
+  ctx.fillStyle = '#444444';
+  ctx.fillText(my ? 'ဆေးမခြယ်မီ Marker နှင့် ရောင်စုံခဲတံများကို စမ်းသပ်ပါ' : 'Test markers, pencils & crayons here before coloring', W / 2, 154);
+
+  const cols = 4;
+  const rows = 5;
+  const left = 92;
+  const right = W - 92;
+  const top = 192;
+  const bottom = H - 310;
+  const gapX = 24;
+  const gapY = 28;
+  const cellW = (right - left - gapX * (cols - 1)) / cols;
+  const cellH = (bottom - top - gapY * (rows - 1)) / rows;
+
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const x = left + c * (cellW + gapX);
+      const y = top + r * (cellH + gapY);
+      ctx.save();
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 2.4;
+      strokeRoundRect(ctx, x, y, cellW, cellH - 22, 12);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y + cellH - 6);
+      ctx.lineTo(x + cellW - 4, y + cellH - 6);
+      ctx.stroke();
+      ctx.fillStyle = '#64748b';
+      ctx.font = fontStr(700, 15);
+      ctx.textAlign = 'left';
+      ctx.fillText(String(r * cols + c + 1).padStart(2, '0'), x + 10, y + 22);
+      ctx.restore();
+    }
+  }
+
+  // Blending strips
+  ctx.fillStyle = '#111111';
+  ctx.font = fontStr(700, 22);
+  ctx.textAlign = 'center';
+  ctx.fillText(my ? 'အရောင်ရောစပ် လေ့ကျင့်ကွက်' : 'BLENDING & SHADING STRIPS', W / 2, H - 252);
+  for (let b = 0; b < 3; b += 1) {
+    const by = H - 228 + b * 48;
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(left, by, right - left, 34);
+    for (let s = 1; s < 5; s += 1) {
+      const sx = left + ((right - left) / 5) * s;
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(sx, by);
+      ctx.lineTo(sx, by + 34);
+      ctx.stroke();
+    }
+  }
+
+  if (!model.hideBrand) {
+    ctx.fillStyle = '#555555';
+    ctx.font = fontStr(500, 18);
+    ctx.fillText('Tip: Use a blank sheet behind pages for alcohol markers · trendyshop.app', W / 2, H - 62);
+  }
+}
+
+function drawBackCover(ctx, W, H, model, page, artMap) {
+  const m = 48;
+  ctx.save();
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 5;
+  strokeRoundRect(ctx, m, m, W - m * 2, H - m * 2, 28);
+  ctx.lineWidth = 2;
+  strokeRoundRect(ctx, m + 14, m + 14, W - (m + 14) * 2, H - (m + 14) * 2, 20);
+  ctx.restore();
+
+  const my = model.language === 'my';
+  const themeLabel = my ? page.theme.label.my : page.theme.label.en;
+  ctx.fillStyle = '#000000';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = fontStr(800, 40);
+  ctx.fillText(my ? 'ဖန်တီးမှု အဆုံးသတ်' : 'KEEP CREATING!', W / 2, 240);
+  ctx.font = fontStr(600, 25);
+  ctx.fillStyle = '#333333';
+  ctx.fillText(themeLabel, W / 2, 294);
+
+  const img = artMap?.get(page.artId) || null;
+  if (img) {
+    drawArtBox(ctx, img, { x: W / 2 - 220, y: 360, w: 440, h: 440 }, 24);
+  }
+
+  ctx.font = fontStr(600, 23);
+  ctx.fillStyle = '#222222';
+  const countLine = my
+    ? `စာမျက်နှာ ${toMyanmarDigits(page.theme.pages.length)} ပုံ · Print-Ready`
+    : `${page.theme.pages.length} original coloring pages · Print-ready edition`;
+  ctx.fillText(countLine, W / 2, 875);
+
+  if (model.subtitle) {
+    ctx.font = fontStr(700, 24);
+    ctx.fillStyle = '#000000';
+    ctx.fillText(model.subtitle, W / 2, 935);
+  }
+
+  if (!model.hideBrand) {
+    ctx.font = fontStr(600, 20);
+    ctx.fillStyle = '#555555';
+    ctx.fillText('Trendy Coloring Studio · trendyshop.app', W / 2, H - 105);
+  }
 }
 
 function drawNextStory(ctx, model, x, y) {
@@ -415,9 +615,11 @@ function drawCertificate(ctx, W, H, model, issues) {
   ctx.fillText(language === 'my' ? 'မိဘ / ဆရာ လက်မှတ်' : 'Parent / Teacher', W - 280, sigY + 34);
   ctx.restore();
 
-  ctx.fillStyle = '#555555';
-  ctx.font = fontStr(500, 18);
-  ctx.fillText('Trendy Coloring Studio · trendyshop.app', W / 2, H - 82);
+  if (!model.hideBrand) {
+    ctx.fillStyle = '#555555';
+    ctx.font = fontStr(500, 18);
+    ctx.fillText('Trendy Coloring Studio · trendyshop.app', W / 2, H - 82);
+  }
 }
 
 /** Render one page to target canvas. Returns { issues }. */
@@ -430,10 +632,28 @@ export function renderColoringPage(canvas, page, model, artMap = null) {
   ctx.save();
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.scale(canvas.width / VW, canvas.height / VH);
+
+  // Optional binding gutter: shifts content slightly away from the spiral/glue spine.
+  const applyGutter = Boolean(model.gutter) && page.kind !== 'cover' && page.kind !== 'back_cover';
+  const shiftNorm = applyGutter ? (page.index % 2 === 1 ? 26 : -26) : 0;
+  const scaleX = canvas.width / VW;
+  const scaleY = canvas.height / VH;
+  if (applyGutter) {
+    const innerScale = 0.94;
+    const tx = (VW * (1 - innerScale)) / 2 + shiftNorm;
+    const ty = (VH * (1 - innerScale)) / 2;
+    ctx.scale(scaleX, scaleY);
+    ctx.translate(tx, ty);
+    ctx.scale(innerScale, innerScale);
+  } else {
+    ctx.scale(scaleX, scaleY);
+  }
 
   const issues = [];
   if (page.kind === 'cover') drawCover(ctx, VW, VH, model, page, artMap, issues);
+  else if (page.kind === 'belongs_to') drawBelongsTo(ctx, VW, VH, model);
+  else if (page.kind === 'swatch_test') drawSwatchTest(ctx, VW, VH, model);
+  else if (page.kind === 'back_cover') drawBackCover(ctx, VW, VH, model, page, artMap);
   else if (page.kind === 'certificate') drawCertificate(ctx, VW, VH, model, issues);
   else drawActivityPage(ctx, VW, VH, model, page, artMap, issues);
 

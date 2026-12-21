@@ -67,11 +67,18 @@ export default function ColoringStudio() {
   const [useColors, setUseColors] = useState(true);
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
+  const [subtitle, setSubtitle] = useState('');
   const [language, setLanguage] = useState(initialParams.get('lang') === 'en' ? 'en' : 'my');
   const [themeId, setThemeId] = useState(initialTheme.id);
   const [paperSize, setPaperSize] = useState('a4');
   const [singleSided, setSingleSided] = useState(false);
   const [showTracing, setShowTracing] = useState(false);
+  const [includeBelongsTo, setIncludeBelongsTo] = useState(false);
+  const [includeSwatchTest, setIncludeSwatchTest] = useState(false);
+  const [includeBackCover, setIncludeBackCover] = useState(false);
+  const [gutter, setGutter] = useState(false);
+  const [hideBrand, setHideBrand] = useState(false);
+  const [quality, setQuality] = useState('standard');
   const [pageIdx, setPageIdx] = useState(startPainting ? firstPage : 0);
   const [fontsReady, setFontsReady] = useState(false);
   const [fontError, setFontError] = useState(false);
@@ -88,7 +95,21 @@ export default function ColoringStudio() {
     loadColoringFonts().then(() => setFontsReady(true)).catch(() => setFontError(true));
   }, []);
 
-  const rawInput = { name, age, language, themeId, paperSize, showTracing };
+  const rawInput = {
+    name,
+    age,
+    subtitle: isClub ? subtitle : '',
+    language,
+    themeId,
+    paperSize,
+    showTracing,
+    includeBelongsTo: isClub && includeBelongsTo,
+    includeSwatchTest: isClub && includeSwatchTest,
+    includeBackCover: isClub && includeBackCover,
+    gutter: isClub && gutter,
+    hideBrand: isClub && hideBrand,
+    quality: isClub ? quality : 'standard',
+  };
   const validation = validateColoringInput(rawInput);
   const fieldErrors = validation.errors;
 
@@ -97,7 +118,7 @@ export default function ColoringStudio() {
     const res = validateColoringInput({ ...rawInput, name: name.trim() ? name : fallbackName });
     return res.ok ? res.value : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, age, language, themeId, paperSize, showTracing]);
+  }, [name, age, subtitle, language, themeId, paperSize, showTracing, includeBelongsTo, includeSwatchTest, includeBackCover, gutter, hideBrand, quality, isClub]);
 
   const pages = useMemo(() => (previewModel ? buildBookPages(previewModel) : []), [previewModel]);
   const safePageIdx = Math.min(pageIdx, Math.max(0, pages.length - 1));
@@ -189,7 +210,7 @@ export default function ColoringStudio() {
         signal: controller.signal,
         onProgress: (progress) => setExportState({ status: 'rendering', progress, sampleOnly }),
       });
-      const suffix = sampleOnly ? 'sample-2p' : `book-${result.pageCount}p-${paperSize}`;
+      const suffix = sampleOnly ? 'sample-2p' : `book-${result.pageCount}p-${paperSize}-${result.dpi}dpi`;
       const filename = `${fileSlug(validation.value.name)}-${suffix}.pdf`;
       triggerDownload(result.blob, filename);
       setExportState({
@@ -200,6 +221,7 @@ export default function ColoringStudio() {
         bytes: result.bytes,
         ms: result.ms,
         pageCount: result.pageCount,
+        dpi: result.dpi,
       });
     } catch (error) {
       setExportState(error?.name === 'AbortError'
@@ -293,7 +315,12 @@ export default function ColoringStudio() {
                   className={`cs-pill ${safePageIdx === idx ? 'is-active' : ''}`}
                   onClick={() => setPageIdx(idx)}
                 >
-                  {p.kind === 'cover' ? 'Cover' : p.kind === 'certificate' ? 'Award' : p.pageNum}
+                  {p.kind === 'cover' ? 'Cover'
+                    : p.kind === 'belongs_to' ? 'Owner'
+                      : p.kind === 'swatch_test' ? 'Colors'
+                        : p.kind === 'back_cover' ? 'Back'
+                          : p.kind === 'certificate' ? 'Award'
+                            : p.pageNum}
                 </button>
               ))}
             </div>
@@ -315,6 +342,14 @@ export default function ColoringStudio() {
         </section>
 
         <section className="cs-form" aria-label="Customize coloring book">
+          <div className="cs-step-head">
+            <span>1</span>
+            <div>
+              <strong>{language === 'my' ? 'စာအုပ် အချက်အလက်' : 'Step 1 · Book Setup'}</strong>
+              <small>{language === 'my' ? 'နာမည်၊ ဘာသာနှင့် စာအုပ်ပုံစံ ရွေးပါ' : 'Name, language & artwork collection'}</small>
+            </div>
+          </div>
+
           <label className="cs-field">
             <span className="cs-label">{language === 'my' ? 'ကလေးနာမည်' : 'Child’s Name'} <em>*</em></span>
             <input
@@ -395,6 +430,14 @@ export default function ColoringStudio() {
             </div>
           </div>
 
+          <div className="cs-step-head is-spaced">
+            <span>2</span>
+            <div>
+              <strong>{language === 'my' ? 'Print Production အပြင်အဆင်' : 'Step 2 · Print Production'}</strong>
+              <small>{language === 'my' ? 'A4/A5၊ 300 DPI၊ Color Test နှင့် ဆိုင်သုံး clean layout' : 'Paper size, resolution, bonus pages & clean seller print'}</small>
+            </div>
+          </div>
+
           <label className="cs-color-option">
             <input
               type="checkbox"
@@ -447,9 +490,93 @@ export default function ColoringStudio() {
               </div>
             </div>
           </div>
+
+          <div className="cs-pro-box" aria-label="VIP print production options">
+            <div className="cs-pro-head">
+              <strong>{language === 'my' ? 'Pro Production (VIP)' : 'Pro Print Studio Options'}</strong>
+              <span className={isClub ? 'cs-vip-chip is-unlocked' : 'cs-vip-chip'}>
+                {isClub ? 'VIP ACTIVE' : 'CLUB VIP'}
+              </span>
+            </div>
+
+            <label className="cs-field">
+              <span className="cs-label">
+                {language === 'my' ? 'မျက်နှာဖုံး ခေါင်းစဉ်ခွဲ / ဆိုင်နာမည်' : 'Edition Subtitle / Shop Credit'} <small>(opt.)</small>
+              </span>
+              <input
+                type="text"
+                value={subtitle}
+                onChange={(e) => {
+                  if (!isClub) { setClubGateFeature('Custom Subtitle & Seller Branding'); return; }
+                  setSubtitle(e.target.value.slice(0, 48));
+                }}
+                placeholder={language === 'my' ? 'ဥပမာ – Bright Kids Bookshop' : 'e.g. Made by Mom · Class 2B · Your Shop'}
+                maxLength={48}
+                disabled={rendering}
+              />
+            </label>
+
+            <div className="cs-field">
+              <span className="cs-label">{language === 'my' ? 'PDF အရည်အသွေး' : 'Print Resolution'}</span>
+              <div className="cs-pills">
+                <button
+                  type="button"
+                  className={`cs-choice ${quality === 'standard' ? 'is-active' : ''}`}
+                  onClick={() => setQuality('standard')}
+                  disabled={rendering}
+                >
+                  200 DPI (Fast)
+                </button>
+                <button
+                  type="button"
+                  className={`cs-choice ${isClub && quality === 'print' ? 'is-active' : ''}`}
+                  onClick={() => {
+                    if (!isClub) { setClubGateFeature('300 DPI Lossless Print PDF'); return; }
+                    setQuality('print');
+                  }}
+                  disabled={rendering}
+                >
+                  300 DPI Lossless PNG
+                </button>
+              </div>
+            </div>
+
+            <div className="cs-pro-grid">
+              {[
+                { key: 'belongs', checked: includeBelongsTo, toggle: () => setIncludeBelongsTo((v) => !v), label: language === 'my' ? '"ပိုင်ရှင်" စာမျက်နှာ' : '“This Book Belongs To” page', gate: 'Bonus Ownership Page' },
+                { key: 'swatch', checked: includeSwatchTest, toggle: () => setIncludeSwatchTest((v) => !v), label: language === 'my' ? 'အရောင်စမ်းသပ် Swatch' : 'Color Test & Swatch page', gate: 'Color Test & Swatch Page' },
+                { key: 'back', checked: includeBackCover, toggle: () => setIncludeBackCover((v) => !v), label: language === 'my' ? 'နောက်ကျောဖုံး' : 'Polished Back Cover', gate: 'Polished Back Cover' },
+                { key: 'gutter', checked: gutter, toggle: () => setGutter((v) => !v), label: language === 'my' ? 'စာအုပ်ချုပ် margin' : 'Binding Gutter (spiral safe)', gate: 'Binding Gutter Margins' },
+                { key: 'clean', checked: hideBrand, toggle: () => setHideBrand((v) => !v), label: language === 'my' ? 'Website footer ဖျောက်' : 'Clean print (hide footer URL)', gate: 'Clean Print / No Footer' },
+              ].map((opt) => (
+                <label key={opt.key} className="cs-pro-toggle">
+                  <input
+                    type="checkbox"
+                    checked={isClub && opt.checked}
+                    disabled={rendering}
+                    onChange={() => {
+                      if (!isClub) { setClubGateFeature(opt.gate); return; }
+                      opt.toggle();
+                    }}
+                  />
+                  <span>{opt.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
         </section>
 
         <section className="cs-actions" aria-label="Download and print">
+          <div className="cs-step-head">
+            <span>3</span>
+            <div>
+              <strong>{language === 'my' ? 'Preview & Export' : 'Step 3 · Preview & Export'}</strong>
+              <small>
+                {pages.length} pages · {paper.label} · {isClub && quality === 'print' ? '300 DPI Lossless PNG' : '200 DPI High Quality'}
+                {singleSided ? ' · Single-sided' : ''}
+              </small>
+            </div>
+          </div>
           <button
             type="button"
             className="cs-btn cs-btn-secondary"
@@ -508,7 +635,7 @@ export default function ColoringStudio() {
           {exportState.status === 'ready' && (
             <div className="cs-ready" data-testid="pdf-ready">
               <p>
-                Ready in {(exportState.ms / 1000).toFixed(1)} s · {exportState.pageCount} pages ({paper.label}) · {formatBytes(exportState.bytes)}
+                Ready in {(exportState.ms / 1000).toFixed(1)} s · {exportState.pageCount} pages ({paper.label}{exportState.dpi ? ` · ${exportState.dpi} DPI` : ''}) · {formatBytes(exportState.bytes)}
               </p>
               <button type="button" className="cs-link" onClick={() => triggerDownload(exportState.blob, exportState.filename)}>
                 Download {exportState.filename} again

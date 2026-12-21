@@ -1,5 +1,5 @@
-// In-browser multi-page A4 / US Letter PDF builder using pdf-lib.
-// Render at 200 DPI, keeping only a few full-resolution images in memory.
+// In-browser multi-page A4 / A5 / US Letter PDF builder using pdf-lib.
+// Supports Standard (200 DPI JPEG 0.96) and Pro Print (300 DPI lossless PNG) for sharp black outlines.
 import { PDFDocument } from 'pdf-lib';
 import { PAPER_SIZES, buildBookPages } from './catalog.js';
 import { loadArtImage, renderColoringPage } from './pageRenderer.js';
@@ -11,13 +11,16 @@ export async function exportColoringPdf(
 ) {
   const started = performance.now();
   const paper = PAPER_SIZES[model.paperSize] || PAPER_SIZES.a4;
+  const isProPrint = model.quality === 'print' && !sampleOnly;
+  const dpiScale = isProPrint ? 1.5 : 1; // 200 DPI -> 300 DPI
   const allPages = buildBookPages(model);
   const selected = sampleOnly ? allPages.slice(0, 2) : allPages;
 
   const pdfDoc = await PDFDocument.create();
   pdfDoc.setTitle(`${model.name} - Trendy Coloring Book`);
-  pdfDoc.setAuthor('Trendy Coloring Studio');
-  pdfDoc.setCreator('trendyshop.app/coloring/');
+  pdfDoc.setAuthor(model.hideBrand && model.subtitle ? model.subtitle : 'Trendy Coloring Studio');
+  pdfDoc.setCreator(model.hideBrand ? 'Trendy Print Edition' : 'trendyshop.app/coloring/');
+  pdfDoc.setSubject(`Print-ready ${paper.label} (${isProPrint ? '300 DPI PNG' : '200 DPI'})`);
   if (birthdayCard) {
     const image = await pdfDoc.embedPng(await birthdayCard.arrayBuffer());
     const page = pdfDoc.addPage([paper.ptW, paper.ptH]);
@@ -26,8 +29,8 @@ export async function exportColoringPdf(
   }
 
   const canvas = document.createElement('canvas');
-  canvas.width = paper.pxW;
-  canvas.height = paper.pxH;
+  canvas.width = Math.round(paper.pxW * dpiScale);
+  canvas.height = Math.round(paper.pxH * dpiScale);
 
   for (let i = 0; i < selected.length; i += 1) {
     if (signal?.aborted) throw new DOMException('PDF export cancelled', 'AbortError');
@@ -38,14 +41,18 @@ export async function exportColoringPdf(
     if (page.artId && !source) throw new Error('Picture unavailable. Please retry.');
     const picture = paintedImage(source, paintings[page.artId]);
     renderColoringPage(canvas, page, model, new Map([[page.artId, picture]]));
+
+    const mime = isProPrint ? 'image/png' : 'image/jpeg';
     const pageBlob = await new Promise((resolve, reject) => {
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to encode PDF page'))), 'image/jpeg', 0.94);
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to encode PDF page'))), mime, isProPrint ? undefined : 0.96);
     });
-    const img = await pdfDoc.embedJpg(await pageBlob.arrayBuffer());
+    const img = isProPrint
+      ? await pdfDoc.embedPng(await pageBlob.arrayBuffer())
+      : await pdfDoc.embedJpg(await pageBlob.arrayBuffer());
     const pdfPage = pdfDoc.addPage([paper.ptW, paper.ptH]);
     pdfPage.drawImage(img, { x: 0, y: 0, width: paper.ptW, height: paper.ptH });
     // Coco Wyo / Bold & Easy standard: add blank reverse page after coloring plates for alcohol markers.
-    if (singleSided && page.kind !== 'cover' && page.kind !== 'certificate') {
+    if (singleSided && page.kind === 'page') {
       pdfDoc.addPage([paper.ptW, paper.ptH]);
     }
     onProgress?.((i + 1) / selected.length);
@@ -60,5 +67,6 @@ export async function exportColoringPdf(
     bytes: blob.size,
     ms: performance.now() - started,
     pageCount: pdfDoc.getPageCount(),
+    dpi: isProPrint ? 300 : 200,
   };
 }

@@ -424,6 +424,8 @@ export const THEMES = [
       ART_ITEMS['char-chill-capybara'],
       ART_ITEMS['char-kpop-idol'],
       ART_ITEMS['char-gamer-pop'],
+      ART_ITEMS['char-skate-shiba'],
+      ART_ITEMS['future-hover-board'],
       ART_ITEMS['bldg-tokyo-street'],
       ART_ITEMS['bldg-future-city'],
       ART_ITEMS['fantasy-dragon-pagoda'],
@@ -476,6 +478,13 @@ export function validateColoringInput(raw) {
 
   const paperSize = Object.prototype.hasOwnProperty.call(PAPER_SIZES, input.paperSize) ? input.paperSize : 'a4';
   const showTracing = Boolean(input.showTracing);
+  const subtitle = cleanName(input.subtitle || '').slice(0, 48);
+  const includeBelongsTo = Boolean(input.includeBelongsTo);
+  const includeSwatchTest = Boolean(input.includeSwatchTest);
+  const includeBackCover = Boolean(input.includeBackCover);
+  const gutter = Boolean(input.gutter);
+  const hideBrand = Boolean(input.hideBrand);
+  const quality = input.quality === 'print' ? 'print' : 'standard';
 
   const name = cleanName(input.name);
   if (!name) errors.name = 'required';
@@ -488,24 +497,52 @@ export function validateColoringInput(raw) {
   return {
     ok,
     errors,
-    value: ok ? { themeId: theme.id, language, paperSize, showTracing, name, age: ageRes.age } : null,
+    value: ok
+      ? {
+        themeId: theme.id,
+        language,
+        paperSize,
+        showTracing,
+        name,
+        age: ageRes.age,
+        subtitle,
+        includeBelongsTo,
+        includeSwatchTest,
+        includeBackCover,
+        gutter,
+        hideBrand,
+        quality,
+      }
+      : null,
   };
 }
 
 export function buildBookPages(val) {
   const theme = THEMES.find((t) => t.id === val.themeId) || THEMES[0];
-  return [
+  const pages = [
     { kind: 'cover', index: 0, label: 'Cover', artId: theme.coverArtId, theme },
-    ...theme.pages.map((p, idx) => ({
+  ];
+  if (val.includeBelongsTo) {
+    pages.push({ kind: 'belongs_to', index: pages.length, label: 'Owner', artId: null, theme });
+  }
+  if (val.includeSwatchTest) {
+    pages.push({ kind: 'swatch_test', index: pages.length, label: 'Colors', artId: null, theme });
+  }
+  theme.pages.forEach((p, idx) => {
+    pages.push({
       kind: 'page',
-      index: idx + 1,
+      index: pages.length,
       pageNum: idx + 1,
       totalPages: theme.pages.length,
       label: `Page ${idx + 1}`,
       artId: p.artId,
       item: p,
       theme,
-    })),
-    { kind: 'certificate', index: theme.pages.length + 1, label: 'Award', subject: 'trophy', theme },
-  ];
+    });
+  });
+  pages.push({ kind: 'certificate', index: pages.length, label: 'Award', subject: 'trophy', theme });
+  if (val.includeBackCover) {
+    pages.push({ kind: 'back_cover', index: pages.length, label: 'Back', artId: theme.coverArtId, theme });
+  }
+  return pages;
 }

@@ -16,6 +16,7 @@ import {
   reportTranslateUsage,
   requestTranslateToken,
   saveTranslateCode,
+  submitTranslateOrderAlert,
 } from './translateApi.js';
 import './translate.css';
 
@@ -575,7 +576,19 @@ export default function TranslateStudio() {
                       <small>{pack.price}</small>
                     </div>
                     <div className="tr-pack-actions">
-                      <a href={buildRefillTelegramUrl({ packLabel: pack.label, code: creditCode })} target="_blank" rel="noreferrer">
+                      <a
+                        href={buildRefillTelegramUrl({ packLabel: pack.label, code: creditCode })}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => {
+                          submitTranslateOrderAlert({
+                            packLabel: pack.label,
+                            minutes: pack.minutes || (pack.id === 'starter' ? 15 : pack.id === 'pro' ? 180 : 60),
+                            price: pack.price,
+                            code: creditCode,
+                          }).catch(() => {});
+                        }}
+                      >
                         <Send size={13} /> Telegram
                       </a>
                       <a href={buildRefillWhatsAppUrl({ packLabel: pack.label, code: creditCode })} target="_blank" rel="noreferrer">

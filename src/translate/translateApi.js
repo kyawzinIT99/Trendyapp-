@@ -81,13 +81,71 @@ export async function reportTranslateUsage({ code, elapsedSeconds }) {
   }).catch(() => null);
 }
 
-export function buildRefillTelegramUrl({ packLabel = 'Refill Minutes', code = '' } = {}) {
+export const TELEGRAM_BOT_URL = 'https://t.me/TrendyAppShop_bot';
+export const PACK_ORDER_WEBHOOK_URL =
+  'https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-studio-pack-order';
+
+export function generateTranslateOrderRef() {
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const stamp = Date.now().toString(36).slice(-4).toUpperCase();
+  return `TRQ-${stamp}${rand}`;
+}
+
+export function buildOwnerTranslateAdminUrl({ minutes = 60, buyerName = '', buyerContact = '', orderRef = '', existingCode = '' } = {}) {
+  const url = new URL('https://trendyshop.app/coloring/');
+  url.searchParams.set('admin', '1');
+  url.searchParams.set('mode', 'translate');
+  url.searchParams.set('minutes', String(Number(minutes) || 60));
+  if (buyerName) url.searchParams.set('name', String(buyerName).trim().slice(0, 80));
+  if (buyerContact) url.searchParams.set('contact', String(buyerContact).trim().slice(0, 80));
+  if (orderRef) url.searchParams.set('ref', String(orderRef).trim().slice(0, 48));
+  if (existingCode) url.searchParams.set('code', String(existingCode).trim().toUpperCase().slice(0, 20));
+  return url.toString();
+}
+
+export async function submitTranslateOrderAlert({ packLabel = '60 min', minutes = 60, price = '', code = '', buyerName = '', buyerContact = '', paymentMethod = 'PromptPay / KBZPay' } = {}) {
+  const orderRef = generateTranslateOrderRef();
+  const adminUrl = buildOwnerTranslateAdminUrl({ minutes, buyerName, buyerContact, orderRef, existingCode: code });
+  const payload = {
+    orderRef,
+    serviceType: 'translate_credit',
+    serviceLabel: 'Live Translate AI (TRANS-)',
+    itemId: `trans-${minutes}m`,
+    itemTitle: code ? `Refill ${packLabel} (${code})` : `New TRANS- Code · ${packLabel}`,
+    itemDetail: `${minutes} minutes · Separate TRANS- wallet`,
+    priceLabel: price,
+    buyerName: String(buyerName || 'Customer').trim(),
+    buyerContact: String(buyerContact || '-').trim(),
+    paymentMethod,
+    customerDemand: `${code ? `Refill existing ${code} with ` : 'New TRANS- code: '}${packLabel}\nAdmin 1-Tap Approve: ${adminUrl}`,
+    adminUrl,
+    lang: 'en',
+  };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(PACK_ORDER_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok && data?.ok === true, orderRef, adminUrl };
+  } catch {
+    return { ok: false, orderRef, adminUrl };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function buildRefillTelegramUrl({ packLabel = 'Refill Minutes', code = '', orderRef = '' } = {}) {
   const text = [
-    'Trendy Live Translate AI — Refill Request',
+    `[Trendy Live Translate AI · ${orderRef || 'TRANS- Request'}]`,
     `Pack: ${packLabel}`,
     code ? `Existing Code: ${code}` : 'New TRANS- credit code',
   ].join('\n');
-  return `https://t.me/share/url?url=${encodeURIComponent('https://trendyshop.app/translate/')}&text=${encodeURIComponent(text)}`;
+  return `${TELEGRAM_BOT_URL}?text=${encodeURIComponent(text)}`;
 }
 
 export function buildRefillWhatsAppUrl({ packLabel = 'Refill Minutes', code = '' } = {}) {

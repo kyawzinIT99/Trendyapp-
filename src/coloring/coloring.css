@@ -2012,3 +2012,95 @@ body {
 .paint-viewbar .paint-save-btn:disabled {
   opacity: 0.45;
 }
+
+.cs-step-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cs-step-head.is-spaced {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cs-line);
+}
+.cs-step-head > span {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--cs-indigo);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.cs-step-head strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.cs-step-head small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--cs-muted);
+}
+.cs-pro-box {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #f5f3ff;
+  border: 1.5px solid #c7d2fe;
+}
+.cs-pro-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cs-pro-head strong {
+  font-size: 13px;
+  color: var(--cs-indigo-dark);
+}
+.cs-vip-chip {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #0d1f23;
+  color: #f3c86d;
+}
+.cs-vip-chip.is-unlocked {
+  background: #059669;
+  color: #ffffff;
+}
+.cs-pro-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+@media (max-width: 480px) {
+  .cs-pro-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.cs-pro-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #ddd6fe;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cs-pro-toggle input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--cs-indigo);
+}

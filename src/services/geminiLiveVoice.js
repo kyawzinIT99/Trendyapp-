@@ -74,11 +74,22 @@ export function createGeminiLiveSession({
   let sourceNode = null;
   let muteGain = null;
   let nextPlayTime = 0;
+  let lastPlaybackEndMs = 0;
+  let lastSpeechMs = 0;
+  let sentSilenceTail = true;
   let activeSources = [];
   let closed = false;
   let lastActivityMs = Date.now();
   let remainingSeconds = maxSessionSeconds;
   let timerId = null;
+  let lastTranscript = { ai: '', user: '' };
+
+  function emitTranscript(role, text) {
+    const chunk = String(text || '');
+    if (!chunk.trim() || lastTranscript[role] === chunk) return;
+    lastTranscript[role] = chunk;
+    onTranscript({ role, text: chunk });
+  }
 
   function stopPlaybackQueue() {
     for (const src of activeSources) {
@@ -104,9 +115,14 @@ export function createGeminiLiveSession({
     const src = audioCtx.createBufferSource();
     src.buffer = buffer;
     src.connect(audioCtx.destination);
-    const startAt = Math.max(audioCtx.currentTime, nextPlayTime);
+    // Small 80ms jitter cushion on the first chunk of a turn keeps playback smooth on mobile WebViews.
+    if (!Number.isFinite(nextPlayTime) || nextPlayTime < audioCtx.currentTime) {
+      nextPlayTime = audioCtx.currentTime + 0.08;
+    }
+    const startAt = Math.max(audioCtx.currentTime + (activeSources.length === 0 ? 0.04 : 0), nextPlayTime);
     src.start(startAt);
     nextPlayTime = startAt + buffer.duration;
+    lastPlaybackEndMs = Math.max(lastPlaybackEndMs, Date.now() + Math.ceil((nextPlayTime - audioCtx.currentTime) * 1000));
     activeSources.push(src);
     src.onended = () => {
       activeSources = activeSources.filter((item) => item !== src);
@@ -126,6 +142,10 @@ export function createGeminiLiveSession({
       clearInterval(timerId);
       timerId = null;
     }
+    lastPlaybackEndMs = 0;
+    lastSpeechMs = 0;
+    sentSilenceTail = true;
+    lastTranscript = { ai: '', user: '' };
     stopPlaybackQueue();
     if (processor) {
       processor.onaudioprocess = null;
@@ -234,25 +254,51 @@ export function createGeminiLiveSession({
         lastActivityMs = Date.now();
         onStatus('listening');
         sourceNode = audioCtx.createMediaStreamSource(micStream);
-        processor = audioCtx.createScriptProcessor(4096, 1, 1);
+        // 2048 samples (~42ms at 48kHz) reduces latency and keeps playback smoother on mobile WebViews.
+        processor = audioCtx.createScriptProcessor(2048, 1, 1);
         processor.onaudioprocess = (e) => {
           if (closed || !ws || ws.readyState !== WebSocket.OPEN) return;
+          // Half-duplex echo guard: block mic uplink while AI speaker output is playing (plus 260ms tail)
+          // so Gemini never hears itself or interrupts/repeats on phone speakers.
+          if (activeSources.length > 0 || Date.now() < lastPlaybackEndMs + 260) return;
+
           const samples = e.inputBuffer.getChannelData(0);
           let peak = 0;
-          for (let i = 0; i < samples.length; i += 16) {
+          for (let i = 0; i < samples.length; i += 8) {
             const abs = Math.abs(samples[i]);
             if (abs > peak) peak = abs;
           }
-          if (peak > 0.025) lastActivityMs = Date.now();
-          const pcm16 = downsampleTo16k(samples, audioCtx.sampleRate);
-          sendJson({
-            realtimeInput: {
-              audio: {
-                data: base64FromInt16(pcm16),
-                mimeType: 'audio/pcm;rate=16000',
+          const nowMs = Date.now();
+          if (peak >= 0.022) {
+            lastSpeechMs = nowMs;
+            lastActivityMs = nowMs;
+            sentSilenceTail = false;
+          }
+
+          // Noise gate with 400ms hangover prevents room hum/clicks from triggering arbitrary replies.
+          if (nowMs - lastSpeechMs <= 400) {
+            const pcm16 = downsampleTo16k(samples, audioCtx.sampleRate);
+            sendJson({
+              realtimeInput: {
+                audio: {
+                  data: base64FromInt16(pcm16),
+                  mimeType: 'audio/pcm;rate=16000',
+                },
               },
-            },
-          });
+            });
+          } else if (!sentSilenceTail) {
+            // Send one short zeroed frame so Gemini VAD cleanly finishes the user's turn.
+            sentSilenceTail = true;
+            const zeros = new Int16Array(640);
+            sendJson({
+              realtimeInput: {
+                audio: {
+                  data: base64FromInt16(zeros),
+                  mimeType: 'audio/pcm;rate=16000',
+                },
+              },
+            });
+          }
         };
         sourceNode.connect(processor);
         if (typeof audioCtx.createGain === 'function') {
@@ -305,11 +351,11 @@ export function createGeminiLiveSession({
       }
       if (content?.outputTranscription?.text) {
         lastActivityMs = Date.now();
-        onTranscript({ role: 'ai', text: content.outputTranscription.text });
+        emitTranscript('ai', content.outputTranscription.text);
       }
       if (content?.inputTranscription?.text) {
         lastActivityMs = Date.now();
-        onTranscript({ role: 'user', text: content.inputTranscription.text });
+        emitTranscript('user', content.inputTranscription.text);
       }
       if (content?.turnComplete && !closed) {
         onStatus('listening');

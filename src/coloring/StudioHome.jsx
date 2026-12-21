@@ -51,6 +51,69 @@ async function record(action, key = action) {
 }
 
 
+const FREE_PDF_LIBRARY = [
+  {
+    id: 'cozy-cute-a5',
+    href: '/books/cozy-cute-a5.pdf',
+    file: 'cozy-cute-a5.pdf',
+    thumb: '/coloring-art/thumbs/cozy-boba-panda.webp',
+    en: 'Cozy & Cute Bold & Easy',
+    my: 'ချစ်စရာ Cozy & Cute',
+    meta: 'A5 · 10p · Swatch + Award',
+    badge: 'NEW A5',
+  },
+  {
+    id: 'future-heroes-a5',
+    href: '/books/future-heroes-a5.pdf',
+    file: 'future-heroes-a5.pdf',
+    thumb: '/coloring-art/thumbs/future-hover-board.webp',
+    en: 'Future Worlds & Heroes',
+    my: 'အနာဂတ်နှင့် သူရဲကောင်း',
+    meta: 'A5 · 10p · Swatch + Award',
+    badge: 'NEW A5',
+  },
+  {
+    id: 'marker-color-test-a4',
+    href: '/books/marker-color-test-a4.pdf',
+    file: 'marker-color-test-a4.pdf',
+    thumb: '/coloring-art/thumbs/cool-sneaker-pop.webp',
+    en: 'Marker & Color Test Pack',
+    my: 'အရောင်စမ်းသပ် စာအုပ်',
+    meta: 'A4 · 7p · Blending drills',
+    badge: 'NEW A4',
+  },
+  {
+    id: 'lantern-valley',
+    href: '/lantern-valley-en-my.pdf',
+    file: 'lantern-valley-en-my.pdf',
+    thumb: '/story-thumbs/valley.webp',
+    en: 'The Lantern Valley',
+    my: 'မီးပုံးတောင်ကြား (EN+MY)',
+    meta: 'A4 · 12p · Story + Art',
+    badge: 'FREE',
+  },
+  {
+    id: 'colour-together-en',
+    href: '/colour-together-en.pdf',
+    file: 'colour-together-en.pdf',
+    thumb: '/coloring-art/thumbs/cozy-cloud-cafe.webp',
+    en: 'Colour Together (EN)',
+    my: 'အတူတူ ဆေးခြယ်မယ် (EN)',
+    meta: 'A4 · 12p · English',
+    badge: 'FREE',
+  },
+  {
+    id: 'colour-together-my',
+    href: '/colour-together-my.pdf',
+    file: 'colour-together-my.pdf',
+    thumb: '/coloring-art/thumbs/cozy-picnic-bear.webp',
+    en: 'Colour Together (MY)',
+    my: 'အတူတူ ဆေးခြယ်မယ် (MY)',
+    meta: 'A4 · 12p · မြန်မာ',
+    badge: 'FREE',
+  },
+];
+
 export default function StudioHome() {
   const { isClub } = useClubAccess();
   const [expanded, setExpanded] = useState(false);
@@ -58,6 +121,8 @@ export default function StudioHome() {
   const [requested, setRequested] = useState(false);
   const [pdfSaving, setPdfSaving] = useState(false);
   const [pdfSaved, setPdfSaved] = useState(false);
+  const [libSavingId, setLibSavingId] = useState('');
+  const [libSavedId, setLibSavedId] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [bookFilter, setBookFilter] = useState('all'); // all | free | vip | ai
   const [aiStoryIds, setAiStoryIds] = useState([]);
@@ -304,6 +369,57 @@ export default function StudioHome() {
             </a>
           </div>
         </div>
+      )}
+      {!storiesView && (
+      <section className="studio-section" id="pdf-library">
+        <div className="studio-section-title">
+          <h2>{my ? 'အခမဲ့ Printable PDF စာအုပ်များ' : 'Printable PDF Library'}</h2>
+          <a href={book} data-activity="book">
+            {my ? 'စိတ်ကြိုက်စာအုပ် ဖန်တီးမယ်' : 'Custom Book Studio'} <ArrowRight />
+          </a>
+        </div>
+        <div className="studio-pdf-grid">
+          {FREE_PDF_LIBRARY.map((pdf) => {
+            const saving = libSavingId === pdf.id;
+            const saved = libSavedId === pdf.id;
+            return (
+              <a
+                key={pdf.id}
+                className="studio-pdf-card"
+                href={pdf.href}
+                download={pdf.file}
+                data-activity="pdf"
+                onClick={async (e) => {
+                  if (!isNativeMobile) return;
+                  e.preventDefault();
+                  if (libSavingId) return;
+                  setLibSavingId(pdf.id);
+                  setLibSavedId('');
+                  const res = await saveUrlFile(pdf.href, pdf.file, 'application/pdf');
+                  setLibSavingId('');
+                  if (res?.ok) {
+                    setLibSavedId(pdf.id);
+                    window.setTimeout(() => setLibSavedId(''), 3000);
+                  }
+                }}
+              >
+                <div className="studio-pdf-thumb">
+                  <img src={pdf.thumb} alt="" width="160" height="160" loading="lazy" />
+                  <span className={pdf.badge.startsWith('NEW') ? 'studio-pdf-badge is-new' : 'studio-pdf-badge'}>{pdf.badge}</span>
+                </div>
+                <div className="studio-pdf-meta">
+                  <strong>{my ? pdf.my : pdf.en}</strong>
+                  <small>{pdf.meta}</small>
+                  <span className="studio-pdf-dl">
+                    <Download size={13} />
+                    {saving ? (my ? 'သိမ်းနေသည်…' : 'Saving…') : saved ? (my ? 'သိမ်းပြီး!' : 'Saved!') : (my ? 'PDF သိမ်းမည်' : 'Save PDF')}
+                  </span>
+                </div>
+              </a>
+            );
+          })}
+        </div>
+      </section>
       )}
       <section id="books" className="studio-section">
         <div className="studio-section-title">

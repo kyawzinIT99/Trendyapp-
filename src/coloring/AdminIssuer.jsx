@@ -105,7 +105,11 @@ const DURATION_PRESETS = [
 
 export default function AdminIssuer() {
   const params = new URLSearchParams(window.location.search);
-  const initialMode = params.get('mode') === 'pack' ? 'pack' : 'club';
+  const rawMode = params.get('mode');
+  const initialMode = rawMode === 'pack' ? 'pack' : rawMode === 'translate' ? 'translate' : 'club';
+  const paramMinutes = Number(params.get('minutes'));
+  const initialTransMinutes = [5, 15, 60, 180].includes(paramMinutes) ? paramMinutes : 60;
+  const initialTransRefill = (params.get('code') || '').trim().toUpperCase().slice(0, 20);
   const initialPlan = CLUB_PLANS.some((p) => p.id === params.get('plan')) ? params.get('plan') : 'club-monthly';
   const paramDays = Number(params.get('days'));
   const initialDays = Number.isFinite(paramDays) && paramDays >= 1 && paramDays <= 1095
@@ -122,8 +126,8 @@ export default function AdminIssuer() {
   const [planId, setPlanId] = useState(initialPlan);
   const [durationDays, setDurationDays] = useState(initialDays);
   const [packId, setPackId] = useState(initialPack);
-  const [transMinutes, setTransMinutes] = useState(60);
-  const [transRefillCode, setTransRefillCode] = useState('');
+  const [transMinutes, setTransMinutes] = useState(initialTransMinutes);
+  const [transRefillCode, setTransRefillCode] = useState(initialTransRefill);
   const [memberName, setMemberName] = useState((params.get('name') || '').slice(0, 80));
   const [contact, setContact] = useState((params.get('contact') || '').slice(0, 80));
   const [paymentRef, setPaymentRef] = useState((params.get('ref') || '').slice(0, 120));

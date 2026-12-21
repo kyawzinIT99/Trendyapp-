@@ -81,7 +81,6 @@ export async function reportTranslateUsage({ code, elapsedSeconds }) {
   }).catch(() => null);
 }
 
-export const TELEGRAM_BOT_URL = 'https://t.me/TrendyAppShop_bot';
 export const PACK_ORDER_WEBHOOK_URL =
   'https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-studio-pack-order';
 
@@ -121,7 +120,7 @@ export async function submitTranslateOrderAlert({ packLabel = '60 min', minutes 
     buyerName: String(buyerName || 'Customer').trim(),
     buyerContact: String(buyerContact || '-').trim(),
     paymentMethod,
-    customerDemand: `${isSameCode ? `SAME CODE REFILL (${code}): add +${packLabel}` : `NEW SEPARATE TRANS- CODE: ${packLabel}`}\nReply back via Email or Telegram.\nAdmin 1-Tap Approve: ${adminUrl}`,
+    customerDemand: `${isSameCode ? `SAME CODE REFILL (${code}): add +${packLabel}` : `NEW SEPARATE TRANS- CODE: ${packLabel}`}\nReply back via email.\nAdmin 1-Tap Approve: ${adminUrl}`,
     adminUrl,
     lang: 'en',
   };
@@ -141,26 +140,4 @@ export async function submitTranslateOrderAlert({ packLabel = '60 min', minutes 
   } finally {
     clearTimeout(timer);
   }
-}
-
-export function buildRefillTelegramUrl({ packLabel = 'Refill Minutes', code = '', refillMode = 'same', contact = '', orderRef = '' } = {}) {
-  const isSameCode = Boolean(code) && refillMode !== 'new';
-  const text = [
-    `[Trendy Live Translate AI · ${orderRef || 'TRANS- Request'}]`,
-    `Mode: ${isSameCode ? `Add minutes to SAME code (${code})` : 'Issue a NEW separate TRANS- code'}`,
-    `Pack: ${packLabel}`,
-    contact ? `Reply via: ${contact}` : 'Reply via: Email or Telegram',
-  ].join('\n');
-  return `${TELEGRAM_BOT_URL}?text=${encodeURIComponent(text)}`;
-}
-
-export function buildRefillWhatsAppUrl({ packLabel = 'Refill Minutes', code = '', refillMode = 'same', contact = '' } = {}) {
-  const isSameCode = Boolean(code) && refillMode !== 'new';
-  const text = [
-    'Trendy Live Translate AI — Refill Request',
-    `Mode: ${isSameCode ? `Add minutes to SAME code (${code})` : 'Issue a NEW separate TRANS- code'}`,
-    `Pack: ${packLabel}`,
-    contact ? `Reply via: ${contact}` : 'Reply via: Email or Telegram',
-  ].join('\n');
-  return `https://wa.me/66825674570?text=${encodeURIComponent(text)}`;
 }

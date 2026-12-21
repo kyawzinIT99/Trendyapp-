@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, Check, ChevronDown, Copy, Globe, KeyRound, Languages,
-  Mic, MicOff, Search, Send, Trash2, Volume2, Wallet, X,
+  Mic, MicOff, Search, Trash2, Volume2, Wallet, X,
 } from 'lucide-react';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
@@ -9,8 +9,6 @@ import { LANGUAGES, REFILL_PACKS, getLanguage, searchLanguages } from './languag
 import { createLiveTranslateSession } from './translateClient.js';
 import { openNativeTranslateWeb } from '../services/nativeDownload.js';
 import {
-  buildRefillTelegramUrl,
-  buildRefillWhatsAppUrl,
   fetchTranslateBalance,
   normalizeTranslateCode,
   readSavedTranslateCode,
@@ -617,8 +615,8 @@ export default function TranslateStudio() {
 
             <p className="tr-refill-hint">
               {creditCode && refillMode === 'same'
-                ? `Refill adds minutes to your SAME code (${creditCode}). You will receive confirmation back via email or Telegram.`
-                : 'Requesting a new code gives you a DIFFERENT separate TRANS- code (for another phone or gift), sent back via email or Telegram.'}
+                ? `Refill adds minutes to your SAME code (${creditCode}). Confirmation is sent back by email.`
+                : 'Requesting a new code gives you a DIFFERENT separate TRANS- code (for another phone or gift), sent back by email.'}
             </p>
 
             <form className="tr-code-form" onSubmit={applyCreditCode}>
@@ -644,144 +642,72 @@ export default function TranslateStudio() {
             <div className="tr-packs">
               <strong>
                 {creditCode && refillMode === 'same'
-                  ? `Request top-up for ${creditCode}`
+                  ? `Top up ${creditCode}`
                   : 'Request a separate TRANS- code'}
               </strong>
 
-              {!isAppEmbed ? (
-                <>
+              <form
+                className="tr-code-form"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const email = orderContact.trim();
+                  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                    setOrderNotice({ ok: false, text: 'Enter a valid email address to receive your TRANS- code.' });
+                    return;
+                  }
+                  const selectedPack = REFILL_PACKS.find((p) => p.minutes === reqMinutes) || REFILL_PACKS[1];
+                  setReqBusy(true);
+                  setOrderNotice(null);
+                  const res = await submitTranslateOrderAlert({
+                    packLabel: selectedPack.label,
+                    minutes: selectedPack.minutes,
+                    price: selectedPack.price,
+                    code: creditCode,
+                    refillMode: creditCode ? refillMode : 'new',
+                    buyerContact: email,
+                  });
+                  setReqBusy(false);
+                  const same = res.isSameCode;
+                  setOrderNotice({
+                    ok: res.ok,
+                    text: res.ok
+                      ? (same
+                        ? `✅ Request sent (${res.orderRef}). Once confirmed, +${selectedPack.minutes} min will be added to your SAME code (${creditCode}) and emailed to ${email}.`
+                        : `✅ Request sent (${res.orderRef}). Once confirmed, your NEW separate TRANS- code (${selectedPack.minutes} min) will be emailed to ${email}.`)
+                      : 'Could not send request right now. Please try again in a moment.',
+                  });
+                  if (res.ok) setOrderContact('');
+                  setTimeout(() => noticeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+                }}
+              >
+                <div className="tr-refill-mode is-packs" role="group" aria-label="Minutes">
+                  {REFILL_PACKS.map((pack) => (
+                    <button
+                      key={pack.id}
+                      type="button"
+                      className={reqMinutes === pack.minutes ? 'is-active' : ''}
+                      onClick={() => setReqMinutes(pack.minutes)}
+                    >
+                      <strong>{pack.minutes} min</strong>
+                      <small>{pack.price}</small>
+                    </button>
+                  ))}
+                </div>
+                <div className="tr-code-row">
                   <input
-                    className="tr-contact-input"
-                    type="text"
+                    type="email"
+                    required
                     value={orderContact}
                     onChange={(e) => setOrderContact(e.target.value)}
-                    placeholder="Email or @telegram to receive your code (optional)"
+                    placeholder="your@gmail.com"
                     maxLength={80}
+                    autoComplete="email"
                   />
-                  {REFILL_PACKS.map((pack) => {
-                    const packMinutes = pack.minutes || (pack.id === 'starter' ? 15 : pack.id === 'pro' ? 180 : 60);
-                    const fireAlert = () => {
-                      submitTranslateOrderAlert({
-                        packLabel: pack.label,
-                        minutes: packMinutes,
-                        price: pack.price,
-                        code: creditCode,
-                        refillMode: creditCode ? refillMode : 'new',
-                        buyerContact: orderContact.trim(),
-                      }).then((res) => {
-                        const same = res.isSameCode;
-                        setOrderNotice({
-                          ok: res.ok,
-                          text: res.ok
-                            ? (same
-                              ? `✅ Refill request sent (${res.orderRef}). After confirmation, +${packMinutes} min will be added to your SAME code (${creditCode}) and sent back via email or Telegram.`
-                              : `✅ New code request sent (${res.orderRef}). After confirmation, your NEW separate TRANS- code (${packMinutes} min) will be sent back via email or Telegram.`)
-                            : `Request opened (${res.orderRef}). Send the message in Telegram/WhatsApp so we can reply with your ${same ? 'refilled' : 'new'} TRANS- code via email or Telegram.`,
-                        });
-                        setTimeout(() => noticeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
-                      }).catch(() => {});
-                    };
-                    return (
-                      <div key={pack.id} className="tr-pack-row">
-                        <div>
-                          <strong>{pack.label}</strong>
-                          <small>{pack.price}</small>
-                        </div>
-                        <div className="tr-pack-actions">
-                          <a
-                            href={buildRefillTelegramUrl({
-                              packLabel: pack.label,
-                              code: creditCode,
-                              refillMode: creditCode ? refillMode : 'new',
-                              contact: orderContact.trim(),
-                            })}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={fireAlert}
-                          >
-                            <Send size={13} /> Telegram
-                          </a>
-                          <a
-                            href={buildRefillWhatsAppUrl({
-                              packLabel: pack.label,
-                              code: creditCode,
-                              refillMode: creditCode ? refillMode : 'new',
-                              contact: orderContact.trim(),
-                            })}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={fireAlert}
-                          >
-                            WhatsApp
-                          </a>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </>
-              ) : (
-                <form
-                  className="tr-code-form"
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const email = orderContact.trim();
-                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-                      setOrderNotice({ ok: false, text: 'Enter a valid email address to receive your TRANS- code.' });
-                      return;
-                    }
-                    setReqBusy(true);
-                    setOrderNotice(null);
-                    const packLabel = `${reqMinutes} min`;
-                    const res = await submitTranslateOrderAlert({
-                      packLabel,
-                      minutes: reqMinutes,
-                      code: creditCode,
-                      refillMode: creditCode ? refillMode : 'new',
-                      buyerContact: email,
-                    });
-                    setReqBusy(false);
-                    const same = res.isSameCode;
-                    setOrderNotice({
-                      ok: res.ok,
-                      text: res.ok
-                        ? (same
-                          ? `✅ Request sent (${res.orderRef}). Once confirmed, +${reqMinutes} min will be added to your SAME code (${creditCode}) and emailed to ${email}.`
-                          : `✅ Request sent (${res.orderRef}). Once confirmed, your NEW separate TRANS- code (${reqMinutes} min) will be emailed to ${email}.`)
-                        : 'Could not send request right now. Please try again in a moment.',
-                    });
-                    if (res.ok) setOrderContact('');
-                    setTimeout(() => noticeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
-                  }}
-                >
-                  <div className="tr-refill-mode is-packs" role="group" aria-label="Minutes">
-                    {REFILL_PACKS.map((pack) => (
-                      <button
-                        key={pack.id}
-                        type="button"
-                        className={reqMinutes === pack.minutes ? 'is-active' : ''}
-                        onClick={() => setReqMinutes(pack.minutes)}
-                      >
-                        <strong>{pack.minutes} min</strong>
-                        <small>{pack.price}</small>
-                      </button>
-                    ))}
-                  </div>
-                  <div className="tr-code-row">
-                    <input
-                      type="email"
-                      required
-                      value={orderContact}
-                      onChange={(e) => setOrderContact(e.target.value)}
-                      placeholder="your@gmail.com"
-                      maxLength={80}
-                      autoComplete="email"
-                    />
-                    <button type="submit" className="tr-primary-btn" disabled={reqBusy}>
-                      {reqBusy ? '…' : 'Request'}
-                    </button>
-                  </div>
-                </form>
-              )}
+                  <button type="submit" className="tr-primary-btn" disabled={reqBusy}>
+                    {reqBusy ? '…' : 'Request'}
+                  </button>
+                </div>
+              </form>
 
               {orderNotice && (
                 <p

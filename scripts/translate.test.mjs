@@ -184,3 +184,45 @@ test('onSessionReport fires once per verified session commit and never on replay
   assert.equal(reports[0].refundedSeconds, 155);
   assert.equal(reports[0].remainingSeconds, 575);
 });
+
+test('atomic claimRefund blocks concurrent duplicate refunds and fires report once', async () => {
+  const reports = [];
+  const base = makeMemoryStore();
+  const claimed = new Set();
+  const store = {
+    ...base,
+    async claimRefund(code, nonce, usageDate, refundSeconds) {
+      const key = `${nonce}|${usageDate}`;
+      if (claimed.has(key)) {
+        return { applied: false, credit: await base.getCredit(code) };
+      }
+      claimed.add(key);
+      const updated = refundSeconds > 0
+        ? await base.addUsedSeconds(code, -refundSeconds)
+        : await base.getCredit(code);
+      if (refundSeconds > 0) {
+        await base.bumpDailyUsage('__GLOBAL__', usageDate, -refundSeconds);
+        await base.bumpDailyUsage(code, usageDate, -refundSeconds);
+      }
+      return { applied: true, credit: updated };
+    },
+  };
+  const handler = createTranslateHandler({
+    store,
+    adminSecret: 'test-secret',
+    mintEphemeralToken: async () => 'auth_tokens/mock',
+    onSessionReport: (p) => reports.push(p),
+  });
+  const issue = await (await post(handler, { action: 'admin_issue_translate_credit', minutes: 10 }, { 'x-admin-secret': 'test-secret' })).json();
+  const tok = await (await post(handler, { action: 'translate_token', code: issue.code })).json();
+  const [r1, r2] = await Promise.all([
+    post(handler, { action: 'translate_commit_usage', code: issue.code, sessionId: tok.sessionId, elapsedSeconds: 30 }),
+    post(handler, { action: 'translate_commit_usage', code: issue.code, sessionId: tok.sessionId, elapsedSeconds: 30 }),
+  ]);
+  const j1 = await r1.json();
+  const j2 = await r2.json();
+  assert.equal(j1.remainingSeconds, 570);
+  assert.equal(j2.remainingSeconds, 570);
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].refundedSeconds, 150);
+});

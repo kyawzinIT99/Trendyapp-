@@ -139,7 +139,6 @@ function VividTabIcon({ id }) {
 export default function MobileTabBar({ active = 'studio', lang = 'en', dark = false, basePrefix = './' }) {
   if (import.meta.env.VITE_MOBILE_APP !== '1') return null;
   const activeLang = readStudioLang(lang);
-  const my = activeLang === 'my';
   const coloringBase = basePrefix === './' ? './index.html' : `${basePrefix}coloring/index.html`;
   const siblingBase = basePrefix === './' ? '../' : basePrefix;
 
@@ -148,8 +147,8 @@ export default function MobileTabBar({ active = 'studio', lang = 'en', dark = fa
     { id: 'paint', label: tStudio(activeLang, 'tab_paint'), href: `${coloringBase}?paint=1&lang=${activeLang}&theme=all-pictures` },
     { id: 'draw', label: tStudio(activeLang, 'tab_draw'), href: `${coloringBase}?draw=1&lang=${activeLang}` },
     { id: 'stories', label: tStudio(activeLang, 'tab_stories'), href: `${coloringBase}?view=stories&lang=${activeLang}` },
-    { id: 'birthday', label: tStudio(activeLang, 'tab_birthday'), href: `${siblingBase}birthday/index.html` },
-    { id: 'translate', label: tStudio(activeLang, 'tab_translate'), href: `${siblingBase}translate/index.html` },
+    { id: 'birthday', label: tStudio(activeLang, 'tab_birthday'), href: `${siblingBase}birthday/index.html?lang=${activeLang}` },
+    { id: 'translate', label: tStudio(activeLang, 'tab_translate'), href: `${siblingBase}translate/index.html?lang=${activeLang}` },
   ];
 
   return (

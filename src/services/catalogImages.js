@@ -244,7 +244,7 @@ export function persistableCatalog(items) {
         : (item.video?.startsWith('blob:') || item.video?.startsWith('data:'))
           ? (item.videoKey || '')
           : (item.video || '');
-    const { imageKey, videoKey, draftId, ...rest } = item;
+    const { imageKey: _imageKey, videoKey: _videoKey, draftId: _draftId, ...rest } = item;
     return { ...rest, image, ...(video ? { video } : { video: '' }) };
   });
 }

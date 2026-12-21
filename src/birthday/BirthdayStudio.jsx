@@ -523,7 +523,7 @@ export default function BirthdayStudio() {
           <audio ref={soundRef} preload="auto" />
           <div className="bs-play-row">
             <button type="button" className="bs-play" onClick={togglePlay} disabled={voiceBusy || rendering || !layout}>
-              {playing ? 'Ⅱ  Pause' : voice ? `▶  ${tr('bd_play_voice')}` : trackId !== 'silent' ? `▶  ${tr('bd_play_music')}` : `▶  ${tr('bd_play_silent')}`}
+              {playing ? `Ⅱ  ${tr('bd_pause')}` : voice ? `▶  ${tr('bd_play_voice')}` : trackId !== 'silent' ? `▶  ${tr('bd_play_music')}` : `▶  ${tr('bd_play_silent')}`}
             </button>
             <button type="button" className="bs-replay" onClick={() => playCard(true)} disabled={voiceBusy || rendering || !layout}>↻ {tr('bd_replay')}</button>
           </div>
@@ -536,7 +536,7 @@ export default function BirthdayStudio() {
                 className={`bs-chip ${phase === p.id ? 'is-active' : ''}`}
                 onClick={() => jumpTo(p.t)}
               >
-                {language === 'my' ? p.my : language === 'both' ? `${p.en} · ${p.my}` : p.en}
+                {tr('bd_phase_' + p.id)}
               </button>
             ))}
           </div>
@@ -842,10 +842,10 @@ export default function BirthdayStudio() {
 
           {exportState.status === 'failed' && (
             <div className="bs-failed" role="alert">
-              <p>{language === 'my' ? 'ဗီဒီယို မအောင်မြင်ပါ။' : 'Video export failed.'}</p>
+              <p>{tr('bd_export_failed')}</p>
               <small>{exportState.message}</small>
               <button type="button" className="bs-btn bs-btn-primary" onClick={startExport} disabled={!canExport}>
-                {language === 'my' ? 'ထပ်ကြိုးစားရန်' : 'Retry'}
+                {tr('bd_retry')}
               </button>
             </div>
           )}
@@ -908,18 +908,14 @@ export default function BirthdayStudio() {
                   </>
                 )}
                 <a className="bs-club-link" href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html#vip-unlock' : '../coloring/#vip-unlock'}>
-                  {language === 'my'
-                    ? '🌟 Trendy Studio Club VIP · မွေးနေ့ + ပုံပြင် + ဆေးခြယ် အားလုံးသုံးခွင့်'
-                    : '🌟 Trendy Studio Club VIP · All-Access (Birthday + Stories + Painting)'}
+                  {tr('bd_club_link')}
                 </a>
               </>
             );
           })()}
 
           <p className="bs-privacy">
-            {language === 'my'
-              ? 'Card နဲ့ ဗီဒီယိုကို သင့်ဖုန်းထဲမှာပဲ ဖန်တီးပါတယ်။ နာမည်၊ ဓာတ်ပုံနဲ့ စာတွေကို ဘယ်နေရာမှ မပို့ပါ။'
-              : 'Made on your device. Names, photos and messages are never uploaded.'}
+            {tr('bd_privacy')}
           </p>
         </section>
       </main>

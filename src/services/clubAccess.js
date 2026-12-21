@@ -189,7 +189,9 @@ export function useClubAccess() {
     inFlightVipCodes.add(vipCode);
 
     let active = true;
-    setAutoUnlockState({ status: 'unlocking', error: '' });
+    Promise.resolve().then(() => {
+      if (active) setAutoUnlockState({ status: 'unlocking', error: '' });
+    });
 
     redeemPackCode(vipCode)
       .then((result) => {

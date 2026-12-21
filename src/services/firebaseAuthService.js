@@ -59,7 +59,7 @@ export async function getUserCart(userId) {
 
 export async function saveUserCart(userId, items) {
   setLocalData(userId, 'cart', (items || []).map((item) => {
-    const { imageKey, draftId, picture, photo, ...rest } = item || {};
+    const { imageKey: _imageKey, draftId: _draftId, picture: _picture, photo: _photo, ...rest } = item || {};
     const image = phoneRecordImage(item?.image);
     return image ? { ...rest, image } : { ...rest, image: '' };
   }));

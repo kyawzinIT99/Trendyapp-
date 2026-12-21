@@ -79,6 +79,28 @@ const store = {
         updated_at: new Date().toISOString(),
       });
   },
+  async claimRefund(code, nonce, usageDate, refundSeconds) {
+    const { data, error } = await db.rpc('claim_translate_session_refund', {
+      p_code: code,
+      p_nonce: nonce,
+      p_usage_date: usageDate,
+      p_refund_seconds: refundSeconds,
+    });
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) return { applied: false, credit: await store.getCredit(code) };
+    return {
+      applied: Boolean(row.applied),
+      credit: {
+        code: row.code,
+        label: row.label,
+        total_seconds: row.total_seconds,
+        used_seconds: row.used_seconds,
+        status: row.status,
+        expires_at: row.expires_at,
+      },
+    };
+  },
 };
 
 const handler = createTranslateHandler({

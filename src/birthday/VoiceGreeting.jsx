@@ -164,7 +164,7 @@ export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, o
               Keep soft {activeTrack.en} behind voice{showMy ? ' · နောက်ခံတီးလုံး တိုးတိုးထည့်မယ်' : ''}
             </label>
           )}
-          {voice && !mixMusic && <p role="status">Family voice only. Tick above to add soft background music.</p>}
+          {voice && !mixMusic && <p role="status">{tr('bd_family_voice_only')}</p>}
 
           <div className="bs-label">{tr('bd_family_voice')} <small>({tr('bd_optional')})</small></div>
           <p>{tr('bd_voice_hint')}</p>
@@ -172,10 +172,10 @@ export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, o
             {phase === 'idle' && (
               <>
                 {canRecord && <button className="bs-btn bs-btn-primary" type="button" disabled={locked} onClick={record}>
-                  <Mic size={16} /> {voice ? 'Record again' : tr('bd_record')}
+                  <Mic size={16} /> {voice ? tr('bd_record_again') : tr('bd_record')}
                 </button>}
                 <button className="bs-btn bs-btn-secondary" type="button" disabled={locked} onClick={() => fileInput.current.click()}>
-                  <Upload size={16} /> {voice ? 'Replace file' : tr('bd_choose_audio')}
+                  <Upload size={16} /> {voice ? tr('bd_replace_file') : tr('bd_choose_audio')}
                 </button>
                 <input ref={fileInput} type="file" hidden aria-label="Audio file" accept="audio/*,.m4a,.wav,.mp3,.ogg,.webm" onChange={event => {
                   const file = event.target.files?.[0];
@@ -192,7 +192,7 @@ export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, o
           </div>
           {voice && phase === 'idle' && <div className="bs-meta">
             <span>{voice.duration.toFixed(1)}s · Included in video</span>
-            <button type="button" className="bs-link" disabled={locked} onClick={() => { setError(''); onChange(null); }}>Remove voice</button>
+            <button type="button" className="bs-link" disabled={locked} onClick={() => { setError(''); onChange(null); }}>{tr('bd_remove_voice')}</button>
           </div>}
           {phase === 'idle' && (
             <button className="bs-btn bs-btn-secondary" disabled={locked} type="button" onClick={onPreview}>

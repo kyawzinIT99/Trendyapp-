@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import BookPreviewModal from './BookPreviewModal.jsx';
 import { toMyanmarDigits } from './catalog.js';
+import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { openNativeTranslateWeb, saveUrlFile } from '../services/nativeDownload.js';
 import { readSavedTranslateCode } from '../translate/translateApi.js';
 import {
@@ -47,7 +48,9 @@ const FEEDBACK_SERVICES = [
 ];
 
 export default function PaidPacksSection({ lang = 'en' }) {
-  const my = lang === 'my';
+  const uiLang = readStudioLang(lang);
+  const tr = (k, v) => tStudio(uiLang, k, v);
+  const my = uiLang === 'my';
   const { isClub, session, lastCode, autoUnlockState, signOutClub } = useClubAccess();
   const [packs, setPacks] = useState([]);
   const [loadingPacks, setLoadingPacks] = useState(true);
@@ -397,17 +400,15 @@ export default function PaidPacksSection({ lang = 'en' }) {
         <div className="studio-mobile-vip-copy">
           <h2>
             {isClub
-              ? (my ? 'Club VIP ဖွင့်ပြီးပါပြီ' : 'Club VIP Active')
+              ? tr('vip_active_title')
               : (isNativeMobile
-                ? (my ? 'အခမဲ့ ရက် ၃၀ စမ်းသပ်ခွင့်' : 'Free 30-Day Launch Pass')
+                ? tr('vip_launch_pass')
                 : 'Trendy Club VIP')}
           </h2>
           <p>
             {isClub
               ? `${session?.memberCode ? `${session.memberCode}` : (my ? 'အကန့်အသတ်မရှိ သုံးနိုင်ပါပြီ' : 'All studios unlocked')}${session?.renewsAt ? ` · ${session.renewsAt.slice(0, 10)}` : ''}`
-              : (my
-                ? 'ပုံပြင် ၃၅ · ပုံ ၇၉ · ဗီဒီယိုကတ် · AI အသံ'
-                : 'All 35 stories · 79 pictures · HD videos · AI Voice')}
+              : tr('vip_card_sub')}
           </p>
         </div>
       </div>
@@ -430,7 +431,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
               onClick={refreshVipDownloads}
             >
               <Download size={15} />
-              {busy ? '…' : (my ? 'VIP PDF များ' : 'PDF Downloads')}
+              {busy ? '…' : tr('vip_pdf_downloads')}
             </button>
           )}
           {session?.memberCode && (
@@ -444,7 +445,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
               }}
             >
               {copiedClubCode ? <Check size={16} /> : <Copy size={16} />}
-              {copiedClubCode ? (my ? 'ကူးပြီး' : 'Copied') : (my ? 'ကုဒ်ကူးမည်' : 'Copy Code')}
+              {copiedClubCode ? tr('vip_copied') : tr('vip_copy_code')}
             </button>
           )}
           <button
@@ -458,20 +459,18 @@ export default function PaidPacksSection({ lang = 'en' }) {
               setCopiedClubCode(false);
             }}
           >
-            {my ? 'ထွက်မည်' : 'Sign out'}
+            {tr('vip_sign_out')}
           </button>
           <a
             className="studio-mobile-vip-trans"
-            href={isNativeMobile ? '../translate/index.html' : '../translate/'}
+            href={(isNativeMobile ? '../translate/index.html' : '../translate/') + '?lang=' + uiLang}
             onClick={(e) => {
               if (isNativeMobile && openNativeTranslateWeb(readSavedTranslateCode())) {
                 e.preventDefault();
               }
             }}
           >
-            {my
-              ? '🌐 Live Translate AI အတွက် သီးခြား TRANS- ကုဒ် လိုပါသည် →'
-              : '🌐 Need Live Translate? Get a separate TRANS- code →'}
+            {tr('vip_need_translate')}
           </a>
         </div>
       ) : (
@@ -491,7 +490,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
             }}
           >
             <KeyRound size={15} />
-            {my ? 'ကုဒ်ထည့်မည်' : 'Enter Code'}
+            {tr('vip_enter_code')}
           </button>
           <button
             type="button"
@@ -505,7 +504,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
             }}
           >
             <Send size={15} />
-            {my ? 'Gmail ဖြင့် မှတ်ပုံတင်' : 'Register Email'}
+            {tr('vip_register_email')}
           </button>
         </div>
       )}
@@ -530,7 +529,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
             />
             <button type="submit" disabled={busy}>
               <LockOpen size={16} />
-              {busy ? '…' : (my ? 'ဖွင့်မည်' : 'Unlock')}
+              {busy ? '…' : tr('vip_unlock')}
             </button>
           </div>
           {error && <p className="studio-unlock-error" role="alert">{error}</p>}
@@ -607,7 +606,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
               aria-label="Email address"
             />
             <button type="submit" disabled={regBusy}>
-              {regBusy ? '…' : (my ? 'ပို့မည်' : 'Submit')}
+              {regBusy ? '…' : tr('vip_submit')}
             </button>
           </div>
           {regStatus && (
@@ -621,12 +620,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
       {!isClub && (
         <p className="studio-mobile-vip-note">
           {isNativeMobile
-            ? (my
-              ? 'အစောပိုင်း မိသားစုများအတွက် အခမဲ့ — အီးမေးလ် မှတ်ပုံတင်လိုက်ပါက ဖွင့်ခွင့်ကုဒ်ကို အီးမေးလ်ဖြင့် ပို့ပေးပါမည်။'
-              : 'Free for early families — register your email and we will send your unlock code.')
-            : (my
-              ? 'ငွေပေးချေပြီးပါက VIP ကုဒ်ကို အီးမေးလ်ဖြင့် အလိုအလျောက် ပို့ပေးပါမည်။'
-              : 'Your VIP code is emailed automatically after confirmation.')}
+            ? tr('vip_note_mobile')
+            : tr('vip_note_web')}
         </p>
       )}
 
@@ -786,7 +781,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
                   setCode('');
                   setCopiedClubCode(false);
                 }}>
-                  {my ? 'ထွက်မည်' : 'Sign out'}
+                  {tr('vip_sign_out')}
                 </button>
               )}
             </div>
@@ -1132,15 +1127,15 @@ export default function PaidPacksSection({ lang = 'en' }) {
       )}
 
       <div id="print-packs" className="studio-single-packs-heading">
-        <h3>{my ? 'ပုံနှိပ်ရန် PDF စာအုပ်များ' : 'Printable colouring books'}</h3>
-        <p>{my ? 'အခမဲ့ ပုံအချို့လည်း ပါဝင်ပါသည်။ စာအုပ်နှစ်အုပ်စလုံးတွင် ဆေးခြယ်ပုံများနှင့် လေ့ကျင့်ခန်းများ ပါပါသည်။' : 'Both PDFs include colouring activities and some pictures from the free collection.'}</p>
-        <p>{my ? 'တစ်ကြိမ်သာ ပေးချေရပါမည်။ VIP ဝယ်ရန် မလိုပါ။ A4 စာရွက်ပေါ်တွင် တစ်ဖက်တည်း ပုံနှိပ်ပါ။ A5 အတွက် Fit to page ကို ရွေးပါ။' : 'One-time purchases. No VIP subscription needed. Print single-sided on A4 or choose Fit to page for A5.'}</p>
+        <h3>{tr('packs_title')}</h3>
+        <p>{tr('packs_sub1')}</p>
+        <p>{tr('packs_sub2')}</p>
       </div>
 
       {packs.length === 0 && (
         <p role="status">{loadingPacks
-          ? (my ? 'စာအုပ်များ ရှာနေသည်…' : 'Loading books…')
-          : (my ? 'ယခု စာအုပ်မှာယူ၍ မရသေးပါ။ နောက်မှ ပြန်စမ်းပါ။' : 'Print books are currently unavailable. Please try again later.')}</p>
+          ? tr('packs_loading')
+          : tr('packs_empty')}</p>
       )}
 
       <div className="studio-packs">
@@ -1204,7 +1199,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
                   />
                 </button>
                 <a className="studio-sample-link" href={shop ? '/samples/shop-license-sample.pdf' : '/samples/cozy-cute-sample.pdf'} target="_blank" rel="noreferrer">
-                  {my ? 'နမူနာ PDF' : 'Sample PDF'}
+                  {tr('packs_sample_pdf')}
                 </a>
               </div>
               <div className="studio-pack-body">
@@ -1223,11 +1218,11 @@ export default function PaidPacksSection({ lang = 'en' }) {
                     onClick={openPackPreview}
                   >
                     <Eye size={14} />
-                    {my ? 'အတွင်းကြည့်မည်' : 'Look Inside'}
+                    {tr('look_inside')}
                   </button>
                   {pack.stripe_payment_link ? (
                     <a href={pack.stripe_payment_link} target="_blank" rel="noreferrer">
-                      {my ? 'ကတ်ဖြင့်ဝယ်မည်' : 'Pay with Card'} <ArrowRight />
+                      {tr('packs_pay_card')} <ArrowRight />
                     </a>
                   ) : (
                     <button
@@ -1235,7 +1230,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
                       className="studio-pack-order-btn"
                       onClick={() => openOrderSheet({ pack, defaultService: 'paid_pack' })}
                     >
-                      {my ? 'စာအုပ်မှာမည်' : 'Request book'} <ArrowRight />
+                      {tr('packs_request')} <ArrowRight />
                     </button>
                   )}
                   <button
@@ -1244,7 +1239,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
                     onClick={() => window.dispatchEvent(new Event('trendy-open-unlock'))}
                   >
                     <KeyRound />
-                    {my ? 'ကုဒ်ရှိပြီးသား' : 'Have code?'}
+                    {tr('packs_have_code')}
                   </button>
                 </div>
               </div>
@@ -1256,8 +1251,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
       <form className="studio-feedback-card" onSubmit={handleFeedbackSubmit}>
         <div className="studio-feedback-head">
           <div>
-            <strong>{my ? '⭐ သင့်စိတ်ကျေနပ်မှုကို မျှဝေပါ' : '⭐ Rate Your Trendy Studio Experience'}</strong>
-            <p>{my ? 'မွေးနေ့ကတ်၊ ပုံပြင်နှင့် ဆေးခြယ်စာအုပ်များ ပိုကောင်းအောင် အကြံပြုပေးပါ။' : 'Help us keep Trendy Studio fast, joyful, and reliable for every family.'}</p>
+            <strong>{tr('fb_title')}</strong>
+            <p>{tr('fb_sub')}</p>
           </div>
           <div className="studio-stars" role="group" aria-label={my ? 'ကြယ်အဆင့်' : 'Rating out of 5'}>
             {[1, 2, 3, 4, 5].map((n) => (
@@ -1285,18 +1280,18 @@ export default function PaidPacksSection({ lang = 'en' }) {
             type="text"
             value={fbName}
             onChange={e => setFbName(e.target.value)}
-            placeholder={my ? 'အမည် (ထည့်လိုက)' : 'Name (optional)'}
+            placeholder={tr('fb_name_ph')}
             maxLength={60}
           />
           <input
             type="text"
             value={fbComment}
             onChange={e => setFbComment(e.target.value)}
-            placeholder={my ? 'သင့်အကြံပြုချက် ရေးပါ...' : 'Share what you loved or want next...'}
+            placeholder={tr('fb_comment_ph')}
             maxLength={400}
           />
           <button type="submit" disabled={fbBusy}>
-            {fbBusy ? (my ? 'ပို့နေသည်...' : 'Sending...') : (my ? 'ပေးပို့မည်' : 'Send Feedback')}
+            {fbBusy ? tr('fb_sending') : tr('fb_send')}
           </button>
         </div>
         {fbStatus && (

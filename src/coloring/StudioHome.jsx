@@ -235,7 +235,7 @@ export default function StudioHome() {
     <InAppBrowserBanner lang={lang} />
     <header className="studio-top">
       <div className="studio-width">
-        <a className="studio-brand" href={pageFile + (my ? '?lang=my' : '')}><Palette size={28} strokeWidth={2.4} />Trendy</a>
+        <a className="studio-brand" href={pageFile + '?lang=' + uiLang}><Palette size={28} strokeWidth={2.4} />Trendy</a>
         <div className="studio-links">
           <StudioLangPicker lang={uiLang} onChange={(next) => setUiLang(next)} />
           <a
@@ -247,7 +247,7 @@ export default function StudioHome() {
               window.dispatchEvent(new Event('trendy-open-unlock'));
             }}
           >
-            {isClub ? '🌟 VIP' : (my ? '🔑 VIP ကုဒ်' : '🔑 VIP')}
+            {isClub ? '🌟 VIP' : tStudio(uiLang, 'vip_btn')}
           </a>
           {!isNativeMobile && (
             <button
@@ -260,7 +260,7 @@ export default function StudioHome() {
               data-testid="studio-burger-btn"
             >
               {menuOpen ? <X size={20} /> : <Menu size={20} />}
-              <span>{my ? 'မီနူး' : 'Menu'}</span>
+              <span>{tStudio(uiLang, 'menu_label')}</span>
             </button>
           )}
         </div>
@@ -289,23 +289,23 @@ export default function StudioHome() {
       <nav className="studio-drawer-nav" aria-label="Studio">
         <a href={pageFile + '?paint=1&lang=' + uiLang + '&theme=all-pictures'} data-activity="paint" onClick={() => setMenuOpen(false)}>
           <Paintbrush />
-          <span><strong>{my ? 'ဆေးခြယ်မယ်' : 'Paint Live'}</strong><small>{my ? 'ပုံ ၇၉ ပုံ · မျဉ်းအတွင်းခြယ်' : '79 pictures · Inside-Lines'}</small></span>
+          <span><strong>{tStudio(uiLang, 'start_painting')}</strong><small>{tStudio(uiLang, 'drawer_paint_sub')}</small></span>
         </a>
         <a href={pageFile + '?draw=1&lang=' + uiLang} data-activity="paint" onClick={() => setMenuOpen(false)}>
           <Pencil />
-          <span><strong>{my ? 'ခြစ်ဆွဲခန်း' : 'Draw & Scratch'}</strong><small>{my ? 'စုတ်တံ ၅ မျိုး · အချက်အလက် ၅ ခု' : '5 brushes · Rainbow foil'}</small></span>
+          <span><strong>{tStudio(uiLang, 'draw_title')}</strong><small>{tStudio(uiLang, 'drawer_draw_sub')}</small></span>
         </a>
         <a href="#books" onClick={() => setMenuOpen(false)}>
           <BookOpen />
-          <span><strong>{my ? 'ပုံပြင်များ' : 'Storybooks'}</strong><small>{my ? 'ပုံပြင် ၃၅ · အိပ်ရာဝင်ဗီဒီယို' : '35 books · Bedtime Cinema'}</small></span>
+          <span><strong>{tStudio(uiLang, 'storybooks')}</strong><small>{tStudio(uiLang, 'drawer_stories_sub')}</small></span>
         </a>
         <a href={pageFile + '?book=1&lang=' + uiLang} data-activity="book" onClick={() => setMenuOpen(false)}>
           <BookPlus />
-          <span><strong>{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create a Book'}</strong><small>{my ? 'ကိုယ်ပိုင်စာအုပ် ဖန်တီးရန်' : 'Custom printable PDF'}</small></span>
+          <span><strong>{tStudio(uiLang, 'create_book')}</strong><small>{tStudio(uiLang, 'drawer_book_sub')}</small></span>
         </a>
         <a href={(isNativeMobile ? '../birthday/index.html' : '../birthday/') + '?lang=' + uiLang} data-activity="birthday" onClick={() => setMenuOpen(false)}>
           <CakeSlice />
-          <span><strong>{my ? 'မွေးနေ့ကတ်' : 'Birthday Studio'}</strong><small>{my ? 'ဗီဒီယိုနှင့် ကတ်ဒီဇိုင်း' : 'Cards & video wishes'}</small></span>
+          <span><strong>{tStudio(uiLang, 'bd_title')}</strong><small>{tStudio(uiLang, 'drawer_birthday_sub')}</small></span>
         </a>
         <a
           href={isNativeMobile ? '../translate/index.html' : '../translate/'}
@@ -317,12 +317,12 @@ export default function StudioHome() {
           }}
         >
           <Globe />
-          <span><strong>{my ? 'တိုက်ရိုက်ဘာသာပြန် AI' : 'Live Translate AI'}</strong><small>{my ? 'ဘာသာ ၇၄ မျိုး · TRANS- ကုဒ်' : '74 languages · Voice & subtitles'}</small></span>
+          <span><strong>{tStudio(uiLang, 'drawer_translate')}</strong><small>{tStudio(uiLang, 'drawer_translate_sub')}</small></span>
         </a>
         {import.meta.env.VITE_MOBILE_APP !== '1' && (
           <a href="#print-packs" onClick={() => setMenuOpen(false)}>
             <ShoppingBag />
-            <span><strong>{my ? 'စာအုပ်ဝယ်မယ် (Print Books)' : 'Buy Print Books'}</strong><small>{my ? 'A4/A5 PDF · နမူနာ အခမဲ့ကြည့်ပါ' : 'Single books & Shop License'}</small></span>
+            <span><strong>{tStudio(uiLang, 'buy_books')}</strong><small>{tStudio(uiLang, 'drawer_buy_sub')}</small></span>
           </a>
         )}
       </nav>
@@ -336,7 +336,7 @@ export default function StudioHome() {
             window.dispatchEvent(new Event('trendy-open-unlock'));
           }}
         >
-          {isClub ? '🌟 Club VIP Active' : (my ? '🔑 VIP ကုဒ်ထည့်မယ်' : '🔑 Unlock All VIP')}
+          {isClub ? tStudio(uiLang, 'vip_active_btn') : tStudio(uiLang, 'vip_unlock_btn')}
         </a>
         <div className="studio-drawer-utils">
           <a href={'./?' + other} lang={my ? 'en' : 'my'} onClick={() => setMenuOpen(false)}>
@@ -568,23 +568,23 @@ export default function StudioHome() {
             <BedtimeStoryPlayer lang={lang} />
             <details className="studio-buddy-accordion">
               <summary>
-                <span>{my ? '🎙️ AI အသံဖြင့် ပုံပြင်အတူပြောမယ် (ရွေးချယ်စရာ)' : '🎙️ Live AI Voice Story Buddy (Optional Q&A)'}</span>
+                <span>{tStudio(uiLang, 'ai_story_buddy')}</span>
               </summary>
               <LiveStoryBuddy lang={lang} />
             </details>
             <div className="studio-book-filters" role="tablist" aria-label="Filter storybooks">
               <button type="button" role="tab" aria-selected={bookFilter === 'all'} onClick={() => setBookFilter('all')}>
-                {my ? `အားလုံး (${toMyanmarDigits(gifts.length)})` : `All (${gifts.length})`}
+                {tStudio(uiLang, 'filter_all', { count: uiLang === 'my' ? toMyanmarDigits(gifts.length) : gifts.length })}
               </button>
               <button type="button" role="tab" aria-selected={bookFilter === 'free'} onClick={() => setBookFilter('free')}>
-                {my ? `အခမဲ့ (${toMyanmarDigits(freeCount)})` : `Free (${freeCount})`}
+                {tStudio(uiLang, 'filter_free', { count: uiLang === 'my' ? toMyanmarDigits(freeCount) : freeCount })}
               </button>
               <button type="button" role="tab" aria-selected={bookFilter === 'vip'} onClick={() => setBookFilter('vip')}>
-                {my ? `VIP (${toMyanmarDigits(vipCount)})` : `VIP (${vipCount})`}
+                {tStudio(uiLang, 'filter_vip', { count: uiLang === 'my' ? toMyanmarDigits(vipCount) : vipCount })}
               </button>
               {aiStoryIds.length > 0 && (
                 <button type="button" role="tab" aria-selected={bookFilter === 'ai'} onClick={() => setBookFilter('ai')}>
-                  {my ? `✨ AI အသံ (${toMyanmarDigits(aiStoryIds.length)})` : `✨ AI Voice (${aiStoryIds.length})`}
+                  {tStudio(uiLang, 'filter_ai', { count: uiLang === 'my' ? toMyanmarDigits(aiStoryIds.length) : aiStoryIds.length })}
                 </button>
               )}
             </div>
@@ -614,14 +614,14 @@ export default function StudioHome() {
       {!storiesView && (
       <section className="studio-section" id="pictures">
         <div className="studio-section-title">
-          <h2>{my ? 'ဆေးခြယ်မယ့်ပုံ ရွေးပါ' : 'Pick a picture to paint'}</h2>
+          <h2>{tStudio(uiLang, 'pick_picture')}</h2>
           {isNativeMobile ? (
             <a href={pageFile + '?paint=1&lang=' + uiLang + '&theme=all-pictures'} data-activity="paint">
-              {my ? `အားလုံး ${toMyanmarDigits(PICTURES.length)}` : `Paint all ${PICTURES.length}`} <ArrowRight />
+              {tStudio(uiLang, 'paint_all', { count: uiLang === 'my' ? toMyanmarDigits(PICTURES.length) : PICTURES.length })} <ArrowRight />
             </a>
           ) : (
             <button type="button" aria-expanded={expanded} aria-controls="picture-list" onClick={() => setExpanded(!expanded)}>
-              {expanded ? (my ? 'အနည်းငယ်သာ' : 'Show fewer') : (my ? 'အားလုံးကြည့်ရန်' : 'View all ' + PICTURES.length)}<ArrowRight />
+              {expanded ? tStudio(uiLang, 'show_fewer') : tStudio(uiLang, 'view_all', { count: uiLang === 'my' ? toMyanmarDigits(PICTURES.length) : PICTURES.length })}<ArrowRight />
             </button>
           )}
         </div>
@@ -637,7 +637,7 @@ export default function StudioHome() {
         </div>
       </section>
       )}
-      <PaidPacksSection lang={lang} />
+      <PaidPacksSection lang={uiLang} />
       {!storiesView && (
       <footer>
         {!isNativeMobile && (
@@ -652,7 +652,7 @@ export default function StudioHome() {
             {' · '}
           </>
         )}
-        <a href="/privacy/">{my ? 'လုံခြုံရေး' : 'Privacy'}</a>
+        <a href="/privacy/">{tStudio(uiLang, 'privacy_link')}</a>
         {!isNativeMobile && (
           <p className="studio-verify-note" style={{ margin: '10px auto 0', maxWidth: 680, fontSize: 12, lineHeight: 1.5, color: '#4b635e' }}>
             🛡️ {my

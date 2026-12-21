@@ -255,13 +255,7 @@ export function createTranslateHandler({
     const session = await parseSession(body.sessionId, credit.code);
     if (!session) return json(200, snapshot(credit), origin);
 
-    const markerBucket = `sess:${session.nonce}`;
     const issueDay = todayIso(new Date(session.issuedMs));
-    if (await store.getDailyUsage(markerBucket, issueDay) > 0) {
-      return json(200, snapshot(credit), origin);
-    }
-    await store.bumpDailyUsage(markerBucket, issueDay, 1);
-
     const clientElapsed = Math.max(0, Math.round(Number(body.elapsedSeconds) || 0));
     const wallSeconds = Math.max(0, (nowFn().getTime() - session.issuedMs) / 1000);
     const billed = Math.min(
@@ -269,10 +263,25 @@ export function createTranslateHandler({
       Math.max(clientElapsed, Math.ceil(wallSeconds * MIN_BILLED_WALL_RATIO)),
     );
     const refund = Math.max(0, session.reserved - billed);
-    const updated = refund > 0 ? await store.addUsedSeconds(credit.code, -refund) : credit;
-    if (refund > 0) {
-      await store.bumpDailyUsage(GLOBAL_BUCKET, issueDay, -refund);
-      await store.bumpDailyUsage(credit.code, issueDay, -refund);
+
+    let updated = credit;
+    if (typeof store.claimRefund === 'function') {
+      const claim = await store.claimRefund(credit.code, session.nonce, issueDay, refund);
+      if (!claim?.applied) {
+        return json(200, snapshot(claim?.credit || credit), origin);
+      }
+      updated = claim.credit || credit;
+    } else {
+      const markerBucket = `sess:${session.nonce}`;
+      if (await store.getDailyUsage(markerBucket, issueDay) > 0) {
+        return json(200, snapshot(credit), origin);
+      }
+      await store.bumpDailyUsage(markerBucket, issueDay, 1);
+      updated = refund > 0 ? await store.addUsedSeconds(credit.code, -refund) : credit;
+      if (refund > 0) {
+        await store.bumpDailyUsage(GLOBAL_BUCKET, issueDay, -refund);
+        await store.bumpDailyUsage(credit.code, issueDay, -refund);
+      }
     }
 
     if (typeof onSessionReport === 'function') {

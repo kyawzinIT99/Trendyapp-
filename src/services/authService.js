@@ -12,7 +12,7 @@ export function getCurrentUser() {
   try {
     const raw = localStorage.getItem(AUTH_KEY);
     if (raw) return JSON.parse(raw);
-  } catch (_) {}
+  } catch { /* ignore */ }
   return null;
 }
 
@@ -50,14 +50,14 @@ function userKey(userId, scope) {
 
 function personalLine(item) {
   if (!item || typeof item !== 'object') return item;
-  const { imageKey, draftId, picture, photo, ...rest } = item;
+  const { imageKey: _imageKey, draftId: _draftId, picture: _picture, photo: _photo, ...rest } = item;
   const image = phoneRecordImage(item.image);
   return image ? { ...rest, image } : { ...rest, image: '' };
 }
 
 function personalOrder(order) {
   if (!order?.items) return order;
-  const { picture, photo, ...rest } = order;
+  const { picture: _picture, photo: _photo, ...rest } = order;
   return { ...rest, items: order.items.map(personalLine) };
 }
 
@@ -66,7 +66,7 @@ export function getUserCart(userId) {
     const raw = localStorage.getItem(userKey(userId, 'cart'));
     const cart = raw ? JSON.parse(raw) : [];
     return Array.isArray(cart) ? cart.map(personalLine) : [];
-  } catch (_) { return []; }
+  } catch { return []; }
 }
 
 export function saveUserCart(userId, cart) {
@@ -79,7 +79,7 @@ export function getUserOrders(userId) {
     const raw = localStorage.getItem(userKey(userId, 'orders'));
     const orders = raw ? JSON.parse(raw) : [];
     return Array.isArray(orders) ? orders.map(personalOrder) : [];
-  } catch (_) { return []; }
+  } catch { return []; }
 }
 
 export function saveUserOrders(userId, orders) {
@@ -91,7 +91,7 @@ export function getUserFavorites(userId) {
   try {
     const raw = localStorage.getItem(userKey(userId, 'favorites'));
     return raw ? JSON.parse(raw) : [];
-  } catch (_) { return []; }
+  } catch { return []; }
 }
 
 export function saveUserFavorites(userId, favs) {
@@ -142,7 +142,7 @@ export function renderGoogleButton(containerId) {
 function parseJwt(token) {
   try {
     return JSON.parse(atob(token.split('.')[1]));
-  } catch (_) { return null; }
+  } catch { return null; }
 }
 
 // ── Demo sign-in (when Google Client ID not configured) ───────────────────────

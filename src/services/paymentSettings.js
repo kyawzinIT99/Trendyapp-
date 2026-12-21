@@ -28,14 +28,14 @@ export function getPaymentSettings() {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) return { ...DEFAULT_SETTINGS, ...JSON.parse(stored) };
-  } catch (_) {}
+  } catch { /* ignore storage errors */ }
   return { ...DEFAULT_SETTINGS };
 }
 
 export function savePaymentSettings(settings) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-  } catch (_) {}
+  } catch { /* ignore storage errors */ }
 }
 
 export function resetPaymentSettings() {

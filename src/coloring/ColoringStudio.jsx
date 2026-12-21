@@ -335,7 +335,7 @@ export default function ColoringStudio() {
                 setUseColors(e.target.checked);
                 setExportState({ status: 'idle' });
               }} />
-              Include my colors
+              {tr('bk_include_colors')}
             </label>
           )}
           <div
@@ -347,8 +347,8 @@ export default function ColoringStudio() {
             data-paper={paperSize}
           >
             <canvas ref={canvasRef} className="cs-canvas" />
-            {(!fontsReady || !artReady) && !fontError && <div className="cs-loading">Loading illustration…</div>}
-            {fontError && <div className="cs-loading">{language === 'my' ? 'ဖောင့် မရပါ။ ပြန်ဖွင့်ကြည့်ပါ။' : 'Font failed to load. Refresh to retry.'}</div>}
+            {(!fontsReady || !artReady) && !fontError && <div className="cs-loading">{tr('bk_loading_art')}</div>}
+            {fontError && <div className="cs-loading">{tr('bk_font_err')}</div>}
           </div>
 
           <div className="cs-pager" role="navigation" aria-label="Flip pages">
@@ -563,9 +563,9 @@ export default function ColoringStudio() {
               data-testid="cs-single-sided-checkbox"
             />
             <span>
-              <strong>Marker-Safe Single-Sided (Blank Back Pages)</strong>
+              <strong>{tr('bk_single_sided')}</strong>
               <small style={{ display: 'block', opacity: 0.78 }}>
-                Zero trim · Color cover + B&amp;W inside · Best for alcohol markers &amp; shop printing
+                {tr('bk_single_sided_sub')}
               </small>
             </span>
           </label>
@@ -617,7 +617,7 @@ export default function ColoringStudio() {
 
             <label className="cs-field">
               <span className="cs-label">
-                {language === 'my' ? 'မျက်နှာဖုံး ခေါင်းစဉ်ခွဲ / ဆိုင်နာမည်' : 'Edition Subtitle / Shop Credit'} <small>(opt.)</small>
+                {tr('bk_subtitle')} <small>({tr('bd_optional')})</small>
               </span>
               <input
                 type="text"
@@ -626,14 +626,14 @@ export default function ColoringStudio() {
                   if (!isClub) { setClubGateFeature('Custom Subtitle & Seller Branding'); return; }
                   setSubtitle(e.target.value.slice(0, 48));
                 }}
-                placeholder={language === 'my' ? 'ဥပမာ – Bright Kids Bookshop' : 'e.g. Made by Mom · Class 2B · Your Shop'}
+                placeholder={tr('bk_subtitle_ph')}
                 maxLength={48}
                 disabled={rendering}
               />
             </label>
 
             <div className="cs-field">
-              <span className="cs-label">{language === 'my' ? 'PDF အရည်အသွေး' : 'Print Resolution'}</span>
+              <span className="cs-label">{tr('bk_dpi')}</span>
               <div className="cs-pills">
                 <button
                   type="button"
@@ -641,7 +641,7 @@ export default function ColoringStudio() {
                   onClick={() => setQuality('standard')}
                   disabled={rendering}
                 >
-                  200 DPI (Fast)
+                  {tr('bk_dpi_std')}
                 </button>
                 <button
                   type="button"
@@ -652,18 +652,18 @@ export default function ColoringStudio() {
                   }}
                   disabled={rendering}
                 >
-                  300 DPI Lossless PNG
+                  {tr('bk_dpi_pro')}
                 </button>
               </div>
             </div>
 
             <div className="cs-pro-grid">
               {[
-                { key: 'belongs', checked: includeBelongsTo, toggle: () => setIncludeBelongsTo((v) => !v), label: language === 'my' ? '"ပိုင်ရှင်" စာမျက်နှာ' : '“This Book Belongs To” page', gate: 'Bonus Ownership Page' },
-                { key: 'swatch', checked: includeSwatchTest, toggle: () => setIncludeSwatchTest((v) => !v), label: language === 'my' ? 'အရောင်စမ်းသပ် Swatch' : 'Color Test & Swatch page', gate: 'Color Test & Swatch Page' },
-                { key: 'back', checked: includeBackCover, toggle: () => setIncludeBackCover((v) => !v), label: language === 'my' ? 'နောက်ကျောဖုံး' : 'Polished Back Cover', gate: 'Polished Back Cover' },
-                { key: 'gutter', checked: gutter, toggle: () => setGutter((v) => !v), label: language === 'my' ? 'စာအုပ်ချုပ် margin' : 'Binding Gutter (spiral safe)', gate: 'Binding Gutter Margins' },
-                { key: 'clean', checked: hideBrand, toggle: () => setHideBrand((v) => !v), label: language === 'my' ? 'Website footer ဖျောက်' : 'Clean print (hide footer URL)', gate: 'Clean Print / No Footer' },
+                { key: 'belongs', checked: includeBelongsTo, toggle: () => setIncludeBelongsTo((v) => !v), label: tr('bk_opt_belongs'), gate: 'Bonus Ownership Page' },
+                { key: 'swatch', checked: includeSwatchTest, toggle: () => setIncludeSwatchTest((v) => !v), label: tr('bk_opt_swatch'), gate: 'Color Test & Swatch Page' },
+                { key: 'back', checked: includeBackCover, toggle: () => setIncludeBackCover((v) => !v), label: tr('bk_opt_back'), gate: 'Polished Back Cover' },
+                { key: 'gutter', checked: gutter, toggle: () => setGutter((v) => !v), label: tr('bk_opt_gutter'), gate: 'Binding Gutter Margins' },
+                { key: 'clean', checked: hideBrand, toggle: () => setHideBrand((v) => !v), label: tr('bk_opt_clean'), gate: 'Clean Print / No Footer' },
               ].map((opt) => (
                 <label key={opt.key} className="cs-pro-toggle">
                   <input
@@ -712,12 +712,10 @@ export default function ColoringStudio() {
             disabled={!canExport || rendering}
           >
             {rendering
-              ? `${language === 'my' ? 'PDF ပြုလုပ်နေသည်…' : 'Creating PDF…'} ${Math.round((exportState.progress || 0) * 100)}%`
+              ? `${tr('bk_creating_pdf')} ${Math.round((exportState.progress || 0) * 100)}%`
               : (
                 <>
-                  <span>{language === 'my'
-                    ? `စာအုပ်အပြည့် ${pages.length} မျက်နှာ ${paper.label} PDF`
-                    : `Full ${pages.length}-Page ${paper.label} Book PDF`}</span>
+                  <span>{tr('bk_full_pdf', { count: pages.length, paper: paper.label })}</span>
                   {!isClub && <span className="cs-badge-vip">CLUB VIP</span>}
                 </>
               )}
@@ -738,13 +736,13 @@ export default function ColoringStudio() {
               <div className="cs-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((exportState.progress || 0) * 100)}>
                 <span style={{ width: `${Math.round((exportState.progress || 0) * 100)}%` }} />
               </div>
-              <button type="button" className="cs-link" onClick={() => abortRef.current?.abort()}>Cancel</button>
+              <button type="button" className="cs-link" onClick={() => abortRef.current?.abort()}>{tr('bk_cancel')}</button>
             </>
           )}
 
           {exportState.status === 'failed' && (
             <div className="cs-failed" role="alert">
-              <p>{language === 'my' ? 'PDF ထုတ်မရပါ' : 'Export failed'}: {exportState.message}</p>
+              <p>{tr('bk_export_fail')}: {exportState.message}</p>
             </div>
           )}
 

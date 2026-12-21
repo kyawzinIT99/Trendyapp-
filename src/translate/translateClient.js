@@ -59,8 +59,10 @@ export function createLiveTranslateSession({
   maxSessionSeconds = 180,
   silenceTimeoutSeconds = 30,
   muted = false,
+  pushToTalk = false,
   onStatus = () => {},
   onTranscript = () => {},
+  onLevel = () => {},
   onTick = () => {},
   onError = () => {},
   onClose = () => {},
@@ -73,8 +75,9 @@ export function createLiveTranslateSession({
   let muteGain = null;
   let nextPlayTime = 0;
   let lastPlaybackEndMs = 0;
-  let lastSpeechMs = 0;
   let sentSilenceTail = true;
+  let isTalking = !pushToTalk;
+  let lastLevelEmitMs = 0;
   let activeSources = [];
   let closed = false;
   let isMuted = muted;
@@ -140,9 +143,9 @@ export function createLiveTranslateSession({
       timerId = null;
     }
     lastPlaybackEndMs = 0;
-    lastSpeechMs = 0;
     sentSilenceTail = true;
     lastTranscript = { source: '', target: '' };
+    onLevel(0);
     stopPlaybackQueue();
     if (processor) {
       processor.onaudioprocess = null;
@@ -255,55 +258,66 @@ export function createLiveTranslateSession({
         // 2048 samples (~42ms at 48kHz) keeps latency low on mobile & desktop browsers.
         processor = audioCtx.createScriptProcessor(2048, 1, 1);
         processor.onaudioprocess = (e) => {
-          if (closed || isMuted || !ws || ws.readyState !== WebSocket.OPEN) return;
-          // 1) Speaker echo guard: block mic uplink while translated audio is playing (plus 320ms tail).
-          //    Mobile browsers output WebAudio on STREAM_MUSIC, which hardware AEC often fails to cancel,
-          //    causing an infinite speaker -> mic -> re-translate repeat loop.
-          const nowMs = Date.now();
-          if (activeSources.length > 0 || nowMs < lastPlaybackEndMs + 320) {
-            lastSpeechMs = 0;
-            sentSilenceTail = true;
+          if (closed || isMuted || !ws || ws.readyState !== WebSocket.OPEN) {
+            onLevel(0);
             return;
           }
-
-          // 2) Noise gate with 550ms hangover: prevents silence/fan hiss from triggering
-          //    hallucinated unprompted phrases (especially common in Burmese `my`),
-          //    while preserving full natural sentences once you start speaking.
+          const nowMs = Date.now();
           const samples = e.inputBuffer.getChannelData(0);
           let peak = 0;
           for (let i = 0; i < samples.length; i += 8) {
             const abs = Math.abs(samples[i]);
             if (abs > peak) peak = abs;
           }
-          if (peak >= 0.028) {
-            lastSpeechMs = nowMs;
-            lastActivityMs = nowMs;
-            sentSilenceTail = false;
+          if (nowMs - lastLevelEmitMs >= 80) {
+            lastLevelEmitMs = nowMs;
+            onLevel(Math.min(1, peak * 12));
           }
 
-          if (nowMs - lastSpeechMs <= 550) {
-            const pcm16 = downsampleTo16k(samples, audioCtx.sampleRate);
-            sendJson({
-              realtimeInput: {
-                audio: {
-                  data: base64FromInt16(pcm16),
-                  mimeType: 'audio/pcm;rate=16000',
+          // In Hold-to-Talk mode: send audio ONLY while user holds Speak (0% echo, 0% hallucination, 100% soft voice).
+          if (pushToTalk) {
+            if (isTalking) {
+              lastActivityMs = nowMs;
+              sentSilenceTail = false;
+              const pcm16 = downsampleTo16k(samples, audioCtx.sampleRate);
+              sendJson({
+                realtimeInput: {
+                  audio: {
+                    data: base64FromInt16(pcm16),
+                    mimeType: 'audio/pcm;rate=16000',
+                  },
                 },
-              },
-            });
-          } else if (!sentSilenceTail) {
-            // Send one short zeroed frame so Gemini cleanly finalizes the spoken turn.
-            sentSilenceTail = true;
-            const zeros = new Int16Array(640);
-            sendJson({
-              realtimeInput: {
-                audio: {
-                  data: base64FromInt16(zeros),
-                  mimeType: 'audio/pcm;rate=16000',
+              });
+            } else if (!sentSilenceTail) {
+              sentSilenceTail = true;
+              const zeros = new Int16Array(640);
+              sendJson({
+                realtimeInput: {
+                  audio: {
+                    data: base64FromInt16(zeros),
+                    mimeType: 'audio/pcm;rate=16000',
+                  },
                 },
-              },
-            });
+              });
+            }
+            return;
           }
+
+          // In Auto mode: block mic uplink only while speaker audio is actively playing (plus 220ms tail)
+          // to stop repeat loops — NO hard peak threshold so soft & normal voices are never dropped!
+          if (activeSources.length > 0 || nowMs < lastPlaybackEndMs + 220) {
+            return;
+          }
+          if (peak > 0.008) lastActivityMs = nowMs;
+          const pcm16 = downsampleTo16k(samples, audioCtx.sampleRate);
+          sendJson({
+            realtimeInput: {
+              audio: {
+                data: base64FromInt16(pcm16),
+                mimeType: 'audio/pcm;rate=16000',
+              },
+            },
+          });
         };
         sourceNode.connect(processor);
         if (typeof audioCtx.createGain === 'function') {
@@ -385,9 +399,18 @@ export function createLiveTranslateSession({
     }
   }
 
+  function setTalking(next) {
+    isTalking = Boolean(next);
+    if (!closed && isTalking) {
+      lastActivityMs = Date.now();
+      stopPlaybackQueue();
+    }
+  }
+
   return {
     start,
     setMuted,
+    setTalking,
     stop: () => cleanup('user'),
   };
 }

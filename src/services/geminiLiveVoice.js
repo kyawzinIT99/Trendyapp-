@@ -273,13 +273,13 @@ export function createGeminiLiveSession({
             if (abs > peak) peak = abs;
           }
           const nowMs = Date.now();
-          if (peak >= 0.028) {
+          if (peak >= 0.008) {
             lastSpeechMs = nowMs;
             lastActivityMs = nowMs;
             sentSilenceTail = false;
           }
 
-          // Noise gate with 550ms hangover prevents room hum/clicks from triggering arbitrary replies.
+          // Gentle noise gate (0.008) with 550ms hangover hears soft mobile voices while filtering dead room hiss.
           if (nowMs - lastSpeechMs <= 550) {
             const pcm16 = downsampleTo16k(samples, audioCtx.sampleRate);
             sendJson({

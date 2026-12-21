@@ -85,10 +85,11 @@ export default function LiveStoryBuddy({ lang = 'en' }) {
         onTick: (sec) => setSecondsLeft(sec),
         onTranscript: ({ role, text }) => {
           if (!text) return;
+          const clean = String(text).replace(/\*\*/g, '');
           setSubtitle((prev) => {
             const label = role === 'ai' ? 'Buddy: ' : 'You: ';
-            if (prev.startsWith(label)) return (prev + text).slice(-180);
-            return (label + String(text).trimStart()).slice(-180);
+            if (prev.startsWith(label)) return (prev + clean).slice(-180);
+            return (label + clean.trimStart()).slice(-180);
           });
         },
         onError: (msg) => setError(msg),

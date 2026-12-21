@@ -141,6 +141,9 @@ export default function TranslateStudio() {
 
   const [status, setStatus] = useState('idle'); // idle | connecting | listening | speaking | paused | error
   const [muted, setMuted] = useState(false);
+  const [talkMode, setTalkMode] = useState('auto'); // 'auto' | 'ptt'
+  const [holding, setHolding] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [remainingSec, setRemainingSec] = useState(180);
   const [errorMsg, setErrorMsg] = useState('');
@@ -282,7 +285,9 @@ export default function TranslateStudio() {
         maxSessionSeconds: data.maxSessionSeconds || 180,
         silenceTimeoutSeconds: data.silenceTimeoutSeconds || 30,
         muted: false,
+        pushToTalk: talkMode === 'ptt',
         onStatus: (next) => setStatus(next),
+        onLevel: (lvl) => setMicLevel(lvl),
         onTranscript: ({ role, text }) => {
           if (role === 'source') setSourceText((prev) => `${prev}${text}`);
           else setTargetText((prev) => `${prev}${text}`);
@@ -299,6 +304,8 @@ export default function TranslateStudio() {
           sessionRef.current = null;
           setStatus('idle');
           setMuted(false);
+          setHolding(false);
+          setMicLevel(0);
           if (totalElapsed > 0) {
             reportTranslateUsage({ code: creditCode, elapsedSeconds: totalElapsed })
               .then((updated) => {
@@ -494,8 +501,25 @@ export default function TranslateStudio() {
             </a>
           )}
 
+          <div className="tr-talk-toggle" role="group" aria-label="Microphone mode">
+            <button
+              type="button"
+              className={talkMode === 'auto' ? 'is-active' : ''}
+              onClick={() => { if (isLive) stopSession(); setTalkMode('auto'); }}
+            >
+              Auto (hands-free)
+            </button>
+            <button
+              type="button"
+              className={talkMode === 'ptt' ? 'is-active' : ''}
+              onClick={() => { if (isLive) stopSession(); setTalkMode('ptt'); }}
+            >
+              Hold to Talk (clear)
+            </button>
+          </div>
+
           <div className="tr-mic-controls">
-            {isLive && (
+            {isLive && talkMode === 'auto' && (
               <button
                 type="button"
                 className={`tr-side-btn ${muted ? 'is-muted' : ''}`}
@@ -508,17 +532,55 @@ export default function TranslateStudio() {
               </button>
             )}
 
-            <button
-              type="button"
-              className={`tr-mic-btn ${isLive ? 'is-live' : ''}`}
-              onClick={isLive ? stopSession : startSession}
-              aria-label={isLive ? 'Stop translation' : 'Start live translation'}
-              data-testid="translate-mic-btn"
-            >
-              {status === 'speaking' ? <Volume2 size={30} /> : <Mic size={30} />}
-            </button>
+            {isLive && talkMode === 'ptt' ? (
+              <>
+                <button
+                  type="button"
+                  className={`tr-ptt-btn ${holding ? 'is-holding' : ''}`}
+                  style={{ '--mic-level': micLevel }}
+                  disabled={status === 'connecting'}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                    setHolding(true);
+                    sessionRef.current?.setTalking(true);
+                  }}
+                  onPointerUp={() => {
+                    setHolding(false);
+                    sessionRef.current?.setTalking(false);
+                  }}
+                  onPointerCancel={() => {
+                    setHolding(false);
+                    sessionRef.current?.setTalking(false);
+                  }}
+                  onContextMenu={(e) => e.preventDefault()}
+                >
+                  <Mic size={24} />
+                  <span>{holding ? 'Listening… release to translate' : 'Hold to Speak'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="tr-side-btn is-muted"
+                  onClick={stopSession}
+                  aria-label="End translation session"
+                >
+                  <X size={20} />
+                  <span>Stop</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className={`tr-mic-btn ${isLive ? 'is-live' : ''}`}
+                style={{ '--mic-level': micLevel }}
+                onClick={isLive ? stopSession : startSession}
+                aria-label={isLive ? 'Stop translation' : 'Start live translation'}
+                data-testid="translate-mic-btn"
+              >
+                {status === 'speaking' ? <Volume2 size={30} /> : <Mic size={30} />}
+              </button>
+            )}
 
-            {isLive && (
+            {isLive && talkMode === 'auto' && (
               <button
                 type="button"
                 className="tr-side-btn is-swap"

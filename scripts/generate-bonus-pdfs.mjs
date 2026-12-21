@@ -9,11 +9,15 @@ const A5 = { w: 419.53, h: 595.28, label: 'A5 (148 x 210 mm)' };
 
 const OUT_DIR = path.resolve('public/books');
 const ART_DIR = path.resolve('public/coloring-art');
+const COVER_DIR = path.resolve('public');
 
 const BLACK = rgb(0.08, 0.08, 0.09);
 const GRAY = rgb(0.38, 0.4, 0.42);
 const LIGHT = rgb(0.72, 0.74, 0.76);
 const WHITE = rgb(1, 1, 1);
+const INDIGO = rgb(0.106, 0.098, 0.212);
+const GOLD = rgb(0.953, 0.784, 0.427);
+const MIST = rgb(0.83, 0.85, 0.925);
 
 function drawFrame(page, size, margin = 22) {
   page.drawRectangle({
@@ -56,9 +60,37 @@ function centerText(page, text, y, font, fontSize, color = BLACK) {
   });
 }
 
-async function addCoverPage(doc, size, fonts, { title, subtitle, kicker, artFile }) {
+async function addCoverPage(doc, size, fonts, { title, subtitle, kicker, artFile, coverFile }) {
   const page = doc.addPage([size.w, size.h]);
   const s = size.w / A4.w;
+  const coverPath = coverFile ? path.join(COVER_DIR, coverFile) : null;
+  if (coverPath && fs.existsSync(coverPath)) {
+    // Rich full-color midnight-indigo + gold bookstore cover matching Trendy Studio sample PDFs.
+    page.drawRectangle({ x: 0, y: 0, width: size.w, height: size.h, color: INDIGO });
+    const m = Math.round(24 * s);
+    page.drawRectangle({ x: m, y: m, width: size.w - m * 2, height: size.h - m * 2, borderColor: GOLD, borderWidth: 2.2 * s });
+    page.drawRectangle({ x: m + 6 * s, y: m + 6 * s, width: size.w - (m + 6 * s) * 2, height: size.h - (m + 6 * s) * 2, borderColor: GOLD, borderWidth: 0.7 * s, borderOpacity: 0.45 });
+
+    centerText(page, kicker.toUpperCase(), size.h - 70 * s, fonts.bold, 11.5 * s, GOLD);
+    centerText(page, title, size.h - 118 * s, fonts.bold, 30 * s, WHITE);
+    centerText(page, subtitle, size.h - 146 * s, fonts.regular, 13.5 * s, MIST);
+
+    const jpgBytes = fs.readFileSync(coverPath);
+    const img = await doc.embedJpg(jpgBytes);
+    const maxW = size.w - 88 * s;
+    const maxH = size.h - 280 * s;
+    const scale = Math.min(maxW / img.width, maxH / img.height);
+    const dw = img.width * scale;
+    const dh = img.height * scale;
+    const ax = (size.w - dw) / 2;
+    const ay = 104 * s + (maxH - dh) / 2;
+    page.drawRectangle({ x: ax - 4 * s, y: ay - 4 * s, width: dw + 8 * s, height: dh + 8 * s, borderColor: GOLD, borderWidth: 2 * s, color: INDIGO });
+    page.drawImage(img, { x: ax, y: ay, width: dw, height: dh });
+
+    centerText(page, `Print-ready ${size.label}  ·  No trim required  ·  Trendy Studio`, 50 * s, fonts.regular, 10 * s, MIST);
+    return;
+  }
+
   drawDoubleFrame(page, size, Math.round(24 * s));
   centerText(page, kicker.toUpperCase(), size.h - 68 * s, fonts.bold, 11 * s, GRAY);
   centerText(page, title, size.h - 116 * s, fonts.bold, 30 * s, BLACK);
@@ -244,7 +276,7 @@ function addAwardPage(doc, size, fonts, bookTitle) {
   centerText(page, 'Trendy Coloring Studio  ·  Keep creating!', 42 * s, fonts.regular, 9.5 * s, GRAY);
 }
 
-async function buildBook({ outFile, size, title, author, kicker, subtitle, coverArt, sheets, includeBlending = false }) {
+async function buildBook({ outFile, size, title, author, kicker, subtitle, coverArt, coverFile, sheets, includeBlending = false }) {
   const doc = await PDFDocument.create();
   doc.setTitle(title);
   doc.setAuthor(author);
@@ -256,7 +288,7 @@ async function buildBook({ outFile, size, title, author, kicker, subtitle, cover
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
   };
 
-  await addCoverPage(doc, size, fonts, { title, subtitle, kicker, artFile: coverArt });
+  await addCoverPage(doc, size, fonts, { title, subtitle, kicker, artFile: coverArt, coverFile });
   addBelongsToPage(doc, size, fonts, title);
   addColorTestPage(doc, size, fonts, includeBlending);
   if (includeBlending) {
@@ -289,6 +321,7 @@ await buildBook({
   kicker: 'True A5 Pocket Edition',
   subtitle: '6 relaxing illustrations · Swatch test · Award page',
   coverArt: 'cozy-boba-panda.png',
+  coverFile: 'cover-boba.jpg',
   sheets: [
     { file: 'cozy-boba-panda.png', caption: 'Boba Panda Shop' },
     { file: 'cozy-cloud-cafe.png', caption: 'Cloud Cafe Morning' },
@@ -307,6 +340,7 @@ await buildBook({
   kicker: 'True A5 Pocket Edition',
   subtitle: '6 action illustrations · Swatch test · Award page',
   coverArt: 'future-hover-board.png',
+  coverFile: 'cover-cyber.jpg',
   sheets: [
     { file: 'future-hover-board.png', caption: 'Sky Hover Rider' },
     { file: 'future-robo-puppy.png', caption: 'Robo Puppy Patrol' },
@@ -325,6 +359,7 @@ await buildBook({
   kicker: 'Pro Coloring Companion',
   subtitle: 'Swatch charts, blending drills & 3 cozy test sheets',
   coverArt: 'cool-sneaker-pop.png',
+  coverFile: 'cover-sneaker.jpg',
   includeBlending: true,
   sheets: [
     { file: 'cool-sneaker-pop.png', caption: 'Street Sneaker Pop' },

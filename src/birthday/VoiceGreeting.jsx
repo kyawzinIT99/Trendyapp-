@@ -8,7 +8,8 @@ import { TIMELINE } from './template.js';
 const limit = TIMELINE.duration;
 const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
 
-export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, onChange, locked, onBusy, onPreview, supported, isClub = false, onRequireClub }) {
+export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, onChange, locked, onBusy, onPreview, supported, isClub = false, onRequireClub, language = 'en' }) {
+  const showMy = language === 'my' || language === 'both';
   const [phase, setPhase] = useState('idle');
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState('');
@@ -114,7 +115,9 @@ export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, o
 
   return (
     <section className="bs-voice" aria-label="Birthday soundtrack and family voice">
-      <div className="bs-label">မွေးနေ့သီချင်း · Birthday soundtrack <small>({SOUNDTRACKS.length} styles)</small></div>
+      <div className="bs-label">
+        {showMy ? 'မွေးနေ့သီချင်း · ' : ''}Birthday soundtrack <small>({SOUNDTRACKS.length} styles)</small>
+      </div>
       {!supported ? <p className="bs-note">Audio unavailable here. Open Birthday Studio in Chrome or Safari to export with sound.</p> : (
         <>
           <div className="bs-tracks" role="group" aria-label="Birthday soundtrack">
@@ -134,7 +137,7 @@ export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, o
                     <span>{track.emoji} {track.en}</span>
                     <em>{vipLocked ? 'VIP' : track.mood}</em>
                   </span>
-                  <small>{track.my}</small>
+                  {showMy && <small>{track.my}</small>}
                 </button>
               );
             })}
@@ -147,7 +150,7 @@ export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, o
               onClick={() => onTrack('silent')}
             >
               <span className="bs-track-head"><span>🔇 Silent video</span><em>Mute</em></span>
-              <small>အသံမပါ</small>
+              {showMy && <small>အသံမပါ</small>}
             </button>
           </div>
 
@@ -155,12 +158,12 @@ export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, o
             <label className="bs-music">
               <input type="checkbox" checked={mixMusic} disabled={locked || phase !== 'idle'}
                 onChange={event => onMixMusic(event.target.checked)} />
-              Keep soft {activeTrack.en} behind voice · နောက်ခံတီးလုံး တိုးတိုးထည့်မယ်
+              Keep soft {activeTrack.en} behind voice{showMy ? ' · နောက်ခံတီးလုံး တိုးတိုးထည့်မယ်' : ''}
             </label>
           )}
           {voice && !mixMusic && <p role="status">Family voice only. Tick above to add soft background music.</p>}
 
-          <div className="bs-label">မိသားစုအသံ · Family voice <small>(optional)</small></div>
+          <div className="bs-label">{showMy ? 'မိသားစုအသံ · ' : ''}Family voice <small>(optional)</small></div>
           <p>Record a wish or choose a voice note up to 30 seconds.</p>
           <div className="bs-voice-actions">
             {phase === 'idle' && (
@@ -194,7 +197,7 @@ export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, o
             </button>
           )}
           {error && <p className="bs-error" role="alert">{error}</p>}
-          <p>အသံကို ဗီဒီယိုထဲမှာသာ ထည့်ပေးပါမယ်။ Voice stays on this device until you share.</p>
+          <p>{showMy ? 'အသံကို ဗီဒီယိုထဲမှာသာ ထည့်ပေးပါမယ်။ ' : ''}Voice stays on this device until you share.</p>
         </>
       )}
     </section>

@@ -19,6 +19,7 @@ import { VoiceGreeting } from './VoiceGreeting.jsx';
 import LiveVoiceCardHelper from './LiveVoiceCardHelper.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
+import { readStudioLang } from '../services/studioLocale.js';
 import { saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
 import { findSoundtrack, loadSoundtrack, mixVoiceWithMusic } from './soundtracks.js';
 import { canExportMp4, exportMp4, voiceCodec } from './encoder.js';
@@ -39,7 +40,7 @@ function getInitialBirthdayLang() {
     const raw = new URLSearchParams(window.location.search).get('lang');
     if (raw === 'en' || raw === 'my' || raw === 'both') return raw;
   } catch { /* ignore */ }
-  return 'en';
+  return readStudioLang('en') === 'my' ? 'my' : 'en';
 }
 const ERROR_TEXT_EN = {
   required: 'Please enter a name',
@@ -769,6 +770,7 @@ export default function BirthdayStudio() {
         {voiceSupported !== null && (
           <VoiceGreeting
             voice={voice}
+            language={language}
             trackId={trackId}
             onTrack={nextId => changeSound(mixMusic ? voice : null, nextId, mixMusic)}
             mixMusic={mixMusic}
@@ -948,7 +950,7 @@ export default function BirthdayStudio() {
           </div>
         </div>
       )}
-      <MobileTabBar active="birthday" lang={language === 'my' ? 'my' : 'en'} basePrefix="../" />
+      <MobileTabBar active="birthday" lang={readStudioLang(language === 'my' ? 'my' : 'en')} basePrefix="../" />
     </div>
   );
 }

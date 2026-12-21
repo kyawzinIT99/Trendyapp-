@@ -72,6 +72,9 @@ export function createLiveTranslateSession({
   let sourceNode = null;
   let muteGain = null;
   let nextPlayTime = 0;
+  let lastPlaybackEndMs = 0;
+  let lastSpeechMs = 0;
+  let sentSilenceTail = true;
   let activeSources = [];
   let closed = false;
   let isMuted = muted;
@@ -116,6 +119,7 @@ export function createLiveTranslateSession({
     const startAt = Math.max(audioCtx.currentTime, nextPlayTime);
     src.start(startAt);
     nextPlayTime = startAt + buffer.duration;
+    lastPlaybackEndMs = Math.max(lastPlaybackEndMs, Date.now() + Math.ceil((nextPlayTime - audioCtx.currentTime) * 1000));
     activeSources.push(src);
     src.onended = () => {
       activeSources = activeSources.filter((item) => item !== src);
@@ -135,6 +139,9 @@ export function createLiveTranslateSession({
       clearInterval(timerId);
       timerId = null;
     }
+    lastPlaybackEndMs = 0;
+    lastSpeechMs = 0;
+    sentSilenceTail = true;
     lastTranscript = { source: '', target: '' };
     stopPlaybackQueue();
     if (processor) {
@@ -245,27 +252,58 @@ export function createLiveTranslateSession({
         lastActivityMs = Date.now();
         onStatus(isMuted ? 'paused' : 'listening');
         sourceNode = audioCtx.createMediaStreamSource(micStream);
-        // 2048 samples (~42ms at 48kHz) cuts round-trip latency for smooth real-time translation.
-        // Rely on WebRTC echoCancellation so continuous simultaneous speech is never clipped mid-sentence.
+        // 2048 samples (~42ms at 48kHz) keeps latency low on mobile & desktop browsers.
         processor = audioCtx.createScriptProcessor(2048, 1, 1);
         processor.onaudioprocess = (e) => {
           if (closed || isMuted || !ws || ws.readyState !== WebSocket.OPEN) return;
+          // 1) Speaker echo guard: block mic uplink while translated audio is playing (plus 320ms tail).
+          //    Mobile browsers output WebAudio on STREAM_MUSIC, which hardware AEC often fails to cancel,
+          //    causing an infinite speaker -> mic -> re-translate repeat loop.
+          const nowMs = Date.now();
+          if (activeSources.length > 0 || nowMs < lastPlaybackEndMs + 320) {
+            lastSpeechMs = 0;
+            sentSilenceTail = true;
+            return;
+          }
+
+          // 2) Noise gate with 550ms hangover: prevents silence/fan hiss from triggering
+          //    hallucinated unprompted phrases (especially common in Burmese `my`),
+          //    while preserving full natural sentences once you start speaking.
           const samples = e.inputBuffer.getChannelData(0);
           let peak = 0;
-          for (let i = 0; i < samples.length; i += 16) {
+          for (let i = 0; i < samples.length; i += 8) {
             const abs = Math.abs(samples[i]);
             if (abs > peak) peak = abs;
           }
-          if (peak > 0.02) lastActivityMs = Date.now();
-          const pcm16 = downsampleTo16k(samples, audioCtx.sampleRate);
-          sendJson({
-            realtimeInput: {
-              audio: {
-                data: base64FromInt16(pcm16),
-                mimeType: 'audio/pcm;rate=16000',
+          if (peak >= 0.028) {
+            lastSpeechMs = nowMs;
+            lastActivityMs = nowMs;
+            sentSilenceTail = false;
+          }
+
+          if (nowMs - lastSpeechMs <= 550) {
+            const pcm16 = downsampleTo16k(samples, audioCtx.sampleRate);
+            sendJson({
+              realtimeInput: {
+                audio: {
+                  data: base64FromInt16(pcm16),
+                  mimeType: 'audio/pcm;rate=16000',
+                },
               },
-            },
-          });
+            });
+          } else if (!sentSilenceTail) {
+            // Send one short zeroed frame so Gemini cleanly finalizes the spoken turn.
+            sentSilenceTail = true;
+            const zeros = new Int16Array(640);
+            sendJson({
+              realtimeInput: {
+                audio: {
+                  data: base64FromInt16(zeros),
+                  mimeType: 'audio/pcm;rate=16000',
+                },
+              },
+            });
+          }
         };
         sourceNode.connect(processor);
         if (typeof audioCtx.createGain === 'function') {

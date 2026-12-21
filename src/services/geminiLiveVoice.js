@@ -260,7 +260,11 @@ export function createGeminiLiveSession({
           if (closed || !ws || ws.readyState !== WebSocket.OPEN) return;
           // Half-duplex echo guard: block mic uplink while AI speaker output is playing (plus 260ms tail)
           // so Gemini never hears itself or interrupts/repeats on phone speakers.
-          if (activeSources.length > 0 || Date.now() < lastPlaybackEndMs + 260) return;
+          if (activeSources.length > 0 || Date.now() < lastPlaybackEndMs + 320) {
+            lastSpeechMs = 0;
+            sentSilenceTail = true;
+            return;
+          }
 
           const samples = e.inputBuffer.getChannelData(0);
           let peak = 0;
@@ -269,14 +273,14 @@ export function createGeminiLiveSession({
             if (abs > peak) peak = abs;
           }
           const nowMs = Date.now();
-          if (peak >= 0.022) {
+          if (peak >= 0.028) {
             lastSpeechMs = nowMs;
             lastActivityMs = nowMs;
             sentSilenceTail = false;
           }
 
-          // Noise gate with 400ms hangover prevents room hum/clicks from triggering arbitrary replies.
-          if (nowMs - lastSpeechMs <= 400) {
+          // Noise gate with 550ms hangover prevents room hum/clicks from triggering arbitrary replies.
+          if (nowMs - lastSpeechMs <= 550) {
             const pcm16 = downsampleTo16k(samples, audioCtx.sampleRate);
             sendJson({
               realtimeInput: {

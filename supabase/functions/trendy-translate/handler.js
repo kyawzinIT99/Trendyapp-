@@ -285,23 +285,41 @@ export function createTranslateHandler({
     }
 
     if (typeof onSessionReport === 'function') {
+      const remainingAfter = remainingOf(updated);
       const globalDailyUsedSeconds = await store.getDailyUsage(GLOBAL_BUCKET, issueDay).catch(() => 0);
-      try {
-        await onSessionReport({
-          event: 'session_commit',
-          code: updated.code,
-          label: updated.label || 'Customer',
-          billedSeconds: billed,
-          reservedSeconds: session.reserved,
-          refundedSeconds: refund,
-          clientElapsedSeconds: clientElapsed,
-          wallSeconds: Math.round(wallSeconds),
-          remainingSeconds: remainingOf(updated),
-          totalSeconds: updated.total_seconds,
-          globalDailyUsedSeconds,
-          globalDailyLimitSeconds,
-        });
-      } catch { /* never block usage refund on alert errors */ }
+      const ratio = globalDailyLimitSeconds > 0 ? globalDailyUsedSeconds / globalDailyLimitSeconds : 0;
+
+      let alertReason = '';
+      if (ratio >= 1) alertReason = 'global_100';
+      else if (ratio >= 0.8) alertReason = 'global_80';
+      else if (remainingAfter <= 0) alertReason = 'credit_empty';
+
+      if (alertReason) {
+        const alertBucket = alertReason === 'credit_empty'
+          ? `alert:empty:${updated.code}`
+          : `alert:${alertReason}`;
+        const alreadySent = await store.getDailyUsage(alertBucket, issueDay).catch(() => 0);
+        if (alreadySent <= 0) {
+          await store.bumpDailyUsage(alertBucket, issueDay, 1).catch(() => {});
+          try {
+            await onSessionReport({
+              event: 'session_alert',
+              alertReason,
+              code: updated.code,
+              label: updated.label || 'Customer',
+              billedSeconds: billed,
+              reservedSeconds: session.reserved,
+              refundedSeconds: refund,
+              clientElapsedSeconds: clientElapsed,
+              wallSeconds: Math.round(wallSeconds),
+              remainingSeconds: remainingAfter,
+              totalSeconds: updated.total_seconds,
+              globalDailyUsedSeconds,
+              globalDailyLimitSeconds,
+            });
+          } catch { /* never block usage refund on alert errors */ }
+        }
+      }
     }
 
     return json(200, snapshot(updated), origin);

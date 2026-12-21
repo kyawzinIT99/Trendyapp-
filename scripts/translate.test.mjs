@@ -165,27 +165,41 @@ test('admin issue/refill reject zero or invalid minutes and non-object JSON', as
   assert.equal(arrBody.status, 400);
 });
 
-test('onSessionReport fires once per verified session commit and never on replay', async () => {
+test('Option B alerts stay silent on normal sessions and fire once on empty balance or 80% global cap', async () => {
   const reports = [];
   const store = makeMemoryStore();
   const handler = createTranslateHandler({
     store,
     adminSecret: 'test-secret',
+    globalDailyLimitSeconds: 200,
     mintEphemeralToken: async () => 'auth_tokens/mock',
     onSessionReport: (p) => reports.push(p),
   });
   const issue = await (await post(handler, { action: 'admin_issue_translate_credit', minutes: 10, label: 'Test' }, { 'x-admin-secret': 'test-secret' })).json();
-  const tok = await (await post(handler, { action: 'translate_token', code: issue.code })).json();
-  await post(handler, { action: 'translate_commit_usage', code: issue.code, sessionId: tok.sessionId, elapsedSeconds: 25 });
-  await post(handler, { action: 'translate_commit_usage', code: issue.code, sessionId: tok.sessionId, elapsedSeconds: 0 });
+  const tok1 = await (await post(handler, { action: 'translate_token', code: issue.code })).json();
+  await post(handler, { action: 'translate_commit_usage', code: issue.code, sessionId: tok1.sessionId, elapsedSeconds: 25 });
+  await post(handler, { action: 'translate_commit_usage', code: issue.code, sessionId: tok1.sessionId, elapsedSeconds: 0 });
+  assert.equal(reports.length, 0, 'normal sessions must stay silent');
+
+  // Drain a small 1-minute code to trigger credit_empty exactly once
+  const small = await (await post(handler, { action: 'admin_issue_translate_credit', minutes: 1, label: 'Low' }, { 'x-admin-secret': 'test-secret' })).json();
+  const tok2 = await (await post(handler, { action: 'translate_token', code: small.code })).json();
+  await post(handler, { action: 'translate_commit_usage', code: small.code, sessionId: tok2.sessionId, elapsedSeconds: 60 });
   assert.equal(reports.length, 1);
-  assert.equal(reports[0].code, issue.code);
-  assert.equal(reports[0].billedSeconds, 25);
-  assert.equal(reports[0].refundedSeconds, 155);
-  assert.equal(reports[0].remainingSeconds, 575);
+  assert.equal(reports[0].alertReason, 'credit_empty');
+  assert.equal(reports[0].code, small.code);
+  assert.equal(reports[0].remainingSeconds, 0);
+
+  // Trigger global_80 alert exactly once
+  const tok3 = await (await post(handler, { action: 'translate_token', code: issue.code })).json();
+  await post(handler, { action: 'translate_commit_usage', code: issue.code, sessionId: tok3.sessionId, elapsedSeconds: 90 });
+  const tok4 = await (await post(handler, { action: 'translate_token', code: issue.code })).json();
+  await post(handler, { action: 'translate_commit_usage', code: issue.code, sessionId: tok4.sessionId, elapsedSeconds: 10 });
+  const globalAlerts = reports.filter((r) => r.alertReason === 'global_80');
+  assert.equal(globalAlerts.length, 1);
 });
 
-test('atomic claimRefund blocks concurrent duplicate refunds and fires report once', async () => {
+test('atomic claimRefund blocks concurrent duplicate refunds', async () => {
   const reports = [];
   const base = makeMemoryStore();
   const claimed = new Set();
@@ -223,6 +237,5 @@ test('atomic claimRefund blocks concurrent duplicate refunds and fires report on
   const j2 = await r2.json();
   assert.equal(j1.remainingSeconds, 570);
   assert.equal(j2.remainingSeconds, 570);
-  assert.equal(reports.length, 1);
-  assert.equal(reports[0].refundedSeconds, 150);
+  assert.equal(reports.length, 0);
 });

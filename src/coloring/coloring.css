@@ -1647,9 +1647,13 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 14px;
+  padding: max(12px, env(safe-area-inset-top)) 14px 12px;
   background: #1b1340;
   color: #fff;
+}
+.draw-header > div:not(.draw-header-actions) {
+  min-width: 0;
+  flex: 1 1 auto;
 }
 .draw-header h1 {
   margin: 0;
@@ -1936,12 +1940,48 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 599px) {
+@media (max-width: 760px) {
   .draw-header {
-    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "back actions"
+      "title title";
+    align-items: center;
+    gap: 8px 10px;
+    padding: max(12px, env(safe-area-inset-top)) 12px 12px;
+  }
+  .draw-header > .draw-back {
+    grid-area: back;
+    justify-self: start;
+  }
+  .draw-header > .draw-header-actions {
+    grid-area: actions;
+    justify-self: end;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .draw-header > div:not(.draw-header-actions) {
+    grid-area: title;
+    text-align: center;
+  }
+  .draw-header h1 {
+    font-size: 1.02rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .draw-header p {
-    display: none;
+    display: block;
+    font-size: 0.7rem;
+    margin-top: 2px;
+  }
+  .draw-header .draw-back,
+  .draw-header .draw-dl-btn {
+    padding: 6px 10px;
+    font-size: 0.78rem;
+    white-space: nowrap;
   }
   .draw-modes button,
   .draw-tool-btn,
@@ -1953,7 +1993,6 @@ body {
     height: 34px;
   }
   .draw-modes button { overflow-wrap: anywhere; }
-  .draw-header h1 { overflow-wrap: anywhere; }
 }
 
 .draw-brushes {

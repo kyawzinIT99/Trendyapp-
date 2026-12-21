@@ -74,7 +74,11 @@ export function createLiveTranslateSession({
   let sourceNode = null;
   let muteGain = null;
   let nextPlayTime = 0;
-  let lastPlaybackEndMs = 0;
+  // Gemini Live Translate streams a CONTINUOUS audio track in real time — even when nobody is
+  // talking it sends digital-silence chunks (peak 0.0000). Only AUDIBLE chunks may mute the mic,
+  // otherwise the uplink is blocked forever after the first reply.
+  let voiceEndMs = 0;
+  let speakingNow = false;
   let sentSilenceTail = true;
   let isTalking = !pushToTalk;
   let lastLevelEmitMs = 0;
@@ -100,6 +104,7 @@ export function createLiveTranslateSession({
       try { src.stop(); } catch { /* ignore */ }
     }
     activeSources = [];
+    voiceEndMs = 0;
     if (audioCtx) nextPlayTime = audioCtx.currentTime;
   }
 
@@ -109,7 +114,13 @@ export function createLiveTranslateSession({
     const int16 = int16FromBase64(base64Data);
     if (!int16.length) return;
     const float32 = new Float32Array(int16.length);
-    for (let i = 0; i < int16.length; i += 1) float32[i] = int16[i] / 0x8000;
+    let chunkPeak = 0;
+    for (let i = 0; i < int16.length; i += 1) {
+      float32[i] = int16[i] / 0x8000;
+      const a = Math.abs(float32[i]);
+      if (a > chunkPeak) chunkPeak = a;
+    }
+    const audible = chunkPeak > 0.012;
     // Web Audio automatically resamples a 24kHz buffer to the device's native sample rate.
     const buffer = audioCtx.createBuffer(1, float32.length, 24000);
     buffer.getChannelData(0).set(float32);
@@ -122,7 +133,14 @@ export function createLiveTranslateSession({
     const startAt = Math.max(audioCtx.currentTime, nextPlayTime);
     src.start(startAt);
     nextPlayTime = startAt + buffer.duration;
-    lastPlaybackEndMs = Math.max(lastPlaybackEndMs, Date.now() + Math.ceil((nextPlayTime - audioCtx.currentTime) * 1000));
+    if (audible) {
+      lastActivityMs = Date.now();
+      voiceEndMs = Math.max(voiceEndMs, Date.now() + Math.ceil((nextPlayTime - audioCtx.currentTime) * 1000));
+      if (!isMuted && !speakingNow) {
+        speakingNow = true;
+        onStatus('speaking');
+      }
+    }
     activeSources.push(src);
     src.onended = () => {
       activeSources = activeSources.filter((item) => item !== src);
@@ -142,7 +160,8 @@ export function createLiveTranslateSession({
       clearInterval(timerId);
       timerId = null;
     }
-    lastPlaybackEndMs = 0;
+    voiceEndMs = 0;
+    speakingNow = false;
     sentSilenceTail = true;
     lastTranscript = { source: '', target: '' };
     onLevel(0);
@@ -263,6 +282,10 @@ export function createLiveTranslateSession({
             return;
           }
           const nowMs = Date.now();
+          if (speakingNow && nowMs > voiceEndMs + 220) {
+            speakingNow = false;
+            if (!isMuted) onStatus('listening');
+          }
           const samples = e.inputBuffer.getChannelData(0);
           let peak = 0;
           for (let i = 0; i < samples.length; i += 8) {
@@ -305,7 +328,7 @@ export function createLiveTranslateSession({
 
           // In Auto mode: block mic uplink only while speaker audio is actively playing (plus 220ms tail)
           // to stop repeat loops — NO hard peak threshold so soft & normal voices are never dropped!
-          if (activeSources.length > 0 || nowMs < lastPlaybackEndMs + 220) {
+          if (nowMs < voiceEndMs + 220) {
             return;
           }
           if (peak > 0.008) lastActivityMs = nowMs;
@@ -354,8 +377,6 @@ export function createLiveTranslateSession({
       if (content?.modelTurn?.parts) {
         for (const part of content.modelTurn.parts) {
           if (part.inlineData?.data && String(part.inlineData.mimeType || '').startsWith('audio/pcm')) {
-            lastActivityMs = Date.now();
-            if (!isMuted) onStatus('speaking');
             playPcm24(part.inlineData.data);
           }
         }
@@ -368,7 +389,7 @@ export function createLiveTranslateSession({
         lastActivityMs = Date.now();
         emitTranscript('target', content.outputTranscription.text);
       }
-      if (content?.turnComplete && !closed) {
+      if (content?.turnComplete && !closed && !speakingNow) {
         onStatus(isMuted ? 'paused' : 'listening');
       }
     };

@@ -77,3 +77,11 @@ test('Paused translation freezes the timer and bills only active seconds', async
   assert.deepEqual(onClose.mock.calls[0].arguments, ['limit', 5]);
   assert.equal(track.stop.mock.callCount(), 1);
 });
+
+test('Only audible model audio mutes the mic (Gemini streams continuous digital silence)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../src/translate/translateClient.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /activeSources\.length\s*>\s*0\s*\|\|/);
+  assert.match(src, /voiceEndMs/);
+  assert.match(src, /chunkPeak\s*>\s*0\.0\d+/);
+});

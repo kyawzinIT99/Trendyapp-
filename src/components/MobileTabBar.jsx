@@ -1,4 +1,6 @@
 import './mobile-tab-bar.css';
+import { openNativeTranslateWeb } from '../services/nativeDownload.js';
+import { readSavedTranslateCode } from '../translate/translateApi.js';
 
 function haptic() {
   try {
@@ -163,7 +165,14 @@ export default function MobileTabBar({ active = 'studio', lang = 'en', dark = fa
             href={href}
             className={`mobile-tab is-tab-${id}${isActive ? ' is-active' : ''}`}
             aria-current={isActive ? 'page' : undefined}
-            onClick={() => haptic()}
+            onClick={(e) => {
+              haptic();
+              if (id === 'translate' && import.meta.env.VITE_MOBILE_APP === '1') {
+                if (openNativeTranslateWeb(readSavedTranslateCode())) {
+                  e.preventDefault();
+                }
+              }
+            }}
           >
             <span className="mobile-tab-icon">
               <VividTabIcon id={id} />

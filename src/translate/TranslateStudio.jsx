@@ -7,6 +7,7 @@ import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { LANGUAGES, REFILL_PACKS, getLanguage, searchLanguages } from './languages.js';
 import { createLiveTranslateSession } from './translateClient.js';
+import { openNativeTranslateWeb } from '../services/nativeDownload.js';
 import {
   buildRefillTelegramUrl,
   buildRefillWhatsAppUrl,
@@ -103,13 +104,33 @@ function LanguagePickerModal({ open, title, selectedCode, onSelect, onClose }) {
 }
 
 export default function TranslateStudio() {
+  const isNativeMobile = import.meta.env.VITE_MOBILE_APP === '1';
+  const isAppEmbed = useMemo(() => {
+    if (isNativeMobile) return true;
+    try {
+      return new URLSearchParams(window.location.search).get('app') === '1';
+    } catch {
+      return false;
+    }
+  }, [isNativeMobile]);
+
   const [sourceCode, setSourceCode] = useState('en');
   const [targetCode, setTargetCode] = useState('es');
   const [pickerSide, setPickerSide] = useState(null); // 'source' | 'target' | null
   const [walletOpen, setWalletOpen] = useState(false);
 
-  const [creditCode, setCreditCode] = useState(() => readSavedTranslateCode());
-  const [codeDraft, setCodeDraft] = useState(() => readSavedTranslateCode());
+  const initialTranslateCode = () => {
+    try {
+      const fromUrl = normalizeTranslateCode(new URLSearchParams(window.location.search).get('code') || '');
+      if (/^TRANS-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(fromUrl)) {
+        saveTranslateCode(fromUrl);
+        return fromUrl;
+      }
+    } catch { /* ignore */ }
+    return readSavedTranslateCode();
+  };
+  const [creditCode, setCreditCode] = useState(initialTranslateCode);
+  const [codeDraft, setCodeDraft] = useState(initialTranslateCode);
   const [balance, setBalance] = useState(null); // { remainingSeconds, totalSeconds, expiresAt }
   const [walletBusy, setWalletBusy] = useState(false);
   const [walletError, setWalletError] = useState('');
@@ -151,6 +172,13 @@ export default function TranslateStudio() {
   }, [creditCode]);
 
   useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('code')) {
+        url.searchParams.delete('code');
+        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+      }
+    } catch { /* ignore */ }
     window.addEventListener('pagehide', stopSession);
     return () => {
       window.removeEventListener('pagehide', stopSession);
@@ -343,17 +371,29 @@ export default function TranslateStudio() {
 
   return (
     <div className="tr-app">
-      <InAppBrowserBanner lang="en" />
+      {!isAppEmbed && <InAppBrowserBanner lang="en" />}
 
-      <header className="tr-header">
-        <a href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html' : '../'} className="tr-home-pill" aria-label="Back to Home">← Home</a>
-        <a href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html' : '../'} className="tr-brand">
-          <span className="tr-logo-mark"><Languages size={18} /></span>
-          <span>
-            <strong>Trendy Translate</strong>
-            <small>{LANGUAGES.length} languages · Real-time AI</small>
-          </span>
-        </a>
+      <header className={`tr-header${isAppEmbed ? ' is-embed' : ''}`}>
+        {!isAppEmbed && (
+          <a href="../" className="tr-home-pill" aria-label="Back to Home">← Home</a>
+        )}
+        {isAppEmbed ? (
+          <div className="tr-brand">
+            <span className="tr-logo-mark"><Languages size={18} /></span>
+            <span>
+              <strong>Trendy Translate</strong>
+              <small>{LANGUAGES.length} languages · Real-time AI</small>
+            </span>
+          </div>
+        ) : (
+          <a href="../" className="tr-brand">
+            <span className="tr-logo-mark"><Languages size={18} /></span>
+            <span>
+              <strong>Trendy Translate</strong>
+              <small>{LANGUAGES.length} languages · Real-time AI</small>
+            </span>
+          </a>
+        )}
         <button
           type="button"
           className={`tr-wallet-pill ${creditCode ? 'is-ready' : ''}`}
@@ -444,14 +484,15 @@ export default function TranslateStudio() {
           </div>
 
           {errorMsg && <p className="tr-error" role="alert">{errorMsg}</p>}
-          {import.meta.env.VITE_MOBILE_APP === '1' && showWebFallback && !isLive && (
+          {isNativeMobile && showWebFallback && !isLive && (
             <a
               className="tr-web-fallback"
-              href="https://trendyshop.app/translate/"
-              target="_blank"
-              rel="noopener noreferrer"
+              href="https://trendyshop.app/translate/?app=1"
+              onClick={(e) => {
+                if (openNativeTranslateWeb(creditCode)) e.preventDefault();
+              }}
             >
-              <Globe size={15} /> Open Web Translate
+              <Globe size={15} /> Open Live Translate
             </a>
           )}
 
@@ -607,7 +648,7 @@ export default function TranslateStudio() {
                   : 'Request a separate TRANS- code'}
               </strong>
 
-              {import.meta.env.VITE_MOBILE_APP !== '1' ? (
+              {!isAppEmbed ? (
                 <>
                   <input
                     className="tr-contact-input"
@@ -712,15 +753,16 @@ export default function TranslateStudio() {
                     setTimeout(() => noticeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
                   }}
                 >
-                  <div className="tr-refill-mode" role="group" aria-label="Minutes">
-                    {[15, 60, 180].map((m) => (
+                  <div className="tr-refill-mode is-packs" role="group" aria-label="Minutes">
+                    {REFILL_PACKS.map((pack) => (
                       <button
-                        key={m}
+                        key={pack.id}
                         type="button"
-                        className={reqMinutes === m ? 'is-active' : ''}
-                        onClick={() => setReqMinutes(m)}
+                        className={reqMinutes === pack.minutes ? 'is-active' : ''}
+                        onClick={() => setReqMinutes(pack.minutes)}
                       >
-                        {m} min
+                        <strong>{pack.minutes} min</strong>
+                        <small>{pack.price}</small>
                       </button>
                     ))}
                   </div>
@@ -754,7 +796,7 @@ export default function TranslateStudio() {
           </div>
         </div>
       )}
-      <MobileTabBar active="translate" lang="en" dark basePrefix="../" />
+      {!isAppEmbed && <MobileTabBar active="translate" lang="en" dark basePrefix="../" />}
     </div>
   );
 }

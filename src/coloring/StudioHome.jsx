@@ -11,7 +11,8 @@ import LiveStoryBuddy from './LiveStoryBuddy.jsx';
 import BedtimeStoryPlayer from './BedtimeStoryPlayer.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
-import { saveUrlFile } from '../services/nativeDownload.js';
+import { openNativeTranslateWeb, saveUrlFile } from '../services/nativeDownload.js';
+import { readSavedTranslateCode } from '../translate/translateApi.js';
 import './studio-home.css';
 
 const params = new URLSearchParams(location.search);
@@ -250,7 +251,15 @@ export default function StudioHome() {
           <CakeSlice />
           <span><strong>{my ? 'မွေးနေ့ကတ်' : 'Birthday Studio'}</strong><small>{my ? 'ဗီဒီယိုနှင့် ကတ်ဒီဇိုင်း' : 'Cards & video wishes'}</small></span>
         </a>
-        <a href={isNativeMobile ? '../translate/index.html' : '../translate/'} onClick={() => setMenuOpen(false)}>
+        <a
+          href={isNativeMobile ? '../translate/index.html' : '../translate/'}
+          onClick={(e) => {
+            setMenuOpen(false);
+            if (isNativeMobile && openNativeTranslateWeb(readSavedTranslateCode())) {
+              e.preventDefault();
+            }
+          }}
+        >
           <Globe />
           <span><strong>{my ? 'တိုက်ရိုက်ဘာသာပြန် AI' : 'Live Translate AI'}</strong><small>{my ? 'ဘာသာ ၇၄ မျိုး · TRANS- ကုဒ်' : '74 languages · Voice & subtitles'}</small></span>
         </a>

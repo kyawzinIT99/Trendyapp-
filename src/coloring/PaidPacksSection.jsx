@@ -3,7 +3,8 @@ import {
   ArrowRight, Check, Copy, Crown, Download, KeyRound, LockOpen, Send, ShieldCheck, Sparkles, Star, X,
 } from 'lucide-react';
 import { toMyanmarDigits } from './catalog.js';
-import { saveUrlFile } from '../services/nativeDownload.js';
+import { openNativeTranslateWeb, saveUrlFile } from '../services/nativeDownload.js';
+import { readSavedTranslateCode } from '../translate/translateApi.js';
 import {
   useClubAccess,
   isSessionValid,
@@ -460,6 +461,11 @@ export default function PaidPacksSection({ lang = 'en' }) {
           <a
             className="studio-mobile-vip-trans"
             href={isNativeMobile ? '../translate/index.html' : '../translate/'}
+            onClick={(e) => {
+              if (isNativeMobile && openNativeTranslateWeb(readSavedTranslateCode())) {
+                e.preventDefault();
+              }
+            }}
           >
             {my
               ? '🌐 Live Translate AI အတွက် သီးခြား TRANS- ကုဒ် လိုပါသည် →'

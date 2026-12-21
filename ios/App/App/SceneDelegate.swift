@@ -1,5 +1,6 @@
 import UIKit
 import WebKit
+import SafariServices
 import Capacitor
 
 private final class TrendyNativeHandler: NSObject, WKScriptMessageHandler {
@@ -96,6 +97,32 @@ private final class TrendyNativeHandler: NSObject, WKScriptMessageHandler {
                 presentShare(url: targetUrl, cleanupUrl: targetUrl, id: id, webView: webView)
             } catch {
                 reply(webView: webView, id: id, ok: false, error: error.localizedDescription)
+            }
+            return
+        }
+
+        if action == "openTranslateWeb" {
+            let rawUrl = ((body["url"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard rawUrl.hasPrefix("https://trendyshop.app/translate/"),
+                  let url = URL(string: rawUrl) else {
+                reply(webView: webView, id: id, ok: false, error: "Disallowed URL.")
+                return
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let presenter = self?.topPresenter() else {
+                    self?.reply(webView: webView, id: id, ok: false, error: "Could not open Live Translate.")
+                    return
+                }
+                let config = SFSafariViewController.Configuration()
+                config.entersReaderIfAvailable = false
+                config.barCollapsingEnabled = true
+                let safari = SFSafariViewController(url: url, configuration: config)
+                safari.preferredBarTintColor = UIColor(red: 15.0/255.0, green: 23.0/255.0, blue: 42.0/255.0, alpha: 1.0)
+                safari.preferredControlTintColor = .white
+                safari.dismissButtonStyle = .close
+                presenter.present(safari, animated: true) {
+                    self?.reply(webView: webView, id: id, ok: true, location: "safari-view")
+                }
             }
             return
         }

@@ -4,6 +4,7 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -18,6 +19,8 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.Toast;
 
+import androidx.browser.customtabs.CustomTabColorSchemeParams;
+import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.core.content.FileProvider;
 
 import com.getcapacitor.BridgeActivity;
@@ -149,6 +152,51 @@ public class MainActivity extends BridgeActivity {
                 try {
                     out.put("ok", false);
                     out.put("error", e.getMessage() != null ? e.getMessage() : "Share failed.");
+                } catch (Exception ignored) {
+                }
+                return out.toString();
+            }
+        }
+
+        @JavascriptInterface
+        public String openTranslateWeb(String rawUrl) {
+            JSONObject out = new JSONObject();
+            try {
+                String url = (rawUrl == null ? "" : rawUrl.trim());
+                if (!url.startsWith("https://trendyshop.app/translate/")) {
+                    out.put("ok", false);
+                    out.put("error", "Disallowed URL.");
+                    return out.toString();
+                }
+                final Uri uri = Uri.parse(url);
+                runOnUiThread(() -> {
+                    try {
+                        CustomTabColorSchemeParams darkBar = new CustomTabColorSchemeParams.Builder()
+                                .setToolbarColor(Color.parseColor("#0f172a"))
+                                .setNavigationBarColor(Color.parseColor("#0f172a"))
+                                .build();
+                        CustomTabsIntent customTabsIntent = new CustomTabsIntent.Builder()
+                                .setDefaultColorSchemeParams(darkBar)
+                                .setShowTitle(false)
+                                .setUrlBarHidingEnabled(true)
+                                .setShareState(CustomTabsIntent.SHARE_STATE_OFF)
+                                .build();
+                        customTabsIntent.launchUrl(MainActivity.this, uri);
+                    } catch (Exception err) {
+                        try {
+                            Intent fallback = new Intent(Intent.ACTION_VIEW, uri);
+                            startActivity(fallback);
+                        } catch (Exception ignored) {
+                            Toast.makeText(MainActivity.this, "Could not open Live Translate.", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
+                out.put("ok", true);
+                return out.toString();
+            } catch (Exception e) {
+                try {
+                    out.put("ok", false);
+                    out.put("error", e.getMessage() != null ? e.getMessage() : "Open failed.");
                 } catch (Exception ignored) {
                 }
                 return out.toString();

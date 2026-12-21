@@ -269,3 +269,31 @@ export function printCurrentPage(jobName = 'Trendy Studio') {
   }
   return false;
 }
+
+export function openNativeTranslateWeb(savedCode = '') {
+  const cleanCode = String(savedCode || '').trim().toUpperCase();
+  const target = new URL('https://trendyshop.app/translate/');
+  target.searchParams.set('app', '1');
+  if (cleanCode.startsWith('TRANS-')) target.searchParams.set('code', cleanCode);
+  const url = target.toString();
+
+  const androidBridge = typeof window !== 'undefined' ? window.TrendyNative : null;
+  if (androidBridge && typeof androidBridge.openTranslateWeb === 'function') {
+    try {
+      const res = JSON.parse(androidBridge.openTranslateWeb(url) || '{}');
+      return Boolean(res?.ok);
+    } catch {
+      return false;
+    }
+  }
+  const iosHandler = getIosHandler();
+  if (iosHandler) {
+    try {
+      iosHandler.postMessage({ action: 'openTranslateWeb', url });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}

@@ -72,7 +72,6 @@ export function createLiveTranslateSession({
   let sourceNode = null;
   let muteGain = null;
   let nextPlayTime = 0;
-  let lastPlaybackEndMs = 0;
   let activeSources = [];
   let closed = false;
   let isMuted = muted;
@@ -117,7 +116,6 @@ export function createLiveTranslateSession({
     const startAt = Math.max(audioCtx.currentTime, nextPlayTime);
     src.start(startAt);
     nextPlayTime = startAt + buffer.duration;
-    lastPlaybackEndMs = Math.max(lastPlaybackEndMs, Date.now() + Math.ceil((nextPlayTime - audioCtx.currentTime) * 1000));
     activeSources.push(src);
     src.onended = () => {
       activeSources = activeSources.filter((item) => item !== src);
@@ -137,7 +135,6 @@ export function createLiveTranslateSession({
       clearInterval(timerId);
       timerId = null;
     }
-    lastPlaybackEndMs = 0;
     lastTranscript = { source: '', target: '' };
     stopPlaybackQueue();
     if (processor) {
@@ -248,13 +245,11 @@ export function createLiveTranslateSession({
         lastActivityMs = Date.now();
         onStatus(isMuted ? 'paused' : 'listening');
         sourceNode = audioCtx.createMediaStreamSource(micStream);
-        // 2048 samples (~42ms at 48kHz) cuts round-trip latency while staying stable on mobile WebViews.
+        // 2048 samples (~42ms at 48kHz) cuts round-trip latency for smooth real-time translation.
+        // Rely on WebRTC echoCancellation so continuous simultaneous speech is never clipped mid-sentence.
         processor = audioCtx.createScriptProcessor(2048, 1, 1);
         processor.onaudioprocess = (e) => {
           if (closed || isMuted || !ws || ws.readyState !== WebSocket.OPEN) return;
-          // Half-duplex echo guard: avoid feeding Gemini's own speaker output back into the mic
-          // (prevents repeat loops on phone speakers).
-          if (activeSources.length > 0 || Date.now() < lastPlaybackEndMs + 180) return;
           const samples = e.inputBuffer.getChannelData(0);
           let peak = 0;
           for (let i = 0; i < samples.length; i += 16) {

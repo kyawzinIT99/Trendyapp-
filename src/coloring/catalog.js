@@ -499,6 +499,79 @@ export function themeCoverFile(themeId) {
   return 'cover-boba.jpg';
 }
 
+export const COVER_THEMES = [
+  {
+    id: 'midnight',
+    label: 'Midnight',
+    swatch: '#1b1936',
+    bg: '#1b1936',
+    accent: '#f3c86d',
+    innerBorder: 'rgba(243, 200, 109, 0.38)',
+    title: '#ffffff',
+    sub: '#d4d9ec',
+    plateBg: '#ffffff',
+    plateText: '#1b1936',
+    plateBorder: 'transparent',
+    footer: '#cbd5e1',
+  },
+  {
+    id: 'cream',
+    label: 'Cream',
+    swatch: '#f6efe2',
+    bg: '#f6efe2',
+    accent: '#8b5a2b',
+    innerBorder: 'rgba(139, 90, 43, 0.32)',
+    title: '#2d1e14',
+    sub: '#5f4634',
+    plateBg: '#ffffff',
+    plateText: '#2d1e14',
+    plateBorder: '#d8c3a5',
+    footer: '#7a604c',
+  },
+  {
+    id: 'mint',
+    label: 'Mint',
+    swatch: '#d9f2e7',
+    bg: '#e6f5ef',
+    accent: '#0e6f53',
+    innerBorder: 'rgba(14, 111, 83, 0.28)',
+    title: '#0d2f25',
+    sub: '#2b5c4d',
+    plateBg: '#ffffff',
+    plateText: '#0d2f25',
+    plateBorder: '#b5dccd',
+    footer: '#3d6b5e',
+  },
+  {
+    id: 'coral',
+    label: 'Coral',
+    swatch: '#ffe1da',
+    bg: '#fff0ec',
+    accent: '#d64545',
+    innerBorder: 'rgba(214, 69, 69, 0.26)',
+    title: '#331820',
+    sub: '#6c404b',
+    plateBg: '#ffffff',
+    plateText: '#331820',
+    plateBorder: '#f3c1b8',
+    footer: '#7a4c56',
+  },
+  {
+    id: 'minimal',
+    label: 'White',
+    swatch: '#ffffff',
+    bg: '#ffffff',
+    accent: '#18181b',
+    innerBorder: 'rgba(24, 24, 27, 0.16)',
+    title: '#111827',
+    sub: '#4b5563',
+    plateBg: '#f8fafc',
+    plateText: '#111827',
+    plateBorder: '#d1d5db',
+    footer: '#6b7280',
+  },
+];
+
 export function validateColoringInput(raw) {
   const errors = {};
   const input = raw && typeof raw === 'object' ? raw : {};
@@ -512,6 +585,7 @@ export function validateColoringInput(raw) {
   const paperSize = Object.prototype.hasOwnProperty.call(PAPER_SIZES, input.paperSize) ? input.paperSize : 'a4';
   const showTracing = Boolean(input.showTracing);
   const colorCover = input.colorCover !== false;
+  const coverTheme = COVER_THEMES.some((c) => c.id === input.coverTheme) ? input.coverTheme : 'midnight';
   const subtitle = cleanName(input.subtitle || '').slice(0, 48);
   const includeBelongsTo = Boolean(input.includeBelongsTo);
   const includeSwatchTest = Boolean(input.includeSwatchTest);
@@ -538,6 +612,7 @@ export function validateColoringInput(raw) {
         paperSize,
         showTracing,
         colorCover,
+        coverTheme,
         name,
         age: ageRes.age,
         subtitle,

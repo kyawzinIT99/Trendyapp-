@@ -40,7 +40,7 @@ test('lines and sketch detect box edges as dark ink on white background', () => 
   assert.ok(countInk(sketch) > 20, 'sketch should detect edges');
   // Center inside solid box should remain pure white for flood fill
   assert.equal(lines[(12 * w + 12) * 4], 255);
-  assert.equal(lines[(0 * w + 0) * 4], 255);
+  assert.equal(lines[0], 255);
 });
 
 test('ghost mode softens dark pixels toward white while keeping full opacity', () => {

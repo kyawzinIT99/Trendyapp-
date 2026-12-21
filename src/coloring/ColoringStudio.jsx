@@ -10,6 +10,7 @@ import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { paintedImage, readPaint, savePaint } from './paint.js';
 import {
+  COVER_THEMES,
   LIMITS,
   PICTURES,
   PAPER_SIZES,
@@ -85,6 +86,7 @@ export default function ColoringStudio() {
   const [singleSided, setSingleSided] = useState(false);
   const [showTracing, setShowTracing] = useState(false);
   const [colorCover, setColorCover] = useState(true);
+  const [coverTheme, setCoverTheme] = useState('midnight');
   const [includeBelongsTo, setIncludeBelongsTo] = useState(false);
   const [includeSwatchTest, setIncludeSwatchTest] = useState(false);
   const [includeBackCover, setIncludeBackCover] = useState(false);
@@ -118,6 +120,7 @@ export default function ColoringStudio() {
     paperSize,
     showTracing,
     colorCover,
+    coverTheme,
     includeBelongsTo: isClub && includeBelongsTo,
     includeSwatchTest: isClub && includeSwatchTest,
     includeBackCover: isClub && includeBackCover,
@@ -133,7 +136,7 @@ export default function ColoringStudio() {
     const res = validateColoringInput({ ...rawInput, name: name.trim() ? name : fallbackName });
     return res.ok ? res.value : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, age, subtitle, language, themeId, paperSize, showTracing, colorCover, includeBelongsTo, includeSwatchTest, includeBackCover, gutter, hideBrand, quality, isClub]);
+  }, [name, age, subtitle, language, themeId, paperSize, showTracing, colorCover, coverTheme, includeBelongsTo, includeSwatchTest, includeBackCover, gutter, hideBrand, quality, isClub]);
 
   const pages = useMemo(() => (previewModel ? buildBookPages(previewModel) : []), [previewModel]);
   const safePageIdx = Math.min(pageIdx, Math.max(0, pages.length - 1));
@@ -595,6 +598,39 @@ export default function ColoringStudio() {
               </button>
             </div>
           </div>
+
+          {colorCover && (
+            <div className="cs-field">
+              <span className="cs-label">{tr('bk_cover_theme')}</span>
+              <div className="cs-pills" role="radiogroup" aria-label={tr('bk_cover_theme')}>
+                {COVER_THEMES.map((ct) => (
+                  <button
+                    key={ct.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={coverTheme === ct.id}
+                    className={`cs-choice ${coverTheme === ct.id ? 'is-active' : ''}`}
+                    onClick={() => { setCoverTheme(ct.id); setPageIdx(0); }}
+                    disabled={rendering}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: 13,
+                        height: 13,
+                        borderRadius: '50%',
+                        background: ct.swatch,
+                        border: `1.5px solid ${ct.accent}`,
+                        flex: 'none',
+                      }}
+                    />
+                    {ct.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <label className="cs-color-option">
             <input

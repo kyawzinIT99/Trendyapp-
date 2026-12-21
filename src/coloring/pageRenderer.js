@@ -1,6 +1,6 @@
 // Shared 2D Canvas page renderer for screen preview, 200 DPI print PNG, and multi-page PDF.
 // Uses normalized coordinates (width = 1000) so preview and printed PDF match identically.
-import { PAPER_SIZES, themeCoverFile, toMyanmarDigits } from './catalog.js';
+import { COVER_THEMES, PAPER_SIZES, themeCoverFile, toMyanmarDigits } from './catalog.js';
 import { drawIllustration } from './illustrations.js';
 import qrcode from 'qrcode-generator';
 import { gifts, publicLink } from '../gift/offers.js';
@@ -209,15 +209,15 @@ function drawCover(ctx, W, H, model, page, artMap, issues) {
   const useColor = model.colorCover !== false && Boolean(coverImg);
 
   if (useColor) {
+    const pal = COVER_THEMES.find((c) => c.id === model.coverTheme) || COVER_THEMES[0];
     const m = 42;
-    // Full-bleed midnight indigo bookstore cover (matches Trendy sample PDFs)
     ctx.save();
-    ctx.fillStyle = '#1b1936';
+    ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#f3c86d';
+    ctx.strokeStyle = pal.accent;
     ctx.lineWidth = 4;
     strokeRoundRect(ctx, m, m, W - m * 2, H - m * 2, 28);
-    ctx.strokeStyle = 'rgba(243, 200, 109, 0.38)';
+    ctx.strokeStyle = pal.innerBorder;
     ctx.lineWidth = 1.5;
     strokeRoundRect(ctx, m + 14, m + 14, W - (m + 14) * 2, H - (m + 14) * 2, 22);
     ctx.restore();
@@ -228,14 +228,14 @@ function drawCover(ctx, W, H, model, page, artMap, issues) {
     const kicker = language === 'my'
       ? 'TRENDY  ·  ဆေးရောင်ခြယ် စာအုပ်'
       : 'TRENDY  /  COLOURING CLUB EDITION';
-    ctx.fillStyle = '#f3c86d';
+    ctx.fillStyle = pal.accent;
     ctx.font = fontStr(700, 22);
     ctx.fillText(kicker, W / 2, 118);
 
     const themeTitle = language === 'my' ? theme.label.my : theme.label.en;
     const fitTitle = wrapSingleLine(ctx, themeTitle, 800, 800, 58, 32);
     if (!fitTitle.fits) issues.push('cover_name_overflow');
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = pal.title;
     ctx.font = fontStr(800, fitTitle.size);
     const titleLH = fitTitle.size * 1.24;
     fitTitle.lines.forEach((line, i) => ctx.fillText(line, W / 2, 188 + i * titleLH));
@@ -247,7 +247,7 @@ function drawCover(ctx, W, H, model, page, artMap, issues) {
     const subLine = language === 'my'
       ? `ဆေးခြယ်ပုံ ${toMyanmarDigits(theme.pages.length)} ပုံ${ageSuffix}`
       : `${theme.pages.length} pictures to colour & keep${ageSuffix}`;
-    ctx.fillStyle = '#d4d9ec';
+    ctx.fillStyle = pal.sub;
     ctx.font = fontStr(600, 25);
     ctx.fillText(subLine, W / 2, subY);
 
@@ -256,26 +256,31 @@ function drawCover(ctx, W, H, model, page, artMap, issues) {
     const boxW = W - 136;
     const boxH = Math.min(Math.round(boxW * 0.78), boxBottom - artTop);
     const boxY = artTop + Math.max(0, (boxBottom - artTop - boxH) / 2);
-    drawCoverImageBox(ctx, coverImg, { x: (W - boxW) / 2, y: boxY, w: boxW, h: boxH }, 22, '#f3c86d', 4);
+    drawCoverImageBox(ctx, coverImg, { x: (W - boxW) / 2, y: boxY, w: boxW, h: boxH }, 22, pal.accent, 4);
 
-    // "THIS BOOK BELONGS TO" crisp white nameplate with child's name printed inside
+    // "THIS BOOK BELONGS TO" crisp nameplate with child's name printed inside
     const plateY = H - 210;
-    ctx.fillStyle = '#f3c86d';
+    ctx.fillStyle = pal.accent;
     ctx.font = fontStr(700, 20);
     ctx.fillText(language === 'my' ? 'ဤစာအုပ်ပိုင်ရှင်' : 'THIS BOOK BELONGS TO', W / 2, plateY);
 
     const plateW = 640;
     const plateH = 82;
     ctx.save();
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = pal.plateBg;
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect((W - plateW) / 2, plateY + 18, plateW, plateH, 16);
     else ctx.rect((W - plateW) / 2, plateY + 18, plateW, plateH);
     ctx.fill();
+    if (pal.plateBorder && pal.plateBorder !== 'transparent') {
+      ctx.strokeStyle = pal.plateBorder;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     ctx.restore();
 
     const fitOwner = wrapSingleLine(ctx, name, plateW - 56, 800, 42, 24);
-    ctx.fillStyle = '#1b1936';
+    ctx.fillStyle = pal.plateText;
     ctx.font = fontStr(800, fitOwner.size);
     ctx.fillText(fitOwner.lines[0] || name, W / 2, plateY + 72);
 
@@ -286,7 +291,7 @@ function drawCover(ctx, W, H, model, page, artMap, issues) {
         : 'Print-ready edition · Trendy Coloring Studio · trendyshop.app';
     if (footerText) {
       ctx.font = fontStr(600, 19);
-      ctx.fillStyle = '#cbd5e1';
+      ctx.fillStyle = pal.footer;
       ctx.fillText(footerText, W / 2, H - 72);
     }
     return;
@@ -631,41 +636,42 @@ function drawBackCover(ctx, W, H, model, page, artMap) {
     : `${page.theme.pages.length} original coloring pages · Print-ready edition`;
 
   if (useColor) {
+    const pal = COVER_THEMES.find((c) => c.id === model.coverTheme) || COVER_THEMES[0];
     const m = 42;
     ctx.save();
-    ctx.fillStyle = '#1b1936';
+    ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#f3c86d';
+    ctx.strokeStyle = pal.accent;
     ctx.lineWidth = 4;
     strokeRoundRect(ctx, m, m, W - m * 2, H - m * 2, 28);
     ctx.restore();
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#f3c86d';
+    ctx.fillStyle = pal.accent;
     ctx.font = fontStr(700, 22);
     ctx.fillText('TRENDY  /  COLOURING CLUB', W / 2, 165);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = pal.title;
     ctx.font = fontStr(800, 44);
     ctx.fillText(my ? 'ဖန်တီးမှု အဆုံးသတ်' : 'KEEP CREATING!', W / 2, 240);
-    ctx.fillStyle = '#d4d9ec';
+    ctx.fillStyle = pal.sub;
     ctx.font = fontStr(600, 26);
     ctx.fillText(themeLabel, W / 2, 294);
 
-    drawCoverImageBox(ctx, coverImg, { x: W / 2 - 240, y: 360, w: 480, h: 360 }, 22, '#f3c86d', 3.5);
+    drawCoverImageBox(ctx, coverImg, { x: W / 2 - 240, y: 360, w: 480, h: 360 }, 22, pal.accent, 3.5);
 
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = pal.title;
     ctx.font = fontStr(600, 24);
     ctx.fillText(countLine, W / 2, 810);
 
     if (model.subtitle) {
       ctx.font = fontStr(700, 24);
-      ctx.fillStyle = '#f3c86d';
+      ctx.fillStyle = pal.accent;
       ctx.fillText(model.subtitle, W / 2, 880);
     }
     if (!model.hideBrand) {
       ctx.font = fontStr(600, 20);
-      ctx.fillStyle = '#cbd5e1';
+      ctx.fillStyle = pal.footer;
       ctx.fillText('Trendy Coloring Studio · trendyshop.app', W / 2, H - 96);
     }
     return;

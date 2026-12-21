@@ -450,66 +450,124 @@
   color: #0e6f53;
 }
 
-/* My Photo -> Coloring Page bar */
+/* My Photo -> Coloring Page bar (clean minimal card) */
 .joy-photo-bar {
   display: grid;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: 10px;
+  padding: 12px;
   margin-bottom: 10px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #f0f9ff, #ecfdf5);
-  border: 1.5px solid #99d6c5;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #d7dee3;
+  color: #16202a;
 }
 
-.joy-photo-row {
+.joy-photo-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+}
+
+.joy-photo-title {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.joy-photo-title strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: #16202a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.joy-photo-title small {
+  font-size: 11px;
+  color: #5b6875;
+}
+
+.joy-photo-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.joy-photo-action {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #d0d7de;
+  background: #f8fafc;
+  color: #1f2937;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.joy-photo-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.joy-photo-action.is-icon {
+  width: 30px;
+  padding: 0;
 }
 
 .joy-photo-modes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9px;
+  background: #f1f5f9;
 }
 
 .joy-photo-pill {
-  min-height: 32px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid #94b8ad;
-  background: #ffffff;
-  color: #0d1f23;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: #475569;
   font: inherit;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .joy-photo-pill.is-active {
-  background: #0e6f53;
-  border-color: #0e6f53;
-  color: #ffffff;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 .joy-photo-slider {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex: 1 1 150px;
+  gap: 10px;
   font-size: 12px;
-  font-weight: 700;
-  color: #134e4a;
+  font-weight: 600;
+  color: #334155;
 }
 
 .joy-photo-slider input[type="range"] {
   flex: 1;
-  accent-color: #0e6f53;
+  accent-color: #334155;
 }
 
-.joy-photo-note {
-  margin: 0;
-  font-size: 11.5px;
-  color: #3a6058;
+.joy-photo-slider output {
+  min-width: 24px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #64748b;
 }

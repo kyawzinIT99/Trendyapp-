@@ -700,32 +700,39 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
         </div>
         {isCustomPhoto && (
           <div className="joy-photo-bar" role="region" aria-label="Custom photo outline controls">
-            <div className="joy-photo-row">
-              <div className="joy-photo-modes">
-                {[
-                  { id: 'lines', label: tr('photo_lines') },
-                  { id: 'sketch', label: tr('photo_sketch') },
-                  { id: 'ghost', label: tr('photo_ghost') },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className={`joy-photo-pill ${customPhoto.style === opt.id ? 'is-active' : ''}`}
-                    disabled={photoBusy}
-                    onClick={() => void updatePhotoSettings(opt.id, customPhoto.detail)}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+            <div className="joy-photo-head">
+              <div className="joy-photo-title">
+                <strong>{customPhoto.name || tr('photo_trace')}</strong>
+                <small>{tr('photo_privacy')}</small>
               </div>
-              <button type="button" className="joy-mini-btn" disabled={photoBusy} onClick={() => photoInputRef.current?.click()}>
-                {tr('photo_change')}
-              </button>
-              {onClearCustomPhoto && (
-                <button type="button" className="joy-mini-btn" onClick={onClearCustomPhoto}>
-                  <X size={13} />
+              <div className="joy-photo-head-actions">
+                <button type="button" className="joy-photo-action" disabled={photoBusy} onClick={() => photoInputRef.current?.click()}>
+                  {tr('photo_change')}
                 </button>
-              )}
+                {onClearCustomPhoto && (
+                  <button type="button" className="joy-photo-action is-icon" aria-label="Close photo" onClick={onClearCustomPhoto}>
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="joy-photo-modes" role="group" aria-label="Outline style">
+              {[
+                { id: 'lines', label: tr('photo_lines') },
+                { id: 'sketch', label: tr('photo_sketch') },
+                { id: 'ghost', label: tr('photo_ghost') },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={customPhoto.style === opt.id}
+                  className={`joy-photo-pill ${customPhoto.style === opt.id ? 'is-active' : ''}`}
+                  disabled={photoBusy}
+                  onClick={() => void updatePhotoSettings(opt.id, customPhoto.detail)}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
             {customPhoto.style !== 'ghost' && (
               <label className="joy-photo-slider">
@@ -738,10 +745,9 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
                   disabled={photoBusy}
                   onChange={(e) => void updatePhotoSettings(customPhoto.style, Number(e.target.value))}
                 />
-                <span>{customPhoto.detail}</span>
+                <output>{customPhoto.detail}</output>
               </label>
             )}
-            <p className="joy-photo-note">{tr('photo_privacy')}</p>
           </div>
         )}
         {challenge && (

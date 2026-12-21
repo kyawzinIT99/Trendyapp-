@@ -129,7 +129,7 @@ const DICT = {
     fb_send: 'Send Feedback', fb_sending: 'Sending...',
     photo_trace: 'My Photo', photo_lines: 'Coloring Lines', photo_sketch: 'Sketch',
     photo_ghost: 'Soft Photo', photo_detail: 'Detail', photo_change: 'Change',
-    photo_privacy: 'Converted on your device — never uploaded.',
+    photo_privacy: 'Converted on your device · never uploaded',
   },
   my: {
     tab_studio: 'စတူဒီယို', tab_paint: 'ဆေးခြယ်', tab_draw: 'ခြစ်ဆွဲ', tab_stories: 'ပုံပြင်', tab_birthday: 'မွေးနေ့', tab_translate: 'ဘာသာပြန်',
@@ -218,7 +218,7 @@ const DICT = {
     fb_send: 'ပေးပို့မည်', fb_sending: 'ပို့နေသည်...',
     photo_trace: 'ကိုယ်ပိုင်ဓာတ်ပုံ', photo_lines: 'မျဉ်းကြမ်း', photo_sketch: 'ခဲခြစ်',
     photo_ghost: 'ပုံဖျော့', photo_detail: 'အသေးစိတ်', photo_change: 'ပုံပြောင်း',
-    photo_privacy: 'ဖုန်းထဲမှာပဲ ပြောင်းလဲပေးသည် — ဘယ်မှ မပို့ပါ။',
+    photo_privacy: 'ဖုန်းထဲမှာပဲ ပြောင်းလဲ · ဘယ်မှ မပို့ပါ',
   },
   zh: {
     tab_studio: '工作室', tab_paint: '涂色', tab_draw: '画板', tab_stories: '故事', tab_birthday: '生日卡', tab_translate: '翻译',
@@ -307,7 +307,7 @@ const DICT = {
     fb_send: '发送反馈', fb_sending: '发送中...',
     photo_trace: '我的照片', photo_lines: '填色线稿', photo_sketch: '素描',
     photo_ghost: '淡化照片', photo_detail: '细节', photo_change: '换照片',
-    photo_privacy: '仅在本机转换，绝不上传。',
+    photo_privacy: '仅在本机转换 · 不会上传',
   },
   th: {
     tab_studio: 'สตูดิโอ', tab_paint: 'ระบายสี', tab_draw: 'วาดรูป', tab_stories: 'นิทาน', tab_birthday: 'วันเกิด', tab_translate: 'แปลภาษา',
@@ -396,7 +396,7 @@ const DICT = {
     fb_send: 'ส่งความคิดเห็น', fb_sending: 'กำลังส่ง...',
     photo_trace: 'รูปของฉัน', photo_lines: 'เส้นระบายสี', photo_sketch: 'สเก็ตช์',
     photo_ghost: 'รูปจาง', photo_detail: 'รายละเอียด', photo_change: 'เปลี่ยนรูป',
-    photo_privacy: 'แปลงบนเครื่องของคุณเท่านั้น ไม่อัปโหลด',
+    photo_privacy: 'แปลงบนเครื่องเท่านั้น · ไม่อัปโหลด',
   },
   ko: {
     tab_studio: '스튜디오', tab_paint: '색칠', tab_draw: '그리기', tab_stories: '동화', tab_birthday: '생일카드', tab_translate: '번역',
@@ -485,7 +485,7 @@ const DICT = {
     fb_send: '피드백 보내기', fb_sending: '전송 중...',
     photo_trace: '내 사진', photo_lines: '색칠 선화', photo_sketch: '스케치',
     photo_ghost: '연한 사진', photo_detail: '디테일', photo_change: '변경',
-    photo_privacy: '기기에서만 변환되며 업로드되지 않습니다.',
+    photo_privacy: '기기에서만 변환 · 업로드 안 됨',
   },
   ja: {
     tab_studio: 'スタジオ', tab_paint: 'ぬりえ', tab_draw: 'おえかき', tab_stories: 'えほん', tab_birthday: '誕生日', tab_translate: '翻訳',
@@ -574,7 +574,7 @@ const DICT = {
     fb_send: '送信する', fb_sending: '送信中...',
     photo_trace: 'マイ写真', photo_lines: 'ぬりえ線画', photo_sketch: 'スケッチ',
     photo_ghost: '薄い写真', photo_detail: '細かさ', photo_change: '変更',
-    photo_privacy: '端末内のみで変換され、送信されません。',
+    photo_privacy: '端末内のみで変換 · 送信なし',
   },
 };
 

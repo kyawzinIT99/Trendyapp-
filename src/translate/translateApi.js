@@ -14,14 +14,14 @@ export function normalizeTranslateCode(raw = '') {
 
 export function isValidTranslateCodeFormat(raw = '') {
   const code = normalizeTranslateCode(raw);
-  return /^(TRANS|CLUB)-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code);
+  return /^TRANS-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code);
 }
 
 export function readSavedTranslateCode() {
   if (typeof window === 'undefined') return '';
   try {
     const code = normalizeTranslateCode(window.localStorage.getItem(STORAGE_KEY) || '');
-    return code.startsWith('TRANS-') || code.startsWith('CLUB-') ? code : '';
+    return code.startsWith('TRANS-') ? code : '';
   } catch {
     return '';
   }

@@ -48,37 +48,23 @@ test('global language registry supports 70+ unique languages with search & RTL',
   assert.equal(REFILL_PACKS.length, 3);
 });
 
-test('CLUB- gets one-time 2-min free trial, rejects unknown/expired CLUB-, and TRANS- wallet supports refill + daily cap', async () => {
+test('rejects CLUB- VIP codes, supports TRANS- wallet issue, token, usage, refill & daily cap', async () => {
   const subs = new Map([
     ['CLUB-LIVE-2026', { member_code: 'CLUB-LIVE-2026', status: 'active', renews_at: '2099-01-01T00:00:00Z' }],
-    ['CLUB-DEAD-2026', { member_code: 'CLUB-DEAD-2026', status: 'active', renews_at: '2020-01-01T00:00:00Z' }],
   ]);
   const store = makeMemoryStore(subs);
   const handler = createTranslateHandler({
     store,
     adminSecret: 'test-secret',
-    globalDailyLimitSeconds: 320,
+    globalDailyLimitSeconds: 200,
     mintEphemeralToken: async () => 'auth_tokens/mock-123',
   });
 
-  // Reject unknown or expired CLUB- code
-  const unknownClubRes = await post(handler, { action: 'translate_token', code: 'CLUB-ABCD-EFGH' });
-  assert.equal(unknownClubRes.status, 403);
-  const expiredClubRes = await post(handler, { action: 'translate_token', code: 'CLUB-DEAD-2026' });
-  assert.equal(expiredClubRes.status, 403);
-
-  // Active CLUB- code auto-provisions 2 free minutes (120s)
-  const trialTokRes = await post(handler, { action: 'translate_token', code: 'CLUB-LIVE-2026' });
-  assert.equal(trialTokRes.status, 200);
-  const trialTok = await trialTokRes.json();
-  assert.equal(trialTok.maxSessionSeconds, 120);
-
-  // Exhaust 2 free minutes -> 402 alert message
-  await post(handler, { action: 'translate_commit_usage', code: 'CLUB-LIVE-2026', elapsedSeconds: 120 });
-  const trialDoneRes = await post(handler, { action: 'translate_token', code: 'CLUB-LIVE-2026' });
-  assert.equal(trialDoneRes.status, 402);
-  const trialDone = await trialDoneRes.json();
-  assert.match(trialDone.error, /2 free trial minutes/i);
+  // Strictly reject CLUB- VIP codes (even active ones)
+  const clubRes = await post(handler, { action: 'translate_token', code: 'CLUB-LIVE-2026' });
+  assert.equal(clubRes.status, 403);
+  const clubUsageRes = await post(handler, { action: 'translate_usage', code: 'CLUB-LIVE-2026' });
+  assert.equal(clubUsageRes.status, 403);
 
   // Admin secret required
   const unauth = await post(handler, { action: 'admin_issue_translate_credit', minutes: 15 });

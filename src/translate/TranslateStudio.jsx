@@ -7,7 +7,6 @@ import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { LANGUAGES, REFILL_PACKS, getLanguage, searchLanguages } from './languages.js';
 import { createLiveTranslateSession } from './translateClient.js';
-import { readLastClubCode } from '../services/clubAccess.js';
 import {
   buildRefillTelegramUrl,
   buildRefillWhatsAppUrl,
@@ -108,9 +107,8 @@ export default function TranslateStudio() {
   const [pickerSide, setPickerSide] = useState(null); // 'source' | 'target' | null
   const [walletOpen, setWalletOpen] = useState(false);
 
-  const initialCode = () => readSavedTranslateCode() || readLastClubCode() || '';
-  const [creditCode, setCreditCode] = useState(initialCode);
-  const [codeDraft, setCodeDraft] = useState(initialCode);
+  const [creditCode, setCreditCode] = useState(() => readSavedTranslateCode());
+  const [codeDraft, setCodeDraft] = useState(() => readSavedTranslateCode());
   const [balance, setBalance] = useState(null); // { remainingSeconds, totalSeconds, expiresAt }
   const [walletBusy, setWalletBusy] = useState(false);
   const [walletError, setWalletError] = useState('');
@@ -120,6 +118,7 @@ export default function TranslateStudio() {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [remainingSec, setRemainingSec] = useState(180);
   const [errorMsg, setErrorMsg] = useState('');
+  const [showWebFallback, setShowWebFallback] = useState(false);
 
   const [sourceText, setSourceText] = useState('');
   const [targetText, setTargetText] = useState('');
@@ -178,8 +177,8 @@ export default function TranslateStudio() {
     e?.preventDefault();
     const cleaned = normalizeTranslateCode(codeDraft);
     setWalletError('');
-    if (!cleaned.startsWith('TRANS-') && !cleaned.startsWith('CLUB-')) {
-      setWalletError('Enter your active CLUB- VIP code (2 free trial min) or a TRANS- refill code.');
+    if (!cleaned.startsWith('TRANS-')) {
+      setWalletError('Live Translate uses its own TRANS- minute code (separate from CLUB- VIP).');
       return;
     }
     setWalletBusy(true);
@@ -209,15 +208,14 @@ export default function TranslateStudio() {
 
   async function startSession() {
     setErrorMsg('');
+    setShowWebFallback(false);
     if (!creditCode) {
       setWalletOpen(true);
-      setWalletError('Enter your CLUB- VIP code (2 free min) or a TRANS- refill code to start.');
+      setWalletError('Enter a TRANS- minute credit code to start live translation.');
       return;
     }
     if (balance && Number(balance.remainingSeconds) <= 0) {
-      const msg = creditCode.startsWith('CLUB-')
-        ? 'Your 2 free trial minutes are used up! Want more? Get a TRANS- refill pack to keep translating.'
-        : 'No minutes remaining. Want more? Refill your TRANS- balance to keep translating.';
+      const msg = 'No minutes remaining. Refill your TRANS- balance to keep translating.';
       setErrorMsg(msg);
       setWalletError(msg);
       setWalletOpen(true);
@@ -260,7 +258,10 @@ export default function TranslateStudio() {
           setRemainingSec(remainingSeconds);
           setElapsedSec(elapsedSeconds);
         },
-        onError: (msg) => setErrorMsg(msg),
+        onError: (msg) => {
+          setErrorMsg(msg);
+          setShowWebFallback(true);
+        },
         onClose: (reason, totalElapsed) => {
           sessionRef.current = null;
           setStatus('idle');
@@ -271,9 +272,7 @@ export default function TranslateStudio() {
                 if (updated?.ok && activeCodeRef.current === creditCode) {
                   setBalance(updated);
                   if (Number(updated.remainingSeconds) <= 0) {
-                    const msg = creditCode.startsWith('CLUB-')
-                      ? 'Your 2 free trial minutes are used up! Want more? Get a TRANS- refill pack to keep translating.'
-                      : 'No minutes remaining. Want more? Refill your TRANS- balance to keep translating.';
+                    const msg = 'No minutes remaining. Refill your TRANS- balance to keep translating.';
                     setErrorMsg(msg);
                     setWalletError(msg);
                     setWalletOpen(true);
@@ -282,16 +281,7 @@ export default function TranslateStudio() {
               });
           }
           if (reason === 'silence') setErrorMsg('Paused after silence to protect your minute balance.');
-          if (reason === 'limit') {
-            if (creditCode.startsWith('CLUB-')) {
-              const msg = 'Your 2 free trial minutes are used up! Want more? Get a TRANS- refill pack to keep translating.';
-              setErrorMsg(msg);
-              setWalletError(msg);
-              setWalletOpen(true);
-            } else {
-              setErrorMsg('Session limit reached. Tap Start to continue.');
-            }
-          }
+          if (reason === 'limit') setErrorMsg('Session limit reached. Tap Start to continue.');
         },
       });
 
@@ -303,9 +293,11 @@ export default function TranslateStudio() {
       setStatus('error');
       const msg = err?.message || 'Could not start live translation.';
       setErrorMsg(msg);
-      if (/used up|no minutes remaining|expired|active club vip/i.test(msg)) {
+      if (/no minutes remaining|expired|trans-/i.test(msg)) {
         setWalletError(msg);
         setWalletOpen(true);
+      } else {
+        setShowWebFallback(true);
       }
     }
   }
@@ -362,7 +354,7 @@ export default function TranslateStudio() {
           data-testid="translate-wallet-btn"
         >
           <Wallet size={15} />
-          <span>{remainingSecLabel || (creditCode ? 'Wallet' : '2 Free Min / Code')}</span>
+          <span>{remainingSecLabel || (creditCode ? 'Wallet' : 'Refill / Code')}</span>
         </button>
       </header>
 
@@ -445,6 +437,16 @@ export default function TranslateStudio() {
           </div>
 
           {errorMsg && <p className="tr-error" role="alert">{errorMsg}</p>}
+          {import.meta.env.VITE_MOBILE_APP === '1' && showWebFallback && !isLive && (
+            <a
+              className="tr-web-fallback"
+              href="https://trendyshop.app/translate/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Globe size={15} /> Open Web Translate
+            </a>
+          )}
 
           <div className="tr-mic-controls">
             {isLive && (
@@ -483,7 +485,7 @@ export default function TranslateStudio() {
             )}
           </div>
           <p className="tr-dock-note">
-            <Globe size={13} /> Powered by Gemini Live Translate · <strong>2:00 free trial</strong> with active CLUB- VIP · Need more? Use a <strong>TRANS-</strong> refill code.
+            <Globe size={13} /> Powered by Gemini Live Translate · Separate <strong>TRANS-</strong> minute wallet (not included in free or CLUB- VIP).
           </p>
         </section>
 
@@ -530,8 +532,7 @@ export default function TranslateStudio() {
               </button>
             </div>
             <p className="tr-wallet-copy">
-              Your active <strong>CLUB-</strong> VIP code unlocks a one-time <strong>2:00 free trial</strong>.
-              Want more minutes after that? Enter a refillable <strong>TRANS-</strong> code.
+              Live Translate uses its own <strong>TRANS-</strong> minute credit wallet (separate from free access and CLUB- VIP codes).
             </p>
 
             {balance && (
@@ -546,14 +547,14 @@ export default function TranslateStudio() {
 
             <form className="tr-code-form" onSubmit={applyCreditCode}>
               <label htmlFor="trans-code-input">
-                <KeyRound size={14} /> Enter CLUB- (2 free min) or TRANS- code
+                <KeyRound size={14} /> Enter TRANS- credit code
               </label>
               <div className="tr-code-row">
                 <input
                   id="trans-code-input"
                   value={codeDraft}
                   onChange={(e) => setCodeDraft(e.target.value)}
-                  placeholder="CLUB-XXXX or TRANS-XXXX"
+                  placeholder="TRANS-XXXX-XXXX"
                   autoCapitalize="characters"
                   autoComplete="off"
                 />
@@ -586,7 +587,7 @@ export default function TranslateStudio() {
               </div>
             ) : (
               <p className="tr-note" style={{ marginTop: 12, fontSize: 12.5, opacity: 0.85 }}>
-                Want more than 2 free minutes? Request a TRANS- refill code when paid packs are available.
+                Enter your TRANS- minute credit code above to start translating.
               </p>
             )}
           </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight, Check, Copy, Crown, Download, ExternalLink, KeyRound, LockOpen, Send, ShieldCheck, Sparkles, Star, X,
+  ArrowRight, Check, Copy, Crown, Download, KeyRound, LockOpen, Send, ShieldCheck, Sparkles, Star, X,
 } from 'lucide-react';
 import { toMyanmarDigits } from './catalog.js';
 import { saveUrlFile } from '../services/nativeDownload.js';
@@ -672,24 +672,6 @@ export default function PaidPacksSection({ lang = 'en' }) {
         <p className={pdfNotice.ok ? 'studio-mobile-vip-status' : 'studio-unlock-error'} role="status">
           {pdfNotice.text}
         </p>
-      )}
-
-      {isNativeMobile && (
-        <div className="studio-mobile-vip-weblink">
-          <a
-            href="https://trendyshop.app/coloring/#print-packs"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <ExternalLink size={15} />
-            {my ? 'အပို Printable PDF စာအုပ်များ (Web)' : 'Extra Printable PDF Books on Web'}
-          </a>
-          <small>
-            {my
-              ? 'trendyshop.app တွင် အပို PDF စာအုပ်များ ကြည့်ရှုနိုင်ပါသည်'
-              : 'Browse extra printable PDF editions at trendyshop.app'}
-          </small>
-        </div>
       )}
     </div>
   );

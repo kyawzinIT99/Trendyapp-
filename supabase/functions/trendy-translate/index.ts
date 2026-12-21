@@ -12,15 +12,6 @@ const db = createClient(supabaseUrl, serviceRoleKey, {
 });
 
 const store = {
-  async getSubscription(memberCode) {
-    const { data, error } = await db
-      .from('studio_subscriptions')
-      .select('member_code,status,renews_at')
-      .eq('member_code', memberCode)
-      .maybeSingle();
-    if (error) throw error;
-    return data;
-  },
   async getCredit(code) {
     const { data, error } = await db
       .from('studio_translate_credits')

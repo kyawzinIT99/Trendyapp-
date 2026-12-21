@@ -113,6 +113,8 @@ export async function submitTranslateOrderAlert({ packLabel = '60 min', minutes 
     serviceType: 'translate_credit',
     serviceLabel: 'Live Translate AI (TRANS-)',
     itemId: `trans-${minutes}m`,
+    minutes: Number(minutes) || 60,
+    existingCode: adminCode,
     itemTitle: isSameCode ? `TOP UP SAME CODE: ${code} (+${packLabel})` : `NEW SEPARATE TRANS- CODE · ${packLabel}`,
     itemDetail: isSameCode
       ? `Add +${minutes} min to EXISTING code ${code}`
@@ -121,8 +123,7 @@ export async function submitTranslateOrderAlert({ packLabel = '60 min', minutes 
     buyerName: String(buyerName || 'Customer').trim(),
     buyerContact: String(buyerContact || '-').trim(),
     paymentMethod,
-    customerDemand: `${isSameCode ? `SAME CODE REFILL (${code}): add +${packLabel}` : `NEW SEPARATE TRANS- CODE: ${packLabel}`}\nReply back via email.\nAdmin 1-Tap Approve: ${adminUrl}`,
-    adminUrl,
+    customerDemand: `${isSameCode ? `SAME CODE REFILL (${code}): add +${packLabel}` : `NEW SEPARATE TRANS- CODE: ${packLabel}`}\nReply back via email.`,
     lang: 'en',
   };
   const controller = new AbortController();

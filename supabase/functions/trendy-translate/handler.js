@@ -278,7 +278,11 @@ export function createTranslateHandler({
 
   async function handleAdminIssue(request, body, origin) {
     requireAdmin(request, body);
-    const minutes = Math.max(1, Math.min(10000, Math.round(Number(body.minutes) || 60)));
+    const rawMinutes = Number(body.minutes);
+    if (!Number.isFinite(rawMinutes) || rawMinutes < 1 || rawMinutes > 10000) {
+      throw new RequestError(400, 'minutes must be between 1 and 10000.');
+    }
+    const minutes = Math.round(rawMinutes);
     const code = normalizeTranslateCode(body.code) || generateTranslateCode();
     const label = String(body.label || '').slice(0, 80);
     const daysValid = Math.max(1, Math.min(365, Math.round(Number(body.daysValid) || 90)));
@@ -305,7 +309,11 @@ export function createTranslateHandler({
   async function handleAdminRefill(request, body, origin) {
     requireAdmin(request, body);
     const code = normalizeTranslateCode(body.code);
-    const minutes = Math.max(1, Math.min(10000, Math.round(Number(body.minutes) || 60)));
+    const rawMinutes = Number(body.minutes);
+    if (!Number.isFinite(rawMinutes) || rawMinutes < 1 || rawMinutes > 10000) {
+      throw new RequestError(400, 'minutes must be between 1 and 10000.');
+    }
+    const minutes = Math.round(rawMinutes);
     const updated = await store.refillCredit(code, minutes * 60);
     if (!updated) throw new RequestError(404, 'TRANS- credit code not found.');
     return json(200, {
@@ -333,7 +341,11 @@ export function createTranslateHandler({
     const ip = clientIp(request);
     let body = {};
     try {
-      body = await request.json();
+      const parsed = await request.json();
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return json(400, { error: 'JSON body must be an object.' }, origin);
+      }
+      body = parsed;
     } catch {
       return json(400, { error: 'Invalid JSON body.' }, origin);
     }

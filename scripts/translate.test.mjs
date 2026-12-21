@@ -146,3 +146,21 @@ test('limits wrong-code guessing per IP and never leaks CLUB codes', async () =>
   const otherIp = await post(handler, { action: 'translate_usage', code: 'TRANS-AAAA-BBBB' }, { 'x-forwarded-for': '198.51.100.7' });
   assert.equal(otherIp.status, 404);
 });
+
+test('admin issue/refill reject zero or invalid minutes and non-object JSON', async () => {
+  const handler = createTranslateHandler({
+    store: makeMemoryStore(),
+    adminSecret: 'test-secret',
+    mintEphemeralToken: async () => 'auth_tokens/mock',
+  });
+  const badIssue = await post(handler, { action: 'admin_issue_translate_credit', minutes: 0 }, { 'x-admin-secret': 'test-secret' });
+  assert.equal(badIssue.status, 400);
+  const badRefill = await post(handler, { action: 'admin_refill_translate_credit', code: 'TRANS-AAAA-BBBB', minutes: 0 }, { 'x-admin-secret': 'test-secret' });
+  assert.equal(badRefill.status, 400);
+  const arrBody = await handler(new Request('https://example.supabase.co/functions/v1/trendy-translate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', origin: 'https://trendyshop.app' },
+    body: '[]',
+  }));
+  assert.equal(arrBody.status, 400);
+});

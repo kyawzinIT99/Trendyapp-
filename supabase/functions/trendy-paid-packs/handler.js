@@ -20,7 +20,7 @@ const CLUB_MAX_DEVICES = 3;
 const ALLOWED_VOICE_FEATURES = new Set(['birthday_helper', 'story_buddy']);
 const VOICE_MAX_SESSION_SECONDS = 180;
 const VOICE_SILENCE_TIMEOUT_SECONDS = 25;
-const VOICE_DAILY_SESSION_LIMIT = 5;
+const VOICE_DAILY_SESSION_LIMIT = 2;
 const VOICE_GLOBAL_DAILY_LIMIT = 20;
 const VOICE_GLOBAL_BUCKET = '__GLOBAL__';
 const VOICE_MODEL = 'models/gemini-2.5-flash-native-audio-latest';
@@ -677,7 +677,7 @@ export function createPaidPacksHandler({
       if (currentSessions >= VOICE_DAILY_SESSION_LIMIT) {
         throw new RequestError(
           429,
-          `Daily VIP voice limit reached (${VOICE_DAILY_SESSION_LIMIT} sessions / 15 min). Please try again tomorrow.`,
+          `Daily VIP voice limit reached (${VOICE_DAILY_SESSION_LIMIT} sessions / ${VOICE_DAILY_SESSION_LIMIT * Math.round(VOICE_MAX_SESSION_SECONDS / 60)} min). Please try again tomorrow.`,
         );
       }
     }

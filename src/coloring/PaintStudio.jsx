@@ -12,6 +12,7 @@ import ArtistGalleryModal from './ArtistGalleryModal.jsx';
 import { pickRandomChallenge, recordArtistEvent } from './artistProgress.js';
 import { isPictureFree } from '../services/clubAccess.js';
 import { shareBlobFile } from '../services/nativeDownload.js';
+import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { artThumbnail, loadArtImage } from './pageRenderer.js';
 import { buildRegionMask, fill, initPaint, paintedImage, replay, replayStrokeInRegion, stroke } from './paint.js';
@@ -604,7 +605,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
             onClick={spinChallenge}
           >
             <Dices size={16} aria-hidden="true" />
-            <span>{language === 'my' ? '၃ ရောင် စိန်ခေါ်မှု' : '3-Color Spin'}</span>
+            <span>{tStudio(readStudioLang(language), 'spin_3')}</span>
           </button>
           <button
             type="button"
@@ -613,7 +614,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
             onClick={() => setReplayOpen(true)}
           >
             <Film size={16} aria-hidden="true" />
-            <span>{language === 'my' ? 'Time-Lapse ဗီဒီယို' : 'Time-Lapse'}</span>
+            <span>{tStudio(readStudioLang(language), 'timelapse')}</span>
           </button>
           <button
             type="button"
@@ -621,7 +622,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
             onClick={() => setGalleryOpen(true)}
           >
             <Award size={16} aria-hidden="true" />
-            <span>{language === 'my' ? 'ပြခန်းနှင့် ဆုတံဆိပ်' : 'My Badges'}</span>
+            <span>{tStudio(readStudioLang(language), 'my_badges')}</span>
           </button>
         </div>
         {challenge && (
@@ -692,7 +693,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
           </button>
           <button type="button" className="joy-pill-btn is-active" style={{ flex: '1 1 150px', minHeight: 46 }} disabled={!ready} onClick={sharePng} data-testid="paint-share-btn">
             <Share2 size={18} />
-            <span>{language === 'my' ? 'Social မျှဝေမယ်' : 'Share to Social'}</span>
+            <span>{tStudio(readStudioLang(language), 'share_social')}</span>
           </button>
         </div>
         <ScratchFactsCard artId={artId} title={item.en} language={language} />

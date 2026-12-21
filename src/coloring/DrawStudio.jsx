@@ -8,6 +8,7 @@ import ScratchFactsCard from './ScratchFactsCard.jsx';
 import TraceGuide from './TraceGuide.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
+import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
 
 const MODES = [
@@ -266,7 +267,7 @@ export default function DrawStudio() {
   }
 
   function exportDrawingBlob(cb) {
-    if (photoPending || (needsGuide && !guideImage?.naturalWidth)) return;
+    if (photoPending) return;
     const out = document.createElement('canvas');
     out.width = CANVAS_W;
     out.height = CANVAS_H;
@@ -281,7 +282,7 @@ export default function DrawStudio() {
     } else {
       octx.fillStyle = '#ffffff';
       octx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-      if (needsGuide) {
+      if (needsGuide && guideImage?.naturalWidth) {
         const { naturalWidth: w, naturalHeight: h } = guideImage;
         const scale = Math.min(CANVAS_W / w, CANVAS_H / h);
         const dw = w * scale;
@@ -339,12 +340,12 @@ export default function DrawStudio() {
     <div className={`draw-studio ${expanded ? 'is-expanded' : ''}`} lang={lang}>
       <InAppBrowserBanner lang={lang} />
       <header className="draw-header">
-        <a href={(import.meta.env.VITE_MOBILE_APP === '1' ? './index.html' : './') + (my ? '?lang=my' : '')} className="draw-back">
-          <ArrowLeft size={18} /> {my ? 'ပင်မ' : 'Home'}
+        <a href={(import.meta.env.VITE_MOBILE_APP === '1' ? './index.html' : './') + '?lang=' + readStudioLang(lang)} className="draw-back">
+          <ArrowLeft size={18} /> {tStudio(readStudioLang(lang), 'home')}
         </a>
         <div>
-          <h1>{my ? '✏️ ပုံဆွဲနှင့် ရောင်စုံခြစ်ခန်း' : '✏️ Drawing & Scratchboard'}</h1>
-          <p>{my ? 'ခြစ်ဆွဲ · ပုံပေါ်ခြစ် · လွတ်လပ်စွာဆွဲ' : 'Scratch Rainbow Foil · Trace Any Photo · Free Draw'}</p>
+          <h1>✏️ {tStudio(readStudioLang(lang), 'draw_title')}</h1>
+          <p>{tStudio(readStudioLang(lang), 'draw_sub')}</p>
         </div>
         <div className="draw-header-actions">
           <button
@@ -357,14 +358,14 @@ export default function DrawStudio() {
             {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
           </button>
           <button type="button" className="draw-dl-btn" onClick={handleShare}
-            disabled={photoPending || (needsGuide && !guideImage)}
+            disabled={photoPending}
             data-testid="draw-share-btn"
             aria-label="Share drawing">
-            <Share2 size={16} /> {my ? 'မျှဝေ' : 'Share'}
+            <Share2 size={16} /> {tStudio(readStudioLang(lang), 'share')}
           </button>
           <button type="button" className="draw-dl-btn" onClick={handleDownload}
-            disabled={photoPending || (needsGuide && !guideImage)}>
-            <Download size={16} /> {my ? 'PNG သိမ်း' : 'Save PNG'}
+            disabled={photoPending}>
+            <Download size={16} /> {tStudio(readStudioLang(lang), 'save_png')}
           </button>
         </div>
       </header>
@@ -381,7 +382,7 @@ export default function DrawStudio() {
               className={mode === m.id ? 'is-active' : ''}
               onClick={() => { finishStroke(); setMode(m.id); setErasing(false); }}
             >
-              {my ? m.my : m.en}
+              {tStudio(readStudioLang(lang), 'mode_' + m.id)}
             </button>
           ))}
         </div>
@@ -595,7 +596,7 @@ export default function DrawStudio() {
               type="button"
               className="draw-tool-btn is-active"
               onClick={handleShare}
-              disabled={photoPending || (needsGuide && !guideImage)}
+              disabled={photoPending}
             >
               <Share2 size={16} /> {my ? 'Social မျှဝေ' : 'Share'}
             </button>

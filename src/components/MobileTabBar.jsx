@@ -1,6 +1,7 @@
 import './mobile-tab-bar.css';
 import { openNativeTranslateWeb } from '../services/nativeDownload.js';
 import { readSavedTranslateCode } from '../translate/translateApi.js';
+import { readStudioLang, tStudio } from '../services/studioLocale.js';
 
 function haptic() {
   try {
@@ -137,17 +138,18 @@ function VividTabIcon({ id }) {
  */
 export default function MobileTabBar({ active = 'studio', lang = 'en', dark = false, basePrefix = './' }) {
   if (import.meta.env.VITE_MOBILE_APP !== '1') return null;
-  const my = lang === 'my';
+  const activeLang = readStudioLang(lang);
+  const my = activeLang === 'my';
   const coloringBase = basePrefix === './' ? './index.html' : `${basePrefix}coloring/index.html`;
   const siblingBase = basePrefix === './' ? '../' : basePrefix;
 
   const tabs = [
-    { id: 'studio', label: my ? 'စတူဒီယို' : 'Studio', href: `${coloringBase}${my ? '?lang=my' : ''}` },
-    { id: 'paint', label: my ? 'ဆေးခြယ်' : 'Paint', href: `${coloringBase}?paint=1&lang=${my ? 'my' : 'en'}&theme=all-pictures` },
-    { id: 'draw', label: my ? 'ခြစ်ဆွဲ' : 'Draw', href: `${coloringBase}?draw=1&lang=${my ? 'my' : 'en'}` },
-    { id: 'stories', label: my ? 'ပုံပြင်' : 'Stories', href: `${coloringBase}?view=stories&lang=${my ? 'my' : 'en'}` },
-    { id: 'birthday', label: my ? 'မွေးနေ့' : 'Birthday', href: `${siblingBase}birthday/index.html` },
-    { id: 'translate', label: my ? 'ဘာသာပြန်' : 'Translate', href: `${siblingBase}translate/index.html` },
+    { id: 'studio', label: tStudio(activeLang, 'tab_studio'), href: `${coloringBase}?lang=${activeLang}` },
+    { id: 'paint', label: tStudio(activeLang, 'tab_paint'), href: `${coloringBase}?paint=1&lang=${activeLang}&theme=all-pictures` },
+    { id: 'draw', label: tStudio(activeLang, 'tab_draw'), href: `${coloringBase}?draw=1&lang=${activeLang}` },
+    { id: 'stories', label: tStudio(activeLang, 'tab_stories'), href: `${coloringBase}?view=stories&lang=${activeLang}` },
+    { id: 'birthday', label: tStudio(activeLang, 'tab_birthday'), href: `${siblingBase}birthday/index.html` },
+    { id: 'translate', label: tStudio(activeLang, 'tab_translate'), href: `${siblingBase}translate/index.html` },
   ];
 
   return (

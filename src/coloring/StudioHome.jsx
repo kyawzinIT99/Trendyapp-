@@ -14,6 +14,8 @@ import LiveStoryBuddy from './LiveStoryBuddy.jsx';
 import BedtimeStoryPlayer from './BedtimeStoryPlayer.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
+import StudioLangPicker from '../components/StudioLangPicker.jsx';
+import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { openNativeTranslateWeb, saveUrlFile } from '../services/nativeDownload.js';
 import { readSavedTranslateCode } from '../translate/translateApi.js';
 import './studio-home.css';
@@ -178,6 +180,7 @@ export default function StudioHome() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [bookFilter, setBookFilter] = useState('all'); // all | free | vip | ai
   const [aiStoryIds, setAiStoryIds] = useState([]);
+  const [uiLang, setUiLang] = useState(() => readStudioLang(lang));
   const [artistStats, setArtistStats] = useState(() => {
     const prog = readArtistProgress();
     const painted = listPaintedGallery().length;
@@ -236,17 +239,7 @@ export default function StudioHome() {
       <div className="studio-width">
         <a className="studio-brand" href={pageFile + (my ? '?lang=my' : '')}><Palette size={28} strokeWidth={2.4} />Trendy</a>
         <div className="studio-links">
-          {isNativeMobile && (
-            <a
-              className="studio-lang-nav"
-              href={pageFile + '?' + other}
-              lang={my ? 'en' : 'my'}
-              aria-label={my ? 'Switch to English' : 'Switch to Burmese'}
-            >
-              <Languages size={16} />
-              <span>{my ? 'EN' : 'မြန်မာ'}</span>
-            </a>
-          )}
+          <StudioLangPicker lang={uiLang} onChange={(next) => setUiLang(next)} />
           <a
             className="studio-vip-nav"
             data-testid="header-vip-btn"
@@ -364,11 +357,12 @@ export default function StudioHome() {
       {!storiesView && (
       <section className="studio-banner">
         <div className="studio-intro">
-          <h1>{my ? 'ဆေးရောင်ခြယ်ခန်း' : 'Coloring Studio'}</h1>
-          <p>{my ? `ပုံ ${toMyanmarDigits(PICTURES.length)} · အရောင် ၈၀ ရောင် · နှစ်ဘာသာ ပုံပြင် ${toMyanmarDigits(gifts.length)} ပုဒ်` :
-            `${PICTURES.length} pictures, 80 colours & ${gifts.length} illustrated stories.`}</p>
+          <h1>{tStudio(uiLang, 'hero_title')}</h1>
+          <p>{uiLang === 'my'
+            ? tStudio('my', 'hero_sub', { pics: toMyanmarDigits(PICTURES.length), books: toMyanmarDigits(gifts.length) })
+            : tStudio(uiLang, 'hero_sub', { pics: PICTURES.length, books: gifts.length })}</p>
           <div className="studio-actions">
-            <a href={paint} data-activity="paint"><Paintbrush />{my ? 'ဆေးခြယ်မယ်' : 'Start Painting'}</a>
+            <a href={pageFile + '?paint=1&lang=' + uiLang + '&theme=all-pictures'} data-activity="paint"><Paintbrush />{tStudio(uiLang, 'start_painting')}</a>
             <a
               href="/five-colouring-adventures.pdf"
               download
@@ -394,14 +388,14 @@ export default function StudioHome() {
             >
               <Download />
               {pdfSaving
-                ? (my ? 'သိမ်းနေသည်…' : 'Saving PDF…')
+                ? tStudio(uiLang, 'saving')
                 : pdfSaved
-                  ? (my ? 'Downloads ထဲသိမ်းပြီး!' : 'Saved to Downloads!')
-                  : (my ? 'အခမဲ့ PDF · ၅၆ မျက်နှာ' : 'Free 56-page PDF')}
+                  ? tStudio(uiLang, 'saved')
+                  : tStudio(uiLang, 'free_pdf')}
             </a>
             {import.meta.env.VITE_MOBILE_APP !== '1' && (
               <a href="#print-packs">
-                <ShoppingBag />{my ? 'စာအုပ်ဝယ်မယ်' : 'Buy Print Books'}
+                <ShoppingBag />{tStudio(uiLang, 'buy_books')}
               </a>
             )}
           </div>
@@ -456,9 +450,9 @@ export default function StudioHome() {
       {!storiesView && (
       <section className="studio-section" id="pdf-library">
         <div className="studio-section-title">
-          <h2>{my ? 'အခမဲ့ Printable PDF စာအုပ်များ' : 'Printable PDF Library'}</h2>
-          <a href={book} data-activity="book">
-            {my ? 'စိတ်ကြိုက်စာအုပ် ဖန်တီးမယ်' : 'Custom Book Studio'} <ArrowRight />
+          <h2>{tStudio(uiLang, 'pdf_library')}</h2>
+          <a href={pageFile + '?book=1&lang=' + uiLang} data-activity="book">
+            {tStudio(uiLang, 'custom_book_studio')} <ArrowRight />
           </a>
         </div>
         <div className="studio-pdf-grid">
@@ -499,7 +493,7 @@ export default function StudioHome() {
                       className="studio-pdf-preview-btn"
                       onClick={openPdfPreview}
                     >
-                      <Eye size={12} /> {my ? 'ကြည့်မည်' : 'Look Inside'}
+                      <Eye size={12} /> {tStudio(uiLang, 'look_inside')}
                     </button>
                     <a
                       className="studio-pdf-dl"
@@ -521,7 +515,7 @@ export default function StudioHome() {
                       }}
                     >
                       <Download size={13} />
-                      {saving ? (my ? 'သိမ်းနေသည်…' : 'Saving…') : saved ? (my ? 'သိမ်းပြီး!' : 'Saved!') : (my ? 'သိမ်းမည်' : 'Save PDF')}
+                      {saving ? tStudio(uiLang, 'saving') : saved ? tStudio(uiLang, 'saved') : tStudio(uiLang, 'save_pdf')}
                     </a>
                   </div>
                 </div>
@@ -556,19 +550,19 @@ export default function StudioHome() {
       )}
       <section id="books" className="studio-section">
         <div className="studio-section-title">
-          <h2>{my ? 'ပုံပြင်စာအုပ်များ' : 'Storybooks'}</h2>
+          <h2>{tStudio(uiLang, 'storybooks')}</h2>
           {isNativeMobile && !storiesView ? (
-            <a href={pageFile + '?view=stories&lang=' + lang}>
-              {my ? `အားလုံး ${toMyanmarDigits(gifts.length)}` : `See all ${gifts.length}`} <ArrowRight />
+            <a href={pageFile + '?view=stories&lang=' + uiLang}>
+              {tStudio(uiLang, 'see_all')} {uiLang === 'my' ? toMyanmarDigits(gifts.length) : gifts.length} <ArrowRight />
             </a>
           ) : !storiesView ? (
             <button type="button" onClick={() => setBooksExpanded((v) => !v)}>
               {booksExpanded
-                ? (my ? 'အနည်းငယ်သာ' : 'Show fewer')
-                : (my ? `အားလုံး ${toMyanmarDigits(gifts.length)}` : `See all ${gifts.length}`)} <ArrowRight />
+                ? tStudio(uiLang, 'show_fewer')
+                : `${tStudio(uiLang, 'see_all')} ${uiLang === 'my' ? toMyanmarDigits(gifts.length) : gifts.length}`} <ArrowRight />
             </button>
           ) : (
-            <a href={book} data-activity="book"><BookPlus />{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create your book'}</a>
+            <a href={pageFile + '?book=1&lang=' + uiLang} data-activity="book"><BookPlus />{tStudio(uiLang, 'create_book')}</a>
           )}
         </div>
         {(storiesView || booksExpanded) && (
@@ -639,7 +633,7 @@ export default function StudioHome() {
             return <a key={pic.artId} data-activity="paint" href={paint + '&scene=' + (PICTURES.indexOf(pic) + 1)}>
               <img loading="lazy" src={'/coloring-art/thumbs/' + pic.artId + '.webp'} alt="" width="160" height="160" />
               {locked && <span className="studio-pic-vip">VIP</span>}
-              {pic[lang]}
+              {uiLang === 'my' ? pic.my : pic.en}
             </a>;
           })}
         </div>
@@ -671,6 +665,6 @@ export default function StudioHome() {
       </footer>
       )}
     </main>
-    <MobileTabBar active={storiesView ? 'stories' : 'studio'} lang={lang} basePrefix="./" />
+    <MobileTabBar active={storiesView ? 'stories' : 'studio'} lang={uiLang} basePrefix="./" />
   </div>;
 }

@@ -85,3 +85,9 @@ test('Only audible model audio mutes the mic (Gemini streams continuous digital 
   assert.match(src, /voiceEndMs/);
   assert.match(src, /chunkPeak\s*>\s*0\.0\d+/);
 });
+
+test('Idle waiting is not billed: timer only counts active talking or playing seconds', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../src/translate/translateClient.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(active\) \{\s*elapsedSeconds \+= 1;/);
+});

@@ -357,8 +357,14 @@ export function createLiveTranslateSession({
         onTick({ remainingSeconds, elapsedSeconds });
         timerId = setInterval(() => {
           if (closed || isMuted) return;
-          elapsedSeconds += 1;
-          remainingSeconds = Math.max(0, remainingSeconds - 1);
+          const tickNow = Date.now();
+          // Bill ONLY real use: you holding/speaking, or the translated voice playing (+3 s grace).
+          // Waiting with the mic idle (e.g. between Hold-to-Talk presses) costs nothing.
+          const active = (pushToTalk && isTalking) || speakingNow || tickNow - lastActivityMs < 3000;
+          if (active) {
+            elapsedSeconds += 1;
+            remainingSeconds = Math.max(0, remainingSeconds - 1);
+          }
           onTick({ remainingSeconds, elapsedSeconds });
           if (remainingSeconds <= 0) {
             cleanup('limit');

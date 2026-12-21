@@ -1,16 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Brush, Check, ChevronLeft, ChevronRight, Download, Eraser, FlipHorizontal2, Hand,
-  LayoutGrid, Maximize2, Minimize2, PaintBucket, Pipette, Rainbow, Redo2, RotateCcw,
-  Send, Sparkles, SprayCan, Undo2, X, Zap, ZoomIn, ZoomOut,
+  Award, Brush, Check, ChevronLeft, ChevronRight, Dices, Download, Eraser, Film,
+  FlipHorizontal2, Hand, LayoutGrid, Maximize2, Minimize2, PaintBucket, Pipette,
+  Rainbow, Redo2, RotateCcw, Send, Sparkles, SprayCan, Undo2, X, Zap, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { PICTURES, THEMES } from './catalog.js';
 import ClubGateBanner from '../components/ClubGateBanner.jsx';
 import ScratchFactsCard from './ScratchFactsCard.jsx';
+import TimeLapseModal from './TimeLapseModal.jsx';
+import ArtistGalleryModal from './ArtistGalleryModal.jsx';
+import { pickRandomChallenge, recordArtistEvent } from './artistProgress.js';
 import { isPictureFree } from '../services/clubAccess.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { artThumbnail, loadArtImage } from './pageRenderer.js';
 import { buildRegionMask, fill, initPaint, paintedImage, replay, replayStrokeInRegion, stroke } from './paint.js';
+import './art-joy.css';
+
+const CONFETTI_COLORS = ['#ff6b6b', '#ffd93d', '#6bcb77', '#4d96ff', '#f362aa', '#a855f7'];
+const CONFETTI_PIECES = Array.from({ length: 28 }, (_, i) => ({
+  id: i,
+  left: `${(i * 3.6 + 1.5).toFixed(1)}%`,
+  color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+  drift: `${((i % 7) - 3) * 28}px`,
+  dur: `${(1.8 + (i % 5) * 0.22).toFixed(2)}s`,
+  delay: `${((i % 6) * 0.06).toFixed(2)}s`,
+}));
 
 const PALETTES = {
   Bright: {
@@ -102,6 +116,11 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   const [error, setError] = useState('');
   const [vipPrompt, setVipPrompt] = useState('');
   const [justSaved, setJustSaved] = useState(false);
+  const [challenge, setChallenge] = useState(null);
+  const [replayOpen, setReplayOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [confettiKey, setConfettiKey] = useState(0);
+  const [toast, setToast] = useState('');
 
   function choosePicture(pic) {
     if (!pic) return;
@@ -367,6 +386,23 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     setTool('Brush');
   }
 
+  function triggerCelebration(msg) {
+    setConfettiKey((k) => k + 1);
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((cur) => (cur === msg ? '' : cur));
+    }, 2600);
+  }
+
+  function spinChallenge() {
+    const next = pickRandomChallenge(challenge?.id || '');
+    setChallenge(next);
+    setColor(next.colors[0]);
+    if (tool === 'Eraser') setTool('Brush');
+    recordArtistEvent('challenge');
+    triggerCelebration(language === 'my' ? `🎲 ${next.my} (၃ ရောင် စိန်ခေါ်မှု!)` : `🎲 ${next.name} — 3-Color Challenge!`);
+  }
+
   function savePng() {
     if (!loaded?.img) return;
     const result = paintedImage(loaded.img, actions);
@@ -378,7 +414,13 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     out.toBlob((blob) => {
       if (blob) {
         download(blob, artId + '.png');
+        const next = recordArtistEvent('save');
         setJustSaved(true);
+        triggerCelebration(
+          language === 'my'
+            ? `🎉 ပုံသိမ်းပြီး! (${next.savedCount} ခု)`
+            : `🎉 Masterpiece saved! (${next.savedCount} total)`,
+        );
         window.setTimeout(() => setJustSaved(false), 2200);
       } else setError('PNG export failed. Please try again.');
     }, 'image/png');
@@ -524,6 +566,63 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
             <span>{stayInside ? '🔒 Inside Lines' : '🔓 Free Brush'}</span>
           </button>
         </div>
+        <div className="joy-quick-row" role="group" aria-label="Creative extras">
+          <button
+            type="button"
+            className={`joy-pill-btn ${challenge ? 'is-active' : ''}`}
+            onClick={spinChallenge}
+          >
+            <Dices size={16} aria-hidden="true" />
+            <span>{language === 'my' ? '၃ ရောင် စိန်ခေါ်မှု' : '3-Color Spin'}</span>
+          </button>
+          <button
+            type="button"
+            className="joy-pill-btn"
+            disabled={!ready || !actions.length}
+            onClick={() => setReplayOpen(true)}
+          >
+            <Film size={16} aria-hidden="true" />
+            <span>{language === 'my' ? 'Time-Lapse ဗီဒီယို' : 'Time-Lapse'}</span>
+          </button>
+          <button
+            type="button"
+            className="joy-pill-btn"
+            onClick={() => setGalleryOpen(true)}
+          >
+            <Award size={16} aria-hidden="true" />
+            <span>{language === 'my' ? 'ပြခန်းနှင့် ဆုတံဆိပ်' : 'My Badges'}</span>
+          </button>
+        </div>
+        {challenge && (
+          <div className="joy-challenge-bar" role="region" aria-label="3-Color Challenge palette">
+            <div className="joy-challenge-meta">
+              <strong>🎲 {language === 'my' ? challenge.my : challenge.name}</strong>
+              <small>{language === 'my' ? 'ဒီ ၃ ရောင်တည်းနဲ့ ပြီးအောင် ခြယ်ကြည့်မယ်!' : 'Try finishing this picture with only these 3 colors!'}</small>
+            </div>
+            <div className="joy-challenge-swatches">
+              {challenge.colors.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  className={`joy-challenge-swatch ${color === hex ? 'is-selected' : ''}`}
+                  style={{ background: hex, color: ink(hex) }}
+                  onClick={() => choose(hex)}
+                  aria-label={`Use challenge color ${hex}`}
+                >
+                  {color === hex && <Check size={14} strokeWidth={3} />}
+                </button>
+              ))}
+            </div>
+            <div className="joy-challenge-actions">
+              <button type="button" className="joy-mini-btn" onClick={spinChallenge}>
+                {language === 'my' ? 'ပြန်လှည့်' : 'Spin'}
+              </button>
+              <button type="button" className="joy-mini-btn" onClick={() => setChallenge(null)}>
+                {language === 'my' ? 'ပိတ်' : 'Clear'}
+              </button>
+            </div>
+          </div>
+        )}
         <div className="paint-palettes" role="group" aria-label="Color palettes">
           {Object.entries(PALETTES).map(([name, shades]) => (
             <button key={name} type="button" aria-pressed={palette === name} onClick={() => setPalette(name)}>
@@ -630,6 +729,48 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
           ))}
         </div>
       </dialog>
+      <TimeLapseModal
+        open={replayOpen}
+        img={loaded?.img}
+        actions={actions}
+        title={item.en}
+        artId={artId}
+        language={language}
+        onClose={() => setReplayOpen(false)}
+        onSaveBlob={(blob, filename) => {
+          download(blob, filename);
+          recordArtistEvent('save');
+          triggerCelebration(language === 'my' ? '🎬 ဗီဒီယို သိမ်းပြီးပါပြီ!' : '🎬 Time-lapse video saved!');
+        }}
+      />
+      <ArtistGalleryModal
+        open={galleryOpen}
+        language={language}
+        onClose={() => setGalleryOpen(false)}
+        onSelectPicture={(pic) => choosePicture(pic)}
+      />
+      {confettiKey > 0 && toast && (
+        <div key={confettiKey} className="joy-confetti" aria-hidden="true">
+          {CONFETTI_PIECES.map((p) => (
+            <span
+              key={p.id}
+              className="joy-confetti-piece"
+              style={{
+                left: p.left,
+                background: p.color,
+                '--drift': p.drift,
+                '--dur': p.dur,
+                '--delay': p.delay,
+              }}
+            />
+          ))}
+        </div>
+      )}
+      {toast && (
+        <div className="joy-toast" role="status" aria-live="polite">
+          {toast}
+        </div>
+      )}
     </section>
   );
 }

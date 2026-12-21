@@ -8,6 +8,8 @@ import { gifts, storyPath, sources } from '../gift/offers.js';
 import { isPictureFree, isStoryFree, useClubAccess } from '../services/clubAccess.js';
 import PaidPacksSection from './PaidPacksSection.jsx';
 import BookPreviewModal from './BookPreviewModal.jsx';
+import { computeBadges, listPaintedGallery, readArtistProgress } from './artistProgress.js';
+import './art-joy.css';
 import LiveStoryBuddy from './LiveStoryBuddy.jsx';
 import BedtimeStoryPlayer from './BedtimeStoryPlayer.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
@@ -176,6 +178,12 @@ export default function StudioHome() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [bookFilter, setBookFilter] = useState('all'); // all | free | vip | ai
   const [aiStoryIds, setAiStoryIds] = useState([]);
+  const [artistStats, setArtistStats] = useState(() => {
+    const prog = readArtistProgress();
+    const painted = listPaintedGallery().length;
+    const badges = computeBadges(prog, painted).filter((b) => b.unlocked).length;
+    return { streak: prog.streakDays, painted, badges, totalBadges: 6 };
+  });
   const pics = expanded ? PICTURES : featured.map(id => PICTURES.find(p => p.artId === id));
   const other = new URLSearchParams({ lang: my ? 'en' : 'my' });
   if (storiesView) other.set('view', 'stories');
@@ -183,6 +191,14 @@ export default function StudioHome() {
   useEffect(() => {
     document.documentElement.lang = lang;
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    const syncStats = () => {
+      const prog = readArtistProgress();
+      const painted = listPaintedGallery().length;
+      const badges = computeBadges(prog, painted).filter((b) => b.unlocked).length;
+      setArtistStats({ streak: prog.streakDays, painted, badges, totalBadges: 6 });
+    };
+    window.addEventListener('trendy-artist-progress', syncStats);
+    return () => window.removeEventListener('trendy-artist-progress', syncStats);
   }, []);
   useEffect(() => {
     fetch('/bedtime-audio/manifest.json')
@@ -394,6 +410,15 @@ export default function StudioHome() {
             : (my
               ? 'အခမဲ့ A4 · အိမ်သုံးအတွက်သာ · ဆိုင်/ပြန်ရောင်းလိုပါက လိုင်စင်မှာယူနိုင်ပါသည်'
               : 'Free A4 PDF · Personal home use · Shop & seller packs available')}</small>
+          {(artistStats.painted > 0 || artistStats.badges > 0) && (
+            <a className="studio-artist-pill" href={paint}>
+              <span>🔥 <b>{artistStats.streak || 1}d</b></span>
+              <span>·</span>
+              <span>🎨 <b>{artistStats.painted}</b></span>
+              <span>·</span>
+              <span>🏆 <b>{artistStats.badges}/{artistStats.totalBadges}</b></span>
+            </a>
+          )}
         </div>
       </section>
       )}

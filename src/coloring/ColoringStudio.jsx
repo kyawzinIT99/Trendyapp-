@@ -5,6 +5,7 @@ import ClubGateBanner from '../components/ClubGateBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { useClubAccess } from '../services/clubAccess.js';
 import { printCurrentPage, saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
+import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { paintedImage, readPaint, savePaint } from './paint.js';
 import {
@@ -57,6 +58,12 @@ const startPainting = initialParams.get('paint') === '1';
 const scene = Number(initialParams.get('scene'));
 const firstPage = Number.isInteger(scene) && scene >= 1 && scene <= initialTheme.pages.length ? scene : 1;
 
+function getInitialBookLang() {
+  const p = initialParams.get('lang');
+  if (p === 'en' || p === 'my' || p === 'both') return p;
+  return readStudioLang('en') === 'my' ? 'my' : 'en';
+}
+
 export default function ColoringStudio() {
   const { isClub } = useClubAccess();
   const [clubGateFeature, setClubGateFeature] = useState(null);
@@ -69,7 +76,7 @@ export default function ColoringStudio() {
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
   const [subtitle, setSubtitle] = useState('');
-  const [language, setLanguage] = useState(initialParams.get('lang') === 'en' ? 'en' : 'my');
+  const [language, setLanguage] = useState(getInitialBookLang);
   const [themeId, setThemeId] = useState(initialTheme.id);
   const [paperSize, setPaperSize] = useState('a4');
   const [singleSided, setSingleSided] = useState(false);
@@ -282,25 +289,27 @@ export default function ColoringStudio() {
   const nameCount = graphemeCount(name);
   const canExport = validation.ok && fontsReady;
   const rendering = exportState.status === 'rendering';
+  const uiLang = readStudioLang('en');
+  const tr = (k, v) => tStudio(uiLang, k, v);
 
   return (
     <div className={painting ? 'cs-page is-painting' : 'cs-page'}>
       <header className="cs-header">
-        <a className="cs-back" href={(import.meta.env.VITE_MOBILE_APP === '1' ? './index.html' : './') + (language === 'my' ? '?lang=my' : '')} aria-label="Back to Home">← {language === 'my' ? 'ပင်မ' : 'Home'}</a>
+        <a className="cs-back" href={(import.meta.env.VITE_MOBILE_APP === '1' ? './index.html' : './') + '?lang=' + uiLang} aria-label="Back to Home">← {tr('home')}</a>
         <div className="cs-title">
-          <h1>Coloring Book Studio</h1>
+          <h1>{tr('bk_title')}</h1>
           <p>{language === 'my'
             ? `ဆေးရောင်ခြယ်စာအုပ် · အသက် ၄–၁၅ · Print-ready ${paper.label} PDF`
             : `Ages 4–15 · Print-ready ${paper.label} PDF`}</p>
         </div>
-        <a className="cs-cross" href={import.meta.env.VITE_MOBILE_APP === '1' ? '../birthday/index.html' : '../birthday/'}>🎂 Birthday</a>
+        <a className="cs-cross" href={(import.meta.env.VITE_MOBILE_APP === '1' ? '../birthday/index.html' : '../birthday/') + '?lang=' + uiLang}>🎂 {tr('tab_birthday')}</a>
       </header>
 
       <main className="cs-main">
         <div className="cs-segment cs-mode" role="group" aria-label="Studio mode">
           <button type="button" aria-pressed={!painting} className={!painting ? 'is-active' : ''}
             onClick={() => setPainting(false)}>
-            <BookOpen size={18} /> Book
+            <BookOpen size={18} /> {tr('bk_mode_book')}
           </button>
           <button type="button" aria-pressed={painting} className={painting ? 'is-active' : ''} disabled={rendering}
             onClick={() => {
@@ -311,7 +320,7 @@ export default function ColoringStudio() {
                 setPainting(true);
               }
             }}>
-            <Palette size={18} /> Paint Live
+            <Palette size={18} /> {tr('bk_mode_paint')}
           </button>
         </div>
         {painting ? (
@@ -392,8 +401,8 @@ export default function ColoringStudio() {
             aria-expanded={showAllPages}
           >
             {showAllPages
-              ? (language === 'my' ? 'စာမျက်နှာအားလုံး ပိတ်မည်' : 'Hide All Pages Grid')
-              : (language === 'my' ? `စာမျက်နှာအားလုံး စစ်ကြည့်မည် (${pages.length})` : `Preview All ${pages.length} Pages (Grid)`)}
+              ? tr('bk_grid_hide')
+              : tr('bk_grid_show', { count: pages.length })}
           </button>
           {showAllPages && (
             <div className="cs-contact-sheet" role="region" aria-label="All pages overview">
@@ -430,13 +439,13 @@ export default function ColoringStudio() {
           <div className="cs-step-head">
             <span>1</span>
             <div>
-              <strong>{language === 'my' ? 'စာအုပ် အချက်အလက်' : 'Step 1 · Book Setup'}</strong>
-              <small>{language === 'my' ? 'နာမည်၊ ဘာသာနှင့် စာအုပ်ပုံစံ ရွေးပါ' : 'Name, language & artwork collection'}</small>
+              <strong>{tr('bk_step1')}</strong>
+              <small>{tr('bk_step1_sub')}</small>
             </div>
           </div>
 
           <label className="cs-field">
-            <span className="cs-label">{language === 'my' ? 'ကလေးနာမည်' : 'Child’s Name'} <em>*</em></span>
+            <span className="cs-label">{tr('bk_child_name')} <em>*</em></span>
             <input
               type="text"
               value={name}
@@ -456,7 +465,7 @@ export default function ColoringStudio() {
 
           <div className="cs-row">
             <label className="cs-field cs-age">
-              <span className="cs-label">{language === 'my' ? 'အသက်' : 'Age'} <small>(opt.)</small></span>
+              <span className="cs-label">{tr('bk_age')} <small>({tr('bd_optional')})</small></span>
               <input
                 type="text"
                 inputMode="numeric"
@@ -470,7 +479,7 @@ export default function ColoringStudio() {
             </label>
 
             <div className="cs-field">
-              <span className="cs-label">{language === 'my' ? 'ဘာသာ' : 'Language'}</span>
+              <span className="cs-label">{tr('bk_lang')}</span>
               <div className="cs-segment" role="radiogroup" aria-label="Language">
                 {LANG_OPTIONS.map((opt) => (
                   <button
@@ -490,7 +499,7 @@ export default function ColoringStudio() {
           </div>
 
           <div className="cs-field">
-              <span className="cs-label">{language === 'my' ? 'စာအုပ်ပုံစံ' : 'Book Collection'} <small>{PICTURES.length} pictures</small></span>
+              <span className="cs-label">{tr('bk_collection')} <small>{PICTURES.length} pictures</small></span>
             <div className="cs-themes" role="radiogroup" aria-label="Theme">
               {THEMES.map((t) => (
                 <button
@@ -518,13 +527,13 @@ export default function ColoringStudio() {
           <div className="cs-step-head is-spaced">
             <span>2</span>
             <div>
-              <strong>{language === 'my' ? 'Print Production အပြင်အဆင်' : 'Step 2 · Print Production'}</strong>
-              <small>{language === 'my' ? 'A4/A5၊ 300 DPI၊ Color Test နှင့် ဆိုင်သုံး clean layout' : 'Paper size, resolution, bonus pages & clean seller print'}</small>
+              <strong>{tr('bk_step2')}</strong>
+              <small>{tr('bk_step2_sub')}</small>
             </div>
           </div>
 
           <div className="cs-field">
-            <span className="cs-label">{language === 'my' ? 'မျက်နှာဖုံး စတိုင်' : 'Cover Style'}</span>
+            <span className="cs-label">{tr('bk_cover_style')}</span>
             <div className="cs-pills">
               <button
                 type="button"
@@ -532,7 +541,7 @@ export default function ColoringStudio() {
                 onClick={() => setColorCover(true)}
                 disabled={rendering}
               >
-                {language === 'my' ? 'ရောင်စုံ မျက်နှာဖုံး' : 'Full-Color Cover'}
+                {tr('bk_cover_color')}
               </button>
               <button
                 type="button"
@@ -540,7 +549,7 @@ export default function ColoringStudio() {
                 onClick={() => setColorCover(false)}
                 disabled={rendering}
               >
-                {language === 'my' ? 'အဖြူအမဲ (B&W)' : 'Classic B&W Cover'}
+                {tr('bk_cover_bw')}
               </button>
             </div>
           </div>
@@ -562,7 +571,7 @@ export default function ColoringStudio() {
           </label>
           <div className="cs-split">
             <div className="cs-field">
-              <span className="cs-label">{language === 'my' ? 'စာရွက်' : 'Paper'}</span>
+              <span className="cs-label">{tr('bk_paper')}</span>
               <div className="cs-pills">
                 {Object.values(PAPER_SIZES).map((p) => (
                   <button
@@ -580,7 +589,7 @@ export default function ColoringStudio() {
             </div>
 
             <div className="cs-field">
-              <span className="cs-label">{language === 'my' ? 'စာရေးလေ့ကျင့်' : 'Tracing'}</span>
+              <span className="cs-label">{tr('bk_tracing')}</span>
               <div className="cs-pills">
                 {Object.values(TRACING_MODES).map((m) => (
                   <button
@@ -600,7 +609,7 @@ export default function ColoringStudio() {
 
           <div className="cs-pro-box" aria-label="VIP print production options">
             <div className="cs-pro-head">
-              <strong>{language === 'my' ? 'Pro Production (VIP)' : 'Pro Print Studio Options'}</strong>
+              <strong>{tr('bk_pro_opts')}</strong>
               <span className={isClub ? 'cs-vip-chip is-unlocked' : 'cs-vip-chip'}>
                 {isClub ? 'VIP ACTIVE' : 'CLUB VIP'}
               </span>
@@ -677,7 +686,7 @@ export default function ColoringStudio() {
           <div className="cs-step-head">
             <span>3</span>
             <div>
-              <strong>{language === 'my' ? 'Preview & Export' : 'Step 3 · Preview & Export'}</strong>
+              <strong>{tr('bk_step3')}</strong>
               <small>
                 {pages.length} pages · {paper.label} · {isClub && quality === 'print' ? '300 DPI Lossless PNG' : '200 DPI High Quality'}
                 {singleSided ? ' · Single-sided' : ''}
@@ -691,7 +700,7 @@ export default function ColoringStudio() {
             onClick={() => startPdfExport(true)}
             disabled={!canExport || rendering}
           >
-            <span>2-Page Sample PDF (Cover + Page 1)</span>
+            <span>{tr('bk_sample_pdf')}</span>
             <span className="cs-badge-free">FREE</span>
           </button>
 
@@ -758,7 +767,7 @@ export default function ColoringStudio() {
                     if (!res?.ok && !res?.cancelled) triggerDownload(exportState.blob, exportState.filename);
                   }}
                 >
-                  <Share2 size={15} /> {language === 'my' ? 'PDF မျှဝေမည်' : 'Share PDF'}
+                  <Share2 size={15} /> {tr('bk_share_pdf')}
                 </button>
                 <button type="button" className="cs-link" onClick={() => triggerDownload(exportState.blob, exportState.filename)}>
                   Download {exportState.filename} again
@@ -769,13 +778,13 @@ export default function ColoringStudio() {
 
           <div className="cs-sub-actions">
             <button type="button" className="cs-btn cs-btn-outline" onClick={shareCurrentPng} disabled={!canExport || pngBusy || rendering}>
-              <Share2 size={15} /> {language === 'my' ? 'မျှဝေ' : 'Share Page'}
+              <Share2 size={15} /> {tr('bk_share_page')}
             </button>
             <button type="button" className="cs-btn cs-btn-outline" onClick={downloadCurrentPng} disabled={!canExport || pngBusy || rendering}>
-              {pngBusy ? '…' : 'This Page PNG'}
+              {pngBusy ? '…' : tr('bk_page_png')}
             </button>
             <button type="button" className="cs-btn cs-btn-outline" onClick={() => printCurrentPage('Trendy Coloring Page')} disabled={!fontsReady || !artReady}>
-              🖨 Print Page
+              🖨 {tr('bk_print_page')}
             </button>
           </div>
 
@@ -805,14 +814,12 @@ export default function ColoringStudio() {
           })()}
 
           <p className="cs-privacy">
-            {language === 'my'
-              ? 'စာအုပ်တစ်ခုလုံးကို သင့်ဖုန်းထဲမှာပဲ ဖန်တီးပါတယ်။ ကလေးနာမည်ကို ဘယ်နေရာမှ မပို့ပါ။'
-              : 'Created right on your device. Names are never uploaded.'}
+            {tr('bk_privacy')}
           </p>
         </section>
         </>}
       </main>
-      <MobileTabBar active="paint" lang={language === 'my' ? 'my' : 'en'} basePrefix="./" />
+      <MobileTabBar active="paint" lang={uiLang} basePrefix="./" />
     </div>
   );
 }

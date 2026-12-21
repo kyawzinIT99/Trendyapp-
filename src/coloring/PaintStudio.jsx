@@ -520,10 +520,10 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
           {expanded && (
             <a
               className="paint-exit-home"
-              href={(import.meta.env.VITE_MOBILE_APP === '1' ? './index.html' : './') + (language === 'my' ? '?lang=my' : '')}
+              href={(import.meta.env.VITE_MOBILE_APP === '1' ? './index.html' : './') + '?lang=' + readStudioLang(language)}
               aria-label="Back to Home"
             >
-              ← {language === 'my' ? 'ပင်မ' : 'Home'}
+              ← {tStudio(readStudioLang(language), 'home')}
             </a>
           )}
           <button
@@ -535,7 +535,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
             data-testid="paint-save-top-btn"
           >
             {justSaved ? <Check size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
-            <span>{justSaved ? (language === 'my' ? 'သိမ်းပြီး' : 'Saved!') : (language === 'my' ? 'သိမ်းမယ်' : 'Save')}</span>
+            <span>{justSaved ? tStudio(readStudioLang(language), 'saved') : tStudio(readStudioLang(language), 'save')}</span>
           </button>
           <button
             type="button"
@@ -546,7 +546,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
             data-testid="paint-share-top-btn"
           >
             <Share2 size={16} aria-hidden="true" />
-            <span>{language === 'my' ? 'မျှဝေ' : 'Share'}</span>
+            <span>{tStudio(readStudioLang(language), 'share')}</span>
           </button>
           <button type="button" className="paint-expand-btn"
             aria-label={expanded ? 'Exit expanded view' : 'Expand picture'}

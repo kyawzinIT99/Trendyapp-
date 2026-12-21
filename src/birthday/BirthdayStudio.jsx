@@ -19,7 +19,7 @@ import { VoiceGreeting } from './VoiceGreeting.jsx';
 import LiveVoiceCardHelper from './LiveVoiceCardHelper.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
-import { readStudioLang } from '../services/studioLocale.js';
+import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
 import { findSoundtrack, loadSoundtrack, mixVoiceWithMusic } from './soundtracks.js';
 import { canExportMp4, exportMp4, voiceCodec } from './encoder.js';
@@ -483,17 +483,17 @@ export default function BirthdayStudio() {
   const rendering = exportState.status === 'rendering';
   const editsLocked = rendering;
   const comboCount = SCENES.length * PALETTES.length * FRAMES.length;
+  const uiLang = readStudioLang('en');
+  const tr = (k, v) => tStudio(uiLang, k, v);
 
   return (
     <div className="bs-page">
       <InAppBrowserBanner lang={language === 'my' ? 'my' : 'en'} />
       <header className="bs-header">
-        <a className="bs-back" href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html' : '../'}>← Home</a>
+        <a className="bs-back" href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html' : '../'}>← {tr('home')}</a>
         <div>
-          <h1>Birthday Studio</h1>
-          <p>{language === 'my'
-            ? `မွေးနေ့ ဗီဒီယိုကတ် · ဒီဇိုင်း ${comboCount} မျိုး`
-            : `30s video cards · ${comboCount} custom styles`}</p>
+          <h1>{tr('bd_title')}</h1>
+          <p>{tr('bd_sub', { count: comboCount })}</p>
         </div>
         {isClub
           ? <span className="bs-club-pill">🌟 Club VIP</span>
@@ -523,9 +523,9 @@ export default function BirthdayStudio() {
           <audio ref={soundRef} preload="auto" />
           <div className="bs-play-row">
             <button type="button" className="bs-play" onClick={togglePlay} disabled={voiceBusy || rendering || !layout}>
-              {playing ? 'Ⅱ  Pause' : voice ? '▶  Play with family voice' : trackId !== 'silent' ? '▶  Play with music' : '▶  Play silently'}
+              {playing ? 'Ⅱ  Pause' : voice ? `▶  ${tr('bd_play_voice')}` : trackId !== 'silent' ? `▶  ${tr('bd_play_music')}` : `▶  ${tr('bd_play_silent')}`}
             </button>
-            <button type="button" className="bs-replay" onClick={() => playCard(true)} disabled={voiceBusy || rendering || !layout}>↻ Replay</button>
+            <button type="button" className="bs-replay" onClick={() => playCard(true)} disabled={voiceBusy || rendering || !layout}>↻ {tr('bd_replay')}</button>
           </div>
           {playError && <p role="alert" className="bs-note">Audio could not start. Tap Replay or try another browser.</p>}
           <div className="bs-transport">
@@ -547,9 +547,9 @@ export default function BirthdayStudio() {
 
         <section className="bs-style-box" aria-label="Choose style">
           <div className="bs-style-head">
-            <span className="bs-label">{language === 'my' ? 'ဒီဇိုင်း' : 'Design'} <small>({comboCount} combos)</small></span>
+            <span className="bs-label">{tr('bd_design')} <small>({comboCount} combos)</small></span>
             <button type="button" className="bs-shuffle" onClick={shuffleDesign} disabled={editsLocked}>
-              🎲 Shuffle
+              🎲 {tr('bd_shuffle')}
             </button>
           </div>
 
@@ -635,7 +635,7 @@ export default function BirthdayStudio() {
                 onClick={() => photoInputRef.current?.click()}
                 disabled={editsLocked}
               >
-                📷 {language === 'my' ? 'ဓာတ်ပုံ ထည့်ရန် (ဖုန်းထဲမှာသာ သိမ်း)' : 'Optional photo (stays on device)'}
+                📷 {tr('bd_photo_add')}
               </button>
             )}
           </div>
@@ -652,12 +652,12 @@ export default function BirthdayStudio() {
           />
 
           <label className="bs-field">
-            <span className="bs-label">{language === 'my' ? 'နာမည်' : 'Name'} <em>*</em></span>
+            <span className="bs-label">{tr('bd_name')} <em>*</em></span>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={language === 'my' ? 'ဥပမာ – မောင်မောင်' : 'e.g. Mia'}
+              placeholder={tr('bd_name_ph')}
               autoComplete="off"
               enterKeyHint="next"
               disabled={editsLocked}
@@ -673,7 +673,7 @@ export default function BirthdayStudio() {
 
           <div className="bs-row">
             <label className="bs-field bs-age">
-              <span className="bs-label">{language === 'my' ? 'အသက်' : 'Age'} <small>(optional)</small></span>
+              <span className="bs-label">{tr('bd_age')} <small>({tr('bd_optional')})</small></span>
               <input
                 type="text"
                 inputMode="numeric"
@@ -686,7 +686,7 @@ export default function BirthdayStudio() {
               {fieldErrors.age && <b className="bs-error">{(language === 'my' ? ERROR_TEXT_MY : ERROR_TEXT_EN).invalid_age}</b>}
             </label>
             <div className="bs-field bs-lang">
-              <span className="bs-label">{language === 'my' ? 'ဘာသာ' : 'Language'}</span>
+              <span className="bs-label">{tr('bd_language')}</span>
               <div className="bs-segment" role="radiogroup" aria-label="Language">
                 {LANG_OPTIONS.map((opt) => (
                   <button
@@ -707,7 +707,7 @@ export default function BirthdayStudio() {
 
           <div className="bs-field bs-greeting-card">
             <div className="bs-greeting-head">
-              <span className="bs-label">{language === 'my' ? 'ဆုတောင်းစာ' : 'Greeting'} <small>(optional)</small></span>
+              <span className="bs-label">{tr('bd_greeting')} <small>({tr('bd_optional')})</small></span>
               {greeting && (
                 <button
                   type="button"
@@ -715,7 +715,7 @@ export default function BirthdayStudio() {
                   onClick={() => { setGreeting(''); setPresetId(null); }}
                   disabled={editsLocked}
                 >
-                  {language === 'en' ? 'Clear' : language === 'my' ? 'ဖျက်မယ်' : 'Clear · ဖျက်မယ်'}
+                  {tr('bd_clear')}
                 </button>
               )}
             </div>
@@ -798,10 +798,10 @@ export default function BirthdayStudio() {
           )}
           <div className="bs-ready-actions">
             <button type="button" className="bs-btn bs-btn-secondary" onClick={downloadPng} disabled={!canExport || pngBusy || rendering}>
-              {pngBusy ? '…' : (language === 'my' ? 'PNG ဒေါင်းရန်' : 'Download PNG')} <span className="bs-free">FREE</span>
+              {pngBusy ? '…' : tr('bd_dl_png')} <span className="bs-free">FREE</span>
             </button>
             <button type="button" className="bs-btn bs-btn-secondary" onClick={sharePng} disabled={!canExport || pngBusy || rendering} data-testid="bs-share-png">
-              {language === 'my' ? 'ကတ် မျှဝေမယ်' : 'Share Card'}
+              {tr('bd_share_card')}
             </button>
           </div>
 
@@ -821,10 +821,10 @@ export default function BirthdayStudio() {
               disabled={!canExport || rendering || mp4Support !== true || voiceSupported === null}
             >
               {rendering
-                ? `${language === 'my' ? 'ဗီဒီယို လုပ်နေသည်…' : 'Rendering…'} ${Math.round((exportState.progress || 0) * 100)}%`
+                ? `${tr('bd_rendering')} ${Math.round((exportState.progress || 0) * 100)}%`
                 : (
                   <>
-                    <span>{language === 'my' ? '30s ဗီဒီယို လုပ်ရန်' : 'Create 30s MP4 Video'}</span>
+                    <span>{tr('bd_create_mp4')}</span>
                     {!isClub && <span className="bs-vip-inline">CLUB VIP</span>}
                   </>
                 )}
@@ -858,10 +858,10 @@ export default function BirthdayStudio() {
               </p>
               <div className="bs-ready-actions">
                 <button type="button" className="bs-btn bs-btn-primary" disabled={voiceBusy} onClick={() => triggerDownload(exportState.blob, exportState.filename)}>
-                  {language === 'my' ? 'MP4 ဒေါင်းရန်' : 'Download MP4'}
+                  {tr('bd_dl_mp4')}
                 </button>
                 <button type="button" className="bs-btn bs-btn-secondary" onClick={shareVideo} disabled={voiceBusy}>
-                  {language === 'my' ? 'မျှဝေရန်' : 'Share'}
+                  {tr('share')}
                 </button>
               </div>
               <button type="button" className="bs-link" onClick={startExport} disabled={!canExport}>Render again after edits</button>
@@ -950,7 +950,7 @@ export default function BirthdayStudio() {
           </div>
         </div>
       )}
-      <MobileTabBar active="birthday" lang={readStudioLang(language === 'my' ? 'my' : 'en')} basePrefix="../" />
+      <MobileTabBar active="birthday" lang={uiLang} basePrefix="../" />
     </div>
   );
 }

@@ -4,11 +4,14 @@ import { findSoundtrack, SOUNDTRACKS } from './soundtracks.js';
 import { isBirthdayTrackFree } from '../services/clubAccess.js';
 import { decodeTrack } from './voice.js';
 import { TIMELINE } from './template.js';
+import { readStudioLang, tStudio } from '../services/studioLocale.js';
 
 const limit = TIMELINE.duration;
 const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
 
 export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, onChange, locked, onBusy, onPreview, supported, isClub = false, onRequireClub, language = 'en' }) {
+  const uiLang = readStudioLang('en');
+  const tr = (k, v) => tStudio(uiLang, k, v);
   const showMy = language === 'my' || language === 'both';
   const [phase, setPhase] = useState('idle');
   const [elapsed, setElapsed] = useState(0);
@@ -116,7 +119,7 @@ export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, o
   return (
     <section className="bs-voice" aria-label="Birthday soundtrack and family voice">
       <div className="bs-label">
-        {showMy ? 'မွေးနေ့သီချင်း · ' : ''}Birthday soundtrack <small>({SOUNDTRACKS.length} styles)</small>
+        {tr('bd_soundtrack')} <small>({SOUNDTRACKS.length} styles)</small>
       </div>
       {!supported ? <p className="bs-note">Audio unavailable here. Open Birthday Studio in Chrome or Safari to export with sound.</p> : (
         <>
@@ -149,7 +152,7 @@ export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, o
               disabled={locked || phase !== 'idle'}
               onClick={() => onTrack('silent')}
             >
-              <span className="bs-track-head"><span>🔇 Silent video</span><em>Mute</em></span>
+              <span className="bs-track-head"><span>🔇 {tr('bd_silent_video')}</span><em>Mute</em></span>
               {showMy && <small>အသံမပါ</small>}
             </button>
           </div>
@@ -163,16 +166,16 @@ export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, o
           )}
           {voice && !mixMusic && <p role="status">Family voice only. Tick above to add soft background music.</p>}
 
-          <div className="bs-label">{showMy ? 'မိသားစုအသံ · ' : ''}Family voice <small>(optional)</small></div>
-          <p>Record a wish or choose a voice note up to 30 seconds.</p>
+          <div className="bs-label">{tr('bd_family_voice')} <small>({tr('bd_optional')})</small></div>
+          <p>{tr('bd_voice_hint')}</p>
           <div className="bs-voice-actions">
             {phase === 'idle' && (
               <>
                 {canRecord && <button className="bs-btn bs-btn-primary" type="button" disabled={locked} onClick={record}>
-                  <Mic size={16} /> {voice ? 'Record again' : 'Record'}
+                  <Mic size={16} /> {voice ? 'Record again' : tr('bd_record')}
                 </button>}
                 <button className="bs-btn bs-btn-secondary" type="button" disabled={locked} onClick={() => fileInput.current.click()}>
-                  <Upload size={16} /> {voice ? 'Replace file' : 'Choose audio'}
+                  <Upload size={16} /> {voice ? 'Replace file' : tr('bd_choose_audio')}
                 </button>
                 <input ref={fileInput} type="file" hidden aria-label="Audio file" accept="audio/*,.m4a,.wav,.mp3,.ogg,.webm" onChange={event => {
                   const file = event.target.files?.[0];
@@ -197,7 +200,7 @@ export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, o
             </button>
           )}
           {error && <p className="bs-error" role="alert">{error}</p>}
-          <p>{showMy ? 'အသံကို ဗီဒီယိုထဲမှာသာ ထည့်ပေးပါမယ်။ ' : ''}Voice stays on this device until you share.</p>
+          <p>{tr('bd_voice_privacy')}</p>
         </>
       )}
     </section>

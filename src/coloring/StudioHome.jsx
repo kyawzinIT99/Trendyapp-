@@ -27,8 +27,6 @@ const via = sources.includes(params.get('via')) ? params.get('via') : 'other';
 const isNativeMobile = import.meta.env.VITE_MOBILE_APP === '1';
 const storiesView = isNativeMobile && params.get('view') === 'stories';
 const pageFile = isNativeMobile ? './index.html' : './';
-const book = pageFile + '?book=1&lang=' + lang;
-const paint = pageFile + '?paint=1&lang=' + lang + '&theme=all-pictures';
 const featured = ['future-hover-board', 'future-robo-puppy', 'char-pocket-fox', 'ocean-turtle', 'char-mecha-robot', 'cozy-boba-panda'];
 const day = () => new Date().toISOString().slice(0, 10);
 const pending = new Set();
@@ -289,11 +287,11 @@ export default function StudioHome() {
         </button>
       </div>
       <nav className="studio-drawer-nav" aria-label="Studio">
-        <a href={paint} data-activity="paint" onClick={() => setMenuOpen(false)}>
+        <a href={pageFile + '?paint=1&lang=' + uiLang + '&theme=all-pictures'} data-activity="paint" onClick={() => setMenuOpen(false)}>
           <Paintbrush />
           <span><strong>{my ? 'ဆေးခြယ်မယ်' : 'Paint Live'}</strong><small>{my ? 'ပုံ ၇၉ ပုံ · မျဉ်းအတွင်းခြယ်' : '79 pictures · Inside-Lines'}</small></span>
         </a>
-        <a href={pageFile + '?draw=1&lang=' + lang} data-activity="paint" onClick={() => setMenuOpen(false)}>
+        <a href={pageFile + '?draw=1&lang=' + uiLang} data-activity="paint" onClick={() => setMenuOpen(false)}>
           <Pencil />
           <span><strong>{my ? 'ခြစ်ဆွဲခန်း' : 'Draw & Scratch'}</strong><small>{my ? 'စုတ်တံ ၅ မျိုး · အချက်အလက် ၅ ခု' : '5 brushes · Rainbow foil'}</small></span>
         </a>
@@ -301,11 +299,11 @@ export default function StudioHome() {
           <BookOpen />
           <span><strong>{my ? 'ပုံပြင်များ' : 'Storybooks'}</strong><small>{my ? 'ပုံပြင် ၃၅ · အိပ်ရာဝင်ဗီဒီယို' : '35 books · Bedtime Cinema'}</small></span>
         </a>
-        <a href={book} data-activity="book" onClick={() => setMenuOpen(false)}>
+        <a href={pageFile + '?book=1&lang=' + uiLang} data-activity="book" onClick={() => setMenuOpen(false)}>
           <BookPlus />
           <span><strong>{my ? 'စာအုပ်ဖန်တီးမယ်' : 'Create a Book'}</strong><small>{my ? 'ကိုယ်ပိုင်စာအုပ် ဖန်တီးရန်' : 'Custom printable PDF'}</small></span>
         </a>
-        <a href={isNativeMobile ? '../birthday/index.html' : '../birthday/'} data-activity="birthday" onClick={() => setMenuOpen(false)}>
+        <a href={(isNativeMobile ? '../birthday/index.html' : '../birthday/') + '?lang=' + uiLang} data-activity="birthday" onClick={() => setMenuOpen(false)}>
           <CakeSlice />
           <span><strong>{my ? 'မွေးနေ့ကတ်' : 'Birthday Studio'}</strong><small>{my ? 'ဗီဒီယိုနှင့် ကတ်ဒီဇိုင်း' : 'Cards & video wishes'}</small></span>
         </a>
@@ -405,7 +403,7 @@ export default function StudioHome() {
               ? 'အခမဲ့ A4 · အိမ်သုံးအတွက်သာ · ဆိုင်/ပြန်ရောင်းလိုပါက လိုင်စင်မှာယူနိုင်ပါသည်'
               : 'Free A4 PDF · Personal home use · Shop & seller packs available')}</small>
           {(artistStats.painted > 0 || artistStats.badges > 0) && (
-            <a className="studio-artist-pill" href={paint}>
+            <a className="studio-artist-pill" href={pageFile + '?paint=1&lang=' + uiLang + '&theme=all-pictures'}>
               <span>🔥 <b>{artistStats.streak || 1}d</b></span>
               <span>·</span>
               <span>🎨 <b>{artistStats.painted}</b></span>
@@ -434,7 +432,7 @@ export default function StudioHome() {
             <a href="#print-packs" className="is-primary">
               {my ? 'Paid PDF စာအုပ်များ ကြည့်မယ်' : 'View Paid Print Books'} <ArrowRight />
             </a>
-            <a href={book} data-activity="book">
+            <a href={pageFile + '?book=1&lang=' + uiLang} data-activity="book">
               {my ? 'A4/A5 စိတ်ကြိုက်စာအုပ် လုပ်မယ်' : 'Create A4/A5 Book'}
             </a>
             <a
@@ -618,7 +616,7 @@ export default function StudioHome() {
         <div className="studio-section-title">
           <h2>{my ? 'ဆေးခြယ်မယ့်ပုံ ရွေးပါ' : 'Pick a picture to paint'}</h2>
           {isNativeMobile ? (
-            <a href={paint} data-activity="paint">
+            <a href={pageFile + '?paint=1&lang=' + uiLang + '&theme=all-pictures'} data-activity="paint">
               {my ? `အားလုံး ${toMyanmarDigits(PICTURES.length)}` : `Paint all ${PICTURES.length}`} <ArrowRight />
             </a>
           ) : (
@@ -630,7 +628,7 @@ export default function StudioHome() {
         <div id="picture-list" className="studio-pictures">
           {pics.map(pic => {
             const locked = !isClub && !isPictureFree(pic.artId);
-            return <a key={pic.artId} data-activity="paint" href={paint + '&scene=' + (PICTURES.indexOf(pic) + 1)}>
+            return <a key={pic.artId} data-activity="paint" href={pageFile + '?paint=1&lang=' + uiLang + '&theme=all-pictures&scene=' + (PICTURES.indexOf(pic) + 1)}>
               <img loading="lazy" src={'/coloring-art/thumbs/' + pic.artId + '.webp'} alt="" width="160" height="160" />
               {locked && <span className="studio-pic-vip">VIP</span>}
               {uiLang === 'my' ? pic.my : pic.en}

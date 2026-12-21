@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Award, Brush, Check, ChevronLeft, ChevronRight, Dices, Download, Eraser, Film,
+  Award, Brush, Camera, Check, ChevronLeft, ChevronRight, Dices, Download, Eraser, Film,
   FlipHorizontal2, Hand, LayoutGrid, Maximize2, Minimize2, PaintBucket, Pipette,
   Rainbow, Redo2, RotateCcw, Send, Share2, Sparkles, SprayCan, Undo2, X, Zap, ZoomIn, ZoomOut,
 } from 'lucide-react';
@@ -15,6 +15,7 @@ import { shareBlobFile } from '../services/nativeDownload.js';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { artThumbnail, loadArtImage } from './pageRenderer.js';
+import { loadImageFile, photoToColoringImage } from './photoToColoring.js';
 import { buildRegionMask, fill, initPaint, paintedImage, replay, replayStrokeInRegion, stroke } from './paint.js';
 import './art-joy.css';
 
@@ -92,7 +93,9 @@ function Tool({ label, icon: Icon, ...props }) {
   );
 }
 
-export default function PaintStudio({ artId, onSelect, actions, onChange, download, saved, story, language, isClub = false }) {
+export default function PaintStudio({ artId, onSelect, actions, onChange, download, saved, story, language, isClub = false, customPhoto = null, onCustomPhoto = null, onClearCustomPhoto = null }) {
+  const uiLang = readStudioLang(language === 'my' ? 'my' : 'en');
+  const tr = (k, v) => tStudio(uiLang, k, v);
   const canvas = useRef(null);
   const sheet = useRef(null);
   const layer = useRef(null);
@@ -100,6 +103,8 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   const pointers = useRef(new Map());
   const strip = useRef(null);
   const gallery = useRef(null);
+  const photoInputRef = useRef(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [tool, setTool] = useState('Fill');
   const [brushMode, setBrushMode] = useState('solid');
   const [mirror, setMirror] = useState(false);
@@ -134,11 +139,47 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     setVipPrompt('');
     onSelect(pic);
   }
+  const isCustomPhoto = artId === 'custom-photo' && Boolean(customPhoto?.img);
   const sequence = story?.some((pic) => pic.artId === artId) ? story : PICTURES;
   const index = sequence.findIndex((item) => item.artId === artId);
-  const item = sequence[index];
-  const ready = loaded?.id === artId && !!loaded.img;
+  const item = isCustomPhoto
+    ? { artId: 'custom-photo', en: customPhoto.name || tr('photo_trace'), my: tr('photo_trace') }
+    : (sequence[index] || PICTURES[0]);
+  const ready = isCustomPhoto ? (loaded?.id === 'custom-photo' && loaded.img === customPhoto.img) : (loaded?.id === artId && !!loaded.img);
   const cyberActive = brushMode !== 'solid' || mirror;
+
+  async function handlePhotoFile(file) {
+    if (!file || !onCustomPhoto) return;
+    setPhotoBusy(true);
+    setError('');
+    try {
+      const sourceImg = await loadImageFile(file);
+      const style = 'lines';
+      const detail = 52;
+      const outlineImg = await photoToColoringImage(sourceImg, { style, detail });
+      const cleanName = String(file.name || 'My Photo').replace(/\.[^.]+$/, '').slice(0, 28) || 'My Photo';
+      onCustomPhoto({ sourceImg, img: outlineImg, style, detail, name: cleanName });
+      setStayInside(true);
+    } catch (err) {
+      setError(err?.message || 'Could not load that photo.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  async function updatePhotoSettings(nextStyle, nextDetail) {
+    if (!customPhoto?.sourceImg || !onCustomPhoto) return;
+    setPhotoBusy(true);
+    try {
+      const outlineImg = await photoToColoringImage(customPhoto.sourceImg, { style: nextStyle, detail: nextDetail });
+      onCustomPhoto({ ...customPhoto, style: nextStyle, detail: nextDetail, img: outlineImg });
+      setStayInside(nextStyle !== 'ghost');
+    } catch (err) {
+      setError(err?.message || 'Could not update outline.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
 
   const filteredGallery = useMemo(() => {
     if (galleryFilter === 'all') return PICTURES;
@@ -165,6 +206,13 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     const row = strip.current;
     const selected = row.querySelector('[aria-pressed=true]');
     if (selected) row.scrollLeft = selected.offsetLeft - (row.clientWidth - selected.offsetWidth) / 2;
+    if (artId === 'custom-photo' && customPhoto?.img) {
+      const surface = initPaint(canvas.current, customPhoto.img);
+      replay(surface, actions);
+      layer.current = surface;
+      setLoaded({ id: 'custom-photo', img: customPhoto.img });
+      return () => { cancelled = true; };
+    }
     loadArtImage(artId).then((img) => {
       if (cancelled) return;
       if (img) {
@@ -177,7 +225,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     return () => { cancelled = true; };
     // Live strokes are applied directly. Replay only on picture change or undo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [artId]);
+  }, [artId, customPhoto?.img]);
 
   useEffect(() => {
     if (!expanded) return undefined;
@@ -599,6 +647,31 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
           </button>
         </div>
         <div className="joy-quick-row" role="group" aria-label="Creative extras">
+          {onCustomPhoto && (
+            <>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) void handlePhotoFile(file);
+                }}
+              />
+              <button
+                type="button"
+                className={`joy-pill-btn ${isCustomPhoto ? 'is-active' : ''}`}
+                disabled={photoBusy}
+                onClick={() => photoInputRef.current?.click()}
+                data-testid="paint-my-photo-btn"
+              >
+                <Camera size={16} aria-hidden="true" />
+                <span>{photoBusy ? '…' : tr('photo_trace')}</span>
+              </button>
+            </>
+          )}
           <button
             type="button"
             className={`joy-pill-btn ${challenge ? 'is-active' : ''}`}
@@ -625,6 +698,52 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
             <span>{tStudio(readStudioLang(language), 'my_badges')}</span>
           </button>
         </div>
+        {isCustomPhoto && (
+          <div className="joy-photo-bar" role="region" aria-label="Custom photo outline controls">
+            <div className="joy-photo-row">
+              <div className="joy-photo-modes">
+                {[
+                  { id: 'lines', label: tr('photo_lines') },
+                  { id: 'sketch', label: tr('photo_sketch') },
+                  { id: 'ghost', label: tr('photo_ghost') },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`joy-photo-pill ${customPhoto.style === opt.id ? 'is-active' : ''}`}
+                    disabled={photoBusy}
+                    onClick={() => void updatePhotoSettings(opt.id, customPhoto.detail)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="joy-mini-btn" disabled={photoBusy} onClick={() => photoInputRef.current?.click()}>
+                {tr('photo_change')}
+              </button>
+              {onClearCustomPhoto && (
+                <button type="button" className="joy-mini-btn" onClick={onClearCustomPhoto}>
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+            {customPhoto.style !== 'ghost' && (
+              <label className="joy-photo-slider">
+                <span>{tr('photo_detail')}</span>
+                <input
+                  type="range"
+                  min="15"
+                  max="85"
+                  value={customPhoto.detail}
+                  disabled={photoBusy}
+                  onChange={(e) => void updatePhotoSettings(customPhoto.style, Number(e.target.value))}
+                />
+                <span>{customPhoto.detail}</span>
+              </label>
+            )}
+            <p className="joy-photo-note">{tr('photo_privacy')}</p>
+          </div>
+        )}
         {challenge && (
           <div className="joy-challenge-bar" role="region" aria-label="3-Color Challenge palette">
             <div className="joy-challenge-meta">

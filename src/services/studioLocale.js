@@ -127,6 +127,9 @@ const DICT = {
     fb_sub: 'Help us keep Trendy Studio fast, joyful, and reliable for every family.',
     fb_name_ph: 'Name (optional)', fb_comment_ph: 'Share what you loved or want next...',
     fb_send: 'Send Feedback', fb_sending: 'Sending...',
+    photo_trace: 'My Photo', photo_lines: 'Coloring Lines', photo_sketch: 'Sketch',
+    photo_ghost: 'Soft Photo', photo_detail: 'Detail', photo_change: 'Change',
+    photo_privacy: 'Converted on your device — never uploaded.',
   },
   my: {
     tab_studio: 'စတူဒီယို', tab_paint: 'ဆေးခြယ်', tab_draw: 'ခြစ်ဆွဲ', tab_stories: 'ပုံပြင်', tab_birthday: 'မွေးနေ့', tab_translate: 'ဘာသာပြန်',
@@ -213,6 +216,9 @@ const DICT = {
     fb_sub: 'မွေးနေ့ကတ်၊ ပုံပြင်နှင့် ဆေးခြယ်စာအုပ်များ ပိုကောင်းအောင် အကြံပြုပေးပါ။',
     fb_name_ph: 'အမည် (ထည့်လိုက)', fb_comment_ph: 'သင့်အကြံပြုချက် ရေးပါ...',
     fb_send: 'ပေးပို့မည်', fb_sending: 'ပို့နေသည်...',
+    photo_trace: 'ကိုယ်ပိုင်ဓာတ်ပုံ', photo_lines: 'မျဉ်းကြမ်း', photo_sketch: 'ခဲခြစ်',
+    photo_ghost: 'ပုံဖျော့', photo_detail: 'အသေးစိတ်', photo_change: 'ပုံပြောင်း',
+    photo_privacy: 'ဖုန်းထဲမှာပဲ ပြောင်းလဲပေးသည် — ဘယ်မှ မပို့ပါ။',
   },
   zh: {
     tab_studio: '工作室', tab_paint: '涂色', tab_draw: '画板', tab_stories: '故事', tab_birthday: '生日卡', tab_translate: '翻译',
@@ -299,6 +305,9 @@ const DICT = {
     fb_sub: '帮助我们为每个家庭持续打造更快、更欢乐的创作体验。',
     fb_name_ph: '姓名（可选）', fb_comment_ph: '分享您喜欢的功能或建议...',
     fb_send: '发送反馈', fb_sending: '发送中...',
+    photo_trace: '我的照片', photo_lines: '填色线稿', photo_sketch: '素描',
+    photo_ghost: '淡化照片', photo_detail: '细节', photo_change: '换照片',
+    photo_privacy: '仅在本机转换，绝不上传。',
   },
   th: {
     tab_studio: 'สตูดิโอ', tab_paint: 'ระบายสี', tab_draw: 'วาดรูป', tab_stories: 'นิทาน', tab_birthday: 'วันเกิด', tab_translate: 'แปลภาษา',
@@ -385,6 +394,9 @@ const DICT = {
     fb_sub: 'ช่วยเราพัฒนาให้ Trendy Studio รวดเร็วและสนุกสำหรับทุกครอบครัว',
     fb_name_ph: 'ชื่อ (ไม่บังคับ)', fb_comment_ph: 'บอกสิ่งที่ชอบหรืออยากให้เพิ่ม...',
     fb_send: 'ส่งความคิดเห็น', fb_sending: 'กำลังส่ง...',
+    photo_trace: 'รูปของฉัน', photo_lines: 'เส้นระบายสี', photo_sketch: 'สเก็ตช์',
+    photo_ghost: 'รูปจาง', photo_detail: 'รายละเอียด', photo_change: 'เปลี่ยนรูป',
+    photo_privacy: 'แปลงบนเครื่องของคุณเท่านั้น ไม่อัปโหลด',
   },
   ko: {
     tab_studio: '스튜디오', tab_paint: '색칠', tab_draw: '그리기', tab_stories: '동화', tab_birthday: '생일카드', tab_translate: '번역',
@@ -471,6 +483,9 @@ const DICT = {
     fb_sub: '모든 가족에게 더 즐겁고 안정적인 앱을 만들 수 있도록 의견을 남겨주세요.',
     fb_name_ph: '이름 (선택)', fb_comment_ph: '좋았던 점이나 바라는 점을 알려주세요...',
     fb_send: '피드백 보내기', fb_sending: '전송 중...',
+    photo_trace: '내 사진', photo_lines: '색칠 선화', photo_sketch: '스케치',
+    photo_ghost: '연한 사진', photo_detail: '디테일', photo_change: '변경',
+    photo_privacy: '기기에서만 변환되며 업로드되지 않습니다.',
   },
   ja: {
     tab_studio: 'スタジオ', tab_paint: 'ぬりえ', tab_draw: 'おえかき', tab_stories: 'えほん', tab_birthday: '誕生日', tab_translate: '翻訳',
@@ -557,6 +572,9 @@ const DICT = {
     fb_sub: 'ご家族みんなにとって使いやすいアプリ作りの参考にします。',
     fb_name_ph: 'お名前（任意）', fb_comment_ph: '良かった点やご要望をお書きください...',
     fb_send: '送信する', fb_sending: '送信中...',
+    photo_trace: 'マイ写真', photo_lines: 'ぬりえ線画', photo_sketch: 'スケッチ',
+    photo_ghost: '薄い写真', photo_detail: '細かさ', photo_change: '変更',
+    photo_privacy: '端末内のみで変換され、送信されません。',
   },
 };
 

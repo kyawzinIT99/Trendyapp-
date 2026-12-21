@@ -449,3 +449,67 @@
 .studio-artist-pill b {
   color: #0e6f53;
 }
+
+/* My Photo -> Coloring Page bar */
+.joy-photo-bar {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f0f9ff, #ecfdf5);
+  border: 1.5px solid #99d6c5;
+}
+
+.joy-photo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.joy-photo-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.joy-photo-pill {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #94b8ad;
+  background: #ffffff;
+  color: #0d1f23;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.joy-photo-pill.is-active {
+  background: #0e6f53;
+  border-color: #0e6f53;
+  color: #ffffff;
+}
+
+.joy-photo-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 150px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #134e4a;
+}
+
+.joy-photo-slider input[type="range"] {
+  flex: 1;
+  accent-color: #0e6f53;
+}
+
+.joy-photo-note {
+  margin: 0;
+  font-size: 11.5px;
+  color: #3a6058;
+}

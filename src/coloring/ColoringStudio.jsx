@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Palette, Send, Share2 } from 'lucide-react';
+import { BookOpen, Camera, Palette, Send, Share2 } from 'lucide-react';
 import PaintStudio from './PaintStudio.jsx';
+import { loadImageFile, photoToColoringImage } from './photoToColoring.js';
 import ClubGateBanner from '../components/ClubGateBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { useClubAccess } from '../services/clubAccess.js';
@@ -69,6 +70,8 @@ export default function ColoringStudio() {
   const [clubGateFeature, setClubGateFeature] = useState(null);
   const [painting, setPainting] = useState(startPainting);
   const [pictureId, setPictureId] = useState(null);
+  const [customPhoto, setCustomPhoto] = useState(null);
+  const customPhotoInputRef = useRef(null);
   const [paintings, setPaintings] = useState(() =>
     Object.fromEntries(PICTURES.map(({ artId }) => [artId, readPaint(artId)])));
   const [saved, setSaved] = useState(true);
@@ -138,6 +141,19 @@ export default function ColoringStudio() {
   const activeArtId = activePage?.artId || null;
   const paintId = pictureId || activeArtId || PICTURES[0].artId;
   const pagePaint = useColors ? paintings[activeArtId] : null;
+
+  function handleCustomPhoto(next) {
+    setCustomPhoto(next);
+    setPictureId('custom-photo');
+    setPaintings((prev) => ({ ...prev, 'custom-photo': [] }));
+    window.scrollTo(0, 0);
+    setPainting(true);
+  }
+
+  function clearCustomPhoto() {
+    setCustomPhoto(null);
+    setPictureId(activeArtId || PICTURES[0].artId);
+  }
 
   function selectPicture(pic) {
     setPictureId(pic.artId);
@@ -322,11 +338,37 @@ export default function ColoringStudio() {
             }}>
             <Palette size={18} /> {tr('bk_mode_paint')}
           </button>
+          <input
+            ref={customPhotoInputRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              try {
+                const sourceImg = await loadImageFile(file);
+                const outlineImg = await photoToColoringImage(sourceImg, { style: 'lines', detail: 52 });
+                const cleanName = String(file.name || 'My Photo').replace(/\.[^.]+$/, '').slice(0, 28) || 'My Photo';
+                handleCustomPhoto({ sourceImg, img: outlineImg, style: 'lines', detail: 52, name: cleanName });
+              } catch { /* ignore unreadable file */ }
+            }}
+          />
+          <button
+            type="button"
+            disabled={rendering}
+            onClick={() => customPhotoInputRef.current?.click()}
+            data-testid="cs-trace-photo-btn"
+          >
+            <Camera size={18} /> {tr('photo_trace')}
+          </button>
         </div>
         {painting ? (
-          <PaintStudio artId={paintId} onSelect={selectPicture} actions={paintings[paintId]}
+          <PaintStudio artId={paintId} onSelect={selectPicture} actions={paintings[paintId] || []}
             story={themeId.startsWith('story-') ? activePage?.theme.pages : null} language={language}
-            onChange={updatePaint} saved={saved} download={triggerDownload} isClub={isClub} />
+            onChange={updatePaint} saved={saved} download={triggerDownload} isClub={isClub}
+            customPhoto={customPhoto} onCustomPhoto={handleCustomPhoto} onClearCustomPhoto={clearCustomPhoto} />
         ) : <>
         <section className="cs-preview-wrap" aria-label="Book page preview">
           {pages.some((p) => paintings[p.artId]?.length) && (

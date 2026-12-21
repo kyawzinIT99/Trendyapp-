@@ -23,8 +23,7 @@ const MANIFEST_PATH = path.join(OUT_DIR, 'manifest.json');
 
 const VOICE_NAME = process.env.BEDTIME_VOICE || 'Sulafat'; // Warm, gentle storytelling voice
 const TTS_MODEL = process.env.BEDTIME_TTS_MODEL || 'gemini-2.5-flash-preview-tts';
-const STYLE_PROMPT =
-  'Read aloud slowly, warmly, and tenderly like a loving mother telling a soothing bedtime story to her sleepy young child in a quiet room. Speak softly with calm, natural pauses at punctuation: ';
+const MAX_CLEAN_SECONDS = 14;
 
 function readEnvKey(name) {
   if (process.env[name]) return process.env[name].trim();
@@ -79,12 +78,27 @@ function pcmToMp3(pcmBuffer, outPath) {
   }
 }
 
+function audioDurationSeconds(filePath) {
+  try {
+    const out = execFileSync(
+      'ffprobe',
+      ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', filePath],
+      { encoding: 'utf8' },
+    ).trim();
+    const num = Number(out);
+    return Number.isFinite(num) ? num : 0;
+  } catch {
+    return 0;
+  }
+}
+
 async function synthesizeScene(apiKey, text) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent`;
   const body = {
     contents: [
       {
-        parts: [{ text: `${STYLE_PROMPT}${text}` }],
+        // Send ONLY the story sentence so TTS never reads style directions out loud.
+        parts: [{ text }],
       },
     ],
     generationConfig: {
@@ -132,8 +146,12 @@ async function main() {
   const limitArg = args.find((a) => a.startsWith('--limit='));
   const sceneLimit = limitArg ? Math.max(1, Number(limitArg.split('=')[1])) : 10;
   const force = args.includes('--force');
+  const onlyLong = args.includes('--only-long');
+  const minDurArg = args.find((a) => a.startsWith('--min-dur='));
+  const minDur = minDurArg ? Number(minDurArg.split('=')[1]) : MAX_CLEAN_SECONDS;
   const requestedIds = args.filter((a) => !a.startsWith('--'));
-  const targetIds = requestedIds.length ? requestedIds : ['stars'];
+  const allShortIds = storyBooks.map((b) => b.id.replace(/^story-/, ''));
+  const targetIds = requestedIds.length ? requestedIds : (onlyLong ? allShortIds : ['stars']);
 
   const manifest = loadManifest();
   manifest.voice = VOICE_NAME;
@@ -162,7 +180,13 @@ async function main() {
       const fileName = `${String(i + 1).padStart(2, '0')}.mp3`;
       const outPath = path.join(storyDir, fileName);
 
-      if (!force && fs.existsSync(outPath) && fs.statSync(outPath).size > 2000) {
+      const existsGood = fs.existsSync(outPath) && fs.statSync(outPath).size > 2000;
+      if (onlyLong && existsGood && audioDurationSeconds(outPath) <= minDur) {
+        existingSet.add(i);
+        skipped += 1;
+        continue;
+      }
+      if (!onlyLong && !force && existsGood) {
         existingSet.add(i);
         skipped += 1;
         continue;
@@ -171,8 +195,15 @@ async function main() {
       process.stdout.write(`Generating ${shortId} scene ${i + 1}/${book.pages.length}... `);
       const pcm = await synthesizeScene(apiKey, text);
       pcmToMp3(pcm, outPath);
+      const dur = audioDurationSeconds(outPath);
+      if (dur > MAX_CLEAN_SECONDS) {
+        process.stdout.write(`WARN (${dur.toFixed(1)}s, retrying once)... `);
+        const retryPcm = await synthesizeScene(apiKey, text);
+        pcmToMp3(retryPcm, outPath);
+      }
+      const finalDur = audioDurationSeconds(outPath);
       const kb = Math.round(fs.statSync(outPath).size / 1024);
-      console.log(`OK (${kb} KB)`);
+      console.log(`OK (${kb} KB, ${finalDur.toFixed(1)}s)`);
       existingSet.add(i);
       generated += 1;
 

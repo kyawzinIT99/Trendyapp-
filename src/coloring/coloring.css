@@ -593,9 +593,9 @@ body {
 }
 
 .cs-mode {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   background: #e8e8f4;
-  width: min(100%, 450px);
+  width: min(100%, 520px);
   justify-self: center;
 }
 
@@ -606,11 +606,13 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .cs-mode button {
-  font-size: 14px;
+  font-size: 13px;
+  white-space: nowrap;
+  padding-inline: 6px;
 }
 
 .cs-mode button.is-active {

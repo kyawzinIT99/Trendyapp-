@@ -1,6 +1,6 @@
 {
   "voice": "Sulafat",
-  "model": "gemini-3.8-flash-lite-tts",
+  "model": "gemini-2.5-flash-preview-tts",
   "stories": {
     "stars": [
       0,

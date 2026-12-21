@@ -325,9 +325,11 @@ export function fill(ctx, outline, { x, y, color }) {
 }
 
 export function initPaint(canvas, img) {
-  const scale = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
-  canvas.width = Math.round(img.naturalWidth * scale);
-  canvas.height = Math.round(img.naturalHeight * scale);
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  const scale = Math.min(1, 1400 / Math.max(iw, ih));
+  canvas.width = Math.round(iw * scale);
+  canvas.height = Math.round(ih * scale);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);

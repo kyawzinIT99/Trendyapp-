@@ -2,7 +2,7 @@
 // Supports Standard (200 DPI JPEG 0.96) and Pro Print (300 DPI lossless PNG) for sharp black outlines.
 import { PDFDocument } from 'pdf-lib';
 import { PAPER_SIZES, buildBookPages } from './catalog.js';
-import { loadArtImage, renderColoringPage } from './pageRenderer.js';
+import { loadArtImage, loadCoverImage, renderColoringPage } from './pageRenderer.js';
 import { paintedImage } from './paint.js';
 
 export async function exportColoringPdf(
@@ -31,6 +31,7 @@ export async function exportColoringPdf(
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(paper.pxW * dpiScale);
   canvas.height = Math.round(paper.pxH * dpiScale);
+  const fullColorCover = model.colorCover !== false ? await loadCoverImage(model.themeId) : null;
 
   for (let i = 0; i < selected.length; i += 1) {
     if (signal?.aborted) throw new DOMException('PDF export cancelled', 'AbortError');
@@ -40,7 +41,9 @@ export async function exportColoringPdf(
     if (signal?.aborted) throw new DOMException('PDF export cancelled', 'AbortError');
     if (page.artId && !source) throw new Error('Picture unavailable. Please retry.');
     const picture = paintedImage(source, paintings[page.artId]);
-    renderColoringPage(canvas, page, model, new Map([[page.artId, picture]]));
+    const artMap = new Map([[page.artId, picture]]);
+    if (fullColorCover) artMap.set(`cover:${model.themeId}`, fullColorCover);
+    renderColoringPage(canvas, page, model, artMap);
 
     const mime = isProPrint ? 'image/png' : 'image/jpeg';
     const pageBlob = await new Promise((resolve, reject) => {

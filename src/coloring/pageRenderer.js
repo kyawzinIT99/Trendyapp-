@@ -1,6 +1,6 @@
 // Shared 2D Canvas page renderer for screen preview, 200 DPI print PNG, and multi-page PDF.
 // Uses normalized coordinates (width = 1000) so preview and printed PDF match identically.
-import { PAPER_SIZES, toMyanmarDigits } from './catalog.js';
+import { PAPER_SIZES, themeCoverFile, toMyanmarDigits } from './catalog.js';
 import { drawIllustration } from './illustrations.js';
 import qrcode from 'qrcode-generator';
 import { gifts, publicLink } from '../gift/offers.js';
@@ -36,8 +36,33 @@ export function loadColoringFonts() {
 }
 
 const ART_CACHE = new Map();
+const COVER_CACHE = new Map();
 export function artThumbnail(artId) {
   return new URL(`../coloring-art/thumbs/${artId}.webp`, window.location.href).href;
+}
+
+export function themeCoverUrl(themeId) {
+  return new URL(`../${themeCoverFile(themeId)}`, window.location.href).href;
+}
+
+export function loadCoverImage(themeId) {
+  if (!themeId) return Promise.resolve(null);
+  const cached = COVER_CACHE.get(themeId);
+  if (cached) return cached;
+
+  const p = new Promise((resolve) => {
+    const img = new Image();
+    img.fetchPriority = 'high';
+    img.onload = () => resolve(img);
+    img.onerror = () => {
+      COVER_CACHE.delete(themeId);
+      resolve(null);
+    };
+    img.src = themeCoverUrl(themeId);
+  });
+  COVER_CACHE.set(themeId, p);
+  if (COVER_CACHE.size > 6) COVER_CACHE.delete(COVER_CACHE.keys().next().value);
+  return p;
 }
 
 export function loadArtImage(artId) {
@@ -148,7 +173,125 @@ function drawArtBox(ctx, img, box, radius = 18) {
   ctx.restore();
 }
 
+function drawCoverImageBox(ctx, img, box, radius = 22, borderColor = '#f3c86d', borderWidth = 4) {
+  ctx.save();
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(box.x, box.y, box.w, box.h, radius);
+  else ctx.rect(box.x, box.y, box.w, box.h);
+  ctx.fillStyle = '#0f172a';
+  ctx.fill();
+  ctx.clip();
+
+  if (img) {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    // Use cover-fill so the rich full-color bookstore artwork fills the entire frame cleanly.
+    const scale = Math.max(box.w / iw, box.h / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    const dx = box.x + (box.w - dw) / 2;
+    const dy = box.y + (box.h - dh) / 2;
+    ctx.drawImage(img, dx, dy, dw, dh);
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = borderWidth;
+  strokeRoundRect(ctx, box.x, box.y, box.w, box.h, radius);
+  ctx.restore();
+}
+
 function drawCover(ctx, W, H, model, page, artMap, issues) {
+  const { name, age, language } = model;
+  const { theme } = page;
+  const coverImg = model.colorCover !== false ? (artMap?.get(`cover:${theme.id}`) || null) : null;
+  const useColor = model.colorCover !== false && Boolean(coverImg);
+
+  if (useColor) {
+    const m = 42;
+    // Full-bleed midnight indigo bookstore cover (matches Trendy sample PDFs)
+    ctx.save();
+    ctx.fillStyle = '#1b1936';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#f3c86d';
+    ctx.lineWidth = 4;
+    strokeRoundRect(ctx, m, m, W - m * 2, H - m * 2, 28);
+    ctx.strokeStyle = 'rgba(243, 200, 109, 0.38)';
+    ctx.lineWidth = 1.5;
+    strokeRoundRect(ctx, m + 14, m + 14, W - (m + 14) * 2, H - (m + 14) * 2, 22);
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+
+    const kicker = language === 'my'
+      ? 'TRENDY  ·  ဆေးရောင်ခြယ် စာအုပ်'
+      : 'TRENDY  /  COLOURING CLUB EDITION';
+    ctx.fillStyle = '#f3c86d';
+    ctx.font = fontStr(700, 22);
+    ctx.fillText(kicker, W / 2, 118);
+
+    const themeTitle = language === 'my' ? theme.label.my : theme.label.en;
+    const fitTitle = wrapSingleLine(ctx, themeTitle, 800, 800, 58, 32);
+    if (!fitTitle.fits) issues.push('cover_name_overflow');
+    ctx.fillStyle = '#ffffff';
+    ctx.font = fontStr(800, fitTitle.size);
+    const titleLH = fitTitle.size * 1.24;
+    fitTitle.lines.forEach((line, i) => ctx.fillText(line, W / 2, 188 + i * titleLH));
+
+    const subY = 188 + fitTitle.lines.length * titleLH + 4;
+    const ageSuffix = age
+      ? (language === 'my' ? ` · အသက် ${toMyanmarDigits(age)} နှစ်` : ` · Age ${age}`)
+      : '';
+    const subLine = language === 'my'
+      ? `ဆေးခြယ်ပုံ ${toMyanmarDigits(theme.pages.length)} ပုံ${ageSuffix}`
+      : `${theme.pages.length} pictures to colour & keep${ageSuffix}`;
+    ctx.fillStyle = '#d4d9ec';
+    ctx.font = fontStr(600, 25);
+    ctx.fillText(subLine, W / 2, subY);
+
+    const artTop = Math.max(subY + 42, 290);
+    const boxBottom = H - 245;
+    const boxW = W - 136;
+    const boxH = Math.min(Math.round(boxW * 0.78), boxBottom - artTop);
+    const boxY = artTop + Math.max(0, (boxBottom - artTop - boxH) / 2);
+    drawCoverImageBox(ctx, coverImg, { x: (W - boxW) / 2, y: boxY, w: boxW, h: boxH }, 22, '#f3c86d', 4);
+
+    // "THIS BOOK BELONGS TO" crisp white nameplate with child's name printed inside
+    const plateY = H - 210;
+    ctx.fillStyle = '#f3c86d';
+    ctx.font = fontStr(700, 20);
+    ctx.fillText(language === 'my' ? 'ဤစာအုပ်ပိုင်ရှင်' : 'THIS BOOK BELONGS TO', W / 2, plateY);
+
+    const plateW = 640;
+    const plateH = 82;
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect((W - plateW) / 2, plateY + 18, plateW, plateH, 16);
+    else ctx.rect((W - plateW) / 2, plateY + 18, plateW, plateH);
+    ctx.fill();
+    ctx.restore();
+
+    const fitOwner = wrapSingleLine(ctx, name, plateW - 56, 800, 42, 24);
+    ctx.fillStyle = '#1b1936';
+    ctx.font = fontStr(800, fitOwner.size);
+    ctx.fillText(fitOwner.lines[0] || name, W / 2, plateY + 72);
+
+    const footerText = model.subtitle
+      ? model.subtitle
+      : model.hideBrand
+        ? ''
+        : 'Print-ready edition · Trendy Coloring Studio · trendyshop.app';
+    if (footerText) {
+      ctx.font = fontStr(600, 19);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(footerText, W / 2, H - 72);
+    }
+    return;
+  }
+
   const m = 48;
   ctx.save();
   ctx.strokeStyle = '#000000';
@@ -162,8 +305,6 @@ function drawCover(ctx, W, H, model, page, artMap, issues) {
   ].forEach(([sx, sy]) => drawHollowStar(ctx, sx, sy, 18));
   ctx.restore();
 
-  const { name, age, language } = model;
-  const { theme } = page;
   ctx.fillStyle = '#000000';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
@@ -319,7 +460,7 @@ function drawActivityPage(ctx, W, H, model, page, artMap, issues) {
       const traceWord = language === 'my' ? item.my : (item.traceEn || item.en.toUpperCase());
       const traceFit = wrapSingleLine(ctx, traceWord, (W - 220) * 0.45, 700, 40, 22);
       ctx.font = fontStr(700, traceFit.size);
-      ctx.fillStyle = '#c4c4c4';
+      ctx.fillStyle = '#8f8f8f';
       ctx.textAlign = 'center';
       ctx.fillText(traceFit.lines[0], W * 0.31, ry + 56);
       ctx.fillText(traceFit.lines[0], W * 0.69, ry + 56);
@@ -481,6 +622,55 @@ function drawSwatchTest(ctx, W, H, model) {
 }
 
 function drawBackCover(ctx, W, H, model, page, artMap) {
+  const coverImg = model.colorCover !== false ? (artMap?.get(`cover:${page.theme.id}`) || null) : null;
+  const useColor = model.colorCover !== false && Boolean(coverImg);
+  const my = model.language === 'my';
+  const themeLabel = my ? page.theme.label.my : page.theme.label.en;
+  const countLine = my
+    ? `စာမျက်နှာ ${toMyanmarDigits(page.theme.pages.length)} ပုံ · Print-Ready`
+    : `${page.theme.pages.length} original coloring pages · Print-ready edition`;
+
+  if (useColor) {
+    const m = 42;
+    ctx.save();
+    ctx.fillStyle = '#1b1936';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#f3c86d';
+    ctx.lineWidth = 4;
+    strokeRoundRect(ctx, m, m, W - m * 2, H - m * 2, 28);
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#f3c86d';
+    ctx.font = fontStr(700, 22);
+    ctx.fillText('TRENDY  /  COLOURING CLUB', W / 2, 165);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = fontStr(800, 44);
+    ctx.fillText(my ? 'ဖန်တီးမှု အဆုံးသတ်' : 'KEEP CREATING!', W / 2, 240);
+    ctx.fillStyle = '#d4d9ec';
+    ctx.font = fontStr(600, 26);
+    ctx.fillText(themeLabel, W / 2, 294);
+
+    drawCoverImageBox(ctx, coverImg, { x: W / 2 - 240, y: 360, w: 480, h: 360 }, 22, '#f3c86d', 3.5);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = fontStr(600, 24);
+    ctx.fillText(countLine, W / 2, 810);
+
+    if (model.subtitle) {
+      ctx.font = fontStr(700, 24);
+      ctx.fillStyle = '#f3c86d';
+      ctx.fillText(model.subtitle, W / 2, 880);
+    }
+    if (!model.hideBrand) {
+      ctx.font = fontStr(600, 20);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText('Trendy Coloring Studio · trendyshop.app', W / 2, H - 96);
+    }
+    return;
+  }
+
   const m = 48;
   ctx.save();
   ctx.strokeStyle = '#000000';
@@ -490,8 +680,6 @@ function drawBackCover(ctx, W, H, model, page, artMap) {
   strokeRoundRect(ctx, m + 14, m + 14, W - (m + 14) * 2, H - (m + 14) * 2, 20);
   ctx.restore();
 
-  const my = model.language === 'my';
-  const themeLabel = my ? page.theme.label.my : page.theme.label.en;
   ctx.fillStyle = '#000000';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
@@ -508,9 +696,6 @@ function drawBackCover(ctx, W, H, model, page, artMap) {
 
   ctx.font = fontStr(600, 23);
   ctx.fillStyle = '#222222';
-  const countLine = my
-    ? `စာမျက်နှာ ${toMyanmarDigits(page.theme.pages.length)} ပုံ · Print-Ready`
-    : `${page.theme.pages.length} original coloring pages · Print-ready edition`;
   ctx.fillText(countLine, W / 2, 875);
 
   if (model.subtitle) {

@@ -17,7 +17,7 @@ import {
   graphemeCount,
   validateColoringInput,
 } from './catalog.js';
-import { artThumbnail, loadArtImage, loadColoringFonts, renderColoringPage } from './pageRenderer.js';
+import { artThumbnail, loadArtImage, loadColoringFonts, loadCoverImage, renderColoringPage, themeCoverUrl } from './pageRenderer.js';
 import { exportColoringPdf } from './pdfExporter.js';
 import './book-preview.css';
 
@@ -74,6 +74,7 @@ export default function ColoringStudio() {
   const [paperSize, setPaperSize] = useState('a4');
   const [singleSided, setSingleSided] = useState(false);
   const [showTracing, setShowTracing] = useState(false);
+  const [colorCover, setColorCover] = useState(true);
   const [includeBelongsTo, setIncludeBelongsTo] = useState(false);
   const [includeSwatchTest, setIncludeSwatchTest] = useState(false);
   const [includeBackCover, setIncludeBackCover] = useState(false);
@@ -85,6 +86,7 @@ export default function ColoringStudio() {
   const [fontsReady, setFontsReady] = useState(false);
   const [fontError, setFontError] = useState(false);
   const [loadedArt, setLoadedArt] = useState({ id: null, img: null });
+  const [loadedCover, setLoadedCover] = useState({ id: null, img: null });
   const [layoutIssues, setLayoutIssues] = useState('pending');
   const [pngBusy, setPngBusy] = useState(false);
   const [exportState, setExportState] = useState({ status: 'idle' });
@@ -105,6 +107,7 @@ export default function ColoringStudio() {
     themeId,
     paperSize,
     showTracing,
+    colorCover,
     includeBelongsTo: isClub && includeBelongsTo,
     includeSwatchTest: isClub && includeSwatchTest,
     includeBackCover: isClub && includeBackCover,
@@ -120,7 +123,7 @@ export default function ColoringStudio() {
     const res = validateColoringInput({ ...rawInput, name: name.trim() ? name : fallbackName });
     return res.ok ? res.value : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, age, subtitle, language, themeId, paperSize, showTracing, includeBelongsTo, includeSwatchTest, includeBackCover, gutter, hideBrand, quality, isClub]);
+  }, [name, age, subtitle, language, themeId, paperSize, showTracing, colorCover, includeBelongsTo, includeSwatchTest, includeBackCover, gutter, hideBrand, quality, isClub]);
 
   const pages = useMemo(() => (previewModel ? buildBookPages(previewModel) : []), [previewModel]);
   const safePageIdx = Math.min(pageIdx, Math.max(0, pages.length - 1));
@@ -161,7 +164,21 @@ export default function ColoringStudio() {
     return () => { cancelled = true; };
   }, [activeArtId]);
 
-  const artReady = !activeArtId || loadedArt.id === activeArtId;
+  useEffect(() => {
+    if (!colorCover) {
+      setLoadedCover({ id: null, img: null });
+      return undefined;
+    }
+    let cancelled = false;
+    loadCoverImage(themeId).then((img) => {
+      if (!cancelled) setLoadedCover({ id: themeId, img });
+    });
+    return () => { cancelled = true; };
+  }, [themeId, colorCover]);
+
+  const isCoverPage = activePage?.kind === 'cover' || activePage?.kind === 'back_cover';
+  const coverReady = !colorCover || !isCoverPage || loadedCover.id === themeId;
+  const artReady = (!activeArtId || loadedArt.id === activeArtId) && coverReady;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -172,9 +189,12 @@ export default function ColoringStudio() {
     if (activeArtId && loadedArt.id === activeArtId && loadedArt.img) {
       artMap.set(activeArtId, paintedImage(loadedArt.img, pagePaint));
     }
+    if (colorCover && loadedCover.id === themeId && loadedCover.img) {
+      artMap.set(`cover:${themeId}`, loadedCover.img);
+    }
     const { issues } = renderColoringPage(canvas, activePage, previewModel, artMap);
     setLayoutIssues(issues.join(','));
-  }, [fontsReady, previewModel, activePage, previewW, previewH, activeArtId, loadedArt, artReady, pagePaint, painting]);
+  }, [fontsReady, previewModel, activePage, previewW, previewH, activeArtId, loadedArt, loadedCover, themeId, colorCover, artReady, pagePaint, painting]);
 
   const downloadCurrentPng = async () => {
     if (!validation.ok || !fontsReady || pngBusy || !activePage) return;
@@ -184,6 +204,10 @@ export default function ColoringStudio() {
       if (activePage.artId) {
         const img = await loadArtImage(activePage.artId);
         if (img) artMap.set(activePage.artId, paintedImage(img, pagePaint));
+      }
+      if (colorCover && (activePage.kind === 'cover' || activePage.kind === 'back_cover')) {
+        const cov = await loadCoverImage(themeId);
+        if (cov) artMap.set(`cover:${themeId}`, cov);
       }
       const printCanvas = document.createElement('canvas');
       printCanvas.width = paper.pxW;
@@ -360,7 +384,9 @@ export default function ColoringStudio() {
                   className={`cs-contact-card ${safePageIdx === idx ? 'is-active' : ''}`}
                   onClick={() => { setPageIdx(idx); setShowAllPages(false); }}
                 >
-                  {p.artId ? (
+                  {p.kind === 'cover' || p.kind === 'back_cover' ? (
+                    <img src={colorCover ? themeCoverUrl(themeId) : artThumbnail(p.artId)} alt="" loading="lazy" />
+                  ) : p.artId ? (
                     <img src={artThumbnail(p.artId)} alt="" loading="lazy" />
                   ) : (
                     <span className="cs-contact-placeholder">
@@ -458,7 +484,7 @@ export default function ColoringStudio() {
                   disabled={rendering}
                 >
                   <img className="cs-theme-art" alt="" loading="lazy" fetchPriority="low"
-                    src={artThumbnail(t.coverArtId)} />
+                    src={colorCover ? themeCoverUrl(t.id) : artThumbnail(t.coverArtId)} />
                   <span className="cs-theme-meta">
                     <strong className="cs-theme-en">{language === 'my' ? t.label.my : t.label.en}</strong>
                     {language !== 'en' && <small className="cs-theme-my">{language === 'my' ? t.label.en : t.label.my}</small>}
@@ -474,6 +500,28 @@ export default function ColoringStudio() {
             <div>
               <strong>{language === 'my' ? 'Print Production အပြင်အဆင်' : 'Step 2 · Print Production'}</strong>
               <small>{language === 'my' ? 'A4/A5၊ 300 DPI၊ Color Test နှင့် ဆိုင်သုံး clean layout' : 'Paper size, resolution, bonus pages & clean seller print'}</small>
+            </div>
+          </div>
+
+          <div className="cs-field">
+            <span className="cs-label">{language === 'my' ? 'မျက်နှာဖုံး စတိုင်' : 'Cover Style'}</span>
+            <div className="cs-pills">
+              <button
+                type="button"
+                className={`cs-choice ${colorCover ? 'is-active' : ''}`}
+                onClick={() => setColorCover(true)}
+                disabled={rendering}
+              >
+                {language === 'my' ? 'ရောင်စုံ မျက်နှာဖုံး' : 'Full-Color Cover'}
+              </button>
+              <button
+                type="button"
+                className={`cs-choice ${!colorCover ? 'is-active' : ''}`}
+                onClick={() => setColorCover(false)}
+                disabled={rendering}
+              >
+                {language === 'my' ? 'အဖြူအမဲ (B&W)' : 'Classic B&W Cover'}
+              </button>
             </div>
           </div>
 

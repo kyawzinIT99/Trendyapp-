@@ -466,6 +466,25 @@ function parseAge(value) {
   return { ok: true, age };
 }
 
+const THEME_COVER_MAP = {
+  'trendy-vibes': 'cover-capy.jpg',
+  'toys-cartoons': 'cover-toys.jpg',
+  'future-worlds': 'cover-cyber.jpg',
+  ocean: 'cover-reef.jpg',
+  town: 'cover-bakery.jpg',
+  'all-pictures': 'cover-shiba.jpg',
+  'places-buildings': 'cover-bookshop.jpg',
+  'cozy-adventure': 'cover-boba.jpg',
+  'mega-allstars': 'cover-idol.jpg',
+};
+
+export function themeCoverFile(themeId) {
+  const id = String(themeId || '');
+  if (THEME_COVER_MAP[id]) return THEME_COVER_MAP[id];
+  if (id.startsWith('story-')) return `cover-${id.slice(6)}.jpg`;
+  return 'cover-boba.jpg';
+}
+
 export function validateColoringInput(raw) {
   const errors = {};
   const input = raw && typeof raw === 'object' ? raw : {};
@@ -478,6 +497,7 @@ export function validateColoringInput(raw) {
 
   const paperSize = Object.prototype.hasOwnProperty.call(PAPER_SIZES, input.paperSize) ? input.paperSize : 'a4';
   const showTracing = Boolean(input.showTracing);
+  const colorCover = input.colorCover !== false;
   const subtitle = cleanName(input.subtitle || '').slice(0, 48);
   const includeBelongsTo = Boolean(input.includeBelongsTo);
   const includeSwatchTest = Boolean(input.includeSwatchTest);
@@ -503,6 +523,7 @@ export function validateColoringInput(raw) {
         language,
         paperSize,
         showTracing,
+        colorCover,
         name,
         age: ageRes.age,
         subtitle,

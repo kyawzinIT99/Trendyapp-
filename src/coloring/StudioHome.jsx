@@ -464,7 +464,7 @@ export default function StudioHome() {
               specs: pdf.specs,
               note: pdf.note,
               pages: pdf.pages,
-              customizeHref: book,
+              customizeHref: pageFile + '?book=1&lang=' + uiLang,
               primaryLabel: my ? 'PDF သိမ်းမည်' : 'Save Free PDF',
               primaryIcon: 'download',
               href: pdf.href,
@@ -522,6 +522,7 @@ export default function StudioHome() {
           })}
         </div>
         <BookPreviewModal
+          key={previewBook?.id || 'none'}
           book={previewBook}
           lang={lang}
           isNativeMobile={isNativeMobile}

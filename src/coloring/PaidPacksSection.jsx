@@ -1302,6 +1302,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
       </form>
 
       <BookPreviewModal
+        key={previewPack?.id || 'none'}
         book={previewPack}
         lang={lang}
         isNativeMobile={isNativeMobile}

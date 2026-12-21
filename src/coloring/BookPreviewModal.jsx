@@ -10,10 +10,6 @@ export default function BookPreviewModal({ book, lang = 'en', onClose, onPrimary
   const [idx, setIdx] = useState(0);
 
   useEffect(() => {
-    setIdx(0);
-  }, [book?.id]);
-
-  useEffect(() => {
     if (!book) return undefined;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';

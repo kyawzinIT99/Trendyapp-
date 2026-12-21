@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight, Check, Copy, Crown, Download, KeyRound, LockOpen, Send, ShieldCheck, Sparkles, Star, X,
+  ArrowRight, Check, Copy, Crown, Download, Eye, KeyRound, LockOpen, Send, ShieldCheck, Sparkles, Star, X,
 } from 'lucide-react';
+import BookPreviewModal from './BookPreviewModal.jsx';
 import { toMyanmarDigits } from './catalog.js';
 import { openNativeTranslateWeb, saveUrlFile } from '../services/nativeDownload.js';
 import { readSavedTranslateCode } from '../translate/translateApi.js';
@@ -82,6 +83,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const [fbComment, setFbComment] = useState('');
   const [fbBusy, setFbBusy] = useState(false);
   const [fbStatus, setFbStatus] = useState(null);
+  const [previewPack, setPreviewPack] = useState(null);
 
   useEffect(() => {
     const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches;
@@ -1151,19 +1153,58 @@ export default function PaidPacksSection({ lang = 'en' }) {
           const pagesLabel = my
             ? `${toMyanmarDigits(pack.page_count)} မျက်နှာ A4`
             : `${pack.page_count} A4 pages`;
+          const openPackPreview = () => setPreviewPack({
+            id: pack.id,
+            pack,
+            title: pack.title_en,
+            titleMy: pack.title_my,
+            specs: shop
+              ? ['109 A4 pages', '30 color covers + 79 B&W plates', 'Zero trim', 'Commercial print & sell']
+              : ['36 A4 pages', '1 color cover + 35 B&W plates', 'Zero trim', 'Marker-safe single-sided'],
+            note: shop
+              ? (my
+                ? 'ဤနမူနာတွင် FREE PREVIEW စာသား ပါရှိပါသည်။ လိုင်စင်ဝယ်ယူပြီးပါက အဆိုပါစာသား ဖယ်ရှားထားသည့် စာအုပ်အစုံ ရရှိမည်ဖြစ်ပြီး ပုံနှိပ်ရောင်းချခွင့် ရရှိပါမည်။'
+                : 'These sample pages carry a FREE PREVIEW footer. The paid license removes it and grants rights to print and sell physical copies (not the digital PDF).')
+              : (my
+                ? 'ဤနမူနာသည် တကယ့် PDF စာအုပ်အတွင်းမှ တိုက်ရိုက် ထုတ်ပြထားသော စာမျက်နှာများ ဖြစ်ပါသည်။ အိမ်သုံးအတွက်သာ ဖြစ်ပါသည်။'
+                : 'Real unedited pages straight from the downloadable PDF. Personal home use only.'),
+            samplePdfHref: shop ? '/samples/shop-license-sample.pdf' : '/samples/cozy-cute-sample.pdf',
+            samplePdfLabel: my ? 'နမူနာ ၄ မျက်နှာ PDF' : '4-Page Sample PDF',
+            primaryLabel: my ? 'စာအုပ်မှာမည်' : 'Request This Book',
+            pages: shop
+              ? [
+                { src: '/previews/shop-school-commercial-pack-1.webp', label: 'Sample Cover · Skate Shiba Day' },
+                { src: '/previews/shop-school-commercial-pack-2.webp', label: 'Plate 01 · Little Sea Turtle' },
+                { src: '/previews/shop-school-commercial-pack-3.webp', label: 'Plate 02 · Kitten Submarine' },
+                { src: '/previews/shop-school-commercial-pack-4.webp', label: 'Plate 03 · Rainbow Whale' },
+              ]
+              : [
+                { src: '/previews/cozy-cute-bold-easy-1.webp', label: 'Full-Color Cover' },
+                { src: '/previews/cozy-cute-bold-easy-2.webp', label: 'Page 01 · Boba Tea Cafe' },
+                { src: '/previews/cozy-cute-bold-easy-3.webp', label: 'Page 02 · Cozy Cat Bedroom' },
+                { src: '/previews/cozy-cute-bold-easy-4.webp', label: 'Page 03 · Bear Chef Ramen Stall' },
+              ],
+          });
 
           return (
             <article key={pack.id} id={pack.id} className="studio-pack-card">
               <div className="studio-pack-cover">
-                <img
-                  src={pack.cover_path || '/cover-cyber.jpg'}
-                  alt={title}
-                  width="160"
-                  height="160"
-                  loading="lazy"
-                />
+                <button
+                  type="button"
+                  className="studio-pack-cover-btn"
+                  onClick={openPackPreview}
+                  aria-label={`Look inside ${title}`}
+                >
+                  <img
+                    src={pack.cover_path || '/cover-cyber.jpg'}
+                    alt={title}
+                    width="160"
+                    height="160"
+                    loading="lazy"
+                  />
+                </button>
                 <a className="studio-sample-link" href={shop ? '/samples/shop-license-sample.pdf' : '/samples/cozy-cute-sample.pdf'} target="_blank" rel="noreferrer">
-                  {my ? 'နမူနာ PDF' : 'Preview PDF'}
+                  {my ? 'နမူနာ PDF' : 'Sample PDF'}
                 </a>
               </div>
               <div className="studio-pack-body">
@@ -1176,6 +1217,14 @@ export default function PaidPacksSection({ lang = 'en' }) {
                 <h3>{title}</h3>
                 <p>{summary}</p>
                 <div className="studio-pack-actions">
+                  <button
+                    type="button"
+                    className="studio-pack-preview-btn"
+                    onClick={openPackPreview}
+                  >
+                    <Eye size={14} />
+                    {my ? 'အတွင်းကြည့်မည်' : 'Look Inside'}
+                  </button>
                   {pack.stripe_payment_link ? (
                     <a href={pack.stripe_payment_link} target="_blank" rel="noreferrer">
                       {my ? 'ကတ်ဖြင့်ဝယ်မည်' : 'Pay with Card'} <ArrowRight />
@@ -1256,6 +1305,21 @@ export default function PaidPacksSection({ lang = 'en' }) {
           </p>
         )}
       </form>
+
+      <BookPreviewModal
+        book={previewPack}
+        lang={lang}
+        isNativeMobile={isNativeMobile}
+        onClose={() => setPreviewPack(null)}
+        onPrimaryAction={(b) => {
+          setPreviewPack(null);
+          if (b.pack?.stripe_payment_link) {
+            window.open(b.pack.stripe_payment_link, '_blank', 'noreferrer');
+          } else {
+            openOrderSheet({ pack: b.pack, defaultService: 'paid_pack' });
+          }
+        }}
+      />
     </section>
   );
 }

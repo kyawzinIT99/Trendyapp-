@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight, BookOpen, BookPlus, CakeSlice, Download, Globe, Languages,
+  ArrowRight, BookOpen, BookPlus, CakeSlice, Download, Eye, Globe, Languages,
   Menu, Palette, Paintbrush, Pencil, ShoppingBag, X,
 } from 'lucide-react';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
 import { gifts, storyPath, sources } from '../gift/offers.js';
 import { isPictureFree, isStoryFree, useClubAccess } from '../services/clubAccess.js';
 import PaidPacksSection from './PaidPacksSection.jsx';
+import BookPreviewModal from './BookPreviewModal.jsx';
 import LiveStoryBuddy from './LiveStoryBuddy.jsx';
 import BedtimeStoryPlayer from './BedtimeStoryPlayer.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
@@ -62,6 +63,15 @@ const FREE_PDF_LIBRARY = [
     my: 'ချစ်စရာ Cozy & Cute',
     meta: 'A5 · 10p · Swatch + Award',
     badge: 'NEW A5',
+    specs: ['True A5 (148 × 210 mm)', '10 pages', 'Zero trim', 'Personal home use'],
+    note: 'Crisp vector borders and lossless line art ready for home or pocket printing.',
+    pages: [
+      { src: '/previews/cozy-cute-a5-1.webp', label: 'Cover' },
+      { src: '/previews/cozy-cute-a5-2.webp', label: 'This Book Belongs To' },
+      { src: '/previews/cozy-cute-a5-3.webp', label: 'Interior Page' },
+      { src: '/previews/cozy-cute-a5-4.webp', label: 'Coloring Plate' },
+      { src: '/previews/cozy-cute-a5-5.webp', label: 'Final / Award Page' },
+    ],
   },
   {
     id: 'future-heroes-a5',
@@ -72,6 +82,15 @@ const FREE_PDF_LIBRARY = [
     my: 'အနာဂတ်နှင့် သူရဲကောင်း',
     meta: 'A5 · 10p · Swatch + Award',
     badge: 'NEW A5',
+    specs: ['True A5 (148 × 210 mm)', '10 pages', 'Zero trim', 'Personal home use'],
+    note: 'Sci-fi heroes, cozy robots, ownership page, swatch test, and completion award.',
+    pages: [
+      { src: '/previews/future-heroes-a5-1.webp', label: 'Cover' },
+      { src: '/previews/future-heroes-a5-2.webp', label: 'This Book Belongs To' },
+      { src: '/previews/future-heroes-a5-3.webp', label: 'Interior Page' },
+      { src: '/previews/future-heroes-a5-4.webp', label: 'Coloring Plate' },
+      { src: '/previews/future-heroes-a5-5.webp', label: 'Final / Award Page' },
+    ],
   },
   {
     id: 'marker-color-test-a4',
@@ -82,6 +101,14 @@ const FREE_PDF_LIBRARY = [
     my: 'အရောင်စမ်းသပ် စာအုပ်',
     meta: 'A4 · 7p · Blending drills',
     badge: 'NEW A4',
+    specs: ['A4 (210 × 297 mm)', '7 pages', 'Swatch chart', 'Blending drills'],
+    note: 'Test markers, pencils, and blending before coloring your main book.',
+    pages: [
+      { src: '/previews/marker-color-test-a4-1.webp', label: 'Cover' },
+      { src: '/previews/marker-color-test-a4-2.webp', label: 'Swatch & Test Page' },
+      { src: '/previews/marker-color-test-a4-3.webp', label: 'Blending Practice' },
+      { src: '/previews/marker-color-test-a4-4.webp', label: 'Bonus Test Sheet' },
+    ],
   },
   {
     id: 'lantern-valley',
@@ -92,6 +119,13 @@ const FREE_PDF_LIBRARY = [
     my: 'မီးပုံးတောင်ကြား (EN+MY)',
     meta: 'A4 · 12p · Story + Art',
     badge: 'FREE',
+    specs: ['A4 (210 × 297 mm)', '12 pages', 'Bilingual EN + MY', 'Story + Coloring'],
+    note: 'Illustrated bilingual story with coloring scenes for home reading.',
+    pages: [
+      { src: '/previews/lantern-valley-1.webp', label: 'Cover' },
+      { src: '/previews/lantern-valley-2.webp', label: 'Page 2' },
+      { src: '/previews/lantern-valley-3.webp', label: 'Page 5' },
+    ],
   },
   {
     id: 'colour-together-en',
@@ -102,6 +136,13 @@ const FREE_PDF_LIBRARY = [
     my: 'အတူတူ ဆေးခြယ်မယ် (EN)',
     meta: 'A4 · 12p · English',
     badge: 'FREE',
+    specs: ['A4 (210 × 297 mm)', '12 pages', 'English edition', 'Personal home use'],
+    note: 'Family coloring edition with simple prompts for kids and parents.',
+    pages: [
+      { src: '/previews/colour-together-en-1.webp', label: 'Cover' },
+      { src: '/previews/colour-together-en-2.webp', label: 'Page 2' },
+      { src: '/previews/colour-together-en-3.webp', label: 'Page 5' },
+    ],
   },
   {
     id: 'colour-together-my',
@@ -112,6 +153,13 @@ const FREE_PDF_LIBRARY = [
     my: 'အတူတူ ဆေးခြယ်မယ် (MY)',
     meta: 'A4 · 12p · မြန်မာ',
     badge: 'FREE',
+    specs: ['A4 (210 × 297 mm)', '12 pages', 'Myanmar edition', 'Personal home use'],
+    note: 'Burmese family coloring edition designed for easy A4 home printing.',
+    pages: [
+      { src: '/previews/colour-together-my-1.webp', label: 'Cover' },
+      { src: '/previews/colour-together-my-2.webp', label: 'Page 2' },
+      { src: '/previews/colour-together-my-3.webp', label: 'Page 5' },
+    ],
   },
 ];
 
@@ -124,6 +172,7 @@ export default function StudioHome() {
   const [pdfSaved, setPdfSaved] = useState(false);
   const [libSavingId, setLibSavingId] = useState('');
   const [libSavedId, setLibSavedId] = useState('');
+  const [previewBook, setPreviewBook] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [bookFilter, setBookFilter] = useState('all'); // all | free | vip | ai
   const [aiStoryIds, setAiStoryIds] = useState([]);
@@ -391,43 +440,93 @@ export default function StudioHome() {
           {FREE_PDF_LIBRARY.map((pdf) => {
             const saving = libSavingId === pdf.id;
             const saved = libSavedId === pdf.id;
+            const openPdfPreview = () => setPreviewBook({
+              id: pdf.id,
+              title: pdf.en,
+              titleMy: pdf.my,
+              specs: pdf.specs,
+              note: pdf.note,
+              pages: pdf.pages,
+              customizeHref: book,
+              primaryLabel: my ? 'PDF သိမ်းမည်' : 'Save Free PDF',
+              primaryIcon: 'download',
+              href: pdf.href,
+              file: pdf.file,
+            });
             return (
-              <a
-                key={pdf.id}
-                className="studio-pdf-card"
-                href={pdf.href}
-                download={pdf.file}
-                data-activity="pdf"
-                onClick={async (e) => {
-                  if (!isNativeMobile) return;
-                  e.preventDefault();
-                  if (libSavingId) return;
-                  setLibSavingId(pdf.id);
-                  setLibSavedId('');
-                  const res = await saveUrlFile(pdf.href, pdf.file, 'application/pdf');
-                  setLibSavingId('');
-                  if (res?.ok) {
-                    setLibSavedId(pdf.id);
-                    window.setTimeout(() => setLibSavedId(''), 3000);
-                  }
-                }}
-              >
-                <div className="studio-pdf-thumb">
+              <div key={pdf.id} className="studio-pdf-card">
+                <button
+                  type="button"
+                  className="studio-pdf-thumb"
+                  style={{ padding: 0, cursor: 'pointer' }}
+                  onClick={openPdfPreview}
+                  aria-label={`Look inside ${pdf.en}`}
+                >
                   <img src={pdf.thumb} alt="" width="160" height="160" loading="lazy" />
                   <span className={pdf.badge.startsWith('NEW') ? 'studio-pdf-badge is-new' : 'studio-pdf-badge'}>{pdf.badge}</span>
-                </div>
+                </button>
                 <div className="studio-pdf-meta">
                   <strong>{my ? pdf.my : pdf.en}</strong>
                   <small>{pdf.meta}</small>
-                  <span className="studio-pdf-dl">
-                    <Download size={13} />
-                    {saving ? (my ? 'သိမ်းနေသည်…' : 'Saving…') : saved ? (my ? 'သိမ်းပြီး!' : 'Saved!') : (my ? 'PDF သိမ်းမည်' : 'Save PDF')}
-                  </span>
+                  <div className="studio-pdf-actions">
+                    <button
+                      type="button"
+                      className="studio-pdf-preview-btn"
+                      onClick={openPdfPreview}
+                    >
+                      <Eye size={12} /> {my ? 'ကြည့်မည်' : 'Look Inside'}
+                    </button>
+                    <a
+                      className="studio-pdf-dl"
+                      href={pdf.href}
+                      download={pdf.file}
+                      data-activity="pdf"
+                      onClick={async (e) => {
+                        if (!isNativeMobile) return;
+                        e.preventDefault();
+                        if (libSavingId) return;
+                        setLibSavingId(pdf.id);
+                        setLibSavedId('');
+                        const res = await saveUrlFile(pdf.href, pdf.file, 'application/pdf');
+                        setLibSavingId('');
+                        if (res?.ok) {
+                          setLibSavedId(pdf.id);
+                          window.setTimeout(() => setLibSavedId(''), 3000);
+                        }
+                      }}
+                    >
+                      <Download size={13} />
+                      {saving ? (my ? 'သိမ်းနေသည်…' : 'Saving…') : saved ? (my ? 'သိမ်းပြီး!' : 'Saved!') : (my ? 'သိမ်းမည်' : 'Save PDF')}
+                    </a>
+                  </div>
                 </div>
-              </a>
+              </div>
             );
           })}
         </div>
+        <BookPreviewModal
+          book={previewBook}
+          lang={lang}
+          isNativeMobile={isNativeMobile}
+          onClose={() => setPreviewBook(null)}
+          onPrimaryAction={async (b) => {
+            if (isNativeMobile) {
+              setLibSavingId(b.id);
+              const res = await saveUrlFile(b.href, b.file, 'application/pdf');
+              setLibSavingId('');
+              if (res?.ok) {
+                setLibSavedId(b.id);
+                window.setTimeout(() => setLibSavedId(''), 3000);
+              }
+              setPreviewBook(null);
+            } else {
+              const a = document.createElement('a');
+              a.href = b.href;
+              a.download = b.file;
+              a.click();
+            }
+          }}
+        />
       </section>
       )}
       <section id="books" className="studio-section">

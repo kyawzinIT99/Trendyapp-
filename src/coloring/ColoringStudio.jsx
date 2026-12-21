@@ -19,6 +19,7 @@ import {
 } from './catalog.js';
 import { artThumbnail, loadArtImage, loadColoringFonts, renderColoringPage } from './pageRenderer.js';
 import { exportColoringPdf } from './pdfExporter.js';
+import './book-preview.css';
 
 const LANG_OPTIONS = [
   { id: 'en', label: 'English' },
@@ -80,6 +81,7 @@ export default function ColoringStudio() {
   const [hideBrand, setHideBrand] = useState(false);
   const [quality, setQuality] = useState('standard');
   const [pageIdx, setPageIdx] = useState(startPainting ? firstPage : 0);
+  const [showAllPages, setShowAllPages] = useState(false);
   const [fontsReady, setFontsReady] = useState(false);
   const [fontError, setFontError] = useState(false);
   const [loadedArt, setLoadedArt] = useState({ id: null, img: null });
@@ -339,6 +341,43 @@ export default function ColoringStudio() {
               ? (language === 'my' ? activePage.item.my : language === 'both' ? `${activePage.item.en} · ${activePage.item.my}` : activePage.item.en)
               : activePage?.label}
           </p>
+          <button
+            type="button"
+            className="cs-grid-toggle"
+            onClick={() => setShowAllPages((v) => !v)}
+            aria-expanded={showAllPages}
+          >
+            {showAllPages
+              ? (language === 'my' ? 'စာမျက်နှာအားလုံး ပိတ်မည်' : 'Hide All Pages Grid')
+              : (language === 'my' ? `စာမျက်နှာအားလုံး စစ်ကြည့်မည် (${pages.length})` : `Preview All ${pages.length} Pages (Grid)`)}
+          </button>
+          {showAllPages && (
+            <div className="cs-contact-sheet" role="region" aria-label="All pages overview">
+              {pages.map((p, idx) => (
+                <button
+                  key={`${p.kind}-grid-${idx}`}
+                  type="button"
+                  className={`cs-contact-card ${safePageIdx === idx ? 'is-active' : ''}`}
+                  onClick={() => { setPageIdx(idx); setShowAllPages(false); }}
+                >
+                  {p.artId ? (
+                    <img src={artThumbnail(p.artId)} alt="" loading="lazy" />
+                  ) : (
+                    <span className="cs-contact-placeholder">
+                      {p.kind === 'cover' ? 'Cover'
+                        : p.kind === 'belongs_to' ? 'Owner'
+                          : p.kind === 'swatch_test' ? 'Swatch'
+                            : p.kind === 'back_cover' ? 'Back'
+                              : 'Award'}
+                    </span>
+                  )}
+                  <span>
+                    {p.kind === 'page' ? `P.${p.pageNum}` : p.kind === 'belongs_to' ? 'Owner' : p.kind === 'swatch_test' ? 'Swatch' : p.kind === 'back_cover' ? 'Back' : p.kind === 'certificate' ? 'Award' : 'Cover'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="cs-form" aria-label="Customize coloring book">

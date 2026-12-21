@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award, Brush, Check, ChevronLeft, ChevronRight, Dices, Download, Eraser, Film,
   FlipHorizontal2, Hand, LayoutGrid, Maximize2, Minimize2, PaintBucket, Pipette,
-  Rainbow, Redo2, RotateCcw, Send, Sparkles, SprayCan, Undo2, X, Zap, ZoomIn, ZoomOut,
+  Rainbow, Redo2, RotateCcw, Send, Share2, Sparkles, SprayCan, Undo2, X, Zap, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { PICTURES, THEMES } from './catalog.js';
 import ClubGateBanner from '../components/ClubGateBanner.jsx';
@@ -11,6 +11,7 @@ import TimeLapseModal from './TimeLapseModal.jsx';
 import ArtistGalleryModal from './ArtistGalleryModal.jsx';
 import { pickRandomChallenge, recordArtistEvent } from './artistProgress.js';
 import { isPictureFree } from '../services/clubAccess.js';
+import { shareBlobFile } from '../services/nativeDownload.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { artThumbnail, loadArtImage } from './pageRenderer.js';
 import { buildRegionMask, fill, initPaint, paintedImage, replay, replayStrokeInRegion, stroke } from './paint.js';
@@ -403,27 +404,46 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     triggerCelebration(language === 'my' ? `🎲 ${next.my} (၃ ရောင် စိန်ခေါ်မှု!)` : `🎲 ${next.name} — 3-Color Challenge!`);
   }
 
-  function savePng() {
+  function renderPngBlob(cb) {
     if (!loaded?.img) return;
     const result = paintedImage(loaded.img, actions);
-    // A clean picture is an Image; encode both cases through a canvas.
     const out = document.createElement('canvas');
     out.width = result.naturalWidth || result.width;
     out.height = result.naturalHeight || result.height;
     out.getContext('2d').drawImage(result, 0, 0);
     out.toBlob((blob) => {
-      if (blob) {
-        download(blob, artId + '.png');
-        const next = recordArtistEvent('save');
-        setJustSaved(true);
-        triggerCelebration(
-          language === 'my'
-            ? `🎉 ပုံသိမ်းပြီး! (${next.savedCount} ခု)`
-            : `🎉 Masterpiece saved! (${next.savedCount} total)`,
-        );
-        window.setTimeout(() => setJustSaved(false), 2200);
-      } else setError('PNG export failed. Please try again.');
+      if (blob) cb(blob);
+      else setError('PNG export failed. Please try again.');
     }, 'image/png');
+  }
+
+  function savePng() {
+    renderPngBlob((blob) => {
+      download(blob, artId + '.png');
+      const next = recordArtistEvent('save');
+      setJustSaved(true);
+      triggerCelebration(
+        language === 'my'
+          ? `🎉 ပုံသိမ်းပြီး! (${next.savedCount} ခု)`
+          : `🎉 Masterpiece saved! (${next.savedCount} total)`,
+      );
+      window.setTimeout(() => setJustSaved(false), 2200);
+    });
+  }
+
+  function sharePng() {
+    renderPngBlob(async (blob) => {
+      const filename = artId + '.png';
+      const title = language === 'my' ? `${item.my} · Trendy Studio` : `${item.en} · Painted on Trendy Studio`;
+      const res = await shareBlobFile(blob, filename, title);
+      if (res?.ok) {
+        recordArtistEvent('save');
+        triggerCelebration(language === 'my' ? '🚀 မျှဝေရန် အဆင်သင့်ပါ!' : '🚀 Shared your masterpiece!');
+      } else if (!res?.cancelled) {
+        download(blob, filename);
+        triggerCelebration(language === 'my' ? '📥 PNG သိမ်းပြီး — Social မှာတင်နိုင်ပါပြီ!' : '📥 Saved PNG — ready to share!');
+      }
+    });
   }
 
   const zoomLabel = `${Number(zoom.toFixed(2))}×`;
@@ -515,6 +535,17 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
           >
             {justSaved ? <Check size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
             <span>{justSaved ? (language === 'my' ? 'သိမ်းပြီး' : 'Saved!') : (language === 'my' ? 'သိမ်းမယ်' : 'Save')}</span>
+          </button>
+          <button
+            type="button"
+            className="paint-save-btn"
+            aria-label="Share painting"
+            disabled={!ready}
+            onClick={sharePng}
+            data-testid="paint-share-top-btn"
+          >
+            <Share2 size={16} aria-hidden="true" />
+            <span>{language === 'my' ? 'မျှဝေ' : 'Share'}</span>
           </button>
           <button type="button" className="paint-expand-btn"
             aria-label={expanded ? 'Exit expanded view' : 'Expand picture'}
@@ -652,12 +683,18 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
             <output>{size}</output>
           </label>}
         </div>
-        <button type="button" className="cs-btn cs-btn-primary" disabled={!ready} onClick={savePng}>
-          {justSaved ? <Check size={18} /> : <Download size={18} />}{' '}
-          {justSaved
-            ? (language === 'my' ? 'ပုံသိမ်းပြီးပါပြီ!' : 'Saved PNG!')
-            : (language === 'my' ? 'ပုံသိမ်းမယ် (Download PNG)' : 'Save / Download PNG')}
-        </button>
+        <div className="joy-quick-row">
+          <button type="button" className="cs-btn cs-btn-primary" style={{ flex: '1 1 160px' }} disabled={!ready} onClick={savePng}>
+            {justSaved ? <Check size={18} /> : <Download size={18} />}{' '}
+            {justSaved
+              ? (language === 'my' ? 'ပုံသိမ်းပြီး!' : 'Saved PNG!')
+              : (language === 'my' ? 'PNG သိမ်းမယ်' : 'Save PNG')}
+          </button>
+          <button type="button" className="joy-pill-btn is-active" style={{ flex: '1 1 150px', minHeight: 46 }} disabled={!ready} onClick={sharePng} data-testid="paint-share-btn">
+            <Share2 size={18} />
+            <span>{language === 'my' ? 'Social မျှဝေမယ်' : 'Share to Social'}</span>
+          </button>
+        </div>
         <ScratchFactsCard artId={artId} title={item.en} language={language} />
         {vipPrompt && !isClub && (
           <ClubGateBanner

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BRUSH_TOOLS, drawPoint, readDrawing, replayDrawing, saveDrawing } from './drawing.js';
 import {
-  ArrowLeft, Check, Download, Eraser, Image as ImageIcon, Maximize2, Minimize2, Pencil, RotateCcw, Save, Sparkles, Trash2,
+  ArrowLeft, Check, Download, Eraser, Image as ImageIcon, Maximize2, Minimize2, Pencil, RotateCcw, Save, Share2, Sparkles, Trash2,
 } from 'lucide-react';
 import { PICTURES } from './catalog.js';
 import ScratchFactsCard from './ScratchFactsCard.jsx';
 import TraceGuide from './TraceGuide.jsx';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
-import { saveBlobFile } from '../services/nativeDownload.js';
+import { saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
 
 const MODES = [
   { id: 'scratch', en: '🌈 Scratch Foil', my: '🌈 ရောင်စုံခြစ်ဆွဲ' },
@@ -265,7 +265,7 @@ export default function DrawStudio() {
     setTraceOpacity(1);
   }
 
-  function handleDownload() {
+  function exportDrawingBlob(cb) {
     if (photoPending || (needsGuide && !guideImage?.naturalWidth)) return;
     const out = document.createElement('canvas');
     out.width = CANVAS_W;
@@ -295,18 +295,40 @@ export default function DrawStudio() {
 
     if (canvasRef.current) octx.drawImage(canvasRef.current, 0, 0);
 
-    out.toBlob(async (blob) => {
+    out.toBlob((blob) => {
       if (!blob) {
         setPhotoError(true);
         return;
       }
+      cb(blob);
+    }, 'image/png');
+  }
+
+  function handleDownload() {
+    exportDrawingBlob(async (blob) => {
       const res = await saveBlobFile(blob, `trendy-drawing-${mode}.png`);
       if (res?.ok) {
         setSavedToast(true);
         if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
         savedTimerRef.current = setTimeout(() => setSavedToast(false), 2600);
       }
-    }, 'image/png');
+    });
+  }
+
+  function handleShare() {
+    exportDrawingBlob(async (blob) => {
+      const filename = `trendy-drawing-${mode}.png`;
+      const title = my ? 'Trendy Studio တွင် ဆွဲထားသောပုံ' : 'My drawing from Trendy Studio';
+      const res = await shareBlobFile(blob, filename, title);
+      if (!res?.ok && !res?.cancelled) {
+        const savedRes = await saveBlobFile(blob, filename);
+        if (savedRes?.ok) {
+          setSavedToast(true);
+          if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+          savedTimerRef.current = setTimeout(() => setSavedToast(false), 2600);
+        }
+      }
+    });
   }
 
   const activeFoil = FOIL_THEMES.find((t) => t.id === foilTheme) || FOIL_THEMES[0];
@@ -333,6 +355,12 @@ export default function DrawStudio() {
             aria-label={expanded ? 'Exit full canvas' : 'Expand canvas'}
           >
             {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          </button>
+          <button type="button" className="draw-dl-btn" onClick={handleShare}
+            disabled={photoPending || (needsGuide && !guideImage)}
+            data-testid="draw-share-btn"
+            aria-label="Share drawing">
+            <Share2 size={16} /> {my ? 'မျှဝေ' : 'Share'}
           </button>
           <button type="button" className="draw-dl-btn" onClick={handleDownload}
             disabled={photoPending || (needsGuide && !guideImage)}>
@@ -562,6 +590,14 @@ export default function DrawStudio() {
             >
               {savedToast ? <Check size={16} /> : <Save size={16} />}
               {savedToast ? (my ? 'သိမ်းပြီး' : 'Saved!') : (my ? 'သိမ်းမယ်' : 'Save')}
+            </button>
+            <button
+              type="button"
+              className="draw-tool-btn is-active"
+              onClick={handleShare}
+              disabled={photoPending || (needsGuide && !guideImage)}
+            >
+              <Share2 size={16} /> {my ? 'Social မျှဝေ' : 'Share'}
             </button>
           </div>
 

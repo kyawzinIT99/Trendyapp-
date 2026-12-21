@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Film, Pause, Play, RotateCcw, X } from 'lucide-react';
+import { Download, Film, Pause, Play, RotateCcw, Share2, X } from 'lucide-react';
 import { fill, initPaint, replayStrokeInRegion, stroke } from './paint.js';
 import { recordArtistEvent } from './artistProgress.js';
+import { shareBlobFile } from '../services/nativeDownload.js';
 import './art-joy.css';
 
 const SPEEDS = [1, 2, 4];
@@ -135,7 +136,7 @@ export default function TimeLapseModal({ open, img, actions = [], title = 'Artwo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, img, playing, speed, total]);
 
-  async function recordVideo() {
+  async function recordVideo(shareAfter = false) {
     const canvas = canvasRef.current;
     if (!canvas || !img || recording || !total) return;
     if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
@@ -187,9 +188,23 @@ export default function TimeLapseModal({ open, img, actions = [], title = 'Artwo
 
     const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
     const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
-    onSaveBlob?.(blob, `${artId}-timelapse.${ext}`);
+    const filename = `${artId}-timelapse.${ext}`;
+    if (shareAfter) {
+      const res = await shareBlobFile(blob, filename, `${title} · Trendy Studio Time-Lapse`);
+      if (res?.ok) {
+        recordArtistEvent('save');
+        setStatus(my ? 'Time-lapse ဗီဒီယို မျှဝေပြီးပါပြီ!' : 'Shared your time-lapse video!');
+      } else if (!res?.cancelled) {
+        onSaveBlob?.(blob, filename);
+        setStatus(my ? 'Time-lapse ဗီဒီယို သိမ်းပြီးပါပြီ!' : `Saved ${filename}!`);
+      } else {
+        setStatus('');
+      }
+    } else {
+      onSaveBlob?.(blob, filename);
+      setStatus(my ? 'Time-lapse ဗီဒီယို သိမ်းပြီးပါပြီ!' : `Saved ${filename}!`);
+    }
     setRecording(false);
-    setStatus(my ? 'Time-lapse ဗီဒီယို သိမ်းပြီးပါပြီ!' : `Saved ${artId}-timelapse.${ext}!`);
   }
 
   if (!open) return null;
@@ -251,17 +266,30 @@ export default function TimeLapseModal({ open, img, actions = [], title = 'Artwo
           </div>
         </div>
 
-        <button
-          type="button"
-          className="tl-btn is-primary"
-          disabled={recording || total === 0}
-          onClick={recordVideo}
-        >
-          <Download size={16} />
-          {recording
-            ? (my ? 'ဗီဒီယို ပြုလုပ်နေသည်…' : 'Creating Video…')
-            : (my ? 'Time-Lapse ဗီဒီယို သိမ်းမည်' : 'Save Time-Lapse Video')}
-        </button>
+        <div className="joy-quick-row">
+          <button
+            type="button"
+            className="tl-btn is-primary"
+            style={{ flex: '1 1 160px', width: 'auto' }}
+            disabled={recording || total === 0}
+            onClick={() => recordVideo(false)}
+          >
+            <Download size={16} />
+            {recording
+              ? (my ? 'ပြုလုပ်နေသည်…' : 'Recording…')
+              : (my ? 'ဗီဒီယို သိမ်းမည်' : 'Save Video')}
+          </button>
+          <button
+            type="button"
+            className="tl-btn is-active"
+            style={{ flex: '1 1 160px', justifyContent: 'center', minHeight: 44 }}
+            disabled={recording || total === 0}
+            onClick={() => recordVideo(true)}
+          >
+            <Share2 size={16} />
+            {my ? 'Social မျှဝေမည်' : 'Share Video'}
+          </button>
+        </div>
 
         <p className="tl-note">
           {status || `${step} / ${total} steps · Private & rendered right on your device`}

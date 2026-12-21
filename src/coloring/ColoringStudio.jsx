@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Palette, Send } from 'lucide-react';
+import { BookOpen, Palette, Send, Share2 } from 'lucide-react';
 import PaintStudio from './PaintStudio.jsx';
 import ClubGateBanner from '../components/ClubGateBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { useClubAccess } from '../services/clubAccess.js';
-import { printCurrentPage, saveBlobFile } from '../services/nativeDownload.js';
+import { printCurrentPage, saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { paintedImage, readPaint, savePaint } from './paint.js';
 import {
@@ -196,27 +196,47 @@ export default function ColoringStudio() {
     setLayoutIssues(issues.join(','));
   }, [fontsReady, previewModel, activePage, previewW, previewH, activeArtId, loadedArt, loadedCover, themeId, colorCover, artReady, pagePaint, painting]);
 
+  const renderCurrentPageBlob = async () => {
+    if (!validation.ok || !fontsReady || !activePage) return null;
+    const artMap = new Map();
+    if (activePage.artId) {
+      const img = await loadArtImage(activePage.artId);
+      if (img) artMap.set(activePage.artId, paintedImage(img, pagePaint));
+    }
+    if (colorCover && (activePage.kind === 'cover' || activePage.kind === 'back_cover')) {
+      const cov = await loadCoverImage(themeId);
+      if (cov) artMap.set(`cover:${themeId}`, cov);
+    }
+    const printCanvas = document.createElement('canvas');
+    printCanvas.width = paper.pxW;
+    printCanvas.height = paper.pxH;
+    renderColoringPage(printCanvas, activePage, validation.value, artMap);
+    return new Promise((resolve, reject) => {
+      printCanvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png');
+    });
+  };
+
   const downloadCurrentPng = async () => {
     if (!validation.ok || !fontsReady || pngBusy || !activePage) return;
     setPngBusy(true);
     try {
-      const artMap = new Map();
-      if (activePage.artId) {
-        const img = await loadArtImage(activePage.artId);
-        if (img) artMap.set(activePage.artId, paintedImage(img, pagePaint));
+      const blob = await renderCurrentPageBlob();
+      if (blob) triggerDownload(blob, `${fileSlug(validation.value.name)}-page-${safePageIdx + 1}.png`);
+    } finally {
+      setPngBusy(false);
+    }
+  };
+
+  const shareCurrentPng = async () => {
+    if (!validation.ok || !fontsReady || pngBusy || !activePage) return;
+    setPngBusy(true);
+    try {
+      const blob = await renderCurrentPageBlob();
+      if (blob) {
+        const filename = `${fileSlug(validation.value.name)}-page-${safePageIdx + 1}.png`;
+        const res = await shareBlobFile(blob, filename, `${validation.value.name}'s Coloring Book · Trendy Studio`);
+        if (!res?.ok && !res?.cancelled) triggerDownload(blob, filename);
       }
-      if (colorCover && (activePage.kind === 'cover' || activePage.kind === 'back_cover')) {
-        const cov = await loadCoverImage(themeId);
-        if (cov) artMap.set(`cover:${themeId}`, cov);
-      }
-      const printCanvas = document.createElement('canvas');
-      printCanvas.width = paper.pxW;
-      printCanvas.height = paper.pxH;
-      renderColoringPage(printCanvas, activePage, validation.value, artMap);
-      const blob = await new Promise((resolve, reject) => {
-        printCanvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png');
-      });
-      triggerDownload(blob, `${fileSlug(validation.value.name)}-page-${safePageIdx + 1}.png`);
     } finally {
       setPngBusy(false);
     }
@@ -724,13 +744,33 @@ export default function ColoringStudio() {
               <p>
                 Ready in {(exportState.ms / 1000).toFixed(1)} s · {exportState.pageCount} pages ({paper.label}{exportState.dpi ? ` · ${exportState.dpi} DPI` : ''}) · {formatBytes(exportState.bytes)}
               </p>
-              <button type="button" className="cs-link" onClick={() => triggerDownload(exportState.blob, exportState.filename)}>
-                Download {exportState.filename} again
-              </button>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="cs-btn cs-btn-secondary"
+                  style={{ minHeight: 38, padding: '6px 12px', fontSize: 13 }}
+                  onClick={async () => {
+                    const res = await shareBlobFile(
+                      exportState.blob,
+                      exportState.filename,
+                      `${validation.value?.name || 'Custom'} Coloring Book PDF · Trendy Studio`,
+                    );
+                    if (!res?.ok && !res?.cancelled) triggerDownload(exportState.blob, exportState.filename);
+                  }}
+                >
+                  <Share2 size={15} /> {language === 'my' ? 'PDF မျှဝေမည်' : 'Share PDF'}
+                </button>
+                <button type="button" className="cs-link" onClick={() => triggerDownload(exportState.blob, exportState.filename)}>
+                  Download {exportState.filename} again
+                </button>
+              </div>
             </div>
           )}
 
           <div className="cs-sub-actions">
+            <button type="button" className="cs-btn cs-btn-outline" onClick={shareCurrentPng} disabled={!canExport || pngBusy || rendering}>
+              <Share2 size={15} /> {language === 'my' ? 'မျှဝေ' : 'Share Page'}
+            </button>
             <button type="button" className="cs-btn cs-btn-outline" onClick={downloadCurrentPng} disabled={!canExport || pngBusy || rendering}>
               {pngBusy ? '…' : 'This Page PNG'}
             </button>

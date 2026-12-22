@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CANVAS_PRESETS,
   DEFAULT_ADJUSTMENTS,
   FILTER_PRESETS,
   applyAdjustmentsToImageData,
   buildCssFilter,
   clampTransform,
+  computeAutoEnhance,
   fitImageRect,
   getBlendInfo,
+  getCanvasSize,
   isDefaultAdjustments,
   normalizeAdjustments,
   rgbToHex,
@@ -81,4 +84,23 @@ test('applyAdjustmentsToImageData accurately transforms pixels for B&W, invert, 
   applyAdjustmentsToImageData(pxBright, { brightness: 150 });
   assert.equal(pxBright[0], 150);
   assert.equal(pxBright[3], 255);
+});
+
+test('CANVAS_PRESETS and getCanvasSize cover IG, Post, Story, A4, and default 4:3', () => {
+  assert.ok(CANVAS_PRESETS.length >= 5);
+  assert.deepEqual(getCanvasSize('1x1'), { id: '1x1', en: '1:1 IG', my: '1:1', w: 800, h: 800 });
+  assert.deepEqual(getCanvasSize('9x16'), { id: '9x16', en: '9:16 Story', my: '9:16', w: 630, h: 1120 });
+  assert.deepEqual(getCanvasSize('unknown').id, '4x3');
+});
+
+test('computeAutoEnhance lifts dark flat photos and returns valid bounded adjustments', () => {
+  const dark = new Uint8ClampedArray(20 * 4);
+  for (let i = 0; i < dark.length; i += 4) {
+    dark[i] = 40; dark[i + 1] = 42; dark[i + 2] = 45; dark[i + 3] = 255;
+  }
+  const boosted = computeAutoEnhance(dark);
+  assert.ok(boosted.brightness > 110);
+  assert.ok(boosted.contrast > 110);
+  assert.ok(boosted.saturate >= 114);
+  assert.equal(computeAutoEnhance(new Uint8ClampedArray(0)).brightness, 100);
 });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { BRUSH_TOOLS, drawPoint, readDrawing, replayDrawing, saveDrawing } from './drawing.js';
 import {
   BLEND_MODES,
+  CANVAS_PRESETS,
   DEFAULT_ADJUSTMENTS,
   DEFAULT_PHOTO_TRANSFORM,
   FILTER_PRESETS,
@@ -10,9 +11,12 @@ import {
   applyAdjustmentsToImageData,
   buildCssFilter,
   clampTransform,
+  computeAutoEnhance,
   drawBackground,
+  drawVignette,
   fitImageRect,
   getBlendInfo,
+  getCanvasSize,
   hitTestPhotoLayer,
   hitTestTextLayer,
   isDefaultAdjustments,
@@ -122,8 +126,7 @@ const ADJUST_SLIDERS = [
   { key: 'invert', en: 'Invert', my: 'အရောင်ပြောင်းပြန်', min: 0, max: 100, unit: '%' },
 ];
 
-const CANVAS_W = 900;
-const CANVAS_H = 680;
+const DEFAULT_CANVAS_RATIO = '4x3';
 const DRAFT = 'trendy-drawing-v1:';
 
 function nextId(prefix = 'obj') {
@@ -172,6 +175,9 @@ function saveDraftMeta(draftKey, meta) {
       safeMeta.activePreset !== 'original' ||
       (safeMeta.photoMask && safeMeta.photoMask !== 'none') ||
       Boolean(safeMeta.photoAboveInk) ||
+      (safeMeta.canvasRatio && safeMeta.canvasRatio !== DEFAULT_CANVAS_RATIO) ||
+      Number(safeMeta.photoShadow || 0) > 0 ||
+      Number(safeMeta.vignette || 0) > 0 ||
       (safeMeta.photoAdjust && !isDefaultAdjustments(safeMeta.photoAdjust)) ||
       Boolean(safeMeta.proColor?.cmykProof) ||
       Number(safeMeta.proColor?.blackPoint || 0) !== 0 ||
@@ -199,6 +205,10 @@ export default function DrawStudio() {
   const [mode, setMode] = useState(() => readSetting('mode', (id) => MODES.some((m) => m.id === id), 'scratch'));
   const [foilTheme, setFoilTheme] = useState(() => readSetting('foil', (id) => FOIL_THEMES.some((t) => t.id === id), 'rainbow'));
   const [bgColor, setBgColor] = useState('#ffffff');
+  const [canvasRatio, setCanvasRatio] = useState(DEFAULT_CANVAS_RATIO);
+  const { w: CANVAS_W, h: CANVAS_H } = useMemo(() => getCanvasSize(canvasRatio), [canvasRatio]);
+  const [photoShadow, setPhotoShadow] = useState(0);
+  const [vignette, setVignette] = useState(0);
 
   // Active tool & inspector tab
   const [tool, setTool] = useState('brush'); // brush | erase | movePhoto | shape | text | eyedropper
@@ -435,6 +445,11 @@ export default function DrawStudio() {
         if (typeof meta.photoLocked === 'boolean') setPhotoLocked(meta.photoLocked);
         if (typeof meta.photoAboveInk === 'boolean') setPhotoAboveInk(meta.photoAboveInk);
         if (typeof meta.photoMask === 'string') setPhotoMask(meta.photoMask);
+        if (typeof meta.canvasRatio === 'string' && CANVAS_PRESETS.some((p) => p.id === meta.canvasRatio)) {
+          setCanvasRatio(meta.canvasRatio);
+        }
+        if (Number.isFinite(meta.photoShadow)) setPhotoShadow(meta.photoShadow);
+        if (Number.isFinite(meta.vignette)) setVignette(meta.vignette);
         if (meta.proColor && typeof meta.proColor === 'object') {
           setProColor({
             ...DEFAULT_PRO_COLOR,
@@ -462,6 +477,9 @@ export default function DrawStudio() {
         setPhotoLocked(false);
         setPhotoAboveInk(false);
         setPhotoMask('none');
+        setCanvasRatio(DEFAULT_CANVAS_RATIO);
+        setPhotoShadow(0);
+        setVignette(0);
         setProColor({
           ...DEFAULT_PRO_COLOR,
           hsl: Object.fromEntries(HSL_BANDS.map((b) => [b.id, { hue: 0, sat: 0 }])),
@@ -472,7 +490,7 @@ export default function DrawStudio() {
     setSavedToast(false);
     setUnsaved(draft.unsaved);
     setCursorPt(null);
-  }, [draftKey, mode]);
+  }, [draftKey, mode, canvasRatio]);
 
   // Auto-persist non-stroke metadata (shapes, text, filters, transform, layers, bg)
   useEffect(() => {
@@ -480,6 +498,9 @@ export default function DrawStudio() {
     saveDraftMeta(draftKey, {
       objects,
       bgColor,
+      canvasRatio,
+      photoShadow,
+      vignette,
       drawVisible,
       drawOpacity,
       drawBlend,
@@ -495,7 +516,7 @@ export default function DrawStudio() {
       proColor,
     });
   }, [
-    draftKey, objects, bgColor, drawVisible, drawOpacity, drawBlend, drawLocked,
+    draftKey, objects, bgColor, canvasRatio, photoShadow, vignette, drawVisible, drawOpacity, drawBlend, drawLocked,
     photoTransform, photoAdjust, activePreset, traceOpacity, photoBlend, photoLocked,
     photoAboveInk, photoMask, proColor,
   ]);
@@ -531,7 +552,7 @@ export default function DrawStudio() {
       selectedId: tool === 'text' ? selectedObjId : null,
       showSelection: true,
     });
-  }, [objects, draftShape, selectedObjId, tool]);
+  }, [objects, draftShape, selectedObjId, tool, CANVAS_W, CANVAS_H]);
 
   const persist = useCallback(() => {
     const draft = drafts.current.get(draftKey);
@@ -608,6 +629,16 @@ export default function DrawStudio() {
     const draft = drafts.current.get(draftKey);
     if (!draft) return;
     const last = draft.history.pop();
+    if (last?.kind === 'heal') {
+      const ctx = canvasRef.current?.getContext('2d');
+      if (ctx && last.before) {
+        ctx.putImageData(last.before, 0, 0);
+        draft.redo.push({ kind: 'heal', before: last.before, after: last.after });
+        setCanRedo(true);
+        flashNote(my ? 'ပြင်ထားသည်ကို နောက်ပြန်ပြီး' : 'Undid spot heal');
+        return;
+      }
+    }
     if (last?.kind === 'clear') {
       draft.strokes = last.strokes || [];
       setObjects(last.objects || []);
@@ -661,6 +692,15 @@ export default function DrawStudio() {
     const draft = drafts.current.get(draftKey);
     if (!draft || !draft.redo.length) return;
     const entry = draft.redo.pop();
+    if (entry?.kind === 'heal' && entry.after) {
+      const ctx = canvasRef.current?.getContext('2d');
+      if (ctx) {
+        ctx.putImageData(entry.after, 0, 0);
+        draft.history.push({ kind: 'heal', before: entry.before, after: entry.after });
+        setCanRedo(draft.redo.length > 0);
+        return;
+      }
+    }
     if (entry?.kind === 'object' && entry.item) {
       setObjects((prev) => [...prev, entry.item]);
       setSelectedObjId(entry.item.id);
@@ -880,6 +920,7 @@ export default function DrawStudio() {
           blendMode: photoBlend,
           mask: photoMask,
           proColor,
+          shadowBlur: photoShadow,
         });
       }
     };
@@ -904,6 +945,9 @@ export default function DrawStudio() {
       selectedId: includeSelection ? selectedObjId : null,
       showSelection: includeSelection,
     });
+    if (vignette > 0) {
+      drawVignette(octx, CANVAS_W, CANVAS_H, vignette);
+    }
     return out;
   }
 
@@ -943,8 +987,18 @@ export default function DrawStudio() {
     if (tool === 'heal') {
       if (!canvasRef.current) return;
       const ctx = canvasRef.current.getContext('2d', { willReadFrequently: true });
+      const before = ctx.getImageData(0, 0, CANVAS_W, CANVAS_H);
       const healed = applyHealingSpot(ctx, pt.x, pt.y, Math.max(12, size * 1.4));
-      flashNote(healed ? (my ? '✨ အစက်အပြောက် ပြင်ပြီး' : '✨ Spot healed') : (my ? 'ပထမ ပုံ/ဆေး ရှိရန် လိုအပ်ပါသည်' : 'Heal works on drawn/flattened pixels — tap Flatten first to retouch a photo'));
+      if (healed) {
+        const after = ctx.getImageData(0, 0, CANVAS_W, CANVAS_H);
+        const draft = drafts.current.get(draftKey);
+        if (draft) {
+          draft.history.push({ kind: 'heal', before, after });
+          draft.redo = [];
+          setCanRedo(false);
+        }
+      }
+      flashNote(healed ? (my ? '✨ အစက်အပြောက် ပြင်ပြီး (Undo ရ)' : '✨ Spot healed (tap Undo to revert)') : (my ? 'ပထမ ပုံ/ဆေး ရှိရန် လိုအပ်ပါသည်' : 'Heal works on drawn/flattened pixels — tap Flatten first to retouch a photo'));
       return;
     }
 
@@ -1609,6 +1663,31 @@ export default function DrawStudio() {
     }
   }
 
+  function handleAutoEnhance() {
+    const baseImg = origPhotoImgRef.current || guideImage;
+    if (!baseImg?.naturalWidth) {
+      flashNote(my ? 'ဓာတ်ပုံ အရင်တင်ပါ' : 'Upload a photo first to Auto-Enhance');
+      return;
+    }
+    try {
+      const off = document.createElement('canvas');
+      const maxS = 240;
+      const sc = Math.min(1, maxS / Math.max(baseImg.naturalWidth, baseImg.naturalHeight));
+      off.width = Math.max(16, Math.round(baseImg.naturalWidth * sc));
+      off.height = Math.max(16, Math.round(baseImg.naturalHeight * sc));
+      const ctx = off.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(baseImg, 0, 0, off.width, off.height);
+      const data = ctx.getImageData(0, 0, off.width, off.height).data;
+      const next = computeAutoEnhance(data);
+      setActivePreset('auto');
+      setPhotoAdjust(next);
+      setShowOverlayPhoto(true);
+      flashNote(my ? `✨ Auto-Enhance ပြီး (B:${next.brightness}% C:${next.contrast}% S:${next.saturate}%)` : `✨ Auto-Enhanced! (B:${next.brightness}% C:${next.contrast}% S:${next.saturate}%)`);
+    } catch {
+      flashNote(my ? 'Auto-Enhance မလုပ်နိုင်ပါ' : 'Could not analyze this photo.');
+    }
+  }
+
   function applyPreset(preset) {
     setActivePreset(preset.id);
     setPhotoAdjust(preset.edgeStyle ? { ...DEFAULT_ADJUSTMENTS, ...preset.adjust } : { ...DEFAULT_ADJUSTMENTS, ...preset.adjust });
@@ -1720,7 +1799,7 @@ export default function DrawStudio() {
     const ih = effectiveGuide?.naturalHeight || 0;
     if (!iw || !ih) return null;
     return fitImageRect(iw, ih, CANVAS_W, CANVAS_H, photoTransform.fit);
-  }, [effectiveGuide, photoTransform.fit]);
+  }, [effectiveGuide, photoTransform.fit, CANVAS_W, CANVAS_H]);
 
   const photoFilterCss = useMemo(() => buildCssFilter(photoAdjust), [photoAdjust]);
 
@@ -1748,14 +1827,19 @@ export default function DrawStudio() {
     pointerEvents: 'none',
     userSelect: 'none',
   };
+
+  const shadowFilterCss = photoShadow > 0
+    ? ` drop-shadow(0px ${Math.max(2, Math.round(photoShadow * 0.28))}px ${Math.round(photoShadow * 0.65)}px rgba(15, 23, 42, 0.48))`
+    : '';
   // When proPreviewUrl is already baked with photoAdjust + Levels/Curves/HSL/CMYK, do NOT double-apply CSS filter!
-  const photoImgFilterStyle = { filter: proPreviewUrl ? 'none' : photoFilterCss };
+  const baseFilter = proPreviewUrl ? '' : (photoFilterCss === 'none' ? '' : photoFilterCss);
+  const photoImgFilterStyle = { filter: (baseFilter + shadowFilterCss).trim() || 'none' };
 
   const stageBgStyle = mode === 'scratch'
-    ? { background: foilCss }
+    ? { background: foilCss, aspectRatio: `${CANVAS_W} / ${CANVAS_H}` }
     : bgColor === 'transparent'
-      ? undefined
-      : { background: bgColor };
+      ? { aspectRatio: `${CANVAS_W} / ${CANVAS_H}` }
+      : { background: bgColor, aspectRatio: `${CANVAS_W} / ${CANVAS_H}` };
 
   return (
     <div className={`draw-studio ${expanded ? 'is-expanded' : ''}`} lang={lang}>
@@ -1926,6 +2010,16 @@ export default function DrawStudio() {
                   onDoubleClick={handleCanvasDoubleClick}
                   onPointerLeave={() => setCursorPt(null)}
                 />
+
+                {vignette > 0 && (
+                  <div
+                    aria-hidden="true"
+                    className="draw-vignette-overlay"
+                    style={{
+                      background: `radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 36%, rgba(10,12,24,${((vignette / 100) * 0.72).toFixed(3)}) 100%)`,
+                    }}
+                  />
+                )}
 
                 {editingTextId && (() => {
                   const activeText = objects.find((o) => o.id === editingTextId && o.type === 'text');
@@ -2247,6 +2341,22 @@ export default function DrawStudio() {
                     </select>
                   </div>
 
+                  <label className="draw-slider-row">
+                    <span>{my ? 'အရိပ် (Shadow)' : 'Drop Shadow'}</span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="40"
+                      value={selectedObj?.type === 'photo' ? (selectedObj.shadowBlur || 0) : photoShadow}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        if (selectedObj?.type === 'photo') updateSelectedObj({ shadowBlur: v });
+                        else setPhotoShadow(v);
+                      }}
+                    />
+                    <b>{selectedObj?.type === 'photo' ? (selectedObj.shadowBlur || 0) : photoShadow}px</b>
+                  </label>
+
                   <div className="draw-btn-grid cols-3">
                     <button type="button" className="draw-tool-btn" onClick={() => setShowOverlayPhoto((v) => !v)}>
                       {showOverlayPhoto ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -2435,6 +2545,9 @@ export default function DrawStudio() {
                       <ImageIcon size={15} /> {my ? 'ဓာတ်ပုံ အရင်တင်ပါ (Filter စမ်းရန်)' : 'Upload a Photo First to Edit Filters'}
                     </button>
                   )}
+                  <button type="button" className="draw-primary-wide draw-ai-cutout-btn" onClick={handleAutoEnhance}>
+                    <Sparkles size={15} /> {my ? '1-Tap Auto-Enhance (အလင်းအလိုအလျောက်)' : 'Auto-Enhance Lighting (1-Tap)'}
+                  </button>
                   <p className="draw-panel-label">{my ? '1-Tap Filter များ' : 'Presets & Art Filters'}</p>
                   <div className="draw-preset-grid">
                     {FILTER_PRESETS.map((preset) => (
@@ -2476,12 +2589,19 @@ export default function DrawStudio() {
                     </label>
                   ))}
 
+                  <label className="draw-slider-row">
+                    <span>{my ? 'ဘောင်မှောင်' : 'Vignette'}</span>
+                    <input type="range" min="0" max="100" value={vignette} onChange={(e) => setVignette(Number(e.target.value))} />
+                    <b>{vignette}%</b>
+                  </label>
+
                   <button
                     type="button"
                     className="draw-tool-btn"
                     onClick={() => {
                       setActivePreset('original');
                       setPhotoAdjust({ ...DEFAULT_ADJUSTMENTS });
+                      setVignette(0);
                       setProColor({
                         ...DEFAULT_PRO_COLOR,
                         hsl: Object.fromEntries(HSL_BANDS.map((b) => [b.id, { hue: 0, sat: 0 }])),
@@ -2819,6 +2939,25 @@ export default function DrawStudio() {
                       ...behindList.map((o, i) => renderObjCard(o, i, behindList.length)),
                     ];
                   })()}
+
+                  {/* Canvas Size / Aspect Ratio */}
+                  <div className="draw-panel-divider" />
+                  <p className="draw-panel-label">{my ? 'စာရွက်အချိုး (Canvas Size)' : `Canvas Size · ${CANVAS_W}×${CANVAS_H}`}</p>
+                  <div className="draw-preset-grid">
+                    {CANVAS_PRESETS.map((cp) => (
+                      <button
+                        key={cp.id}
+                        type="button"
+                        className={`draw-preset-chip ${canvasRatio === cp.id ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setCanvasRatio(cp.id);
+                          flashNote(my ? `✓ ${cp.my} (${cp.w}×${cp.h}) ပြောင်းပြီး` : `✓ Canvas set to ${cp.en} (${cp.w}×${cp.h})`);
+                        }}
+                      >
+                        {my ? cp.my : cp.en}
+                      </button>
+                    ))}
+                  </div>
 
                   {/* Canvas Background */}
                   <div className="draw-panel-divider" />

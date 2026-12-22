@@ -21,6 +21,95 @@ export const DEFAULT_ADJUSTMENTS = Object.freeze({
   invert: 0,
 });
 
+export const CANVAS_PRESETS = Object.freeze([
+  { id: '4x3', en: '4:3', my: '4:3', w: 900, h: 680 },
+  { id: '1x1', en: '1:1 IG', my: '1:1', w: 800, h: 800 },
+  { id: '4x5', en: '4:5 Post', my: '4:5', w: 720, h: 900 },
+  { id: '9x16', en: '9:16 Story', my: '9:16', w: 630, h: 1120 },
+  { id: 'a4', en: 'A4 Print', my: 'A4', w: 794, h: 1123 },
+]);
+
+export function getCanvasSize(ratioId = '4x3') {
+  return CANVAS_PRESETS.find((p) => p.id === ratioId) || CANVAS_PRESETS[0];
+}
+
+/**
+ * On-device 1-tap Auto-Enhance analyzer ($0, zero uploads).
+ * Inspects luminance percentiles (p5 / p95) and average saturation to balance dark,
+ * washed-out, or flat phone photos cleanly.
+ */
+export function computeAutoEnhance(rgba) {
+  if (!rgba || rgba.length < 16) {
+    return { ...DEFAULT_ADJUSTMENTS };
+  }
+  const hist = new Uint32Array(256);
+  let total = 0;
+  let satSum = 0;
+  let warmSum = 0;
+  const step = Math.max(4, Math.floor(rgba.length / 4 / 20000) * 4);
+  for (let i = 0; i < rgba.length; i += step) {
+    if (rgba[i + 3] < 32) continue;
+    const r = rgba[i];
+    const g = rgba[i + 1];
+    const b = rgba[i + 2];
+    const lum = Math.min(255, Math.max(0, Math.round(0.299 * r + 0.587 * g + 0.114 * b)));
+    hist[lum] += 1;
+    const maxC = Math.max(r, g, b);
+    const minC = Math.min(r, g, b);
+    satSum += maxC > 0 ? (maxC - minC) / maxC : 0;
+    warmSum += (r - b) / 255;
+    total += 1;
+  }
+  if (total === 0) return { ...DEFAULT_ADJUSTMENTS };
+
+  let acc = 0;
+  let p5 = 0;
+  let p50 = 128;
+  let p95 = 255;
+  let found5 = false;
+  let found50 = false;
+  for (let v = 0; v < 256; v += 1) {
+    acc += hist[v];
+    if (!found5 && acc >= total * 0.05) { p5 = v; found5 = true; }
+    if (!found50 && acc >= total * 0.50) { p50 = v; found50 = true; }
+    if (acc >= total * 0.95) { p95 = v; break; }
+  }
+
+  const spread = Math.max(40, p95 - p5);
+  const targetMid = 132;
+  const brightness = Math.round(clampNum(100 + (targetMid - p50) * 0.36, 86, 132, 100));
+  const contrast = Math.round(clampNum(100 + (215 - spread) * 0.28, 96, 138, 100));
+  const avgSat = satSum / total;
+  const saturate = Math.round(clampNum(avgSat < 0.28 ? 124 : avgSat < 0.42 ? 114 : 106, 100, 132, 110));
+  const avgWarm = warmSum / total;
+  // Slightly correct heavy cold blue casts without over-warming golden photos
+  const warmth = Math.round(clampNum(avgWarm < -0.06 ? 14 : avgWarm > 0.14 ? -8 : 4, -18, 22, 0));
+
+  return {
+    ...DEFAULT_ADJUSTMENTS,
+    brightness,
+    contrast,
+    saturate,
+    warmth,
+  };
+}
+
+export function drawVignette(ctx, width, height, strength = 0) {
+  const s = clampNum(strength, 0, 100, 0) / 100;
+  if (s <= 0.01) return;
+  const cx = width / 2;
+  const cy = height / 2;
+  const innerR = Math.min(width, height) * 0.36;
+  const outerR = Math.hypot(cx, cy) * 1.04;
+  ctx.save();
+  const g = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, `rgba(10,12,24,${(s * 0.72).toFixed(3)})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
 export const DEFAULT_PHOTO_TRANSFORM = Object.freeze({
   x: 0,
   y: 0,
@@ -270,6 +359,7 @@ export function renderPhotoLayer(ctx, img, width, height, {
   blendMode = 'normal',
   mask = 'none',
   proColor = DEFAULT_PRO_COLOR,
+  shadowBlur = 0,
 } = {}) {
   const iw = img?.naturalWidth || img?.width || 0;
   const ih = img?.naturalHeight || img?.height || 0;
@@ -320,6 +410,13 @@ export function renderPhotoLayer(ctx, img, width, height, {
   ctx.scale(tr.flipX ? -tr.scale : tr.scale, tr.flipY ? -tr.scale : tr.scale);
   if (mask && mask !== 'none') {
     applyMaskClipPath(ctx, mask, -rect.w / 2, -rect.h / 2, rect.w, rect.h);
+  }
+  const sb = clampNum(shadowBlur, 0, 60, 0);
+  if (sb > 0) {
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.48)';
+    ctx.shadowBlur = sb;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = Math.round(sb * 0.28);
   }
   ctx.drawImage(source, -rect.w / 2, -rect.h / 2, rect.w, rect.h);
   ctx.restore();
@@ -530,6 +627,13 @@ export function drawPhotoObject(ctx, obj, selected = false) {
   ctx.save();
   if (obj.mask && obj.mask !== 'none') {
     applyMaskClipPath(ctx, obj.mask, -w / 2, -h / 2, w, h);
+  }
+  const sb = clampNum(obj.shadowBlur, 0, 60, 0);
+  if (sb > 0) {
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.48)';
+    ctx.shadowBlur = sb;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = Math.round(sb * 0.28);
   }
   ctx.drawImage(obj._img, -w / 2, -h / 2, w, h);
   ctx.restore();

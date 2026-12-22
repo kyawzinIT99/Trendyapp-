@@ -327,7 +327,8 @@ public class MainActivity extends BridgeActivity {
             Uri collection;
             String relativePath;
             String label;
-            if (mime.startsWith("image/")) {
+            boolean isPsd = name.toLowerCase().endsWith(".psd") || mime.toLowerCase().contains("photoshop");
+            if (!isPsd && mime.startsWith("image/")) {
                 collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
                 relativePath = Environment.DIRECTORY_PICTURES + "/Trendy Studio";
                 label = "Gallery (Pictures/Trendy Studio)";

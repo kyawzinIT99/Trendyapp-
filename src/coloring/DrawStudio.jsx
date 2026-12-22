@@ -1035,6 +1035,7 @@ export default function DrawStudio() {
         visible: true,
         locked: false,
         _img: img,
+        _origImg: img,
       };
       setObjects((prev) => [...prev, item]);
       setSelectedObjId(item.id);
@@ -1054,7 +1055,9 @@ export default function DrawStudio() {
   }
 
   function handleRemoveBg() {
-    const targetImg = selectedObj?.type === 'photo' ? selectedObj._img : guideImage;
+    const targetImg = selectedObj?.type === 'photo'
+      ? (selectedObj._origImg || selectedObj._img)
+      : guideImage;
     if (!targetImg?.naturalWidth) {
       flashNote(my ? 'ဓာတ်ပုံ အရင်တင်ပါ' : 'Upload a photo first to remove its background');
       return;
@@ -1097,7 +1100,7 @@ export default function DrawStudio() {
       const comp = renderCompositeCanvas(false);
       const rgba = comp.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, CANVAS_W, CANVAS_H).data;
       const psdBuf = encodePsdBuffer(rgba, CANVAS_W, CANVAS_H);
-      const blob = new Blob([psdBuf], { type: 'image/vnd.adobe.photoshop' });
+      const blob = new Blob([psdBuf], { type: 'application/octet-stream' });
       saveBlobFile(blob, `trendy-studio-${mode}.psd`).then((res) => {
         if (res?.ok) {
           flashSaved();
@@ -1784,6 +1787,26 @@ export default function DrawStudio() {
                         <input type="range" min="0.05" max="1" step="0.05" value={selectedObj.opacity ?? 1} onChange={(e) => updateSelectedObj({ opacity: Number(e.target.value) })} />
                         <b>{Math.round((selectedObj.opacity ?? 1) * 100)}%</b>
                       </label>
+                      <div className="draw-inline-row">
+                        <span>{my ? 'Blend' : 'Blend'}</span>
+                        <select className="draw-select" value={selectedObj.blendMode || 'normal'} onChange={(e) => updateSelectedObj({ blendMode: e.target.value })}>
+                          {BLEND_MODES.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+                        </select>
+                      </div>
+                      <div className="draw-btn-grid cols-4">
+                        <button type="button" className={`draw-tool-btn ${selectedObj.flipX ? 'is-active' : ''}`} onClick={() => updateSelectedObj({ flipX: !selectedObj.flipX })} title="Flip horizontal">
+                          <FlipHorizontal2 size={14} />
+                        </button>
+                        <button type="button" className={`draw-tool-btn ${selectedObj.flipY ? 'is-active' : ''}`} onClick={() => updateSelectedObj({ flipY: !selectedObj.flipY })} title="Flip vertical">
+                          <FlipVertical2 size={14} />
+                        </button>
+                        <button type="button" className="draw-tool-btn" onClick={() => updateSelectedObj({ _img: selectedObj._origImg || selectedObj._img, mask: 'none' })} title="Restore original photo">
+                          <RotateCcw size={14} />
+                        </button>
+                        <button type="button" className="draw-tool-btn" onClick={() => removeObj(selectedObj.id)} title="Delete layer">
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </>
                   )}
                   <p className="draw-panel-note">

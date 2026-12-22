@@ -312,7 +312,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     if (pointers.current.size > 2) return;
     if (!ready || !layer.current || active.current || !event.isPrimary || event.button !== 0) return;
     if (panning && zoom > 1) {
-      event.currentTarget.setPointerCapture(event.pointerId);
+      try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* Non-fatal on synthetic/canceled pointers. */ }
       active.current = { kind: 'pan', id: event.pointerId, x0: event.clientX, y0: event.clientY, pan0: pan };
       return;
     }
@@ -332,7 +332,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
       if (fill(ctx, outline, action)) commit(action);
       return;
     }
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* Non-fatal on synthetic/canceled pointers. */ }
     const mode = tool === 'Eraser' ? 'solid' : brushMode;
     const useInside = stayInside && !mirror && tool === 'Brush';
     const action = {

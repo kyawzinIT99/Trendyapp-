@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_ADJUSTMENTS,
   FILTER_PRESETS,
+  applyAdjustmentsToImageData,
   buildCssFilter,
   clampTransform,
   fitImageRect,
   getBlendInfo,
+  isDefaultAdjustments,
   normalizeAdjustments,
   rgbToHex,
 } from '../src/coloring/photoEditor.js';
@@ -58,4 +60,25 @@ test('rgbToHex, blend modes, and highlighter brush tool are wired', () => {
   assert.equal(getBlendInfo('multiply').canvas, 'multiply');
   assert.equal(getBlendInfo('unknown').canvas, 'source-over');
   assert.ok(BRUSH_TOOLS.some((b) => b.id === 'highlighter'));
+});
+
+test('applyAdjustmentsToImageData accurately transforms pixels for B&W, invert, and brightness', () => {
+  assert.equal(isDefaultAdjustments(DEFAULT_ADJUSTMENTS), true);
+  assert.equal(isDefaultAdjustments({ grayscale: 100 }), false);
+
+  const pxGray = new Uint8ClampedArray([255, 0, 0, 255]);
+  applyAdjustmentsToImageData(pxGray, { grayscale: 100 });
+  assert.equal(pxGray[0], pxGray[1]);
+  assert.equal(pxGray[1], pxGray[2]);
+  assert.ok(pxGray[0] > 60 && pxGray[0] < 90);
+  assert.equal(pxGray[3], 255);
+
+  const pxInv = new Uint8ClampedArray([10, 100, 200, 255]);
+  applyAdjustmentsToImageData(pxInv, { invert: 100 });
+  assert.deepEqual(Array.from(pxInv), [245, 155, 55, 255]);
+
+  const pxBright = new Uint8ClampedArray([100, 100, 100, 255]);
+  applyAdjustmentsToImageData(pxBright, { brightness: 150 });
+  assert.equal(pxBright[0], 150);
+  assert.equal(pxBright[3], 255);
 });

@@ -1789,6 +1789,7 @@ body {
   position: relative;
   width: 100%;
   aspect-ratio: 900 / 680;
+  isolation: isolate;
 }
 .draw-guide-status {
   position: absolute;
@@ -2574,9 +2575,13 @@ body {
   justify-content: center;
   cursor: pointer;
 }
-.draw-icon-btn:hover {
+.draw-icon-btn:hover:not(:disabled) {
   background: #e2e8f0;
   color: #1b1340;
+}
+.draw-icon-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
 }
 .draw-layer-sub {
   display: grid;

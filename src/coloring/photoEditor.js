@@ -161,6 +161,100 @@ export function drawBackground(ctx, width, height, { mode, foilTheme, foilThemes
   }
 }
 
+export function isDefaultAdjustments(raw = {}) {
+  const a = normalizeAdjustments(raw);
+  return Object.keys(DEFAULT_ADJUSTMENTS).every((k) => a[k] === DEFAULT_ADJUSTMENTS[k]);
+}
+
+// Pure cross-platform RGBA pixel filter (works identically on Web, Android WebView & iOS WKWebView
+// even where CanvasRenderingContext2D.filter is ignored).
+export function applyAdjustmentsToImageData(data, raw = {}) {
+  const a = normalizeAdjustments(raw);
+  const bright = a.brightness / 100;
+  const contrast = a.contrast / 100;
+  const effSat = Math.max(0, (a.saturate + (a.warmth > 0 ? a.warmth * 0.15 : a.warmth * -0.05)) / 100);
+  const grayMix = a.grayscale / 100;
+  const sepiaMix = Math.min(1, (a.sepia + (a.warmth > 0 ? a.warmth * 0.42 : 0)) / 100);
+  const invertMix = a.invert / 100;
+  const warmShift = a.warmth * 0.42;
+  const hueRad = ((a.hue + (a.warmth < 0 ? a.warmth * 0.35 : a.warmth * -0.06)) * Math.PI) / 180;
+  const cosH = Math.cos(hueRad);
+  const sinH = Math.sin(hueRad);
+  const hasHue = Math.abs(hueRad) > 0.001;
+
+  for (let i = 0; i < data.length; i += 4) {
+    let r = data[i] * bright;
+    let g = data[i + 1] * bright;
+    let b = data[i + 2] * bright;
+
+    // Contrast around mid-gray (128)
+    r = (r - 128) * contrast + 128;
+    g = (g - 128) * contrast + 128;
+    b = (b - 128) * contrast + 128;
+
+    // Warm / cool balance shift
+    if (warmShift !== 0) {
+      r += warmShift;
+      g += warmShift * 0.18;
+      b -= warmShift * 0.9;
+    }
+
+    // Saturation
+    if (effSat !== 1) {
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      r = lum + (r - lum) * effSat;
+      g = lum + (g - lum) * effSat;
+      b = lum + (b - lum) * effSat;
+    }
+
+    // Hue rotation matrix
+    if (hasHue) {
+      const nr = r * (0.213 + cosH * 0.787 - sinH * 0.213)
+        + g * (0.715 - cosH * 0.715 - sinH * 0.715)
+        + b * (0.072 - cosH * 0.072 + sinH * 0.928);
+      const ng = r * (0.213 - cosH * 0.213 + sinH * 0.143)
+        + g * (0.715 + cosH * 0.285 + sinH * 0.140)
+        + b * (0.072 - cosH * 0.072 - sinH * 0.283);
+      const nb = r * (0.213 - cosH * 0.213 - sinH * 0.787)
+        + g * (0.715 - cosH * 0.715 + sinH * 0.715)
+        + b * (0.072 + cosH * 0.928 + sinH * 0.072);
+      r = nr;
+      g = ng;
+      b = nb;
+    }
+
+    // Grayscale
+    if (grayMix > 0) {
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      r = r * (1 - grayMix) + lum * grayMix;
+      g = g * (1 - grayMix) + lum * grayMix;
+      b = b * (1 - grayMix) + lum * grayMix;
+    }
+
+    // Sepia
+    if (sepiaMix > 0) {
+      const sr = 0.393 * r + 0.769 * g + 0.189 * b;
+      const sg = 0.349 * r + 0.686 * g + 0.168 * b;
+      const sb = 0.272 * r + 0.534 * g + 0.131 * b;
+      r = r * (1 - sepiaMix) + sr * sepiaMix;
+      g = g * (1 - sepiaMix) + sg * sepiaMix;
+      b = b * (1 - sepiaMix) + sb * sepiaMix;
+    }
+
+    // Invert
+    if (invertMix > 0) {
+      r = r * (1 - invertMix) + (255 - r) * invertMix;
+      g = g * (1 - invertMix) + (255 - g) * invertMix;
+      b = b * (1 - invertMix) + (255 - b) * invertMix;
+    }
+
+    data[i] = Math.min(255, Math.max(0, Math.round(r)));
+    data[i + 1] = Math.min(255, Math.max(0, Math.round(g)));
+    data[i + 2] = Math.min(255, Math.max(0, Math.round(b)));
+  }
+  return data;
+}
+
 export function renderPhotoLayer(ctx, img, width, height, {
   transform = DEFAULT_PHOTO_TRANSFORM,
   opacity = 1,
@@ -172,19 +266,35 @@ export function renderPhotoLayer(ctx, img, width, height, {
   if (!iw || !ih) return;
 
   const tr = clampTransform(transform);
+  const normAdj = normalizeAdjustments(adjustments);
   const rect = fitImageRect(iw, ih, width, height, tr.fit);
-  const filter = buildCssFilter(adjustments);
   const blend = getBlendInfo(blendMode);
+  let source = img;
+
+  // Bake color adjustments via pixel processor so exports ALWAYS match on iOS/Android/Web!
+  if (!isDefaultAdjustments(normAdj) && typeof document !== 'undefined') {
+    const off = document.createElement('canvas');
+    off.width = Math.max(1, Math.round(rect.w));
+    off.height = Math.max(1, Math.round(rect.h));
+    const octx = off.getContext('2d', { willReadFrequently: true });
+    if (normAdj.blur > 0 && 'filter' in octx) {
+      octx.filter = `blur(${normAdj.blur}px)`;
+    }
+    octx.drawImage(img, 0, 0, off.width, off.height);
+    octx.filter = 'none';
+    const imgData = octx.getImageData(0, 0, off.width, off.height);
+    applyAdjustmentsToImageData(imgData.data, normAdj);
+    octx.putImageData(imgData, 0, 0);
+    source = off;
+  }
 
   ctx.save();
   ctx.globalAlpha = clampNum(opacity, 0, 1, 1);
   ctx.globalCompositeOperation = blend.canvas;
-  if ('filter' in ctx) ctx.filter = filter;
-
   ctx.translate(width / 2 + tr.x, height / 2 + tr.y);
   ctx.rotate((tr.rotation * Math.PI) / 180);
   ctx.scale(tr.flipX ? -tr.scale : tr.scale, tr.flipY ? -tr.scale : tr.scale);
-  ctx.drawImage(img, -rect.w / 2, -rect.h / 2, rect.w, rect.h);
+  ctx.drawImage(source, -rect.w / 2, -rect.h / 2, rect.w, rect.h);
   ctx.restore();
 }
 

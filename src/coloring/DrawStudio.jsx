@@ -1,7 +1,55 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BRUSH_TOOLS, drawPoint, readDrawing, replayDrawing, saveDrawing } from './drawing.js';
 import {
-  ArrowLeft, Check, Download, Eraser, Image as ImageIcon, Maximize2, Minimize2, Pencil, RotateCcw, Save, Share2, Sparkles, Trash2,
+  BLEND_MODES,
+  DEFAULT_ADJUSTMENTS,
+  DEFAULT_PHOTO_TRANSFORM,
+  FILTER_PRESETS,
+  FONT_OPTIONS,
+  SHAPE_TOOLS,
+  buildCssFilter,
+  clampTransform,
+  drawBackground,
+  fitImageRect,
+  getBlendInfo,
+  hitTestTextLayer,
+  renderDesignObjects,
+  renderPhotoLayer,
+  rgbToHex,
+} from './photoEditor.js';
+import { photoToColoringImage } from './photoToColoring.js';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  Check,
+  Copy,
+  Download,
+  Eraser,
+  Eye,
+  EyeOff,
+  FlipHorizontal2,
+  FlipVertical2,
+  Image as ImageIcon,
+  Layers,
+  Lock,
+  Maximize2,
+  Minimize2,
+  Move,
+  Palette,
+  Pencil,
+  Pipette,
+  Redo2,
+  RotateCcw,
+  RotateCw,
+  Save,
+  Shapes,
+  Share2,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+  Type,
+  Unlock,
 } from 'lucide-react';
 import { PICTURES } from './catalog.js';
 import ScratchFactsCard from './ScratchFactsCard.jsx';
@@ -31,15 +79,38 @@ const BRUSH_COLORS = [
   '#c084fc', '#f472b6', '#fde68a', '#fbcfe8', '#ffffff',
 ];
 
+const BG_SWATCHES = [
+  { id: '#ffffff', label: 'White' },
+  { id: '#fff8ee', label: 'Cream' },
+  { id: '#0f1021', label: 'Night' },
+  { id: '#f0fdf4', label: 'Mint' },
+  { id: '#fef2f2', label: 'Blush' },
+  { id: 'transparent', label: 'PNG Clear' },
+];
+
+const ADJUST_SLIDERS = [
+  { key: 'brightness', en: 'Brightness', my: 'အလင်း', min: 20, max: 200, unit: '%' },
+  { key: 'contrast', en: 'Contrast', my: 'ကွဲပြားမှု', min: 20, max: 220, unit: '%' },
+  { key: 'saturate', en: 'Saturation', my: 'အရောင်စိုပြေ', min: 0, max: 250, unit: '%' },
+  { key: 'warmth', en: 'Warmth', my: 'နွေး/အေး', min: -100, max: 100, unit: '' },
+  { key: 'hue', en: 'Hue Shift', my: 'အရောင်ပြောင်း', min: -180, max: 180, unit: '°' },
+  { key: 'blur', en: 'Blur', my: 'မှုန်ဝါး', min: 0, max: 12, step: 0.5, unit: 'px' },
+  { key: 'grayscale', en: 'B&W', my: 'အဖြူအမည်း', min: 0, max: 100, unit: '%' },
+  { key: 'sepia', en: 'Sepia', my: 'ရှေးဟောင်း', min: 0, max: 100, unit: '%' },
+  { key: 'invert', en: 'Invert', my: 'အရောင်ပြောင်းပြန်', min: 0, max: 100, unit: '%' },
+];
+
 const CANVAS_W = 900;
 const CANVAS_H = 680;
-
 const DRAFT = 'trendy-drawing-v1:';
 
+function nextId(prefix = 'obj') {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
 async function identifyPhoto(file) {
-  // Match the same file after a reload without retaining its name or contents.
   const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
-  return 'photo:' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  return 'photo:' + Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 function readSetting(name, valid, fallback) {
@@ -55,47 +126,131 @@ export default function DrawStudio() {
   const lang = params.get('lang') === 'my' ? 'my' : 'en';
   const my = lang === 'my';
 
-  const [mode, setMode] = useState(() => readSetting('mode', id => MODES.some(m => m.id === id), 'scratch'));
-  const [foilTheme, setFoilTheme] = useState(() => readSetting('foil', id => FOIL_THEMES.some(t => t.id === id), 'rainbow'));
+  const [mode, setMode] = useState(() => readSetting('mode', (id) => MODES.some((m) => m.id === id), 'scratch'));
+  const [foilTheme, setFoilTheme] = useState(() => readSetting('foil', (id) => FOIL_THEMES.some((t) => t.id === id), 'rainbow'));
+  const [bgColor, setBgColor] = useState('#ffffff');
+
+  // Active tool & inspector tab
+  const [tool, setTool] = useState('brush'); // brush | erase | movePhoto | shape | text | eyedropper
+  const [activeTab, setActiveTab] = useState('brush'); // brush | photo | adjust | design | layers
+
+  // Brush state
   const [color, setColor] = useState('#1b1340');
   const [brush, setBrush] = useState('crayon');
   const [size, setSize] = useState(16);
-  const [erasing, setErasing] = useState(false);
-  const [traceOpacity, setTraceOpacity] = useState(0.4);
+  const [brushOpacity, setBrushOpacity] = useState(1);
+
+  // Layer states
+  const [drawVisible, setDrawVisible] = useState(true);
+  const [drawOpacity, setDrawOpacity] = useState(1);
+  const [drawBlend, setDrawBlend] = useState('normal');
+  const [drawLocked, setDrawLocked] = useState(false);
+
+  // Photo layer state (non-destructive edits!)
   const [traceArtId, setTraceArtId] = useState(() =>
-    readSetting('trace', id => id === 'photo' || PICTURES.some(p => p.artId === id), PICTURES[0].artId));
+    readSetting('trace', (id) => id === 'photo' || PICTURES.some((p) => p.artId === id), PICTURES[0].artId));
   const [uploadedUrl, setUploadedUrl] = useState('');
   const [photoId, setPhotoId] = useState(() =>
-    readSetting('photoId', id => /^photo:[a-f0-9]{64}$/.test(id), 'photo'));
+    readSetting('photoId', (id) => /^photo:[a-f0-9]{64}$/.test(id), 'photo'));
   const [photoPending, setPhotoPending] = useState(false);
   const [photoError, setPhotoError] = useState(false);
   const [guideImage, setGuideImage] = useState(null);
-  const uploadId = useRef(0);
+  const [edgeCache, setEdgeCache] = useState({ src: null, style: null, img: null });
+  const [edgeBusy, setEdgeBusy] = useState(false);
   const [showOverlayPhoto, setShowOverlayPhoto] = useState(true);
+  const [photoLocked, setPhotoLocked] = useState(false);
+  const [traceOpacity, setTraceOpacity] = useState(0.5);
+  const [photoBlend, setPhotoBlend] = useState('normal');
+  const [photoTransform, setPhotoTransform] = useState(() => ({ ...DEFAULT_PHOTO_TRANSFORM }));
+  const [photoAdjust, setPhotoAdjust] = useState(() => ({ ...DEFAULT_ADJUSTMENTS }));
+  const [activePreset, setActivePreset] = useState('original');
+
+  // Design objects (editable shapes & text layers)
+  const [objects, setObjects] = useState([]);
+  const [selectedObjId, setSelectedObjId] = useState(null);
+  const [shapeKind, setShapeKind] = useState('rect');
+  const [shapeFillOn, setShapeFillOn] = useState(false);
+  const [shapeFill, setShapeFill] = useState('#ffd166');
+  const [shapeStrokeWidth, setShapeStrokeWidth] = useState(5);
+  const [shapeOpacity, setShapeOpacity] = useState(1);
+  const [draftShape, setDraftShape] = useState(null);
+
+  // UI & history status
   const [unsaved, setUnsaved] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
-  const savedTimerRef = useRef(null);
+  const [statusNote, setStatusNote] = useState('');
   const [expanded, setExpanded] = useState(false);
-  const [cursorPt, setCursorPt] = useState(null); // { x, y } in % for desktop preview ring
+  const [cursorPt, setCursorPt] = useState(null);
+  const [canRedo, setCanRedo] = useState(false);
 
   const canvasRef = useRef(null);
+  const overlayRef = useRef(null);
   const activeStroke = useRef(null);
+  const dragRef = useRef(null); // movePhoto | shape | moveText
   const drafts = useRef(new Map());
   const fileInputRef = useRef(null);
+  const uploadId = useRef(0);
+  const savedTimerRef = useRef(null);
+  const noteTimerRef = useRef(null);
+
+  const erasing = tool === 'erase';
   const tracingPhoto = traceArtId === 'photo';
-  const needsGuide = mode === 'trace' && showOverlayPhoto;
+  const hasPhoto = (mode === 'trace' || Boolean(uploadedUrl)) && showOverlayPhoto;
   const draftKey = DRAFT + (mode === 'trace' ? 'trace:' + (tracingPhoto ? photoId : traceArtId) : mode);
+
+  const flashNote = useCallback((msg) => {
+    setStatusNote(msg);
+    if (noteTimerRef.current) clearTimeout(noteTimerRef.current);
+    noteTimerRef.current = setTimeout(() => setStatusNote(''), 2400);
+  }, []);
+
+  const flashSaved = useCallback(() => {
+    setSavedToast(true);
+    if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    savedTimerRef.current = setTimeout(() => setSavedToast(false), 2200);
+  }, []);
+
+  // Resolve edge-converted photo when Sketch or Line Art preset is selected
+  const presetObj = FILTER_PRESETS.find((p) => p.id === activePreset) || FILTER_PRESETS[0];
+  const needsEdge = Boolean(presetObj.edgeStyle && guideImage?.naturalWidth);
+  const effectiveGuide = needsEdge && edgeCache.src === guideImage && edgeCache.style === presetObj.edgeStyle
+    ? edgeCache.img
+    : guideImage;
+
+  useEffect(() => {
+    if (!needsEdge || !guideImage?.naturalWidth) return undefined;
+    if (edgeCache.src === guideImage && edgeCache.style === presetObj.edgeStyle) return undefined;
+    let cancelled = false;
+    setEdgeBusy(true);
+    photoToColoringImage(guideImage, { style: presetObj.edgeStyle, detail: 56, maxSide: 960 })
+      .then((converted) => {
+        if (!cancelled) setEdgeCache({ src: guideImage, style: presetObj.edgeStyle, img: converted });
+      })
+      .catch(() => {
+        if (!cancelled) flashNote(my ? 'ပုံပြောင်းမရပါ' : 'Could not apply sketch effect');
+      })
+      .finally(() => {
+        if (!cancelled) setEdgeBusy(false);
+      });
+    return () => { cancelled = true; };
+  }, [needsEdge, guideImage, presetObj.edgeStyle, edgeCache.src, edgeCache.style, flashNote, my]);
 
   useLayoutEffect(() => {
     setGuideImage(null);
-  }, [draftKey, needsGuide, uploadedUrl]);
+  }, [draftKey, uploadedUrl]);
 
   useLayoutEffect(() => {
     if (!drafts.current.has(draftKey)) {
-      drafts.current.set(draftKey, { strokes: readDrawing(draftKey), cleared: null, unsaved: false });
+      drafts.current.set(draftKey, {
+        strokes: readDrawing(draftKey),
+        redo: [],
+        cleared: null,
+        unsaved: false,
+      });
     }
     const draft = drafts.current.get(draftKey);
     replayDrawing(canvasRef.current, mode, draft.strokes);
+    setCanRedo(draft.redo.length > 0);
     setSavedToast(false);
     setUnsaved(draft.unsaved);
     setCursorPt(null);
@@ -107,40 +262,74 @@ export default function DrawStudio() {
       localStorage.setItem(DRAFT + 'foil', foilTheme);
       localStorage.setItem(DRAFT + 'trace', traceArtId);
       localStorage.setItem(DRAFT + 'photoId', photoId);
-    } catch { /* The draft save itself reports storage failures. */ }
+    } catch { /* Non-fatal. */ }
   }, [mode, foilTheme, traceArtId, photoId]);
+
+  // Paint live Shapes & Text overlay canvas
+  useEffect(() => {
+    const ov = overlayRef.current;
+    if (!ov) return;
+    const ctx = ov.getContext('2d');
+    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    renderDesignObjects(ctx, objects, {
+      draftShape,
+      selectedId: tool === 'text' ? selectedObjId : null,
+      showSelection: true,
+    });
+  }, [objects, draftShape, selectedObjId, tool]);
 
   const persist = useCallback(() => {
     const draft = drafts.current.get(draftKey);
+    if (!draft) return;
     draft.unsaved = !saveDrawing(draftKey, draft.strokes);
     setUnsaved(draft.unsaved);
+    setCanRedo(draft.redo.length > 0);
   }, [draftKey]);
 
-  const finishStroke = useCallback((e) => {
+  const finishInteraction = useCallback((e) => {
     const active = activeStroke.current;
-    if (!active || (e?.pointerId != null && e.pointerId !== active.id)) return;
-    activeStroke.current = null;
-    drafts.current.get(draftKey).strokes.push(active.stroke);
-    persist();
+    if (active && (e?.pointerId == null || e.pointerId === active.id)) {
+      activeStroke.current = null;
+      const draft = drafts.current.get(draftKey);
+      if (draft) {
+        draft.strokes.push(active.stroke);
+        draft.redo = [];
+        persist();
+      }
+    }
+    const drag = dragRef.current;
+    if (drag && (e?.pointerId == null || e.pointerId === drag.id)) {
+      dragRef.current = null;
+      if (drag.type === 'shape' && drag.shape) {
+        const dx = Math.abs(drag.shape.x2 - drag.shape.x1);
+        const dy = Math.abs(drag.shape.y2 - drag.shape.y1);
+        if (dx > 5 || dy > 5) {
+          const added = { ...drag.shape, id: nextId('shape'), type: 'shape', visible: true, locked: false };
+          setObjects((prev) => [...prev, added]);
+          setSelectedObjId(added.id);
+        }
+        setDraftShape(null);
+      }
+    }
   }, [draftKey, persist]);
 
   useEffect(() => {
-    window.addEventListener('pagehide', finishStroke);
-    return () => window.removeEventListener('pagehide', finishStroke);
-  }, [finishStroke]);
+    window.addEventListener('pagehide', finishInteraction);
+    return () => window.removeEventListener('pagehide', finishInteraction);
+  }, [finishInteraction]);
 
   useEffect(() => () => {
     if (uploadedUrl) URL.revokeObjectURL(uploadedUrl);
   }, [uploadedUrl]);
 
   useEffect(() => () => {
-    uploadId.current++;
+    uploadId.current += 1;
     clearTimeout(savedTimerRef.current);
+    clearTimeout(noteTimerRef.current);
   }, []);
 
   function getPoint(e) {
-    const canvas = canvasRef.current;
-    const rect = canvas.getBoundingClientRect();
+    const rect = overlayRef.current.getBoundingClientRect();
     return {
       x: ((e.clientX - rect.left) / rect.width) * CANVAS_W,
       y: ((e.clientY - rect.top) / rect.height) * CANVAS_H,
@@ -148,47 +337,184 @@ export default function DrawStudio() {
   }
 
   const handleUndo = useCallback(() => {
-    finishStroke();
+    finishInteraction();
     const draft = drafts.current.get(draftKey);
-    if (draft.strokes.length) draft.strokes.pop();
-    else if (draft.cleared) {
+    if (!draft) return;
+    if (draft.strokes.length) {
+      draft.redo.push(draft.strokes.pop());
+    } else if (draft.cleared) {
       draft.strokes = draft.cleared;
       draft.cleared = null;
-    } else return;
+    } else if (objects.length) {
+      setObjects((prev) => prev.slice(0, -1));
+      return;
+    } else {
+      return;
+    }
     replayDrawing(canvasRef.current, mode, draft.strokes);
     persist();
-  }, [draftKey, mode, persist, finishStroke]);
+  }, [draftKey, mode, persist, finishInteraction, objects.length]);
+
+  const handleRedo = useCallback(() => {
+    finishInteraction();
+    const draft = drafts.current.get(draftKey);
+    if (!draft || !draft.redo.length) return;
+    draft.strokes.push(draft.redo.pop());
+    replayDrawing(canvasRef.current, mode, draft.strokes);
+    persist();
+  }, [draftKey, mode, persist, finishInteraction]);
 
   function clearDrawing() {
-    finishStroke();
+    finishInteraction();
     const draft = drafts.current.get(draftKey);
-    if (!draft.strokes.length) return;
-    draft.cleared = draft.strokes;
-    draft.strokes = [];
-    replayDrawing(canvasRef.current, mode, draft.strokes);
-    persist();
+    if (draft?.strokes.length) {
+      draft.cleared = draft.strokes;
+      draft.strokes = [];
+      draft.redo = [];
+      replayDrawing(canvasRef.current, mode, draft.strokes);
+      persist();
+    } else if (objects.length) {
+      setObjects([]);
+      setSelectedObjId(null);
+    }
   }
+
+  const addTextLayer = useCallback((x = CANVAS_W / 2, y = CANVAS_H / 2) => {
+    const item = {
+      id: nextId('text'),
+      type: 'text',
+      text: my ? 'Trendy Studio' : 'Double-edit text',
+      x,
+      y,
+      fontSize: 48,
+      font: my ? 'myanmar' : 'rounded',
+      bold: true,
+      color: color === '#ffffff' ? '#1b1340' : color,
+      outline: '#ffffff',
+      bg: '',
+      rotation: 0,
+      opacity: 1,
+      visible: true,
+      locked: false,
+    };
+    setObjects((prev) => [...prev, item]);
+    setSelectedObjId(item.id);
+    setTool('text');
+    setActiveTab('design');
+  }, [color, my]);
+
+  const updateSelectedObj = useCallback((patch) => {
+    if (!selectedObjId) return;
+    setObjects((prev) => prev.map((o) => (o.id === selectedObjId ? { ...o, ...patch } : o)));
+  }, [selectedObjId]);
+
+  const removeObj = useCallback((id) => {
+    setObjects((prev) => prev.filter((o) => o.id !== id));
+    if (selectedObjId === id) setSelectedObjId(null);
+  }, [selectedObjId]);
+
+  const duplicateObj = useCallback((id) => {
+    setObjects((prev) => {
+      const idx = prev.findIndex((o) => o.id === id);
+      if (idx === -1) return prev;
+      const src = prev[idx];
+      const copy = src.type === 'text'
+        ? { ...src, id: nextId('text'), x: src.x + 28, y: src.y + 28 }
+        : { ...src, id: nextId('shape'), x1: src.x1 + 24, y1: src.y1 + 24, x2: src.x2 + 24, y2: src.y2 + 24 };
+      const next = [...prev];
+      next.splice(idx + 1, 0, copy);
+      setSelectedObjId(copy.id);
+      return next;
+    });
+  }, []);
+
+  const moveObjLayer = useCallback((id, dir) => {
+    setObjects((prev) => {
+      const idx = prev.findIndex((o) => o.id === id);
+      const target = idx + dir;
+      if (idx === -1 || target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      const [item] = next.splice(idx, 1);
+      next.splice(target, 0, item);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     function onKeyDown(e) {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+      const tag = e.target.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       if (e.key === 'Escape') setExpanded(false);
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === 'z' && e.shiftKey) {
+        e.preventDefault();
+        handleRedo();
+      } else if (mod && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+      } else if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         handleUndo();
-      } else if (e.key.toLowerCase() === 'e') {
-        setErasing(true);
       } else if (e.key.toLowerCase() === 'b') {
-        setErasing(false);
+        setTool('brush');
+      } else if (e.key.toLowerCase() === 'e') {
+        setTool('erase');
+      } else if (e.key.toLowerCase() === 'v') {
+        setTool('movePhoto');
+        setActiveTab('photo');
+      } else if (e.key.toLowerCase() === 'u') {
+        setTool('shape');
+        setActiveTab('design');
+      } else if (e.key.toLowerCase() === 't') {
+        addTextLayer();
+      } else if (e.key.toLowerCase() === 'i') {
+        setTool('eyedropper');
       } else if (e.key === '[') {
         setSize((s) => Math.max(3, s - 4));
       } else if (e.key === ']') {
-        setSize((s) => Math.min(54, s + 4));
+        setSize((s) => Math.min(64, s + 4));
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleUndo]);
+  }, [handleUndo, handleRedo, addTextLayer]);
+
+  function renderCompositeCanvas(includeSelection = false) {
+    const out = document.createElement('canvas');
+    out.width = CANVAS_W;
+    out.height = CANVAS_H;
+    const octx = out.getContext('2d');
+
+    drawBackground(octx, CANVAS_W, CANVAS_H, {
+      mode,
+      foilTheme,
+      foilThemes: FOIL_THEMES,
+      bgColor,
+    });
+
+    if (hasPhoto && effectiveGuide?.naturalWidth) {
+      renderPhotoLayer(octx, effectiveGuide, CANVAS_W, CANVAS_H, {
+        transform: photoTransform,
+        opacity: traceOpacity,
+        adjustments: photoAdjust,
+        blendMode: photoBlend,
+      });
+    }
+
+    if (drawVisible && canvasRef.current) {
+      octx.save();
+      octx.globalAlpha = drawOpacity;
+      octx.globalCompositeOperation = getBlendInfo(drawBlend).canvas;
+      octx.drawImage(canvasRef.current, 0, 0);
+      octx.restore();
+    }
+
+    renderDesignObjects(octx, objects, {
+      selectedId: includeSelection ? selectedObjId : null,
+      showSelection: includeSelection,
+    });
+    return out;
+  }
 
   function appendPoint(e) {
     const { stroke } = activeStroke.current;
@@ -200,22 +526,133 @@ export default function DrawStudio() {
   }
 
   function handlePointerDown(e) {
-    if (activeStroke.current || !e.isPrimary || e.button !== 0) return;
-    activeStroke.current = { id: e.pointerId, stroke: { color, brush, erase: erasing, points: [] } };
+    if (!e.isPrimary || e.button !== 0) return;
+    const pt = getPoint(e);
+
+    if (tool === 'eyedropper') {
+      const comp = renderCompositeCanvas(false);
+      const px = Math.min(CANVAS_W - 1, Math.max(0, Math.round(pt.x)));
+      const py = Math.min(CANVAS_H - 1, Math.max(0, Math.round(pt.y)));
+      const [r, g, b, a] = comp.getContext('2d').getImageData(px, py, 1, 1).data;
+      if (a > 0) {
+        const hex = rgbToHex(r, g, b);
+        setColor(hex);
+        setTool('brush');
+        flashNote(`${my ? 'အရောင်ရွေးပြီး' : 'Picked'} ${hex.toUpperCase()}`);
+      }
+      return;
+    }
+
+    if (tool === 'movePhoto') {
+      if (!hasPhoto) {
+        flashNote(my ? 'ပထမ ဓာတ်ပုံ တင်ပါ' : 'Upload a photo first to move it');
+        return;
+      }
+      if (photoLocked) {
+        flashNote(my ? 'ဓာတ်ပုံကို Lock ချထားပါသည်' : 'Photo layer is locked');
+        return;
+      }
+      dragRef.current = {
+        id: e.pointerId,
+        type: 'movePhoto',
+        startX: pt.x,
+        startY: pt.y,
+        origX: photoTransform.x,
+        origY: photoTransform.y,
+      };
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      return;
+    }
+
+    if (tool === 'text') {
+      const ctx = overlayRef.current.getContext('2d');
+      const hit = hitTestTextLayer(ctx, objects, pt.x, pt.y);
+      if (hit) {
+        setSelectedObjId(hit.id);
+        setActiveTab('design');
+        dragRef.current = {
+          id: e.pointerId,
+          type: 'moveText',
+          objId: hit.id,
+          startX: pt.x,
+          startY: pt.y,
+          origX: hit.x,
+          origY: hit.y,
+        };
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      } else {
+        setSelectedObjId(null);
+      }
+      return;
+    }
+
+    if (tool === 'shape') {
+      const next = {
+        kind: shapeKind,
+        x1: pt.x,
+        y1: pt.y,
+        x2: pt.x,
+        y2: pt.y,
+        stroke: color,
+        fill: shapeFillOn ? shapeFill : '',
+        strokeWidth: shapeStrokeWidth,
+        opacity: shapeOpacity,
+      };
+      dragRef.current = { id: e.pointerId, type: 'shape', shape: next };
+      setDraftShape(next);
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      return;
+    }
+
+    if (drawLocked || !drawVisible) {
+      flashNote(drawLocked ? (my ? 'ပုံဆွဲအလွှာကို Lock ချထားပါသည်' : 'Draw layer is locked') : (my ? 'ပုံဆွဲအလွှာကို ပြန်ဖွင့်ပါ' : 'Show Draw layer first'));
+      return;
+    }
+
+    if (activeStroke.current) return;
+    activeStroke.current = {
+      id: e.pointerId,
+      stroke: { color, brush, opacity: brushOpacity, erase: erasing, points: [] },
+    };
     e.currentTarget.setPointerCapture?.(e.pointerId);
     appendPoint(e);
   }
 
   function handlePointerMove(e) {
-    const canvas = canvasRef.current;
-    if (canvas && e.pointerType === 'mouse') {
-      const rect = canvas.getBoundingClientRect();
-      setCursorPt({
-        x: ((e.clientX - rect.left) / rect.width) * 100,
-        y: ((e.clientY - rect.top) / rect.height) * 100,
-      });
+    const pt = getPoint(e);
+    if (e.pointerType === 'mouse' && (tool === 'brush' || tool === 'erase')) {
+      setCursorPt({ x: (pt.x / CANVAS_W) * 100, y: (pt.y / CANVAS_H) * 100 });
+    } else if (cursorPt) {
+      setCursorPt(null);
     }
+
+    const drag = dragRef.current;
+    if (drag?.id === e.pointerId) {
+      if (drag.type === 'movePhoto') {
+        const dx = pt.x - drag.startX;
+        const dy = pt.y - drag.startY;
+        setPhotoTransform((prev) => clampTransform({ ...prev, x: drag.origX + dx, y: drag.origY + dy }));
+      } else if (drag.type === 'moveText') {
+        const dx = pt.x - drag.startX;
+        const dy = pt.y - drag.startY;
+        setObjects((prev) => prev.map((o) =>
+          o.id === drag.objId ? { ...o, x: Math.round(drag.origX + dx), y: Math.round(drag.origY + dy) } : o));
+      } else if (drag.type === 'shape') {
+        const updated = { ...drag.shape, x2: pt.x, y2: pt.y };
+        drag.shape = updated;
+        setDraftShape(updated);
+      }
+      return;
+    }
+
     if (activeStroke.current?.id === e.pointerId) appendPoint(e);
+  }
+
+  function handleStageWheel(e) {
+    if (tool !== 'movePhoto' || !hasPhoto || photoLocked) return;
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.08 : 0.08;
+    setPhotoTransform((prev) => clampTransform({ ...prev, scale: prev.scale + delta }));
   }
 
   function handleManualSave() {
@@ -224,11 +661,7 @@ export default function DrawStudio() {
     const ok = saveDrawing(draftKey, draft.strokes);
     draft.unsaved = !ok;
     setUnsaved(!ok);
-    if (ok) {
-      setSavedToast(true);
-      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-      savedTimerRef.current = setTimeout(() => setSavedToast(false), 2000);
-    }
+    if (ok) flashSaved();
   }
 
   async function handleUploadPhoto(e) {
@@ -256,7 +689,7 @@ export default function DrawStudio() {
       URL.revokeObjectURL(url);
       return;
     }
-    finishStroke();
+    finishInteraction();
     setPhotoPending(false);
     setPhotoId(id);
     setTraceArtId('photo');
@@ -264,38 +697,38 @@ export default function DrawStudio() {
     setMode('trace');
     setShowOverlayPhoto(true);
     setTraceOpacity(1);
+    setPhotoTransform({ ...DEFAULT_PHOTO_TRANSFORM });
+    setPhotoAdjust({ ...DEFAULT_ADJUSTMENTS });
+    setActivePreset('original');
+    setPhotoBlend('normal');
+    setTool('movePhoto');
+    setActiveTab('photo');
+    flashNote(my ? 'ဓာတ်ပုံ ပြင်ဆင်ရန် အဆင်သင့်ပါပြီ — ဆွဲရွှေ့၊ လှည့်၊ Filter ထည့်နိုင်သည်' : 'Photo ready — drag, rotate, zoom, filter & layer it!');
+  }
+
+  function applyPreset(preset) {
+    setActivePreset(preset.id);
+    setPhotoAdjust(preset.edgeStyle ? { ...DEFAULT_ADJUSTMENTS, ...preset.adjust } : { ...DEFAULT_ADJUSTMENTS, ...preset.adjust });
+    if (preset.edgeStyle) {
+      setShowOverlayPhoto(true);
+    }
+  }
+
+  function flattenPhotoAndArt() {
+    if (!canvasRef.current) return;
+    const comp = renderCompositeCanvas(false);
+    const ctx = canvasRef.current.getContext('2d');
+    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    ctx.drawImage(comp, 0, 0);
+    setShowOverlayPhoto(false);
+    setObjects([]);
+    setSelectedObjId(null);
+    flashNote(my ? 'အလွှာအားလုံးကို ပေါင်းလိုက်ပါပြီ' : 'Merged all layers into canvas preview');
   }
 
   function exportDrawingBlob(cb) {
-    if (photoPending) return;
-    const out = document.createElement('canvas');
-    out.width = CANVAS_W;
-    out.height = CANVAS_H;
-    const octx = out.getContext('2d');
-
-    if (mode === 'scratch') {
-      const theme = FOIL_THEMES.find((t) => t.id === foilTheme) || FOIL_THEMES[0];
-      const grad = octx.createLinearGradient(0, 0, CANVAS_W, CANVAS_H);
-      theme.stops.forEach((c, i) => grad.addColorStop(i / (theme.stops.length - 1), c));
-      octx.fillStyle = grad;
-      octx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    } else {
-      octx.fillStyle = '#ffffff';
-      octx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-      if (needsGuide && guideImage?.naturalWidth) {
-        const { naturalWidth: w, naturalHeight: h } = guideImage;
-        const scale = Math.min(CANVAS_W / w, CANVAS_H / h);
-        const dw = w * scale;
-        const dh = h * scale;
-        octx.save();
-        octx.globalAlpha = traceOpacity;
-        octx.drawImage(guideImage, (CANVAS_W - dw) / 2, (CANVAS_H - dh) / 2, dw, dh);
-        octx.restore();
-      }
-    }
-
-    if (canvasRef.current) octx.drawImage(canvasRef.current, 0, 0);
-
+    if (photoPending || edgeBusy) return;
+    const out = renderCompositeCanvas(false);
     out.toBlob((blob) => {
       if (!blob) {
         setPhotoError(true);
@@ -307,27 +740,19 @@ export default function DrawStudio() {
 
   function handleDownload() {
     exportDrawingBlob(async (blob) => {
-      const res = await saveBlobFile(blob, `trendy-drawing-${mode}.png`);
-      if (res?.ok) {
-        setSavedToast(true);
-        if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-        savedTimerRef.current = setTimeout(() => setSavedToast(false), 2600);
-      }
+      const res = await saveBlobFile(blob, `trendy-studio-${mode}.png`);
+      if (res?.ok) flashSaved();
     });
   }
 
   function handleShare() {
     exportDrawingBlob(async (blob) => {
-      const filename = `trendy-drawing-${mode}.png`;
-      const title = my ? 'Trendy Studio တွင် ဆွဲထားသောပုံ' : 'My drawing from Trendy Studio';
+      const filename = `trendy-studio-${mode}.png`;
+      const title = my ? 'Trendy Studio တွင် ဖန်တီးထားသောပုံ' : 'My artwork from Trendy Studio';
       const res = await shareBlobFile(blob, filename, title);
       if (!res?.ok && !res?.cancelled) {
         const savedRes = await saveBlobFile(blob, filename);
-        if (savedRes?.ok) {
-          setSavedToast(true);
-          if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-          savedTimerRef.current = setTimeout(() => setSavedToast(false), 2600);
-        }
+        if (savedRes?.ok) flashSaved();
       }
     });
   }
@@ -335,36 +760,92 @@ export default function DrawStudio() {
   const activeFoil = FOIL_THEMES.find((t) => t.id === foilTheme) || FOIL_THEMES[0];
   const foilCss = `linear-gradient(135deg, ${activeFoil.stops.join(', ')})`;
   const currentPic = PICTURES.find((p) => p.artId === traceArtId) || PICTURES[0];
+  const selectedObj = useMemo(() => objects.find((o) => o.id === selectedObjId) || null, [objects, selectedObjId]);
+
+  // Compute exact CSS preview transform for the Photo layer matching renderPhotoLayer()
+  const photoCssRect = useMemo(() => {
+    const iw = effectiveGuide?.naturalWidth || 0;
+    const ih = effectiveGuide?.naturalHeight || 0;
+    if (!iw || !ih) return null;
+    return fitImageRect(iw, ih, CANVAS_W, CANVAS_H, photoTransform.fit);
+  }, [effectiveGuide, photoTransform.fit]);
+
+  const photoFilterCss = useMemo(() => buildCssFilter(photoAdjust), [photoAdjust]);
+
+  const photoWrapStyle = photoCssRect ? {
+    position: 'absolute',
+    left: `${(photoCssRect.x / CANVAS_W) * 100}%`,
+    top: `${(photoCssRect.y / CANVAS_H) * 100}%`,
+    width: `${(photoCssRect.w / CANVAS_W) * 100}%`,
+    height: `${(photoCssRect.h / CANVAS_H) * 100}%`,
+    transform: `translate(${(photoTransform.x / photoCssRect.w) * 100}%, ${(photoTransform.y / photoCssRect.h) * 100}%) rotate(${photoTransform.rotation}deg) scale(${photoTransform.flipX ? -photoTransform.scale : photoTransform.scale}, ${photoTransform.flipY ? -photoTransform.scale : photoTransform.scale})`,
+    transformOrigin: 'center center',
+    opacity: traceOpacity,
+    filter: photoFilterCss,
+    mixBlendMode: getBlendInfo(photoBlend).css,
+    pointerEvents: 'none',
+    userSelect: 'none',
+  } : {
+    position: 'absolute',
+    inset: 0,
+    opacity: traceOpacity,
+    filter: photoFilterCss,
+    mixBlendMode: getBlendInfo(photoBlend).css,
+    pointerEvents: 'none',
+    userSelect: 'none',
+  };
+
+  const stageBgStyle = mode === 'scratch'
+    ? { background: foilCss }
+    : bgColor === 'transparent'
+      ? undefined
+      : { background: bgColor };
 
   return (
     <div className={`draw-studio ${expanded ? 'is-expanded' : ''}`} lang={lang}>
       <InAppBrowserBanner lang={lang} />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={handleUploadPhoto}
+      />
+
       <header className="draw-header">
         <a href={(import.meta.env.VITE_MOBILE_APP === '1' ? './index.html' : './') + '?lang=' + readStudioLang(lang)} className="draw-back">
           <ArrowLeft size={18} /> {tStudio(readStudioLang(lang), 'home')}
         </a>
         <div>
-          <h1>✏️ {tStudio(readStudioLang(lang), 'draw_title')}</h1>
-          <p>{tStudio(readStudioLang(lang), 'draw_sub')}</p>
+          <h1>🎨 {tStudio(readStudioLang(lang), 'draw_title')}</h1>
+          <p>{my ? 'ပုံဆွဲ · ခြစ်ဆွဲ · ဓာတ်ပုံပြင်ဆင် · အလွှာများ' : 'Draw · Scratch Foil · Pro Photo & Layer Editor'}</p>
         </div>
         <div className="draw-header-actions">
           <button
             type="button"
             className="draw-back draw-expand-btn"
             aria-pressed={expanded}
-            onClick={() => { setExpanded(v => !v); setCursorPt(null); }}
+            onClick={() => { setExpanded((v) => !v); setCursorPt(null); }}
             aria-label={expanded ? 'Exit full canvas' : 'Expand canvas'}
           >
             {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
           </button>
-          <button type="button" className="draw-dl-btn" onClick={handleShare}
-            disabled={photoPending}
+          <button
+            type="button"
+            className="draw-dl-btn"
+            onClick={handleShare}
+            disabled={photoPending || edgeBusy}
             data-testid="draw-share-btn"
-            aria-label="Share drawing">
+            aria-label="Share drawing"
+          >
             <Share2 size={16} /> {tStudio(readStudioLang(lang), 'share')}
           </button>
-          <button type="button" className="draw-dl-btn" onClick={handleDownload}
-            disabled={photoPending}>
+          <button
+            type="button"
+            className="draw-dl-btn"
+            onClick={handleDownload}
+            disabled={photoPending || edgeBusy}
+          >
             <Download size={16} /> {tStudio(readStudioLang(lang), 'save_png')}
           </button>
         </div>
@@ -380,7 +861,13 @@ export default function DrawStudio() {
               disabled={photoPending}
               aria-selected={mode === m.id}
               className={mode === m.id ? 'is-active' : ''}
-              onClick={() => { finishStroke(); setMode(m.id); setErasing(false); }}
+              onClick={() => {
+                finishInteraction();
+                setMode(m.id);
+                if (m.id === 'trace') setActiveTab('photo');
+                if (m.id === 'scratch') setActiveTab('brush');
+                setTool('brush');
+              }}
             >
               {tStudio(readStudioLang(lang), 'mode_' + m.id)}
             </button>
@@ -388,240 +875,590 @@ export default function DrawStudio() {
         </div>
 
         <div className="draw-workspace">
-          <div className="draw-stage-wrap">
-            <div
-              className="draw-stage"
-              style={{
-                background: mode === 'scratch' ? foilCss : '#ffffff',
-              }}
-            >
-              {needsGuide && !tracingPhoto && (
-                <TraceGuide key={traceArtId} artId={traceArtId} opacity={traceOpacity} my={my}
-                  onLoad={e => setGuideImage(e.currentTarget)} />
-              )}
-              {needsGuide && tracingPhoto && uploadedUrl && (
-                <img
-                  key={uploadedUrl}
-                  onLoad={e => setGuideImage(e.currentTarget)}
-                  src={uploadedUrl}
-                  alt=""
-                  className="draw-trace-bg"
-                  style={{ opacity: traceOpacity }}
-                  draggable={false}
-                />
-              )}
-              <canvas
-                ref={canvasRef}
-                width={CANVAS_W}
-                height={CANVAS_H}
-                className="draw-canvas"
-                data-testid="draw-canvas"
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={finishStroke}
-                onPointerCancel={finishStroke}
-                onLostPointerCapture={finishStroke}
-                onPointerLeave={() => setCursorPt(null)}
-              />
-              {cursorPt && (
-                <span
-                  aria-hidden="true"
-                  className="draw-cursor-ring"
+          <div className="draw-canvas-column">
+            <div className="draw-stage-wrap">
+              <div
+                className={`draw-stage ${mode !== 'scratch' && bgColor === 'transparent' ? 'is-checker' : ''}`}
+                style={stageBgStyle}
+                onWheel={handleStageWheel}
+              >
+                {hasPhoto && !tracingPhoto && (
+                  <div style={photoWrapStyle}>
+                    {needsEdge && effectiveGuide && effectiveGuide !== guideImage ? (
+                      <img src={effectiveGuide.src} alt="" className="draw-layer-img" draggable={false} />
+                    ) : (
+                      <TraceGuide
+                        key={traceArtId}
+                        artId={traceArtId}
+                        opacity={1}
+                        my={my}
+                        onLoad={(e) => setGuideImage(e.currentTarget)}
+                      />
+                    )}
+                  </div>
+                )}
+                {hasPhoto && tracingPhoto && uploadedUrl && (
+                  <div style={photoWrapStyle}>
+                    <img
+                      key={needsEdge && effectiveGuide !== guideImage ? effectiveGuide?.src : uploadedUrl}
+                      onLoad={(e) => {
+                        if (!needsEdge || effectiveGuide === guideImage) setGuideImage(e.currentTarget);
+                      }}
+                      src={needsEdge && effectiveGuide && effectiveGuide !== guideImage ? effectiveGuide.src : uploadedUrl}
+                      alt=""
+                      className="draw-layer-img"
+                      draggable={false}
+                    />
+                  </div>
+                )}
+
+                <canvas
+                  ref={canvasRef}
+                  width={CANVAS_W}
+                  height={CANVAS_H}
+                  className="draw-canvas draw-canvas-ink"
                   style={{
-                    left: `${cursorPt.x}%`,
-                    top: `${cursorPt.y}%`,
-                    width: `${Math.max(8, size * 0.9)}px`,
-                    height: `${Math.max(8, size * 0.9)}px`,
+                    opacity: drawVisible ? drawOpacity : 0,
+                    mixBlendMode: getBlendInfo(drawBlend).css,
                   }}
                 />
-              )}
-            </div>
-          </div>
 
-          <div className="draw-controls">
-          {mode === 'scratch' ? (
-            <div className="draw-row">
-              {FOIL_THEMES.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`draw-foil-chip ${foilTheme === t.id ? 'is-active' : ''}`}
-                  style={{ background: `linear-gradient(135deg, ${t.stops.join(', ')})` }}
-                  onClick={() => { setFoilTheme(t.id); setErasing(false); }}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <>
-              <div className="draw-row draw-brushes" role="radiogroup" aria-label="Brush style">
-                {BRUSH_TOOLS.map((tool) => (
-                  <button
-                    key={tool.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={!erasing && brush === tool.id}
-                    className={`draw-brush-btn ${!erasing && brush === tool.id ? 'is-active' : ''}`}
-                    onClick={() => { setBrush(tool.id); setErasing(false); }}
-                    data-testid={`draw-brush-${tool.id}`}
-                  >
-                    <span aria-hidden="true">{tool.icon}</span> {my ? tool.my : tool.en}
-                  </button>
-                ))}
-              </div>
-              <div className="draw-row draw-swatches">
-              {BRUSH_COLORS.map((hex) => (
-                <button
-                  key={hex}
-                  type="button"
-                  aria-label={`Color ${hex}`}
-                  className={`draw-swatch ${!erasing && color === hex ? 'is-active' : ''}`}
-                  style={{ background: hex }}
-                  onClick={() => { setColor(hex); setErasing(false); }}
+                <canvas
+                  ref={overlayRef}
+                  width={CANVAS_W}
+                  height={CANVAS_H}
+                  className={`draw-canvas draw-canvas-top tool-${tool}`}
+                  data-testid="draw-canvas"
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={finishInteraction}
+                  onPointerCancel={finishInteraction}
+                  onLostPointerCapture={finishInteraction}
+                  onPointerLeave={() => setCursorPt(null)}
                 />
-              ))}
-              <label className="draw-color-picker" title="Custom color">
-                +
-                <input
-                  type="color"
-                  value={color}
-                  onChange={(e) => { setColor(e.target.value); setErasing(false); }}
-                />
-              </label>
-              </div>
-            </>
-          )}
 
-          {mode === 'trace' && (
-            <div className="draw-trace-bar">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                hidden
-                onChange={handleUploadPhoto}
-              />
-              <button type="button" className="draw-tool-btn" onClick={() => fileInputRef.current?.click()}>
-                <ImageIcon size={16} /> {my ? 'ကိုယ်ပိုင်ဓာတ်ပုံ ရွေးမယ်' : 'Upload My Photo'}
-              </button>
-              <select
-                value={traceArtId}
-                disabled={photoPending}
-                onChange={(e) => { finishStroke(); setTraceArtId(e.target.value); setShowOverlayPhoto(true); }}
-                aria-label="Pick Trendy picture to trace"
-              >
-                {(uploadedUrl || traceArtId === 'photo') && (
-                  <option value="photo">{my ? 'ကိုယ်ပိုင်ဓာတ်ပုံ' : 'My photo'}</option>
+                {cursorPt && (tool === 'brush' || tool === 'erase') && (
+                  <span
+                    aria-hidden="true"
+                    className="draw-cursor-ring"
+                    style={{
+                      left: `${cursorPt.x}%`,
+                      top: `${cursorPt.y}%`,
+                      width: `${Math.max(8, size * 0.9)}px`,
+                      height: `${Math.max(8, size * 0.9)}px`,
+                    }}
+                  />
                 )}
-                {PICTURES.map((p) => (
-                  <option key={p.artId} value={p.artId}>{my ? p.my : p.en}</option>
-                ))}
-              </select>
-              <label className="draw-range">
-                {my ? 'ပုံထင်ရှားမှု' : 'Photo'}
-                <input
-                  type="range"
-                  min="0.15"
-                  max="1"
-                  step="0.05"
-                  value={traceOpacity}
-                  onChange={(e) => setTraceOpacity(Number(e.target.value))}
-                />
-                <span>{Math.round(traceOpacity * 100)}%</span>
-              </label>
-              <button
-                type="button"
-                className={`draw-tool-btn ${showOverlayPhoto && traceOpacity === 0.4 ? 'is-active' : ''}`}
-                onClick={() => { setShowOverlayPhoto(true); setTraceOpacity(0.4); }}
-              >
-                {my ? 'မူကြမ်း 40%' : 'Trace 40%'}
+              </div>
+            </div>
+
+            {/* Quick Pro Toolbar */}
+            <div className="draw-quickbar" role="toolbar" aria-label="Editor tools">
+              <button type="button" className={`draw-qbtn ${tool === 'brush' ? 'is-active' : ''}`} onClick={() => { setTool('brush'); setActiveTab('brush'); }} title="Brush (B)">
+                {mode === 'scratch' ? <Sparkles size={16} /> : <Pencil size={16} />}
+                <span>{mode === 'scratch' ? (my ? 'ခြစ်' : 'Scratch') : (my ? 'ခဲတံ' : 'Brush')}</span>
               </button>
-              <button
-                type="button"
-                className={`draw-tool-btn ${showOverlayPhoto && traceOpacity === 1 ? 'is-active' : ''}`}
-                onClick={() => { setShowOverlayPhoto(true); setTraceOpacity(1); }}
-              >
-                {my ? 'အရောင်အပြည့် 100%' : 'Full 100%'}
+              <button type="button" className={`draw-qbtn ${tool === 'erase' ? 'is-active' : ''}`} onClick={() => setTool('erase')} title="Eraser (E)">
+                <Eraser size={16} />
+                <span>{my ? 'ဖျက်' : 'Erase'}</span>
               </button>
-              <button type="button" className="draw-tool-btn" onClick={() => setShowOverlayPhoto((v) => !v)}>
-                {showOverlayPhoto ? (my ? 'ပုံဖျောက်' : 'Hide Photo') : (my ? 'ပုံပြ' : 'Show Photo')}
+              <button type="button" className={`draw-qbtn ${tool === 'movePhoto' ? 'is-active' : ''}`} onClick={() => { setTool('movePhoto'); setActiveTab('photo'); }} title="Move Photo (V)">
+                <Move size={16} />
+                <span>{my ? 'ရွှေ့' : 'Move'}</span>
+              </button>
+              <button type="button" className={`draw-qbtn ${tool === 'shape' ? 'is-active' : ''}`} onClick={() => { setTool('shape'); setActiveTab('design'); }} title="Shapes (U)">
+                <Shapes size={16} />
+                <span>{my ? 'ပုံသဏ္ဌာန်' : 'Shape'}</span>
+              </button>
+              <button type="button" className={`draw-qbtn ${tool === 'text' ? 'is-active' : ''}`} onClick={() => { setTool('text'); setActiveTab('design'); }} title="Text (T)">
+                <Type size={16} />
+                <span>{my ? 'စာ' : 'Text'}</span>
+              </button>
+              <button type="button" className={`draw-qbtn ${tool === 'eyedropper' ? 'is-active' : ''}`} onClick={() => setTool('eyedropper')} title="Color Picker (I)">
+                <Pipette size={16} />
+                <span>{my ? 'အရောင်ကူး' : 'Pick'}</span>
+              </button>
+              <span className="draw-qsep" aria-hidden="true" />
+              <button type="button" className="draw-qbtn" onClick={handleUndo} title="Undo (Ctrl+Z)">
+                <RotateCcw size={16} />
+                <span>{my ? 'နောက်ပြန်' : 'Undo'}</span>
+              </button>
+              <button type="button" className="draw-qbtn" onClick={handleRedo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">
+                <Redo2 size={16} />
+                <span>{my ? 'ရှေ့ပြန်' : 'Redo'}</span>
+              </button>
+              <button type="button" className="draw-qbtn" onClick={clearDrawing} title="Clear">
+                <Trash2 size={16} />
+                <span>{my ? 'ရှင်း' : 'Clear'}</span>
+              </button>
+              <button type="button" className={`draw-qbtn ${savedToast ? 'is-active' : ''}`} onClick={handleManualSave} data-testid="draw-save-btn" title="Save draft">
+                {savedToast ? <Check size={16} /> : <Save size={16} />}
+                <span>{savedToast ? (my ? 'သိမ်းပြီး' : 'Saved') : (my ? 'သိမ်း' : 'Save')}</span>
               </button>
             </div>
-          )}
 
-          <div className="draw-row draw-actions">
-            <button
-              type="button"
-              className={`draw-tool-btn ${!erasing ? 'is-active' : ''}`}
-              onClick={() => setErasing(false)}
-            >
-              {mode === 'scratch' ? <Sparkles size={16} /> : <Pencil size={16} />}
-              {mode === 'scratch' ? (my ? 'ခြစ်တံ' : 'Scratch') : (my ? 'ခဲတံ' : 'Draw')}
-            </button>
-            <button
-              type="button"
-              className={`draw-tool-btn ${erasing ? 'is-active' : ''}`}
-              onClick={() => setErasing(true)}
-            >
-              <Eraser size={16} /> {my ? 'ဖျက်' : 'Erase'}
-            </button>
-            <label className="draw-range">
-              {my ? 'အရွယ်' : 'Size'}
-              <input
-                type="range"
-                min="3"
-                max="54"
-                value={size}
-                onChange={(e) => setSize(Number(e.target.value))}
-              />
-              <span>{size}</span>
-            </label>
-            <button type="button" className="draw-tool-btn" onClick={handleUndo}>
-              <RotateCcw size={16} /> {my ? 'နောက်ပြန်' : 'Undo'}
-            </button>
-            <button type="button" className="draw-tool-btn" onClick={clearDrawing}>
-              <Trash2 size={16} /> {my ? 'ရှင်း' : 'Clear'}
-            </button>
-            <button
-              type="button"
-              className={`draw-tool-btn ${savedToast ? 'is-active' : ''}`}
-              onClick={handleManualSave}
-              data-testid="draw-save-btn"
-            >
-              {savedToast ? <Check size={16} /> : <Save size={16} />}
-              {savedToast ? (my ? 'သိမ်းပြီး' : 'Saved!') : (my ? 'သိမ်းမယ်' : 'Save')}
-            </button>
-            <button
-              type="button"
-              className="draw-tool-btn is-active"
-              onClick={handleShare}
-              disabled={photoPending}
-            >
-              <Share2 size={16} /> {my ? 'Social မျှဝေ' : 'Share'}
-            </button>
+            {statusNote && <p className="draw-status-pill" role="status">{statusNote}</p>}
+            {edgeBusy && <p className="draw-status-pill" role="status">{my ? 'ပုံ Filter ပြောင်းနေသည်...' : 'Applying on-device art filter…'}</p>}
+            {unsaved && <p role="alert" className="draw-status-warn">{my ? 'ပုံကို မသိမ်းနိုင်ပါ။ PNG ဒေါင်းလုဒ်လုပ်ပါ။' : 'Not saved on this device. Download a PNG before leaving.'}</p>}
+            {photoError && <p role="alert" className="draw-status-warn">{my ? 'ဓာတ်ပုံဖွင့်မရပါ။ အခြားပုံ ရွေးပါ။' : 'Could not open this photo. Choose another image.'}</p>}
+            {mode === 'trace' && tracingPhoto && !uploadedUrl && (
+              <p role="status" className="draw-autosave-note">{my ? 'ကိုယ်ပိုင်ဓာတ်ပုံကို ပြန်ရွေးပါ။' : 'Tracing draft restored. Upload the photo again to see it underneath.'}</p>
+            )}
           </div>
 
-          {!unsaved && (
-            <p className="draw-autosave-note" role="status" style={{ margin: '4px 0 0', fontSize: 12, fontWeight: 600, color: '#0e6f53' }}>
-              ✓ {savedToast
-                ? (my ? 'ဤစက်တွင် သိမ်းဆည်းပြီးပါပြီ။' : 'Saved on this device!')
-                : (my ? 'အလိုအလျောက် သိမ်းဆည်းပေးနေသည် · PNG ဖြင့်လည်း ဒေါင်းလုဒ်လုပ်နိုင်သည်' : 'Auto-saved on this device · Tap Save PNG to download')}
-            </p>
-          )}
-          {unsaved && <p role="status">{my ? 'ပုံကို မသိမ်းနိုင်ပါ။ PNG ဒေါင်းလုဒ်လုပ်ပါ။' : 'Not saved on this device. Download a PNG before leaving.'}</p>}
-          {mode === 'trace' && photoError && <p role="alert">{my ? 'ဓာတ်ပုံဖွင့်မရပါ။ အခြားပုံ ရွေးပါ။' : 'Could not open this photo. Choose another image.'}</p>}
-          {mode === 'trace' && tracingPhoto && !uploadedUrl && <p role="status">{my ? 'ကိုယ်ပိုင်ဓာတ်ပုံကို ပြန်ရွေးပါ။' : 'Tracing restored. Choose the original photo again to see it underneath.'}</p>}
-          <ScratchFactsCard
-            artId={traceArtId}
-            title={my ? currentPic?.my : currentPic?.en}
-            language={lang}
-          />
-          <p className="draw-shortcut-hint">
-            Desktop: <b>⌘/Ctrl+Z</b> Undo · <b>B</b> Draw · <b>E</b> Erase · <b>[ / ]</b> Size · Tablet Pen pressure supported
-          </p>
+          {/* Right/Bottom Tabbed Pro Inspector */}
+          <aside className="draw-inspector" aria-label="Design inspector">
+            <div className="draw-inspector-tabs" role="tablist">
+              <button type="button" role="tab" aria-selected={activeTab === 'brush'} className={activeTab === 'brush' ? 'is-active' : ''} onClick={() => setActiveTab('brush')}>
+                <Palette size={15} /> {my ? 'စုတ်တံ' : 'Brush'}
+              </button>
+              <button type="button" role="tab" aria-selected={activeTab === 'photo'} className={activeTab === 'photo' ? 'is-active' : ''} onClick={() => setActiveTab('photo')}>
+                <ImageIcon size={15} /> {my ? 'ဓာတ်ပုံ' : 'Photo'}
+              </button>
+              <button type="button" role="tab" aria-selected={activeTab === 'adjust'} className={activeTab === 'adjust' ? 'is-active' : ''} onClick={() => setActiveTab('adjust')}>
+                <SlidersHorizontal size={15} /> {my ? 'Filter' : 'Adjust'}
+              </button>
+              <button type="button" role="tab" aria-selected={activeTab === 'design'} className={activeTab === 'design' ? 'is-active' : ''} onClick={() => setActiveTab('design')}>
+                <Shapes size={15} /> {my ? 'စာ/ပုံ' : 'Design'}
+              </button>
+              <button type="button" role="tab" aria-selected={activeTab === 'layers'} className={activeTab === 'layers' ? 'is-active' : ''} onClick={() => setActiveTab('layers')}>
+                <Layers size={15} /> {my ? 'အလွှာ' : 'Layers'}
+              </button>
+            </div>
+
+            <div className="draw-inspector-body">
+              {/* TAB 1: BRUSH / FOIL */}
+              {activeTab === 'brush' && (
+                <div className="draw-panel">
+                  {mode === 'scratch' ? (
+                    <>
+                      <p className="draw-panel-label">{my ? 'သက်တံအရောင်ပြား' : 'Foil Theme'}</p>
+                      <div className="draw-row">
+                        {FOIL_THEMES.map((t) => (
+                          <button
+                            key={t.id}
+                            type="button"
+                            className={`draw-foil-chip ${foilTheme === t.id ? 'is-active' : ''}`}
+                            style={{ background: `linear-gradient(135deg, ${t.stops.join(', ')})` }}
+                            onClick={() => { setFoilTheme(t.id); setTool('brush'); }}
+                          >
+                            {t.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="draw-row draw-brushes" role="radiogroup" aria-label="Brush style">
+                        {BRUSH_TOOLS.map((bt) => (
+                          <button
+                            key={bt.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={!erasing && brush === bt.id}
+                            className={`draw-brush-btn ${!erasing && brush === bt.id ? 'is-active' : ''}`}
+                            onClick={() => { setBrush(bt.id); setTool('brush'); }}
+                            data-testid={`draw-brush-${bt.id}`}
+                          >
+                            <span aria-hidden="true">{bt.icon}</span> {my ? bt.my : bt.en}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="draw-row draw-swatches">
+                        {BRUSH_COLORS.map((hex) => (
+                          <button
+                            key={hex}
+                            type="button"
+                            aria-label={`Color ${hex}`}
+                            className={`draw-swatch ${!erasing && color === hex ? 'is-active' : ''}`}
+                            style={{ background: hex }}
+                            onClick={() => { setColor(hex); setTool('brush'); }}
+                          />
+                        ))}
+                        <label className="draw-color-picker" title="Custom color">
+                          +
+                          <input
+                            type="color"
+                            value={color}
+                            onChange={(e) => { setColor(e.target.value); setTool('brush'); }}
+                          />
+                        </label>
+                      </div>
+                    </>
+                  )}
+
+                  <label className="draw-slider-row">
+                    <span>{my ? 'အရွယ်အစား' : 'Brush Size'}</span>
+                    <input type="range" min="3" max="64" value={size} onChange={(e) => setSize(Number(e.target.value))} />
+                    <b>{size}px</b>
+                  </label>
+                  <label className="draw-slider-row">
+                    <span>{my ? 'ထင်ရှားမှု' : 'Opacity'}</span>
+                    <input type="range" min="0.1" max="1" step="0.05" value={brushOpacity} onChange={(e) => setBrushOpacity(Number(e.target.value))} />
+                    <b>{Math.round(brushOpacity * 100)}%</b>
+                  </label>
+
+                  <div className="draw-panel-divider" />
+                  <button type="button" className="draw-primary-wide" onClick={() => fileInputRef.current?.click()}>
+                    <ImageIcon size={16} /> {my ? 'ဓာတ်ပုံတင်ပြီး ပြင်ဆင်မယ်' : 'Upload & Edit Photo'}
+                  </button>
+                </div>
+              )}
+
+              {/* TAB 2: PHOTO TRANSFORM */}
+              {activeTab === 'photo' && (
+                <div className="draw-panel">
+                  <div className="draw-btn-grid">
+                    <button type="button" className="draw-primary-wide" onClick={() => fileInputRef.current?.click()}>
+                      <ImageIcon size={16} /> {my ? 'ဓာတ်ပုံ တင်မယ်' : 'Upload Photo'}
+                    </button>
+                  </div>
+                  <select
+                    className="draw-select"
+                    value={traceArtId}
+                    disabled={photoPending}
+                    onChange={(e) => {
+                      finishInteraction();
+                      setTraceArtId(e.target.value);
+                      setMode('trace');
+                      setShowOverlayPhoto(true);
+                      setPhotoTransform({ ...DEFAULT_PHOTO_TRANSFORM });
+                    }}
+                    aria-label="Pick Trendy picture"
+                  >
+                    {(uploadedUrl || traceArtId === 'photo') && (
+                      <option value="photo">{my ? 'ကိုယ်ပိုင်ဓာတ်ပုံ' : 'My uploaded photo'}</option>
+                    )}
+                    {PICTURES.map((p) => (
+                      <option key={p.artId} value={p.artId}>{my ? p.my : p.en}</option>
+                    ))}
+                  </select>
+
+                  <div className="draw-btn-grid cols-3">
+                    <button type="button" className={`draw-tool-btn ${tool === 'movePhoto' ? 'is-active' : ''}`} onClick={() => setTool('movePhoto')}>
+                      <Move size={14} /> {my ? 'ဆွဲရွှေ့' : 'Move'}
+                    </button>
+                    <button type="button" className={`draw-tool-btn ${photoTransform.fit === 'contain' ? 'is-active' : ''}`} onClick={() => setPhotoTransform((p) => ({ ...p, fit: 'contain', x: 0, y: 0, scale: 1 }))}>
+                      {my ? 'အပြည့်ပြ' : 'Fit'}
+                    </button>
+                    <button type="button" className={`draw-tool-btn ${photoTransform.fit === 'cover' ? 'is-active' : ''}`} onClick={() => setPhotoTransform((p) => ({ ...p, fit: 'cover', x: 0, y: 0, scale: 1 }))}>
+                      {my ? 'ဘောင်ပြည့်' : 'Fill'}
+                    </button>
+                  </div>
+
+                  <div className="draw-btn-grid cols-4">
+                    <button type="button" className="draw-tool-btn" onClick={() => setPhotoTransform((p) => clampTransform({ ...p, rotation: p.rotation - 90 < -180 ? p.rotation + 270 : p.rotation - 90 }))} title="Rotate -90°">
+                      <RotateCcw size={14} /> -90°
+                    </button>
+                    <button type="button" className="draw-tool-btn" onClick={() => setPhotoTransform((p) => clampTransform({ ...p, rotation: p.rotation + 90 > 180 ? p.rotation - 270 : p.rotation + 90 }))} title="Rotate +90°">
+                      <RotateCw size={14} /> +90°
+                    </button>
+                    <button type="button" className={`draw-tool-btn ${photoTransform.flipX ? 'is-active' : ''}`} onClick={() => setPhotoTransform((p) => ({ ...p, flipX: !p.flipX }))} title="Flip horizontal">
+                      <FlipHorizontal2 size={14} />
+                    </button>
+                    <button type="button" className={`draw-tool-btn ${photoTransform.flipY ? 'is-active' : ''}`} onClick={() => setPhotoTransform((p) => ({ ...p, flipY: !p.flipY }))} title="Flip vertical">
+                      <FlipVertical2 size={14} />
+                    </button>
+                  </div>
+
+                  <label className="draw-slider-row">
+                    <span>{my ? 'အကြီး/သေး' : 'Zoom'}</span>
+                    <input type="range" min="0.2" max="4" step="0.05" value={photoTransform.scale} onChange={(e) => setPhotoTransform((p) => clampTransform({ ...p, scale: Number(e.target.value) }))} />
+                    <b>{Math.round(photoTransform.scale * 100)}%</b>
+                  </label>
+                  <label className="draw-slider-row">
+                    <span>{my ? 'လှည့်ရန်' : 'Rotate'}</span>
+                    <input type="range" min="-180" max="180" step="1" value={photoTransform.rotation} onChange={(e) => setPhotoTransform((p) => clampTransform({ ...p, rotation: Number(e.target.value) }))} />
+                    <b>{Math.round(photoTransform.rotation)}°</b>
+                  </label>
+                  <label className="draw-slider-row">
+                    <span>{my ? 'ထင်ရှားမှု' : 'Opacity'}</span>
+                    <input type="range" min="0.05" max="1" step="0.05" value={traceOpacity} onChange={(e) => setTraceOpacity(Number(e.target.value))} />
+                    <b>{Math.round(traceOpacity * 100)}%</b>
+                  </label>
+
+                  <div className="draw-inline-row">
+                    <span>{my ? 'Blend Mode' : 'Blend'}</span>
+                    <select className="draw-select" value={photoBlend} onChange={(e) => setPhotoBlend(e.target.value)}>
+                      {BLEND_MODES.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+                    </select>
+                  </div>
+
+                  <div className="draw-btn-grid cols-3">
+                    <button type="button" className="draw-tool-btn" onClick={() => setShowOverlayPhoto((v) => !v)}>
+                      {showOverlayPhoto ? <EyeOff size={14} /> : <Eye size={14} />}
+                      {showOverlayPhoto ? (my ? 'ဖျောက်' : 'Hide') : (my ? 'ပြ' : 'Show')}
+                    </button>
+                    <button type="button" className="draw-tool-btn" onClick={() => { setPhotoTransform({ ...DEFAULT_PHOTO_TRANSFORM }); setTraceOpacity(1); }}>
+                      {my ? 'ပြန်စ' : 'Reset'}
+                    </button>
+                    {uploadedUrl && (
+                      <button type="button" className="draw-tool-btn" onClick={() => { setUploadedUrl(''); setTraceArtId(PICTURES[0].artId); setActivePreset('original'); }}>
+                        {my ? 'ပုံဖယ်' : 'Remove'}
+                      </button>
+                    )}
+                  </div>
+                  <p className="draw-panel-note">
+                    {my ? '🔒 ဓာတ်ပုံများကို ဖုန်း/စက်ထဲတွင်သာ ပြင်ဆင်ပါသည်။ ဆာဗာသို့ မတင်ပါ။' : '🔒 Edited 100% on-device — photos never leave your phone or computer.'}
+                  </p>
+                </div>
+              )}
+
+              {/* TAB 3: ADJUST & FILTERS */}
+              {activeTab === 'adjust' && (
+                <div className="draw-panel">
+                  <p className="draw-panel-label">{my ? '1-Tap Filter များ' : 'Presets & Art Filters'}</p>
+                  <div className="draw-preset-grid">
+                    {FILTER_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        className={`draw-preset-chip ${activePreset === preset.id ? 'is-active' : ''}`}
+                        onClick={() => {
+                          if (mode !== 'trace') setMode('trace');
+                          setShowOverlayPhoto(true);
+                          applyPreset(preset);
+                        }}
+                      >
+                        {my ? preset.my : preset.en}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="draw-panel-divider" />
+                  {ADJUST_SLIDERS.map((s) => (
+                    <label className="draw-slider-row" key={s.key}>
+                      <span>{my ? s.my : s.en}</span>
+                      <input
+                        type="range"
+                        min={s.min}
+                        max={s.max}
+                        step={s.step || 1}
+                        value={photoAdjust[s.key]}
+                        onChange={(e) => {
+                          setActivePreset('custom');
+                          setPhotoAdjust((prev) => ({ ...prev, [s.key]: Number(e.target.value) }));
+                        }}
+                      />
+                      <b>{photoAdjust[s.key]}{s.unit}</b>
+                    </label>
+                  ))}
+
+                  <button
+                    type="button"
+                    className="draw-tool-btn"
+                    onClick={() => { setActivePreset('original'); setPhotoAdjust({ ...DEFAULT_ADJUSTMENTS }); }}
+                  >
+                    <RotateCcw size={14} /> {my ? 'အလင်း/အရောင် ပြန်စ' : 'Reset Adjustments'}
+                  </button>
+                </div>
+              )}
+
+              {/* TAB 4: TEXT & SHAPES */}
+              {activeTab === 'design' && (
+                <div className="draw-panel">
+                  <div className="draw-btn-grid cols-2">
+                    <button type="button" className="draw-primary-wide" onClick={() => addTextLayer()}>
+                      <Type size={15} /> {my ? '+ စာထည့်မယ်' : '+ Add Text'}
+                    </button>
+                    <button type="button" className={`draw-tool-btn ${tool === 'shape' ? 'is-active' : ''}`} onClick={() => setTool('shape')}>
+                      <Shapes size={15} /> {my ? 'ပုံသဏ္ဌာန်ဆွဲ' : 'Draw Shape'}
+                    </button>
+                  </div>
+
+                  <p className="draw-panel-label">{my ? 'ပုံသဏ္ဌာန်များ' : 'Shapes'}</p>
+                  <div className="draw-preset-grid">
+                    {SHAPE_TOOLS.map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        className={`draw-preset-chip ${tool === 'shape' && shapeKind === st.id ? 'is-active' : ''}`}
+                        onClick={() => { setShapeKind(st.id); setTool('shape'); }}
+                      >
+                        <span aria-hidden="true">{st.icon}</span> {my ? st.my : st.en}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="draw-inline-row">
+                    <label className="draw-check">
+                      <input type="checkbox" checked={shapeFillOn} onChange={(e) => setShapeFillOn(e.target.checked)} />
+                      {my ? 'အရောင်ဖြည့်' : 'Fill Shape'}
+                    </label>
+                    {shapeFillOn && (
+                      <input type="color" value={shapeFill} onChange={(e) => setShapeFill(e.target.value)} aria-label="Shape fill color" />
+                    )}
+                  </div>
+                  <label className="draw-slider-row">
+                    <span>{my ? 'မျဉ်းအထူ' : 'Stroke'}</span>
+                    <input type="range" min="1" max="24" value={shapeStrokeWidth} onChange={(e) => setShapeStrokeWidth(Number(e.target.value))} />
+                    <b>{shapeStrokeWidth}px</b>
+                  </label>
+                  <label className="draw-slider-row">
+                    <span>{my ? 'ထင်ရှားမှု' : 'Opacity'}</span>
+                    <input type="range" min="0.1" max="1" step="0.05" value={shapeOpacity} onChange={(e) => setShapeOpacity(Number(e.target.value))} />
+                    <b>{Math.round(shapeOpacity * 100)}%</b>
+                  </label>
+
+                  {selectedObj?.type === 'text' && (
+                    <>
+                      <div className="draw-panel-divider" />
+                      <p className="draw-panel-label">{my ? 'ရွေးထားသော စာပြင်ရန်' : 'Selected Text'}</p>
+                      <textarea
+                        rows={2}
+                        className="draw-textarea"
+                        value={selectedObj.text}
+                        onChange={(e) => updateSelectedObj({ text: e.target.value })}
+                        aria-label="Text content"
+                      />
+                      <div className="draw-inline-row">
+                        <select className="draw-select" value={selectedObj.font} onChange={(e) => updateSelectedObj({ font: e.target.value })}>
+                          {FONT_OPTIONS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+                        </select>
+                        <button type="button" className={`draw-tool-btn ${selectedObj.bold ? 'is-active' : ''}`} onClick={() => updateSelectedObj({ bold: !selectedObj.bold })}>
+                          <b>B</b>
+                        </button>
+                      </div>
+                      <label className="draw-slider-row">
+                        <span>{my ? 'စာလုံးအရွယ်' : 'Size'}</span>
+                        <input type="range" min="14" max="140" value={selectedObj.fontSize} onChange={(e) => updateSelectedObj({ fontSize: Number(e.target.value) })} />
+                        <b>{selectedObj.fontSize}</b>
+                      </label>
+                      <label className="draw-slider-row">
+                        <span>{my ? 'လှည့်ရန်' : 'Rotate'}</span>
+                        <input type="range" min="-180" max="180" value={selectedObj.rotation || 0} onChange={(e) => updateSelectedObj({ rotation: Number(e.target.value) })} />
+                        <b>{selectedObj.rotation || 0}°</b>
+                      </label>
+                      <div className="draw-color-trio">
+                        <label>
+                          {my ? 'စာ' : 'Text'}
+                          <input type="color" value={selectedObj.color} onChange={(e) => updateSelectedObj({ color: e.target.value })} />
+                        </label>
+                        <label>
+                          {my ? 'ဘောင်' : 'Outline'}
+                          <input type="color" value={selectedObj.outline || '#ffffff'} onChange={(e) => updateSelectedObj({ outline: e.target.value })} />
+                        </label>
+                        <label>
+                          {my ? 'နောက်ခံ' : 'Pill'}
+                          <input type="color" value={selectedObj.bg || '#ffd166'} onChange={(e) => updateSelectedObj({ bg: e.target.value })} />
+                        </label>
+                        <button type="button" className="draw-tool-btn" onClick={() => updateSelectedObj({ bg: '', outline: '' })}>
+                          {my ? 'ရှင်း' : 'Plain'}
+                        </button>
+                      </div>
+                      <div className="draw-btn-grid cols-2">
+                        <button type="button" className="draw-tool-btn" onClick={() => duplicateObj(selectedObj.id)}>
+                          <Copy size={14} /> {my ? 'မိတ္တူ' : 'Duplicate'}
+                        </button>
+                        <button type="button" className="draw-tool-btn" onClick={() => removeObj(selectedObj.id)}>
+                          <Trash2 size={14} /> {my ? 'ဖျက်' : 'Delete'}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* TAB 5: LAYERS */}
+              {activeTab === 'layers' && (
+                <div className="draw-panel">
+                  <p className="draw-panel-label">{my ? 'အလွှာများ (အပေါ် → အောက်)' : 'Layers (Top → Bottom)'}</p>
+
+                  {[...objects].reverse().map((obj) => (
+                    <div key={obj.id} className={`draw-layer-card ${selectedObjId === obj.id ? 'is-selected' : ''}`}>
+                      <button type="button" className="draw-icon-btn" onClick={() => setObjects((prev) => prev.map((o) => o.id === obj.id ? { ...o, visible: o.visible === false } : o))} aria-label="Toggle visibility">
+                        {obj.visible === false ? <EyeOff size={14} /> : <Eye size={14} />}
+                      </button>
+                      <button type="button" className="draw-layer-name" onClick={() => { setSelectedObjId(obj.id); if (obj.type === 'text') { setTool('text'); setActiveTab('design'); } }}>
+                        {obj.type === 'text' ? `T · ${obj.text.slice(0, 16)}` : `◆ · ${obj.kind}`}
+                      </button>
+                      <button type="button" className="draw-icon-btn" onClick={() => moveObjLayer(obj.id, 1)} aria-label="Move layer up"><ArrowUp size={13} /></button>
+                      <button type="button" className="draw-icon-btn" onClick={() => moveObjLayer(obj.id, -1)} aria-label="Move layer down"><ArrowDown size={13} /></button>
+                      <button type="button" className="draw-icon-btn" onClick={() => duplicateObj(obj.id)} aria-label="Duplicate"><Copy size={13} /></button>
+                      <button type="button" className="draw-icon-btn" onClick={() => removeObj(obj.id)} aria-label="Delete"><Trash2 size={13} /></button>
+                    </div>
+                  ))}
+
+                  {/* Draw / Scratch Layer */}
+                  <div className="draw-layer-card is-system">
+                    <button type="button" className="draw-icon-btn" onClick={() => setDrawVisible((v) => !v)} aria-label="Toggle draw layer">
+                      {drawVisible ? <Eye size={14} /> : <EyeOff size={14} />}
+                    </button>
+                    <span className="draw-layer-name">{mode === 'scratch' ? (my ? 'ခြစ်အလွှာ' : 'Scratch Foil Layer') : (my ? 'ပုံဆွဲအလွှာ' : 'Brush / Ink Layer')}</span>
+                    <button type="button" className="draw-icon-btn" onClick={() => setDrawLocked((v) => !v)} aria-label="Lock draw layer">
+                      {drawLocked ? <Lock size={13} /> : <Unlock size={13} />}
+                    </button>
+                  </div>
+                  <div className="draw-layer-sub">
+                    <input type="range" min="0.05" max="1" step="0.05" value={drawOpacity} onChange={(e) => setDrawOpacity(Number(e.target.value))} aria-label="Draw layer opacity" />
+                    <span>{Math.round(drawOpacity * 100)}%</span>
+                    <select value={drawBlend} onChange={(e) => setDrawBlend(e.target.value)} aria-label="Draw blend mode">
+                      {BLEND_MODES.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+                    </select>
+                  </div>
+
+                  {/* Photo Layer */}
+                  <div className="draw-layer-card is-system">
+                    <button type="button" className="draw-icon-btn" onClick={() => setShowOverlayPhoto((v) => !v)} aria-label="Toggle photo layer">
+                      {showOverlayPhoto ? <Eye size={14} /> : <EyeOff size={14} />}
+                    </button>
+                    <span className="draw-layer-name">{my ? 'ဓာတ်ပုံအလွှာ' : 'Photo Layer'}</span>
+                    <button type="button" className="draw-icon-btn" onClick={() => setPhotoLocked((v) => !v)} aria-label="Lock photo layer">
+                      {photoLocked ? <Lock size={13} /> : <Unlock size={13} />}
+                    </button>
+                  </div>
+                  <div className="draw-layer-sub">
+                    <input type="range" min="0.05" max="1" step="0.05" value={traceOpacity} onChange={(e) => setTraceOpacity(Number(e.target.value))} aria-label="Photo layer opacity" />
+                    <span>{Math.round(traceOpacity * 100)}%</span>
+                    <select value={photoBlend} onChange={(e) => setPhotoBlend(e.target.value)} aria-label="Photo blend mode">
+                      {BLEND_MODES.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+                    </select>
+                  </div>
+
+                  {/* Canvas Background */}
+                  <div className="draw-panel-divider" />
+                  <p className="draw-panel-label">{my ? 'နောက်ခံအရောင်' : 'Canvas Background'}</p>
+                  <div className="draw-row">
+                    {BG_SWATCHES.map((sw) => (
+                      <button
+                        key={sw.id}
+                        type="button"
+                        className={`draw-bg-chip ${sw.id === 'transparent' ? 'is-checker' : ''} ${bgColor === sw.id ? 'is-active' : ''}`}
+                        style={sw.id === 'transparent' ? undefined : { background: sw.id }}
+                        onClick={() => setBgColor(sw.id)}
+                        title={sw.label}
+                      >
+                        {sw.id === 'transparent' ? 'PNG' : ''}
+                      </button>
+                    ))}
+                    <input type="color" value={bgColor === 'transparent' ? '#ffffff' : bgColor} onChange={(e) => setBgColor(e.target.value)} aria-label="Custom background color" />
+                  </div>
+
+                  <button type="button" className="draw-tool-btn" onClick={flattenPhotoAndArt}>
+                    <Layers size={14} /> {my ? 'အလွှာအားလုံး ပေါင်းမယ်' : 'Flatten Layers'}
+                  </button>
+                </div>
+              )}
+
+              {!unsaved && (
+                <p className="draw-autosave-note" role="status">
+                  ✓ {savedToast
+                    ? (my ? 'ဤစက်တွင် သိမ်းဆည်းပြီးပါပြီ။' : 'Saved on this device!')
+                    : (my ? 'အလိုအလျောက် သိမ်းဆည်းပေးနေသည်' : 'Auto-saved on this device')}
+                </p>
+              )}
+              <p className="draw-shortcut-hint">
+                <b>B</b> Brush · <b>E</b> Erase · <b>V</b> Move · <b>U</b> Shape · <b>T</b> Text · <b>I</b> Pick · <b>⌘/Ctrl+Z</b> Undo · <b>⌘/Ctrl+Shift+Z</b> Redo
+              </p>
+            </div>
+          </aside>
         </div>
-        </div>
+
+        <ScratchFactsCard
+          artId={traceArtId}
+          title={my ? currentPic?.my : currentPic?.en}
+          language={lang}
+        />
       </main>
       <MobileTabBar active="draw" lang={lang} basePrefix="./" />
     </div>

@@ -24,6 +24,7 @@ export const BRUSH_TOOLS = [
   { id: 'pen', en: 'Pen', my: 'ခဲတံ', icon: '🖊️' },
   { id: 'crayon', en: 'Crayon', my: 'ဖယောင်း', icon: '🖍️' },
   { id: 'marker', en: 'Marker', my: 'မာကာ', icon: '🖌️' },
+  { id: 'highlighter', en: 'Glow', my: 'ဟိုက်လိုက်', icon: '🟡' },
   { id: 'rainbow', en: 'Rainbow', my: 'သက်တံ', icon: '🌈' },
   { id: 'spray', en: 'Glitter', my: 'မှုတ်ဆေး', icon: '✨' },
 ];
@@ -35,9 +36,10 @@ function seeded(n) {
 
 // Each point carries the brush width at that instant so pen pressure survives replay.
 export function drawPoint(ctx, mode, stroke, i) {
-  const { points, erase, color, brush = 'pen' } = stroke;
+  const { points, erase, color, brush = 'pen', opacity = 1 } = stroke;
+  const strokeAlpha = Number.isFinite(Number(opacity)) ? Math.min(1, Math.max(0.05, Number(opacity))) : 1;
   const [x, y, width] = [points[i], points[i + 1], points[i + 2]];
-  const cut = mode === 'scratch' ? !erase : mode === 'trace' && erase;
+  const cut = mode === 'scratch' ? !erase : (mode === 'trace' || mode === 'draw') && erase;
   const useBrush = !erase && mode !== 'scratch' ? brush : 'pen';
   const hueColor = `hsl(${(i * 9) % 360}, 92%, 56%)`;
   const ink = erase
@@ -49,7 +51,7 @@ export function drawPoint(ctx, mode, stroke, i) {
 
   if (useBrush === 'crayon') {
     ctx.fillStyle = ink;
-    ctx.globalAlpha = 0.52;
+    ctx.globalAlpha = 0.52 * strokeAlpha;
     const dots = Math.max(8, Math.min(28, Math.round(width * 1.1)));
     const r = width * 0.52;
     const px = i > 0 ? points[i - 3] : x;
@@ -81,7 +83,7 @@ export function drawPoint(ctx, mode, stroke, i) {
       const angle = seeded(seed) * Math.PI * 2;
       const dist = Math.sqrt(seeded(seed + 53)) * radius;
       const dotR = 0.7 + seeded(seed + 97) * 2.1;
-      ctx.globalAlpha = 0.45 + seeded(seed + 131) * 0.5;
+      ctx.globalAlpha = (0.45 + seeded(seed + 131) * 0.5) * strokeAlpha;
       ctx.beginPath();
       ctx.arc(x + Math.cos(angle) * dist, y + Math.sin(angle) * dist, dotR, 0, Math.PI * 2);
       ctx.fill();
@@ -90,8 +92,12 @@ export function drawPoint(ctx, mode, stroke, i) {
     return;
   }
 
-  if (useBrush === 'marker') {
-    ctx.globalAlpha = 0.62;
+  if (useBrush === 'highlighter') {
+    ctx.globalAlpha = 0.3 * strokeAlpha;
+  } else if (useBrush === 'marker') {
+    ctx.globalAlpha = 0.62 * strokeAlpha;
+  } else {
+    ctx.globalAlpha = strokeAlpha;
   }
 
   ctx.beginPath();
@@ -100,9 +106,9 @@ export function drawPoint(ctx, mode, stroke, i) {
     ctx.arc(x, y, width / 2, 0, 2 * Math.PI);
     ctx.fill();
   } else {
-    ctx.lineCap = 'round';
+    ctx.lineCap = useBrush === 'highlighter' ? 'butt' : 'round';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = useBrush === 'marker' ? width * 1.25 : width;
+    ctx.lineWidth = useBrush === 'highlighter' ? width * 1.9 : (useBrush === 'marker' ? width * 1.25 : width);
     ctx.strokeStyle = ink;
     ctx.moveTo(points[i - 3], points[i - 2]);
     ctx.lineTo(x, y);
@@ -112,11 +118,12 @@ export function drawPoint(ctx, mode, stroke, i) {
 }
 
 export function replayDrawing(canvas, mode, strokes) {
+  if (!canvas) return;
   const ctx = canvas.getContext('2d');
   ctx.globalCompositeOperation = 'source-over';
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (mode !== 'trace') {
-    ctx.fillStyle = mode === 'scratch' ? '#0f1021' : '#ffffff';
+  if (mode === 'scratch') {
+    ctx.fillStyle = '#0f1021';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   for (const stroke of strokes) {

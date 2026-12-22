@@ -263,6 +263,7 @@ export default function DrawStudio() {
 
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
+  const photoImgRef = useRef(null);
   const activeStroke = useRef(null);
   const dragRef = useRef(null); // movePhoto | shape | moveText
   const lastTapRef = useRef({ id: null, at: 0 });
@@ -369,8 +370,23 @@ export default function DrawStudio() {
   }, [needsEdge, guideImage, presetObj.edgeStyle, edgeCache.src, edgeCache.style, flashNote, my]);
 
   useLayoutEffect(() => {
+    const live = photoImgRef.current;
+    if (live?.complete && live.naturalWidth > 0 && tracingPhoto && uploadedUrl) {
+      setGuideImage((prev) => prev || live);
+      return;
+    }
     setGuideImage(null);
-  }, [draftKey, uploadedUrl]);
+  }, [draftKey, uploadedUrl, tracingPhoto]);
+
+  // Safety sync: if a photo <img> is already decoded in the DOM (e.g. after switching modes),
+  // never leave guideImage null!
+  useEffect(() => {
+    if (guideImage?.naturalWidth) return;
+    const live = photoImgRef.current;
+    if (live?.complete && live.naturalWidth > 0 && !proPreviewUrl && !activeCutout && !needsEdge) {
+      setGuideImage(live);
+    }
+  }, [draftKey, mode, hasPhoto, uploadedUrl, guideImage, proPreviewUrl, activeCutout, needsEdge]);
 
   const metaLoadedKeyRef = useRef(null);
 
@@ -755,8 +771,11 @@ export default function DrawStudio() {
     });
 
     const paintPhoto = () => {
-      if (hasPhoto && effectiveGuide?.naturalWidth) {
-        renderPhotoLayer(octx, effectiveGuide, CANVAS_W, CANVAS_H, {
+      const imgToDraw = effectiveGuide?.naturalWidth
+        ? effectiveGuide
+        : (photoImgRef.current?.complete && photoImgRef.current?.naturalWidth > 0 ? photoImgRef.current : null);
+      if (hasPhoto && imgToDraw) {
+        renderPhotoLayer(octx, imgToDraw, CANVAS_W, CANVAS_H, {
           transform: photoTransform,
           opacity: traceOpacity,
           adjustments: photoAdjust,
@@ -1215,6 +1234,13 @@ export default function DrawStudio() {
     setPhotoAdjust(preset.edgeStyle ? { ...DEFAULT_ADJUSTMENTS, ...preset.adjust } : { ...DEFAULT_ADJUSTMENTS, ...preset.adjust });
     if (preset.edgeStyle) {
       setShowOverlayPhoto(true);
+      // Line Art & Sketch are dark ink on white paper — switch dark/black backgrounds to white so ink is always visible!
+      if (bgColor === '#0f1021' || bgColor === '#000000') {
+        setBgColor('#ffffff');
+      }
+      if (photoBlend !== 'normal') {
+        setPhotoBlend('normal');
+      }
     }
   }
 
@@ -1271,11 +1297,15 @@ export default function DrawStudio() {
       const res = await saveBlobFile(blob, `trendy-studio-${mode}.png`);
       if (res?.ok) {
         flashSaved();
-        flashNote(
-          my
-            ? `✓ ${res.location || 'Gallery'} ထဲသို့ PNG သိမ်းပြီးပါပြီ!`
-            : `✓ Saved PNG to ${res.location || 'your device'}!`,
-        );
+        if (mode === 'trace' && tracingPhoto && !uploadedUrl) {
+          flashNote(my ? '⚠ PNG သိမ်းပြီး (ဓာတ်ပုံမပါပါ — ပြန်တင်ပြီး သိမ်းပါ)' : '⚠ Saved PNG without photo — re-upload your photo first to include it.');
+        } else {
+          flashNote(
+            my
+              ? `✓ ${res.location || 'Gallery'} ထဲသို့ PNG သိမ်းပြီးပါပြီ!`
+              : `✓ Saved PNG to ${res.location || 'your device'}!`,
+          );
+        }
       } else if (!res?.cancelled) {
         flashNote(res?.error || (my ? 'PNG သိမ်းမရပါ' : 'Could not save PNG. Try Share instead.'));
       }
@@ -1438,7 +1468,7 @@ export default function DrawStudio() {
                 {hasPhoto && !tracingPhoto && (
                   <div style={photoWrapStyle}>
                     {(proPreviewUrl || (needsEdge && effectiveGuide && effectiveGuide !== guideImage) || activeCutout) ? (
-                      <img src={proPreviewUrl || effectiveGuide.src} alt="" className="draw-layer-img" style={photoImgFilterStyle} draggable={false} />
+                      <img ref={photoImgRef} src={proPreviewUrl || effectiveGuide.src} alt="" className="draw-layer-img" style={photoImgFilterStyle} draggable={false} />
                     ) : (
                       <TraceGuide
                         key={traceArtId}
@@ -1454,6 +1484,7 @@ export default function DrawStudio() {
                 {hasPhoto && tracingPhoto && uploadedUrl && (
                   <div style={photoWrapStyle}>
                     <img
+                      ref={photoImgRef}
                       onLoad={(e) => {
                         if (!proPreviewUrl && !activeCutout && (!needsEdge || effectiveGuide === guideImage)) {
                           setGuideImage(e.currentTarget);

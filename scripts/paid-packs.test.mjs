@@ -772,3 +772,81 @@ test('CLUB VIP enforces 3-device family limit and supports admin device reset', 
   assert.equal(r4After.status, 200);
   assert.equal((await r4After.json()).membership.devicesUsed, 1);
 });
+
+test('claim_launch_pass tracks open_count and sends one-time milestone alert when should_alert is true', async () => {
+  const passes = new Map();
+  let alertFired = 0;
+  const alerts = [];
+
+  const store = {
+    async findLaunchPass(hash) {
+      return passes.get(hash) || null;
+    },
+    async getAppSetting() {
+      return { key: 'launch_pass_60d', enabled: true, days: 60 };
+    },
+    async createLaunchPass(row) {
+      const saved = { ...row, open_count: 1, last_seen_at: row.started_at };
+      passes.set(row.device_id, saved);
+      return saved;
+    },
+    async touchLaunchPass(hash, lastSeenAt, openCount) {
+      const existing = passes.get(hash);
+      if (existing) {
+        existing.last_seen_at = lastSeenAt;
+        existing.open_count = openCount;
+      }
+    },
+    async checkLaunchMilestone() {
+      alertFired += 1;
+      if (alertFired === 1) {
+        return {
+          should_alert: true,
+          milestone: 'under_100',
+          total_devices: 1,
+          android_devices: 1,
+          ios_devices: 0,
+          active_passes: 1,
+          reinstall_events: 0,
+        };
+      }
+      return {
+        should_alert: false,
+        milestone: 'under_100',
+        total_devices: 1,
+        android_devices: 1,
+        ios_devices: 0,
+        active_passes: 1,
+        reinstall_events: 1,
+      };
+    },
+  };
+
+  const handler = createPaidPacksHandler({
+    store,
+    now: () => new Date('2026-12-22T12:00:00.000Z'),
+    onLaunchMilestone: async (payload) => { alerts.push(payload); },
+  });
+
+  const post = (body) => handler(new Request('https://example.supabase.co/functions/v1/trendy-paid-packs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: 'https://trendyshop.app' },
+    body: JSON.stringify(body),
+  }));
+
+  const first = await post({ action: 'claim_launch_pass', deviceId: 'android-dev-12345', platform: 'android' });
+  assert.equal(first.status, 201);
+  const firstJson = await first.json();
+  assert.equal(firstJson.isNew, true);
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].milestone, 'under_100');
+  assert.equal(alerts[0].totalDevices, 1);
+
+  const second = await post({ action: 'claim_launch_pass', deviceId: 'android-dev-12345', platform: 'android' });
+  assert.equal(second.status, 200);
+  const secondJson = await second.json();
+  assert.equal(secondJson.isNew, false);
+  const stored = Array.from(passes.values())[0];
+  assert.equal(stored.open_count, 2);
+  assert.equal(alerts.length, 1);
+});

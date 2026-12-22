@@ -9,6 +9,7 @@ const rawVoiceGlobalLimit = Deno.env.get('VOICE_GLOBAL_DAILY_LIMIT');
 const voiceGlobalDailyLimit = rawVoiceGlobalLimit !== undefined && rawVoiceGlobalLimit !== ''
   ? Math.max(0, Number(rawVoiceGlobalLimit) || 0)
   : 20;
+const launchMilestoneWebhookUrl = Deno.env.get('LAUNCH_MILESTONE_WEBHOOK_URL') || 'https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-launch-milestone';
 
 function restHeaders(extra = {}) {
   return {
@@ -192,9 +193,28 @@ const store = {
 
   async findLaunchPass(deviceHash) {
     const rows = await restFetch(
-      `studio_launch_passes?select=device_id,platform,started_at,expires_at,status&device_id=eq.${encodeURIComponent(deviceHash)}&limit=1`,
+      `studio_launch_passes?select=device_id,platform,started_at,expires_at,status,open_count,last_seen_at&device_id=eq.${encodeURIComponent(deviceHash)}&limit=1`,
     );
     return rows?.[0] || null;
+  },
+
+  async touchLaunchPass(deviceHash, lastSeenAt, openCount) {
+    await restFetch(`studio_launch_passes?device_id=eq.${encodeURIComponent(deviceHash)}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        last_seen_at: lastSeenAt,
+        open_count: Math.max(1, Number(openCount || 1)),
+      }),
+    });
+  },
+
+  async checkLaunchMilestone() {
+    const rows = await restFetch('rpc/check_launch_pass_milestone', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    return Array.isArray(rows) ? (rows[0] || null) : rows;
   },
 
   async createLaunchPass(row) {
@@ -270,4 +290,15 @@ Deno.serve(createPaidPacksHandler({
   stripeSecretKey,
   geminiApiKey,
   voiceGlobalDailyLimit,
+  onLaunchMilestone: (payload) => {
+    if (!launchMilestoneWebhookUrl) return;
+    const req = fetch(launchMilestoneWebhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+    if (typeof EdgeRuntime !== 'undefined' && typeof EdgeRuntime.waitUntil === 'function') {
+      EdgeRuntime.waitUntil(req);
+    }
+  },
 }));

@@ -153,6 +153,7 @@ export function createPaidPacksHandler({
   stripeSecretKey = '',
   geminiApiKey = '',
   voiceGlobalDailyLimit = VOICE_GLOBAL_DAILY_LIMIT,
+  onLaunchMilestone = null,
   fetchFn = fetch,
   now = () => new Date(),
   randomBytesFn = defaultRandomBytes,
@@ -807,7 +808,34 @@ export function createPaidPacksHandler({
       };
     };
 
+    const maybeNotifyMilestone = async () => {
+      if (typeof store.checkLaunchMilestone !== 'function' || typeof onLaunchMilestone !== 'function') return;
+      try {
+        const ms = await store.checkLaunchMilestone();
+        if (ms?.should_alert && ms.milestone) {
+          await onLaunchMilestone({
+            milestone: ms.milestone,
+            totalDevices: Number(ms.total_devices || 0),
+            androidDevices: Number(ms.android_devices || 0),
+            iosDevices: Number(ms.ios_devices || 0),
+            activePasses: Number(ms.active_passes || 0),
+            reinstallEvents: Number(ms.reinstall_events || 0),
+          });
+        }
+      } catch {
+        // Non-blocking milestone notification
+      }
+    };
+
     if (existing) {
+      if (typeof store.touchLaunchPass === 'function') {
+        await store.touchLaunchPass(
+          deviceHash,
+          currentDate.toISOString(),
+          Number(existing.open_count || 1) + 1,
+        ).catch(() => {});
+      }
+      await maybeNotifyMilestone();
       return json(200, toPayload(existing, false), origin);
     }
 
@@ -834,6 +862,7 @@ export function createPaidPacksHandler({
       expires_at: expiresAt,
       status: 'active',
     });
+    await maybeNotifyMilestone();
     return json(201, toPayload(created || {
       device_id: deviceHash,
       platform,

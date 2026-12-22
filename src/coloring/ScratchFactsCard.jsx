@@ -165,7 +165,7 @@ export default function ScratchFactsCard({ artId, title = '', language = 'en' })
             data-testid="scratch-foil-canvas"
             onPointerDown={(e) => {
               drawingRef.current = true;
-              e.currentTarget.setPointerCapture?.(e.pointerId);
+              try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* Ignore synthetic/released pointer. */ }
               scratchAt(e.clientX, e.clientY);
             }}
             onPointerMove={(e) => {

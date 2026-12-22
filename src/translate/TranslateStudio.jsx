@@ -548,7 +548,7 @@ export default function TranslateStudio() {
                   style={{ '--mic-level': micLevel }}
                   disabled={status === 'connecting'}
                   onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* Ignore synthetic/released pointer. */ }
                     setHolding(true);
                     sessionRef.current?.setTalking(true);
                   }}

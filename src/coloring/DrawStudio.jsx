@@ -2122,8 +2122,22 @@ export default function DrawStudio() {
                     value={traceArtId}
                     disabled={photoPending}
                     onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === '__upload__') {
+                        fileInputRef.current?.click();
+                        return;
+                      }
                       finishInteraction();
-                      setTraceArtId(e.target.value);
+                      setSelectedObjId(null);
+                      origPhotoImgRef.current = null;
+                      cutoutWorkRef.current = null;
+                      setCutoutCache({ src: null, img: null });
+                      setEdgeCache({ src: null, style: null, img: null });
+                      setProPreviewUrl('');
+                      setGuideImage(null);
+                      setActivePreset('original');
+                      setPhotoMask('none');
+                      setTraceArtId(val);
                       setMode('trace');
                       setShowOverlayPhoto(true);
                       setPhotoTransform({ ...DEFAULT_PHOTO_TRANSFORM });
@@ -2133,6 +2147,7 @@ export default function DrawStudio() {
                     {(uploadedUrl || traceArtId === 'photo') && (
                       <option value="photo">{my ? 'ကိုယ်ပိုင်ဓာတ်ပုံ' : 'My uploaded photo'}</option>
                     )}
+                    <option value="__upload__">{my ? '+ ကိုယ်ပိုင်ဓာတ်ပုံ ရွေးမယ်…' : '+ Upload my own photo…'}</option>
                     {PICTURES.map((p) => (
                       <option key={p.artId} value={p.artId}>{my ? p.my : p.en}</option>
                     ))}

@@ -142,7 +142,7 @@ function drawHollowStar(ctx, x, y, r) {
   ctx.stroke();
 }
 
-function drawArtBox(ctx, img, box, radius = 18) {
+function drawArtBox(ctx, img, box, radius = 18, framed = false) {
   ctx.save();
   ctx.beginPath();
   if (ctx.roundRect) ctx.roundRect(box.x, box.y, box.w, box.h, radius);
@@ -154,7 +154,7 @@ function drawArtBox(ctx, img, box, radius = 18) {
   if (img) {
     const iw = img.naturalWidth || img.width;
     const ih = img.naturalHeight || img.height;
-    const pad = 16;
+    const pad = framed ? 16 : 0;
     const availW = box.w - pad * 2;
     const availH = box.h - pad * 2;
     const scale = Math.min(availW / iw, availH / ih);
@@ -166,11 +166,13 @@ function drawArtBox(ctx, img, box, radius = 18) {
   }
   ctx.restore();
 
-  ctx.save();
-  ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 3;
-  strokeRoundRect(ctx, box.x, box.y, box.w, box.h, radius);
-  ctx.restore();
+  if (framed) {
+    ctx.save();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 3;
+    strokeRoundRect(ctx, box.x, box.y, box.w, box.h, radius);
+    ctx.restore();
+  }
 }
 
 function drawCoverImageBox(ctx, img, box, radius = 22, borderColor = '#f3c86d', borderWidth = 4) {
@@ -399,14 +401,14 @@ function drawActivityPage(ctx, W, H, model, page, artMap, issues) {
   ctx.stroke();
   ctx.restore();
 
-  // Maximize crisp bookstore illustration inside ONE single clean frame
-  const artTop = 128;
-  const maxArtH = showTracing ? Math.round(H * 0.60) : Math.round(H * 0.72);
-  const maxArtW = W - 136;
+  // Maximize crisp bookstore illustration directly on pure white paper (zero box/frame)
+  const artTop = 122;
+  const maxArtH = showTracing ? Math.round(H * 0.62) : Math.round(H * 0.74);
+  const maxArtW = W - 96;
   const storySpace = item.story ? (language === 'both' ? 240 : 152) : 0;
-  const artSize = Math.min(maxArtW, maxArtH, H - 350 - storySpace - (showTracing ? 110 : 0));
+  const artSize = Math.min(maxArtW, maxArtH, H - 336 - storySpace - (showTracing ? 110 : 0));
   const img = artMap?.get(page.artId) || null;
-  drawArtBox(ctx, img, { x: (W - artSize) / 2, y: artTop, w: artSize, h: artSize }, 20);
+  drawArtBox(ctx, img, { x: (W - artSize) / 2, y: artTop, w: artSize, h: artSize }, 0, false);
 
   // Caption cleanly positioned under the framed artwork
   const labelY = artTop + artSize + 56;

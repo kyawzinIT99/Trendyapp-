@@ -2591,6 +2591,28 @@ body {
   opacity: 0.3;
   cursor: not-allowed;
 }
+.draw-layer-pill-btn {
+  flex: none;
+  min-height: 26px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #1b1340;
+  font-size: 0.66rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.draw-layer-pill-btn:hover:not(:disabled) {
+  background: #1b1340;
+  border-color: #1b1340;
+  color: #ffd166;
+}
+.draw-layer-pill-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
 .draw-inline-text-editor {
   position: absolute;
   left: 50%;

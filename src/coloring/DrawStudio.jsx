@@ -36,9 +36,7 @@ import {
 } from './proPhotoEngine.js';
 import { photoToColoringImage } from './photoToColoring.js';
 import {
-  ArrowDown,
   ArrowLeft,
-  ArrowUp,
   Bandage,
   Check,
   Copy,
@@ -691,11 +689,15 @@ export default function DrawStudio() {
   const moveObjLayer = useCallback((id, dir) => {
     setObjects((prev) => {
       const idx = prev.findIndex((o) => o.id === id);
-      const target = idx + dir;
-      if (idx === -1 || target < 0 || target >= prev.length) return prev;
+      if (idx === -1) return prev;
       const next = [...prev];
       const [item] = next.splice(idx, 1);
-      next.splice(target, 0, item);
+      if (dir === 'front') next.push(item);
+      else if (dir === 'back') next.unshift(item);
+      else {
+        const target = Math.max(0, Math.min(next.length, idx + dir));
+        next.splice(target, 0, item);
+      }
       return next;
     });
   }, []);
@@ -2209,16 +2211,20 @@ export default function DrawStudio() {
                         {obj.visible === false ? <EyeOff size={14} /> : <Eye size={14} />}
                       </button>
                       <button type="button" className="draw-layer-name" onClick={() => { setSelectedObjId(obj.id); if (obj.type === 'photo') { setTool('movePhoto'); setActiveTab('photo'); } else { setTool(obj.type === 'text' ? 'text' : 'shape'); setActiveTab('design'); } }}>
-                        {obj.type === 'text' ? `T · ${obj.text.slice(0, 16)}` : obj.type === 'photo' ? `🖼 · ${obj.name || 'Photo'}` : `◆ · ${obj.kind}`}
+                        {obj.type === 'text' ? `T · ${obj.text.slice(0, 14)}` : obj.type === 'photo' ? `🖼 · ${obj.name || 'Photo'}` : `◆ · ${obj.kind}`}
                       </button>
-                      <button type="button" className="draw-icon-btn" disabled={revIdx === 0} onClick={() => moveObjLayer(obj.id, 1)} aria-label="Move layer up"><ArrowUp size={13} /></button>
-                      <button type="button" className="draw-icon-btn" disabled={revIdx === objects.length - 1} onClick={() => moveObjLayer(obj.id, -1)} aria-label="Move layer down"><ArrowDown size={13} /></button>
+                      <button type="button" className="draw-layer-pill-btn" disabled={revIdx === 0} onClick={() => moveObjLayer(obj.id, 'front')} title="Bring to Front">
+                        {my ? 'အပေါ်' : 'Front'}
+                      </button>
+                      <button type="button" className="draw-layer-pill-btn" disabled={revIdx === objects.length - 1} onClick={() => moveObjLayer(obj.id, 'back')} title="Send to Back">
+                        {my ? 'အောက်' : 'Back'}
+                      </button>
                       <button type="button" className="draw-icon-btn" onClick={() => duplicateObj(obj.id)} aria-label="Duplicate"><Copy size={13} /></button>
                       <button type="button" className="draw-icon-btn" onClick={() => removeObj(obj.id)} aria-label="Delete"><Trash2 size={13} /></button>
                     </div>
                   ))}
 
-                  {/* System Layers — order swaps live when Photo moves Above/Below Ink */}
+                  {/* System Layers — clear Front / Back buttons instead of arrows */}
                   {(() => {
                     const inkCard = (
                       <div key="sys-ink">
@@ -2227,11 +2233,8 @@ export default function DrawStudio() {
                             {drawVisible ? <Eye size={14} /> : <EyeOff size={14} />}
                           </button>
                           <span className="draw-layer-name">{mode === 'scratch' ? (my ? 'ခြစ်အလွှာ' : 'Scratch Foil Layer') : (my ? 'ပုံဆွဲအလွှာ' : 'Brush / Ink Layer')}</span>
-                          <button type="button" className="draw-icon-btn" disabled={!photoAboveInk} onClick={() => setPhotoAboveInk(false)} title="Move Brush above Photo" aria-label="Move Brush above Photo">
-                            <ArrowUp size={13} />
-                          </button>
-                          <button type="button" className="draw-icon-btn" disabled={photoAboveInk} onClick={() => setPhotoAboveInk(true)} title="Move Brush below Photo" aria-label="Move Brush below Photo">
-                            <ArrowDown size={13} />
+                          <button type="button" className="draw-layer-pill-btn" onClick={() => setPhotoAboveInk((v) => !v)}>
+                            {photoAboveInk ? (my ? 'အပေါ်ပို့' : 'Front') : (my ? 'အောက်ပို့' : 'Back')}
                           </button>
                           <button type="button" className="draw-icon-btn" onClick={() => setDrawLocked((v) => !v)} aria-label="Lock draw layer">
                             {drawLocked ? <Lock size={13} /> : <Unlock size={13} />}
@@ -2255,11 +2258,8 @@ export default function DrawStudio() {
                           <button type="button" className="draw-layer-name" onClick={() => { setTool('movePhoto'); setActiveTab('photo'); }}>
                             {my ? 'ဓာတ်ပုံအလွှာ' : 'Photo Layer'} {hasPhoto && effectiveGuide?.naturalWidth ? '· ON' : '· —'}
                           </button>
-                          <button type="button" className="draw-icon-btn" disabled={photoAboveInk} onClick={() => setPhotoAboveInk(true)} title="Move Photo above Brush" aria-label="Move Photo above Brush">
-                            <ArrowUp size={13} />
-                          </button>
-                          <button type="button" className="draw-icon-btn" disabled={!photoAboveInk} onClick={() => setPhotoAboveInk(false)} title="Move Photo below Brush" aria-label="Move Photo below Brush">
-                            <ArrowDown size={13} />
+                          <button type="button" className="draw-layer-pill-btn" onClick={() => setPhotoAboveInk((v) => !v)}>
+                            {photoAboveInk ? (my ? 'အောက်ပို့' : 'Back') : (my ? 'အပေါ်ပို့' : 'Front')}
                           </button>
                           <button type="button" className="draw-icon-btn" onClick={() => setPhotoLocked((v) => !v)} aria-label="Lock photo layer">
                             {photoLocked ? <Lock size={13} /> : <Unlock size={13} />}

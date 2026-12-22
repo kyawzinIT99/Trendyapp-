@@ -270,6 +270,7 @@ export default function DrawStudio() {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const photoImgRef = useRef(null);
+  const origPhotoImgRef = useRef(null);
   const activeStroke = useRef(null);
   const dragRef = useRef(null); // movePhoto | shape | moveText
   const lastTapRef = useRef({ id: null, at: 0 });
@@ -1118,10 +1119,12 @@ export default function DrawStudio() {
     setPhotoError(false);
     const url = URL.createObjectURL(file);
     let id;
+    let decodedImage;
     try {
       const image = new Image();
       image.src = url;
       [id] = await Promise.all([identifyPhoto(file), image.decode()]);
+      decodedImage = image;
     } catch {
       URL.revokeObjectURL(url);
       if (request === uploadId.current) {
@@ -1139,6 +1142,8 @@ export default function DrawStudio() {
     setPhotoId(id);
     setTraceArtId('photo');
     setUploadedUrl(url);
+    origPhotoImgRef.current = decodedImage;
+    setGuideImage(decodedImage);
     setEdgeCache({ src: null, style: null, img: null });
     setCutoutCache({ src: null, img: null });
     cutoutWorkRef.current = null;
@@ -1230,9 +1235,10 @@ export default function DrawStudio() {
       const curImg = selectedObj._img || origImg;
       return origImg?.naturalWidth ? { isExtra: true, obj: selectedObj, origImg, curImg, key: `extra:${selectedObj.id}:${origImg.src}` } : null;
     }
-    if (!guideImage?.naturalWidth) return null;
-    const curImg = activeCutout || guideImage;
-    return { isExtra: false, obj: null, origImg: guideImage, curImg, key: `main:${guideImage.src}` };
+    const baseImg = origPhotoImgRef.current || guideImage;
+    if (!baseImg?.naturalWidth) return null;
+    const curImg = activeCutout || baseImg;
+    return { isExtra: false, obj: null, origImg: baseImg, curImg, key: `main:${baseImg.src}` };
   }
 
   function ensureCutoutWorkspace() {
@@ -1349,15 +1355,16 @@ export default function DrawStudio() {
   }
 
   async function handleAiRemoveBg() {
+    const baseImg = origPhotoImgRef.current || guideImage;
     const targetImg = selectedObj?.type === 'photo'
       ? (selectedObj._origImg || selectedObj._img)
-      : guideImage;
+      : baseImg;
     if (!targetImg?.naturalWidth) {
       flashNote(my ? 'ဓာတ်ပုံ အရင်တင်ပါ' : 'Upload a photo first for AI background removal');
       return;
     }
     setCutoutBusy(true);
-    flashNote(my ? '✨ AI ဖြင့် နောက်ခံဖယ်ရှားနေပါသည်...' : '✨ Running offline AI cutout…');
+    flashNote(my ? 'AI ဖြင့် နောက်ခံဖယ်ရှားနေပါသည်...' : 'Running offline AI cutout…');
     try {
       const { dataUrl, removedPercent } = await runAiBackgroundRemoval(targetImg, {
         maxSide: 960,
@@ -1371,13 +1378,14 @@ export default function DrawStudio() {
           updateSelectedObj({ _img: outImg });
         } else {
           if (needsEdge) setActivePreset('original');
-          setCutoutCache({ src: guideImage, img: outImg });
+          setCutoutCache({ src: baseImg, img: outImg });
         }
-        if (removedPercent > 0 && bgColor === '#ffffff') setBgColor('transparent');
+        // Always reveal transparent checkerboard (even if previous bg was Night/#0f1021)
+        if (removedPercent > 0) setBgColor('transparent');
         setCutoutBusy(false);
         flashNote(
           removedPercent > 0
-            ? (my ? `✨ AI နောက်ခံ ${removedPercent}% ဖယ်ပြီး! လိုရင် Wand/Eraser နဲ့ ထပ်ညှိပါ` : `✨ AI removed ${removedPercent}% background! Fine-tune with Wand or BG Erase.`)
+            ? (my ? `AI နောက်ခံ ${removedPercent}% ဖယ်ပြီး! လိုရင် Wand/Eraser နဲ့ ထပ်ညှိပါ` : `AI removed ${removedPercent}% background! Fine-tune with Wand or BG Erase.`)
             : (my ? 'လူပုံ မတွေ့ပါ — Solid BG သို့ Wand Erase ကို သုံးပါ' : 'No person detected — try Solid BG or Wand Erase for objects/pets.'),
         );
       };
@@ -1407,9 +1415,10 @@ export default function DrawStudio() {
   }
 
   function handleRemoveBg() {
+    const baseImg = origPhotoImgRef.current || guideImage;
     const targetImg = selectedObj?.type === 'photo'
       ? (selectedObj._origImg || selectedObj._img)
-      : guideImage;
+      : baseImg;
     if (!targetImg?.naturalWidth) {
       flashNote(my ? 'ဓာတ်ပုံ အရင်တင်ပါ' : 'Upload a photo first to remove its background');
       return;
@@ -1439,10 +1448,11 @@ export default function DrawStudio() {
           if (selectedObj?.type === 'photo') {
             updateSelectedObj({ _img: outImg });
           } else {
-            setCutoutCache({ src: guideImage, img: outImg });
+            if (needsEdge) setActivePreset('original');
+            setCutoutCache({ src: baseImg, img: outImg });
           }
           // Reveal transparent checkerboard automatically so users immediately see the cutout!
-          if (removedPercent > 0 && bgColor === '#ffffff') {
+          if (removedPercent > 0) {
             setBgColor('transparent');
           }
           setCutoutBusy(false);
@@ -1743,7 +1753,16 @@ export default function DrawStudio() {
                         opacity={1}
                         my={my}
                         imgStyle={photoImgFilterStyle}
-                        onLoad={(e) => setGuideImage(e.currentTarget)}
+                        onLoad={(e) => {
+                          const src = e.currentTarget.currentSrc || e.currentTarget.src;
+                          if (origPhotoImgRef.current?.src === src) return;
+                          const clone = new Image();
+                          clone.onload = () => {
+                            origPhotoImgRef.current = clone;
+                            setGuideImage(clone);
+                          };
+                          clone.src = src;
+                        }}
                       />
                     )}
                   </div>
@@ -1753,8 +1772,13 @@ export default function DrawStudio() {
                     <img
                       ref={photoImgRef}
                       onLoad={(e) => {
-                        if (!proPreviewUrl && !activeCutout && (!needsEdge || effectiveGuide === guideImage)) {
-                          setGuideImage(e.currentTarget);
+                        if (e.currentTarget.src === uploadedUrl && origPhotoImgRef.current?.src !== uploadedUrl) {
+                          const clone = new Image();
+                          clone.onload = () => {
+                            origPhotoImgRef.current = clone;
+                            setGuideImage(clone);
+                          };
+                          clone.src = uploadedUrl;
                         }
                       }}
                       src={proPreviewUrl || (activeCutout && !needsEdge ? activeCutout.src : (needsEdge && effectiveGuide && effectiveGuide !== guideImage ? effectiveGuide.src : uploadedUrl))}
@@ -2107,7 +2131,7 @@ export default function DrawStudio() {
                       {my ? 'ပြန်စ' : 'Reset'}
                     </button>
                     {uploadedUrl && (
-                      <button type="button" className="draw-tool-btn" onClick={() => { cutoutWorkRef.current = null; setUploadedUrl(''); setTraceArtId(PICTURES[0].artId); setActivePreset('original'); setCutoutCache({ src: null, img: null }); setPhotoMask('none'); }}>
+                      <button type="button" className="draw-tool-btn" onClick={() => { cutoutWorkRef.current = null; origPhotoImgRef.current = null; setUploadedUrl(''); setTraceArtId(PICTURES[0].artId); setActivePreset('original'); setCutoutCache({ src: null, img: null }); setPhotoMask('none'); }}>
                         {my ? 'ပုံဖယ်' : 'Remove'}
                       </button>
                     )}
@@ -2116,7 +2140,7 @@ export default function DrawStudio() {
                   <div className="draw-panel-divider" />
                   <p className="draw-panel-label">{my ? 'AI နောက်ခံဖယ်ရှား (Offline Cutout)' : 'AI Background Removal'}</p>
                   <button type="button" className="draw-primary-wide draw-ai-cutout-btn" disabled={cutoutBusy} onClick={handleAiRemoveBg}>
-                    <Sparkles size={15} /> {cutoutBusy ? (my ? 'ဖယ်ရှားနေသည်…' : 'Cutting…') : (my ? '✨ AI လူပုံ နောက်ခံဖယ် (Offline)' : '✨ AI Person Cutout (Offline)')}
+                    <Sparkles size={15} /> {cutoutBusy ? (my ? 'ဖယ်ရှားနေသည်…' : 'Cutting…') : (my ? 'AI လူပုံ နောက်ခံဖယ် (Offline)' : 'AI Person Cutout (Offline)')}
                   </button>
                   <label className="draw-slider-row">
                     <span>{my ? 'အစွန်းနူးညံ့' : 'Edge Soft'}</span>

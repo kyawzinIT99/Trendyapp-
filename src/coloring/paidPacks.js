@@ -524,6 +524,18 @@ export function adminSetSubscriptionStatus({
   );
 }
 
+export function claimLaunchPass({ deviceId = '', platform = 'android' } = {}) {
+  const cleanId = String(deviceId || '').trim();
+  if (cleanId.length < 8) {
+    throw new Error('Device ID unavailable.');
+  }
+  return callPaidPacksFunction({
+    action: 'claim_launch_pass',
+    deviceId: cleanId,
+    platform: String(platform || 'android').toLowerCase(),
+  });
+}
+
 export function requestLiveVoiceToken({ memberCode = '', feature = 'birthday_helper' } = {}) {
   const code = String(memberCode || '').trim().toUpperCase();
   if (!code.startsWith('CLUB-')) {

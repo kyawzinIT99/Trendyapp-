@@ -270,6 +270,40 @@ export function printCurrentPage(jobName = 'Trendy Studio') {
   return false;
 }
 
+export async function getNativeDeviceId() {
+  if (typeof window === 'undefined') return '';
+  const androidBridge = window.TrendyNative;
+  if (androidBridge && typeof androidBridge.getDeviceId === 'function') {
+    try {
+      const id = String(androidBridge.getDeviceId() || '').trim();
+      if (id.length >= 8) return id;
+    } catch { /* fallback below */ }
+  }
+  const iosHandler = getIosHandler();
+  if (iosHandler) {
+    try {
+      const res = await postIosSave({ action: 'getDeviceId' });
+      const id = String(res?.location || '').trim();
+      if (id.length >= 8) return id;
+    } catch { /* fallback below */ }
+  }
+  try {
+    const key = 'trendy_device_id_v1';
+    let saved = window.localStorage.getItem(key);
+    if (!saved || saved.length < 8) {
+      const bytes = new Uint8Array(12);
+      window.crypto.getRandomValues(bytes);
+      const hex = Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+      const plat = window.Capacitor?.getPlatform?.() || 'web';
+      saved = `${plat}-${hex}`;
+      window.localStorage.setItem(key, saved);
+    }
+    return saved;
+  } catch {
+    return '';
+  }
+}
+
 export function openNativeTranslateWeb(savedCode = '') {
   const cleanCode = String(savedCode || '').trim().toUpperCase();
   const target = new URL('https://trendyshop.app/translate/');

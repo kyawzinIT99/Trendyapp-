@@ -76,7 +76,7 @@ async function shareFile(blob, filename, title) {
 }
 
 export default function BirthdayStudio() {
-  const { isClub, session: clubSession } = useClubAccess();
+  const { isClub, hasLiveVoice, session: clubSession } = useClubAccess();
   const [vipFeature, setVipFeature] = useState('');
   const [sceneId, setSceneId] = useState(SCENES[0].id);
   const [paletteId, setPaletteId] = useState(PALETTES[0].id);
@@ -643,7 +643,7 @@ export default function BirthdayStudio() {
 
         <section className="bs-form" aria-label="Edit card">
           <LiveVoiceCardHelper
-            isClub={isClub}
+            isClub={hasLiveVoice}
             session={clubSession}
             disabled={editsLocked}
             language={language}

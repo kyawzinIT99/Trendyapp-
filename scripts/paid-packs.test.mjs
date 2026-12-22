@@ -599,6 +599,55 @@ test('live_voice_token enforces VIP membership, per-member cap, and global daily
   assert.equal(tokenCalls, 2);
 });
 
+test('claim_launch_pass grants 60-day pass once per device, never resets, respects kill-switch, and blocks AI Voice', async () => {
+  const passes = new Map();
+  let setting = { key: 'launch_pass_60d', enabled: true, days: 60 };
+  const handler = createPaidPacksHandler({
+    adminSecret: 'admin-s',
+    geminiApiKey: 'fake-key',
+    store: {
+      listActivePacks: async () => [],
+      getAppSetting: async () => setting,
+      findLaunchPass: async (hash) => passes.get(hash) || null,
+      createLaunchPass: async (row) => { passes.set(row.device_id, row); return row; },
+      findSubscriptionByCode: async () => null,
+    },
+  });
+  const post = (body) => handler(new Request('https://example.supabase.co/functions/v1/trendy-paid-packs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: 'https://localhost' },
+    body: JSON.stringify(body),
+  }));
+
+  // 1) New Android device gets 60-day pass
+  const r1 = await post({ action: 'claim_launch_pass', deviceId: 'android-abc123456789', platform: 'android' });
+  assert.equal(r1.status, 201);
+  const d1 = await r1.json();
+  assert.equal(d1.isNew, true);
+  assert.equal(d1.membership.planId, 'launch-60d');
+  assert.equal(d1.membership.status, 'active');
+  assert.equal(d1.membership.daysRemaining, 60);
+  assert.equal(d1.membership.aiVoiceIncluded, false);
+
+  // 2) Reinstall on same device returns original expiresAt (never resets)
+  const r2 = await post({ action: 'claim_launch_pass', deviceId: 'android-abc123456789', platform: 'android' });
+  assert.equal(r2.status, 200);
+  const d2 = await r2.json();
+  assert.equal(d2.isNew, false);
+  assert.equal(d2.membership.renewsAt, d1.membership.renewsAt);
+
+  // 3) Launch pass cannot touch metered Gemini Live Voice
+  const rv = await post({ action: 'live_voice_token', memberCode: d1.memberCode, feature: 'story_buddy' });
+  assert.equal(rv.status, 403);
+
+  // 4) Global kill-switch blocks new devices while keeping existing device readable
+  setting = { key: 'launch_pass_60d', enabled: false, days: 60 };
+  const rNew = await post({ action: 'claim_launch_pass', deviceId: 'android-newdevice9999', platform: 'android' });
+  assert.equal(rNew.status, 403);
+  const rExisting = await post({ action: 'claim_launch_pass', deviceId: 'android-abc123456789', platform: 'android' });
+  assert.equal(rExisting.status, 200);
+});
+
 test('verify_stripe auto-issues CLUB VIP subscription idempotently when metadata.plan_id is set', async () => {
   const subsByContact = new Map();
   let created = 0;

@@ -140,6 +140,12 @@ async function readJsonBody(request) {
   }
 }
 
+async function hashDeviceId(rawId) {
+  const bytes = new TextEncoder().encode(`trendy-launch:${String(rawId || '').trim()}`);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export function createPaidPacksHandler({
   store,
   allowedOrigins = DEFAULT_ALLOWED_ORIGINS,
@@ -764,6 +770,79 @@ export function createPaidPacksHandler({
     return json(201, { ok: true }, origin);
   }
 
+  async function handleClaimLaunchPass(body, origin) {
+    if (typeof store.findLaunchPass !== 'function' || typeof store.createLaunchPass !== 'function') {
+      throw new RequestError(501, 'Launch pass store is not configured.');
+    }
+    const rawDeviceId = cleanText(body.deviceId, 128);
+    if (!/^[A-Za-z0-9._:-]{8,128}$/.test(rawDeviceId)) {
+      throw new RequestError(400, 'Invalid device identifier.');
+    }
+    const rawPlatform = cleanText(body.platform, 16).toLowerCase();
+    const platform = ['android', 'ios', 'web'].includes(rawPlatform) ? rawPlatform : 'android';
+    const deviceHash = await hashDeviceId(rawDeviceId);
+
+    const existing = await store.findLaunchPass(deviceHash);
+    const currentDate = now();
+    const toPayload = (row, isNew) => {
+      const expMs = new Date(row.expires_at).getTime();
+      const daysRemaining = Number.isFinite(expMs)
+        ? Math.max(0, Math.ceil((expMs - currentDate.getTime()) / 86400000))
+        : 0;
+      const active = row.status === 'active' && expMs > currentDate.getTime();
+      return {
+        ok: true,
+        isNew,
+        memberCode: 'LAUNCH-PASS',
+        membership: {
+          memberCode: 'LAUNCH-PASS',
+          planId: 'launch-60d',
+          memberName: 'Launch Pass',
+          startedAt: row.started_at,
+          renewsAt: row.expires_at,
+          status: active ? 'active' : (row.status === 'revoked' ? 'revoked' : 'expired'),
+          daysRemaining,
+          aiVoiceIncluded: false,
+        },
+      };
+    };
+
+    if (existing) {
+      return json(200, toPayload(existing, false), origin);
+    }
+
+    let setting = { enabled: true, days: 60 };
+    if (typeof store.getAppSetting === 'function') {
+      const fetched = await store.getAppSetting('launch_pass_60d');
+      if (fetched) {
+        setting = {
+          enabled: fetched.enabled !== false,
+          days: Math.max(1, Math.min(365, Math.round(Number(fetched.days) || 60))),
+        };
+      }
+    }
+    if (!setting.enabled) {
+      return json(403, { ok: false, disabled: true, error: 'The free 2-month launch pass promo has ended.' }, origin);
+    }
+
+    const startedAt = currentDate.toISOString();
+    const expiresAt = new Date(currentDate.getTime() + setting.days * 86400000).toISOString();
+    const created = await store.createLaunchPass({
+      device_id: deviceHash,
+      platform,
+      started_at: startedAt,
+      expires_at: expiresAt,
+      status: 'active',
+    });
+    return json(201, toPayload(created || {
+      device_id: deviceHash,
+      platform,
+      started_at: startedAt,
+      expires_at: expiresAt,
+      status: 'active',
+    }, true), origin);
+  }
+
   return async function handleRequest(request) {
     const origin = request.headers.get('origin') || '';
     if (origin && !originSet.has(origin)) {
@@ -808,6 +887,7 @@ export function createPaidPacksHandler({
         return await handleAdminResetSubscriptionDevices(request, body, origin);
       }
       if (action === 'live_voice_token') return await handleLiveVoiceToken(body, origin);
+      if (action === 'claim_launch_pass') return await handleClaimLaunchPass(body, origin);
       if (action === 'submit_feedback') return await handleSubmitFeedback(body, origin);
 
       throw new RequestError(400, 'Unknown action.');

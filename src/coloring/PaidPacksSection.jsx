@@ -51,7 +51,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const uiLang = readStudioLang(lang);
   const tr = (k, v) => tStudio(uiLang, k, v);
   const my = uiLang === 'my';
-  const { isClub, session, lastCode, autoUnlockState, signOutClub } = useClubAccess();
+  const { isClub, isLaunchPass, session, lastCode, autoUnlockState, signOutClub } = useClubAccess();
   const [packs, setPacks] = useState([]);
   const [loadingPacks, setLoadingPacks] = useState(true);
   const [copiedClubCode, setCopiedClubCode] = useState(false);
@@ -399,16 +399,20 @@ export default function PaidPacksSection({ lang = 'en' }) {
         </span>
         <div className="studio-mobile-vip-copy">
           <h2>
-            {isClub
-              ? tr('vip_active_title')
-              : (isNativeMobile
-                ? tr('vip_launch_pass')
-                : 'Trendy Club VIP')}
+            {isLaunchPass
+              ? (my ? 'အခမဲ့ ၂ လ Launch Pass ဖွင့်ပြီးပါပြီ' : 'Free 2-Month Pass Active')
+              : isClub
+                ? tr('vip_active_title')
+                : (isNativeMobile
+                  ? (my ? 'အခမဲ့ ၂ လ စမ်းသပ်ခွင့်' : 'Free 2-Month Launch Pass')
+                  : 'Trendy Club VIP')}
           </h2>
           <p>
-            {isClub
-              ? `${session?.memberCode ? `${session.memberCode}` : (my ? 'အကန့်အသတ်မရှိ သုံးနိုင်ပါပြီ' : 'All studios unlocked')}${session?.renewsAt ? ` · ${session.renewsAt.slice(0, 10)}` : ''}`
-              : tr('vip_card_sub')}
+            {isLaunchPass
+              ? `${session?.renewsAt ? `${my ? 'သက်တမ်းကုန်ရက်' : 'Ends'} ${session.renewsAt.slice(0, 10)} · ` : ''}${my ? 'ပုံ ၇၉ · ပုံပြင် ၃၅ · MP4 ဗီဒီယို အားလုံးဖွင့်ပြီး' : 'All 79 pics · 35 stories · HD MP4 unlocked'}`
+              : isClub
+                ? `${session?.memberCode ? `${session.memberCode}` : (my ? 'အကန့်အသတ်မရှိ သုံးနိုင်ပါပြီ' : 'All studios unlocked')}${session?.renewsAt ? ` · ${session.renewsAt.slice(0, 10)}` : ''}`
+                : tr('vip_card_sub')}
           </p>
         </div>
       </div>
@@ -421,7 +425,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
         </p>
       )}
 
-      {isClub ? (
+      {isClub && !isLaunchPass ? (
         <div className="studio-mobile-vip-actions">
           {session?.memberCode && (
             <button
@@ -509,7 +513,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
         </div>
       )}
 
-      {unlockOpen && !isClub && mobileTab === 'code' && (
+      {unlockOpen && (!isClub || isLaunchPass) && mobileTab === 'code' && (
         <form id="vip-unlock" className="studio-mobile-vip-form" onSubmit={handleRedeem}>
           <div className="studio-mobile-vip-input-row">
             <input
@@ -535,7 +539,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
           {error && <p className="studio-unlock-error" role="alert">{error}</p>}
         </form>
       )}
-      {unlockOpen && !isClub && mobileTab === 'register' && (
+      {unlockOpen && (!isClub || isLaunchPass) && mobileTab === 'register' && (
         <form
           className="studio-mobile-vip-form studio-mobile-vip-register"
           onSubmit={async (e) => {

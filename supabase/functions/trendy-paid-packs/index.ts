@@ -183,6 +183,29 @@ const store = {
     });
   },
 
+  async getAppSetting(key) {
+    const rows = await restFetch(
+      `studio_app_settings?select=key,enabled,days&key=eq.${encodeURIComponent(key)}&limit=1`,
+    );
+    return rows?.[0] || null;
+  },
+
+  async findLaunchPass(deviceHash) {
+    const rows = await restFetch(
+      `studio_launch_passes?select=device_id,platform,started_at,expires_at,status&device_id=eq.${encodeURIComponent(deviceHash)}&limit=1`,
+    );
+    return rows?.[0] || null;
+  },
+
+  async createLaunchPass(row) {
+    const rows = await restFetch('studio_launch_passes', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(row),
+    });
+    return rows?.[0] || row;
+  },
+
   async createFeedback(feedback) {
     const rows = await restFetch('studio_feedback', {
       method: 'POST',

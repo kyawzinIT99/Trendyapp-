@@ -1,6 +1,7 @@
 import UIKit
 import WebKit
 import SafariServices
+import Security
 import Capacitor
 
 private final class TrendyNativeHandler: NSObject, WKScriptMessageHandler {
@@ -98,6 +99,41 @@ private final class TrendyNativeHandler: NSObject, WKScriptMessageHandler {
             } catch {
                 reply(webView: webView, id: id, ok: false, error: error.localizedDescription)
             }
+            return
+        }
+
+        if action == "getDeviceId" {
+            let service = "app.trendyshop.studio.device"
+            let account = "launch-pass-id"
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account,
+                kSecReturnData as String: true,
+                kSecMatchLimit as String: kSecMatchLimitOne,
+            ]
+            var item: CFTypeRef?
+            let existingStatus = SecItemCopyMatching(query as CFDictionary, &item)
+            if existingStatus == errSecSuccess,
+               let data = item as? Data,
+               let saved = String(data: data, encoding: .utf8),
+               !saved.isEmpty {
+                reply(webView: webView, id: id, ok: true, location: saved)
+                return
+            }
+            let generated = "ios-" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+            if let data = generated.data(using: .utf8) {
+                let attrs: [String: Any] = [
+                    kSecClass as String: kSecClassGenericPassword,
+                    kSecAttrService as String: service,
+                    kSecAttrAccount as String: account,
+                    kSecValueData as String: data,
+                    kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+                ]
+                SecItemDelete(query as CFDictionary)
+                SecItemAdd(attrs as CFDictionary, nil)
+            }
+            reply(webView: webView, id: id, ok: true, location: generated)
             return
         }
 

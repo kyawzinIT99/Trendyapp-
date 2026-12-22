@@ -14,6 +14,7 @@ import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -201,6 +202,18 @@ public class MainActivity extends BridgeActivity {
                 }
                 return out.toString();
             }
+        }
+
+        @JavascriptInterface
+        public String getDeviceId() {
+            try {
+                String raw = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
+                if (raw != null && !raw.trim().isEmpty()) {
+                    return "android-" + raw.trim();
+                }
+            } catch (Exception ignored) {
+            }
+            return "";
         }
 
         @JavascriptInterface

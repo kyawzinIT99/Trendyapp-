@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { redeemPackCode } from '../coloring/paidPacks.js';
+import { claimLaunchPass, redeemPackCode } from '../coloring/paidPacks.js';
+import { getNativeDeviceId } from './nativeDownload.js';
 
 export const CLUB_STORAGE_KEY = 'trendy_club_member_v1';
 export const CLUB_LAST_CODE_KEY = 'trendy_club_last_code_v1';
+let launchPassAttempted = false;
 const inFlightVipCodes = new Set();
 let temporarySession = null;
 
@@ -218,6 +220,41 @@ export function useClubAccess() {
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    if (import.meta.env.VITE_MOBILE_APP !== '1') return undefined;
+    if (launchPassAttempted) return undefined;
+    if (isSessionValid(readClubSession())) return undefined;
+    if (extractVipCodeFromSearch(window.location.search)) return undefined;
+    launchPassAttempted = true;
+
+    let active = true;
+    getNativeDeviceId()
+      .then((deviceId) => {
+        if (!deviceId || !active) return null;
+        const platform = /iPad|iPhone|iPod/i.test(navigator.userAgent || '')
+          ? 'ios'
+          : (/Android/i.test(navigator.userAgent || '') ? 'android' : 'web');
+        return claimLaunchPass({ deviceId, platform });
+      })
+      .then((result) => {
+        if (!active || !result?.membership) return;
+        const m = result.membership;
+        if (m.status === 'active' && isSessionValid({ ...m, memberCode: result.memberCode })) {
+          const saved = saveClubSession(m, result.memberCode || 'LAUNCH-PASS');
+          if (active && saved) {
+            setSession(saved);
+            setAutoUnlockState({ status: 'unlocked', error: '' });
+          }
+        }
+      })
+      .catch(() => { /* offline or promo ended: stay cleanly on free tier */ });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   async function unlockWithCode(rawCode) {
     const trimmed = String(rawCode || '').trim().toUpperCase();
     if (!trimmed.startsWith('CLUB-')) {
@@ -232,8 +269,14 @@ export function useClubAccess() {
     return result;
   }
 
+  const activeValid = previewActive || isSessionValid(session);
+  const isLaunchPass = activeValid && session?.planId === 'launch-60d';
+  const hasLiveVoice = previewActive || (isSessionValid(session) && String(session?.memberCode || '').startsWith('CLUB-'));
+
   return {
-    isClub: previewActive || isSessionValid(session),
+    isClub: activeValid,
+    isLaunchPass,
+    hasLiveVoice,
     session,
     lastCode,
     autoUnlockState,

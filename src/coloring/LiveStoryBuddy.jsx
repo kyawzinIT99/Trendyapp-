@@ -28,7 +28,7 @@ function buildStorySystemPrompt(storyTitleEn, storyTitleMy, voiceMode) {
 
 export default function LiveStoryBuddy({ lang = 'en' }) {
   const my = lang === 'my';
-  const { isClub, session } = useClubAccess();
+  const { hasLiveVoice, session } = useClubAccess();
   const [selectedId, setSelectedId] = useState(gifts[0]?.id || 'stars');
   const [voiceMode, setVoiceMode] = useState('en'); // 'en' (English only default) | 'both' (Optional Burmese hints)
   const [status, setStatus] = useState('idle'); // idle | fetching | connecting | listening | speaking
@@ -48,7 +48,7 @@ export default function LiveStoryBuddy({ lang = 'en' }) {
   const titleMy = currentTheme?.label?.my || 'Trendy ပုံပြင်';
 
   async function handleStart() {
-    if (!isClub || !session?.memberCode) {
+    if (!hasLiveVoice || !session?.memberCode) {
       window.dispatchEvent(new Event('trendy-open-unlock'));
       return;
     }
@@ -148,7 +148,7 @@ export default function LiveStoryBuddy({ lang = 'en' }) {
               : 'Pick a storybook and practice speaking & listening live with a friendly AI tutor.'}
           </p>
         </div>
-        {!isClub && <span className="studio-tier-vip">VIP</span>}
+        {!hasLiveVoice && <span className="studio-tier-vip">VIP</span>}
       </div>
 
       {my && (
@@ -205,7 +205,7 @@ export default function LiveStoryBuddy({ lang = 'en' }) {
             data-testid="studio-story-buddy-start"
           >
             <Mic size={16} aria-hidden="true" />
-            {isClub
+            {hasLiveVoice
               ? (my ? 'အင်္ဂလိပ်လို စပြောမယ် (3 min)' : 'Start English Story Chat (3 min)')
               : (my ? '🌟 Club VIP နှင့် ဖွင့်မယ်' : '🌟 Unlock with Club VIP')}
           </button>

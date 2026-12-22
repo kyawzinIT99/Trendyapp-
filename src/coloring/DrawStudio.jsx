@@ -608,6 +608,15 @@ export default function DrawStudio() {
     const draft = drafts.current.get(draftKey);
     if (!draft) return;
     const last = draft.history.pop();
+    if (last?.kind === 'clear') {
+      draft.strokes = last.strokes || [];
+      setObjects(last.objects || []);
+      setSelectedObjId(null);
+      replayDrawing(canvasRef.current, mode, draft.strokes);
+      persist();
+      flashNote(my ? 'ရှင်းလင်းထားသည်ကို ပြန်ဖော်ပြီး' : 'Restored cleared artwork');
+      return;
+    }
     if (last?.kind === 'flatten') {
       draft.strokes = last.strokes;
       setObjects(last.objects);
@@ -670,16 +679,29 @@ export default function DrawStudio() {
   function clearDrawing() {
     finishInteraction();
     const draft = drafts.current.get(draftKey);
-    if (draft?.strokes.length) {
-      draft.cleared = draft.strokes;
+    const hadStrokes = Boolean(draft?.strokes.length);
+    const hadObjects = objects.length > 0;
+    if (!hadStrokes && !hadObjects) return;
+    if (draft) {
+      draft.history.push({
+        kind: 'clear',
+        strokes: hadStrokes ? [...draft.strokes] : [],
+        objects: hadObjects ? objects.map((o) => ({ ...o })) : [],
+      });
+      draft.cleared = hadStrokes ? [...draft.strokes] : null;
       draft.strokes = [];
       draft.redo = [];
-      replayDrawing(canvasRef.current, mode, draft.strokes);
+      setCanRedo(false);
+    }
+    if (hadStrokes) {
+      replayDrawing(canvasRef.current, mode, []);
       persist();
-    } else if (objects.length) {
+    }
+    if (hadObjects) {
       setObjects([]);
       setSelectedObjId(null);
     }
+    flashNote(my ? '✓ ရှင်းလင်းပြီး (Undo ဖြင့် ပြန်ဖော်နိုင်)' : '✓ Cleared canvas (tap Undo to restore)');
   }
 
   const addTextLayer = useCallback((x = CANVAS_W / 2, y = CANVAS_H / 2) => {
@@ -740,15 +762,26 @@ export default function DrawStudio() {
       const idx = prev.findIndex((o) => o.id === id);
       if (idx === -1) return prev;
       const src = prev[idx];
-      const copy = src.type === 'text'
-        ? { ...src, id: nextId('text'), x: src.x + 28, y: src.y + 28 }
-        : { ...src, id: nextId('shape'), x1: src.x1 + 24, y1: src.y1 + 24, x2: src.x2 + 24, y2: src.y2 + 24 };
+      let copy;
+      if (src.type === 'text') {
+        copy = { ...src, id: nextId('text'), x: src.x + 28, y: src.y + 28 };
+      } else if (src.type === 'photo') {
+        copy = { ...src, id: nextId('photo'), x: src.x + 28, y: src.y + 28, _img: src._img, _origImg: src._origImg };
+      } else {
+        copy = { ...src, id: nextId('shape'), x1: src.x1 + 24, y1: src.y1 + 24, x2: src.x2 + 24, y2: src.y2 + 24 };
+      }
       const next = [...prev];
       next.splice(idx + 1, 0, copy);
       setSelectedObjId(copy.id);
+      const draft = drafts.current.get(draftKey);
+      if (draft) {
+        draft.history.push({ kind: 'object', id: copy.id });
+        draft.redo = [];
+        setCanRedo(false);
+      }
       return next;
     });
-  }, []);
+  }, [draftKey]);
 
   const moveObjLayer = useCallback((id, dir) => {
     setObjects((prev) => {
@@ -883,6 +916,12 @@ export default function DrawStudio() {
     drawPoint(canvasRef.current.getContext('2d'), mode, stroke, stroke.points.length - 3);
   }
 
+  function safeCapture(target, pointerId) {
+    try {
+      target?.setPointerCapture?.(pointerId);
+    } catch { /* Ignore synthetic or already-released pointers. */ }
+  }
+
   function handlePointerDown(e) {
     if (!e.isPrimary || e.button !== 0) return;
     const pt = getPoint(e);
@@ -952,7 +991,7 @@ export default function DrawStudio() {
         mode: tool === 'bgRestore' ? 'restore' : 'erase',
         ws,
       };
-      e.currentTarget.setPointerCapture?.(e.pointerId);
+      safeCapture(e.currentTarget, e.pointerId);
       if (mapped) {
         const radiusPx = Math.max(6, Math.round(cutoutBrushSize * mapped.scaleRatio));
         const cur = ws.workCtx.getImageData(0, 0, ws.cw, ws.ch);
@@ -979,7 +1018,7 @@ export default function DrawStudio() {
           origX: hitExtra.x,
           origY: hitExtra.y,
         };
-        e.currentTarget.setPointerCapture?.(e.pointerId);
+        safeCapture(e.currentTarget, e.pointerId);
         return;
       }
       if (!hasPhoto) {
@@ -999,7 +1038,7 @@ export default function DrawStudio() {
         origX: photoTransform.x,
         origY: photoTransform.y,
       };
-      e.currentTarget.setPointerCapture?.(e.pointerId);
+      safeCapture(e.currentTarget, e.pointerId);
       return;
     }
 
@@ -1026,7 +1065,7 @@ export default function DrawStudio() {
           origX: hit.x,
           origY: hit.y,
         };
-        e.currentTarget.setPointerCapture?.(e.pointerId);
+        safeCapture(e.currentTarget, e.pointerId);
       } else {
         lastTapRef.current = { id: null, at: 0 };
         setSelectedObjId(null);
@@ -1048,7 +1087,7 @@ export default function DrawStudio() {
       };
       dragRef.current = { id: e.pointerId, type: 'shape', shape: next };
       setDraftShape(next);
-      e.currentTarget.setPointerCapture?.(e.pointerId);
+      safeCapture(e.currentTarget, e.pointerId);
       return;
     }
 
@@ -1062,7 +1101,7 @@ export default function DrawStudio() {
       id: e.pointerId,
       stroke: { color, brush, opacity: brushOpacity, erase: erasing, points: [] },
     };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    safeCapture(e.currentTarget, e.pointerId);
     appendPoint(e);
   }
 
@@ -1553,15 +1592,20 @@ export default function DrawStudio() {
       const comp = renderCompositeCanvas(false);
       const sheet = renderCmykSeparationCanvas(comp);
       sheet.toBlob(async (blob) => {
-        if (!blob) return;
+        if (!blob) {
+          flashNote(my ? 'CMYK ဖိုင် ထုတ်မရပါ' : 'Could not generate CMYK plates.');
+          return;
+        }
         const res = await saveBlobFile(blob, `trendy-cmyk-plates-${mode}.png`);
         if (res?.ok) {
           flashSaved();
           flashNote(my ? '✓ CMYK 4-Plate Print Sheet သိမ်းပြီးပါပြီ' : '✓ Saved CMYK 4-Plate Separation Sheet!');
+        } else if (!res?.cancelled) {
+          flashNote(res?.error || (my ? 'CMYK သိမ်းမရပါ' : 'Could not save CMYK plates.'));
         }
       }, 'image/png');
     } catch {
-      flashNote('Could not generate CMYK plates.');
+      flashNote(my ? 'CMYK ဖိုင် ထုတ်မရပါ' : 'Could not generate CMYK plates.');
     }
   }
 

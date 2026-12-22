@@ -2911,7 +2911,7 @@ export default function DrawStudio() {
                           <button type="button" className="draw-icon-btn" onClick={() => setShowOverlayPhoto((v) => !v)} aria-label="Toggle photo layer">
                             {showOverlayPhoto ? <Eye size={14} /> : <EyeOff size={14} />}
                           </button>
-                          <button type="button" className="draw-layer-name" onClick={() => { setTool('movePhoto'); setActiveTab('photo'); }}>
+                          <button type="button" className="draw-layer-name" onClick={() => { setSelectedObjId(null); setTool('movePhoto'); setActiveTab('photo'); }}>
                             {my ? 'ဓာတ်ပုံအလွှာ' : 'Photo Layer'} {hasPhoto && effectiveGuide?.naturalWidth ? '· ON' : '· —'}
                           </button>
                           <div className="draw-layer-actions">

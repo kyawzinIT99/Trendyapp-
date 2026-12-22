@@ -2583,6 +2583,59 @@ body {
   opacity: 0.3;
   cursor: not-allowed;
 }
+.draw-inline-text-editor {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  z-index: 6;
+  width: min(94%, 420px);
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 2px solid #1b1340;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.25);
+}
+.draw-inline-textarea {
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #1b1340;
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-family: inherit;
+  resize: none;
+}
+.draw-inline-textarea:focus {
+  outline: none;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
+}
+.draw-inline-text-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.draw-inline-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 0;
+  background: #1b1340;
+  color: #ffd166;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
 .draw-layer-sub {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 36px 94px;

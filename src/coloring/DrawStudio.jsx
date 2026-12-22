@@ -215,11 +215,14 @@ export default function DrawStudio() {
   const [expanded, setExpanded] = useState(false);
   const [cursorPt, setCursorPt] = useState(null);
   const [canRedo, setCanRedo] = useState(false);
+  const [editingTextId, setEditingTextId] = useState(null);
 
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const activeStroke = useRef(null);
   const dragRef = useRef(null); // movePhoto | shape | moveText
+  const lastTapRef = useRef({ id: null, at: 0 });
+  const editInputRef = useRef(null);
   const drafts = useRef(new Map());
   const fileInputRef = useRef(null);
   const uploadId = useRef(0);
@@ -506,7 +509,7 @@ export default function DrawStudio() {
     const item = {
       id: nextId('text'),
       type: 'text',
-      text: my ? 'Trendy Studio' : 'Double-edit text',
+      text: my ? 'စာရိုက်ထည့်ပါ' : 'Double-tap to edit',
       x,
       y,
       fontSize: 48,
@@ -524,6 +527,7 @@ export default function DrawStudio() {
     setSelectedObjId(item.id);
     setTool('text');
     setActiveTab('design');
+    setEditingTextId(item.id);
     const draft = drafts.current.get(draftKey);
     if (draft) {
       draft.history.push({ kind: 'object', id: item.id });
@@ -531,6 +535,18 @@ export default function DrawStudio() {
       setCanRedo(false);
     }
   }, [color, my, draftKey]);
+
+  useEffect(() => {
+    if (!editingTextId) return;
+    const t = setTimeout(() => {
+      const el = editInputRef.current;
+      if (el) {
+        el.focus();
+        el.select();
+      }
+    }, 30);
+    return () => clearTimeout(t);
+  }, [editingTextId]);
 
   const updateSelectedObj = useCallback((patch) => {
     if (!selectedObjId) return;
@@ -697,8 +713,16 @@ export default function DrawStudio() {
       const ctx = overlayRef.current.getContext('2d');
       const hit = hitTestTextLayer(ctx, objects, pt.x, pt.y);
       if (hit) {
+        const now = Date.now();
+        const isDoubleTap = lastTapRef.current.id === hit.id && (now - lastTapRef.current.at) < 380;
+        lastTapRef.current = { id: hit.id, at: now };
         setSelectedObjId(hit.id);
         setActiveTab('design');
+        if (isDoubleTap) {
+          lastTapRef.current = { id: null, at: 0 };
+          setEditingTextId(hit.id);
+          return;
+        }
         dragRef.current = {
           id: e.pointerId,
           type: 'moveText',
@@ -710,6 +734,7 @@ export default function DrawStudio() {
         };
         e.currentTarget.setPointerCapture?.(e.pointerId);
       } else {
+        lastTapRef.current = { id: null, at: 0 };
         setSelectedObjId(null);
       }
       return;
@@ -775,6 +800,20 @@ export default function DrawStudio() {
     }
 
     if (activeStroke.current?.id === e.pointerId) appendPoint(e);
+  }
+
+  function handleCanvasDoubleClick(e) {
+    if (tool !== 'text' && tool !== 'movePhoto') return;
+    const pt = getPoint(e);
+    const ctx = overlayRef.current?.getContext('2d');
+    if (!ctx) return;
+    const hit = hitTestTextLayer(ctx, objects, pt.x, pt.y);
+    if (hit) {
+      setSelectedObjId(hit.id);
+      setTool('text');
+      setActiveTab('design');
+      setEditingTextId(hit.id);
+    }
   }
 
   function handleStageWheel(e) {
@@ -1124,8 +1163,57 @@ export default function DrawStudio() {
                   onPointerUp={finishInteraction}
                   onPointerCancel={finishInteraction}
                   onLostPointerCapture={finishInteraction}
+                  onDoubleClick={handleCanvasDoubleClick}
                   onPointerLeave={() => setCursorPt(null)}
                 />
+
+                {editingTextId && (() => {
+                  const activeText = objects.find((o) => o.id === editingTextId && o.type === 'text');
+                  if (!activeText) return null;
+                  return (
+                    <div
+                      className="draw-inline-text-editor"
+                      role="dialog"
+                      aria-label={my ? 'စာပြင်ဆင်ရန်' : 'Edit text'}
+                      onPointerDown={(ev) => ev.stopPropagation()}
+                    >
+                      <textarea
+                        ref={editInputRef}
+                        rows={2}
+                        className="draw-inline-textarea"
+                        value={activeText.text}
+                        placeholder={my ? 'စာရိုက်ထည့်ပါ...' : 'Type your text...'}
+                        onChange={(ev) => setObjects((prev) => prev.map((o) =>
+                          o.id === editingTextId ? { ...o, text: ev.target.value } : o))}
+                        onKeyDown={(ev) => {
+                          if (ev.key === 'Escape' || ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter')) {
+                            ev.preventDefault();
+                            setEditingTextId(null);
+                          }
+                        }}
+                      />
+                      <div className="draw-inline-text-actions">
+                        <button
+                          type="button"
+                          className="draw-tool-btn"
+                          onClick={() => {
+                            removeObj(editingTextId);
+                            setEditingTextId(null);
+                          }}
+                        >
+                          <Trash2 size={14} /> {my ? 'ဖျက်' : 'Delete'}
+                        </button>
+                        <button
+                          type="button"
+                          className="draw-inline-done"
+                          onClick={() => setEditingTextId(null)}
+                        >
+                          <Check size={14} /> {my ? 'ပြီးပြီ' : 'Done'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {cursorPt && (tool === 'brush' || tool === 'erase') && (
                   <span
@@ -1549,9 +1637,12 @@ export default function DrawStudio() {
                           {my ? 'ရှင်း' : 'Plain'}
                         </button>
                       </div>
-                      <div className="draw-btn-grid cols-2">
+                      <div className="draw-btn-grid cols-3">
+                        <button type="button" className="draw-tool-btn is-active" onClick={() => setEditingTextId(selectedObj.id)}>
+                          <Type size={14} /> {my ? 'ပြင်မယ်' : 'Edit'}
+                        </button>
                         <button type="button" className="draw-tool-btn" onClick={() => duplicateObj(selectedObj.id)}>
-                          <Copy size={14} /> {my ? 'မိတ္တူ' : 'Duplicate'}
+                          <Copy size={14} /> {my ? 'မိတ္တူ' : 'Copy'}
                         </button>
                         <button type="button" className="draw-tool-btn" onClick={() => removeObj(selectedObj.id)}>
                           <Trash2 size={14} /> {my ? 'ဖျက်' : 'Delete'}

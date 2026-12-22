@@ -11,6 +11,7 @@ import {
   fitImageRect,
   getBlendInfo,
   getCanvasSize,
+  getCssBottomFadeMask,
   isDefaultAdjustments,
   normalizeAdjustments,
   rgbToHex,
@@ -103,4 +104,11 @@ test('computeAutoEnhance lifts dark flat photos and returns valid bounded adjust
   assert.ok(boosted.contrast > 110);
   assert.ok(boosted.saturate >= 114);
   assert.equal(computeAutoEnhance(new Uint8ClampedArray(0)).brightness, 100);
+});
+
+test('getCssBottomFadeMask returns undefined at 0 and clamped linear gradient for cutouts', () => {
+  assert.equal(getCssBottomFadeMask(0), undefined);
+  assert.equal(getCssBottomFadeMask(-10), undefined);
+  assert.equal(getCssBottomFadeMask(25), 'linear-gradient(to bottom, #000 0%, #000 75%, transparent 100%)');
+  assert.equal(getCssBottomFadeMask(95), 'linear-gradient(to bottom, #000 0%, #000 40%, transparent 100%)');
 });

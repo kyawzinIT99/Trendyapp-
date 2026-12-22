@@ -352,6 +352,33 @@ export function applyAdjustmentsToImageData(data, raw = {}) {
   return data;
 }
 
+export function getCssBottomFadeMask(fadePercent = 0) {
+  const f = clampNum(fadePercent, 0, 60, 0);
+  if (f <= 0) return undefined;
+  const solidStop = Math.round(100 - f);
+  return `linear-gradient(to bottom, #000 0%, #000 ${solidStop}%, transparent 100%)`;
+}
+
+function applyBottomFadeToCanvas(source, w, h, fadePercent) {
+  const f = clampNum(fadePercent, 0, 60, 0);
+  if (f <= 0 || typeof document === 'undefined') return source;
+  const off = document.createElement('canvas');
+  off.width = Math.max(1, Math.round(w));
+  off.height = Math.max(1, Math.round(h));
+  const octx = off.getContext('2d');
+  octx.drawImage(source, 0, 0, off.width, off.height);
+  const solidRatio = Math.max(0, Math.min(1, 1 - f / 100));
+  const g = octx.createLinearGradient(0, 0, 0, off.height);
+  g.addColorStop(0, 'rgba(0,0,0,1)');
+  g.addColorStop(solidRatio, 'rgba(0,0,0,1)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  octx.globalCompositeOperation = 'destination-in';
+  octx.fillStyle = g;
+  octx.fillRect(0, 0, off.width, off.height);
+  octx.globalCompositeOperation = 'source-over';
+  return off;
+}
+
 export function renderPhotoLayer(ctx, img, width, height, {
   transform = DEFAULT_PHOTO_TRANSFORM,
   opacity = 1,
@@ -360,6 +387,7 @@ export function renderPhotoLayer(ctx, img, width, height, {
   mask = 'none',
   proColor = DEFAULT_PRO_COLOR,
   shadowBlur = 0,
+  bottomFade = 0,
 } = {}) {
   const iw = img?.naturalWidth || img?.width || 0;
   const ih = img?.naturalHeight || img?.height || 0;
@@ -400,6 +428,10 @@ export function renderPhotoLayer(ctx, img, width, height, {
     }
     octx.putImageData(imgData, 0, 0);
     source = off;
+  }
+
+  if (bottomFade > 0) {
+    source = applyBottomFadeToCanvas(source, rect.w, rect.h, bottomFade);
   }
 
   ctx.save();
@@ -617,6 +649,7 @@ export function drawPhotoObject(ctx, obj, selected = false) {
   const y = Number(obj.y) || 0;
   const rot = ((Number(obj.rotation) || 0) * Math.PI) / 180;
   const blend = getBlendInfo(obj.blendMode);
+  const srcImg = obj.bottomFade > 0 ? applyBottomFadeToCanvas(obj._img, w, h, obj.bottomFade) : obj._img;
 
   ctx.save();
   ctx.globalAlpha = clampNum(obj.opacity, 0.05, 1, 1);
@@ -635,7 +668,7 @@ export function drawPhotoObject(ctx, obj, selected = false) {
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = Math.round(sb * 0.28);
   }
-  ctx.drawImage(obj._img, -w / 2, -h / 2, w, h);
+  ctx.drawImage(srcImg, -w / 2, -h / 2, w, h);
   ctx.restore();
 
   if (selected) {

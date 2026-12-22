@@ -17,6 +17,7 @@ import {
   fitImageRect,
   getBlendInfo,
   getCanvasSize,
+  getCssBottomFadeMask,
   hitTestPhotoLayer,
   hitTestTextLayer,
   isDefaultAdjustments,
@@ -177,6 +178,7 @@ function saveDraftMeta(draftKey, meta) {
       Boolean(safeMeta.photoAboveInk) ||
       (safeMeta.canvasRatio && safeMeta.canvasRatio !== DEFAULT_CANVAS_RATIO) ||
       Number(safeMeta.photoShadow || 0) > 0 ||
+      Number(safeMeta.photoBottomFade || 0) > 0 ||
       Number(safeMeta.vignette || 0) > 0 ||
       (safeMeta.photoAdjust && !isDefaultAdjustments(safeMeta.photoAdjust)) ||
       Boolean(safeMeta.proColor?.cmykProof) ||
@@ -208,6 +210,7 @@ export default function DrawStudio() {
   const [canvasRatio, setCanvasRatio] = useState(DEFAULT_CANVAS_RATIO);
   const { w: CANVAS_W, h: CANVAS_H } = useMemo(() => getCanvasSize(canvasRatio), [canvasRatio]);
   const [photoShadow, setPhotoShadow] = useState(0);
+  const [photoBottomFade, setPhotoBottomFade] = useState(0);
   const [vignette, setVignette] = useState(0);
 
   // Active tool & inspector tab
@@ -449,6 +452,7 @@ export default function DrawStudio() {
           setCanvasRatio(meta.canvasRatio);
         }
         if (Number.isFinite(meta.photoShadow)) setPhotoShadow(meta.photoShadow);
+        if (Number.isFinite(meta.photoBottomFade)) setPhotoBottomFade(meta.photoBottomFade);
         if (Number.isFinite(meta.vignette)) setVignette(meta.vignette);
         if (meta.proColor && typeof meta.proColor === 'object') {
           setProColor({
@@ -479,6 +483,7 @@ export default function DrawStudio() {
         setPhotoMask('none');
         setCanvasRatio(DEFAULT_CANVAS_RATIO);
         setPhotoShadow(0);
+        setPhotoBottomFade(0);
         setVignette(0);
         setProColor({
           ...DEFAULT_PRO_COLOR,
@@ -500,6 +505,7 @@ export default function DrawStudio() {
       bgColor,
       canvasRatio,
       photoShadow,
+      photoBottomFade,
       vignette,
       drawVisible,
       drawOpacity,
@@ -516,7 +522,7 @@ export default function DrawStudio() {
       proColor,
     });
   }, [
-    draftKey, objects, bgColor, canvasRatio, photoShadow, vignette, drawVisible, drawOpacity, drawBlend, drawLocked,
+    draftKey, objects, bgColor, canvasRatio, photoShadow, photoBottomFade, vignette, drawVisible, drawOpacity, drawBlend, drawLocked,
     photoTransform, photoAdjust, activePreset, traceOpacity, photoBlend, photoLocked,
     photoAboveInk, photoMask, proColor,
   ]);
@@ -921,6 +927,7 @@ export default function DrawStudio() {
           mask: photoMask,
           proColor,
           shadowBlur: photoShadow,
+          bottomFade: photoBottomFade,
         });
       }
     };
@@ -1833,7 +1840,12 @@ export default function DrawStudio() {
     : '';
   // When proPreviewUrl is already baked with photoAdjust + Levels/Curves/HSL/CMYK, do NOT double-apply CSS filter!
   const baseFilter = proPreviewUrl ? '' : (photoFilterCss === 'none' ? '' : photoFilterCss);
-  const photoImgFilterStyle = { filter: (baseFilter + shadowFilterCss).trim() || 'none' };
+  const bottomFadeMask = getCssBottomFadeMask(photoBottomFade);
+  const photoImgFilterStyle = {
+    filter: (baseFilter + shadowFilterCss).trim() || 'none',
+    maskImage: bottomFadeMask,
+    WebkitMaskImage: bottomFadeMask,
+  };
 
   const stageBgStyle = mode === 'scratch'
     ? { background: foilCss, aspectRatio: `${CANVAS_W} / ${CANVAS_H}` }
@@ -2357,12 +2369,28 @@ export default function DrawStudio() {
                     <b>{selectedObj?.type === 'photo' ? (selectedObj.shadowBlur || 0) : photoShadow}px</b>
                   </label>
 
+                  <label className="draw-slider-row">
+                    <span>{my ? 'အောက်ခြေမှိန်' : 'Bottom Fade'}</span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="60"
+                      value={selectedObj?.type === 'photo' ? (selectedObj.bottomFade || 0) : photoBottomFade}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        if (selectedObj?.type === 'photo') updateSelectedObj({ bottomFade: v });
+                        else setPhotoBottomFade(v);
+                      }}
+                    />
+                    <b>{selectedObj?.type === 'photo' ? (selectedObj.bottomFade || 0) : photoBottomFade}%</b>
+                  </label>
+
                   <div className="draw-btn-grid cols-3">
                     <button type="button" className="draw-tool-btn" onClick={() => setShowOverlayPhoto((v) => !v)}>
                       {showOverlayPhoto ? <EyeOff size={14} /> : <Eye size={14} />}
                       {showOverlayPhoto ? (my ? 'ဖျောက်' : 'Hide') : (my ? 'ပြ' : 'Show')}
                     </button>
-                    <button type="button" className="draw-tool-btn" onClick={() => { cutoutWorkRef.current = null; setPhotoTransform({ ...DEFAULT_PHOTO_TRANSFORM }); setTraceOpacity(1); setPhotoMask('none'); setCutoutCache({ src: null, img: null }); }}>
+                    <button type="button" className="draw-tool-btn" onClick={() => { cutoutWorkRef.current = null; setPhotoTransform({ ...DEFAULT_PHOTO_TRANSFORM }); setTraceOpacity(1); setPhotoMask('none'); setPhotoShadow(0); setPhotoBottomFade(0); setCutoutCache({ src: null, img: null }); }}>
                       {my ? 'ပြန်စ' : 'Reset'}
                     </button>
                     {uploadedUrl && (

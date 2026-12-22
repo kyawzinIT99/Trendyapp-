@@ -139,6 +139,8 @@ export default function ColoringStudio() {
   }, [name, age, subtitle, language, themeId, paperSize, showTracing, colorCover, coverTheme, includeBelongsTo, includeSwatchTest, includeBackCover, gutter, hideBrand, quality, isClub]);
 
   const pages = useMemo(() => (previewModel ? buildBookPages(previewModel) : []), [previewModel]);
+  const coloringPlateCount = useMemo(() => pages.filter((p) => p.kind === 'page').length, [pages]);
+  const exportedPageCount = singleSided ? pages.length + coloringPlateCount : pages.length;
   const safePageIdx = Math.min(pageIdx, Math.max(0, pages.length - 1));
   const activePage = pages[safePageIdx] || null;
   const activeArtId = activePage?.artId || null;
@@ -645,6 +647,13 @@ export default function ColoringStudio() {
               <small style={{ display: 'block', opacity: 0.78 }}>
                 {tr('bk_single_sided_sub')}
               </small>
+              {singleSided && (
+                <small style={{ display: 'block', marginTop: 4, color: '#b45309', fontWeight: 700 }}>
+                  {language === 'my'
+                    ? `⚠️ ကျောဘက်အလွတ် ${coloringPlateCount} ရွက် ထည့်မည် (${pages.length} → ${exportedPageCount} PDF စာမျက်နှာ)။ Duplex (နှစ်ဖက်ပုံနှိပ်) အတွက်သာ ဖွင့်ပါ။`
+                    : `⚠️ Adds ${coloringPlateCount} blank reverse pages (${pages.length} → ${exportedPageCount} PDF pages). Leave OFF for normal 1-sided printers to avoid wasting paper.`}
+                </small>
+              )}
             </span>
           </label>
           <div className="cs-split">
@@ -766,8 +775,7 @@ export default function ColoringStudio() {
             <div>
               <strong>{tr('bk_step3')}</strong>
               <small>
-                {pages.length} pages · {paper.label} · {isClub && quality === 'print' ? '300 DPI Lossless PNG' : '200 DPI High Quality'}
-                {singleSided ? ' · Single-sided' : ''}
+                {exportedPageCount} PDF pages{singleSided ? ` (${pages.length} art + ${coloringPlateCount} blank backs)` : ''} · {paper.label} · {isClub && quality === 'print' ? '300 DPI Lossless PNG' : '200 DPI High Quality'}
               </small>
             </div>
           </div>
@@ -793,7 +801,7 @@ export default function ColoringStudio() {
               ? `${tr('bk_creating_pdf')} ${Math.round((exportState.progress || 0) * 100)}%`
               : (
                 <>
-                  <span>{tr('bk_full_pdf', { count: pages.length, paper: paper.label })}</span>
+                  <span>{tr('bk_full_pdf', { count: exportedPageCount, paper: paper.label })}</span>
                   {!isClub && <span className="cs-badge-vip">CLUB VIP</span>}
                 </>
               )}

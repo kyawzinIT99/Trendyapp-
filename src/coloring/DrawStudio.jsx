@@ -169,6 +169,7 @@ function saveDraftMeta(draftKey, meta) {
       safeMeta.photoBlend !== 'normal' ||
       safeMeta.activePreset !== 'original' ||
       (safeMeta.photoMask && safeMeta.photoMask !== 'none') ||
+      Boolean(safeMeta.photoAboveInk) ||
       (safeMeta.photoAdjust && !isDefaultAdjustments(safeMeta.photoAdjust)) ||
       Boolean(safeMeta.proColor?.cmykProof) ||
       Number(safeMeta.proColor?.blackPoint || 0) !== 0 ||
@@ -226,6 +227,7 @@ export default function DrawStudio() {
   const [edgeBusy, setEdgeBusy] = useState(false);
   const [showOverlayPhoto, setShowOverlayPhoto] = useState(true);
   const [photoLocked, setPhotoLocked] = useState(false);
+  const [photoAboveInk, setPhotoAboveInk] = useState(false);
   const [traceOpacity, setTraceOpacity] = useState(0.5);
   const [photoBlend, setPhotoBlend] = useState('normal');
   const [photoTransform, setPhotoTransform] = useState(() => ({ ...DEFAULT_PHOTO_TRANSFORM }));
@@ -406,6 +408,7 @@ export default function DrawStudio() {
         if (Number.isFinite(meta.traceOpacity)) setTraceOpacity(meta.traceOpacity);
         if (typeof meta.photoBlend === 'string') setPhotoBlend(meta.photoBlend);
         if (typeof meta.photoLocked === 'boolean') setPhotoLocked(meta.photoLocked);
+        if (typeof meta.photoAboveInk === 'boolean') setPhotoAboveInk(meta.photoAboveInk);
         if (typeof meta.photoMask === 'string') setPhotoMask(meta.photoMask);
         if (meta.proColor && typeof meta.proColor === 'object') {
           setProColor({
@@ -441,13 +444,14 @@ export default function DrawStudio() {
       traceOpacity,
       photoBlend,
       photoLocked,
+      photoAboveInk,
       photoMask,
       proColor,
     });
   }, [
     draftKey, objects, bgColor, drawVisible, drawOpacity, drawBlend, drawLocked,
     photoTransform, photoAdjust, activePreset, traceOpacity, photoBlend, photoLocked,
-    photoMask, proColor,
+    photoAboveInk, photoMask, proColor,
   ]);
 
   useEffect(() => {
@@ -748,23 +752,33 @@ export default function DrawStudio() {
       bgColor,
     });
 
-    if (hasPhoto && effectiveGuide?.naturalWidth) {
-      renderPhotoLayer(octx, effectiveGuide, CANVAS_W, CANVAS_H, {
-        transform: photoTransform,
-        opacity: traceOpacity,
-        adjustments: photoAdjust,
-        blendMode: photoBlend,
-        mask: photoMask,
-        proColor,
-      });
-    }
-
-    if (drawVisible && canvasRef.current) {
-      octx.save();
-      octx.globalAlpha = drawOpacity;
-      octx.globalCompositeOperation = getBlendInfo(drawBlend).canvas;
-      octx.drawImage(canvasRef.current, 0, 0);
-      octx.restore();
+    const paintPhoto = () => {
+      if (hasPhoto && effectiveGuide?.naturalWidth) {
+        renderPhotoLayer(octx, effectiveGuide, CANVAS_W, CANVAS_H, {
+          transform: photoTransform,
+          opacity: traceOpacity,
+          adjustments: photoAdjust,
+          blendMode: photoBlend,
+          mask: photoMask,
+          proColor,
+        });
+      }
+    };
+    const paintInk = () => {
+      if (drawVisible && canvasRef.current) {
+        octx.save();
+        octx.globalAlpha = drawOpacity;
+        octx.globalCompositeOperation = getBlendInfo(drawBlend).canvas;
+        octx.drawImage(canvasRef.current, 0, 0);
+        octx.restore();
+      }
+    };
+    if (photoAboveInk) {
+      paintInk();
+      paintPhoto();
+    } else {
+      paintPhoto();
+      paintInk();
     }
 
     renderDesignObjects(octx, objects, {
@@ -1309,6 +1323,7 @@ export default function DrawStudio() {
     opacity: traceOpacity,
     mixBlendMode: getBlendInfo(photoBlend).css,
     clipPath: getCssClipPath(photoMask),
+    zIndex: photoAboveInk ? 2 : 1,
     pointerEvents: 'none',
     userSelect: 'none',
   } : {
@@ -1317,6 +1332,7 @@ export default function DrawStudio() {
     opacity: traceOpacity,
     mixBlendMode: getBlendInfo(photoBlend).css,
     clipPath: getCssClipPath(photoMask),
+    zIndex: photoAboveInk ? 2 : 1,
     pointerEvents: 'none',
     userSelect: 'none',
   };
@@ -1458,6 +1474,7 @@ export default function DrawStudio() {
                   style={{
                     opacity: drawVisible ? drawOpacity : 0,
                     mixBlendMode: getBlendInfo(drawBlend).css,
+                    zIndex: photoAboveInk ? 1 : 2,
                   }}
                 />
 
@@ -2201,43 +2218,64 @@ export default function DrawStudio() {
                     </div>
                   ))}
 
-                  {/* Draw / Scratch Layer */}
-                  <div className="draw-layer-card is-system">
-                    <button type="button" className="draw-icon-btn" onClick={() => setDrawVisible((v) => !v)} aria-label="Toggle draw layer">
-                      {drawVisible ? <Eye size={14} /> : <EyeOff size={14} />}
-                    </button>
-                    <span className="draw-layer-name">{mode === 'scratch' ? (my ? 'ခြစ်အလွှာ' : 'Scratch Foil Layer') : (my ? 'ပုံဆွဲအလွှာ' : 'Brush / Ink Layer')}</span>
-                    <button type="button" className="draw-icon-btn" onClick={() => setDrawLocked((v) => !v)} aria-label="Lock draw layer">
-                      {drawLocked ? <Lock size={13} /> : <Unlock size={13} />}
-                    </button>
-                  </div>
-                  <div className="draw-layer-sub">
-                    <input type="range" min="0.05" max="1" step="0.05" value={drawOpacity} onChange={(e) => setDrawOpacity(Number(e.target.value))} aria-label="Draw layer opacity" />
-                    <span>{Math.round(drawOpacity * 100)}%</span>
-                    <select value={drawBlend} onChange={(e) => setDrawBlend(e.target.value)} aria-label="Draw blend mode">
-                      {BLEND_MODES.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
-                    </select>
-                  </div>
-
-                  {/* Photo Layer */}
-                  <div className="draw-layer-card is-system">
-                    <button type="button" className="draw-icon-btn" onClick={() => setShowOverlayPhoto((v) => !v)} aria-label="Toggle photo layer">
-                      {showOverlayPhoto ? <Eye size={14} /> : <EyeOff size={14} />}
-                    </button>
-                    <button type="button" className="draw-layer-name" onClick={() => { setTool('movePhoto'); setActiveTab('photo'); }}>
-                      {my ? 'ဓာတ်ပုံအလွှာ' : 'Photo Layer'} {hasPhoto && effectiveGuide?.naturalWidth ? '· ON' : '· —'}
-                    </button>
-                    <button type="button" className="draw-icon-btn" onClick={() => setPhotoLocked((v) => !v)} aria-label="Lock photo layer">
-                      {photoLocked ? <Lock size={13} /> : <Unlock size={13} />}
-                    </button>
-                  </div>
-                  <div className="draw-layer-sub">
-                    <input type="range" min="0.05" max="1" step="0.05" value={traceOpacity} onChange={(e) => setTraceOpacity(Number(e.target.value))} aria-label="Photo layer opacity" />
-                    <span>{Math.round(traceOpacity * 100)}%</span>
-                    <select value={photoBlend} onChange={(e) => setPhotoBlend(e.target.value)} aria-label="Photo blend mode">
-                      {BLEND_MODES.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
-                    </select>
-                  </div>
+                  {/* System Layers — order swaps live when Photo moves Above/Below Ink */}
+                  {(() => {
+                    const inkCard = (
+                      <div key="sys-ink">
+                        <div className="draw-layer-card is-system">
+                          <button type="button" className="draw-icon-btn" onClick={() => setDrawVisible((v) => !v)} aria-label="Toggle draw layer">
+                            {drawVisible ? <Eye size={14} /> : <EyeOff size={14} />}
+                          </button>
+                          <span className="draw-layer-name">{mode === 'scratch' ? (my ? 'ခြစ်အလွှာ' : 'Scratch Foil Layer') : (my ? 'ပုံဆွဲအလွှာ' : 'Brush / Ink Layer')}</span>
+                          <button type="button" className="draw-icon-btn" disabled={!photoAboveInk} onClick={() => setPhotoAboveInk(false)} title="Move Brush above Photo" aria-label="Move Brush above Photo">
+                            <ArrowUp size={13} />
+                          </button>
+                          <button type="button" className="draw-icon-btn" disabled={photoAboveInk} onClick={() => setPhotoAboveInk(true)} title="Move Brush below Photo" aria-label="Move Brush below Photo">
+                            <ArrowDown size={13} />
+                          </button>
+                          <button type="button" className="draw-icon-btn" onClick={() => setDrawLocked((v) => !v)} aria-label="Lock draw layer">
+                            {drawLocked ? <Lock size={13} /> : <Unlock size={13} />}
+                          </button>
+                        </div>
+                        <div className="draw-layer-sub">
+                          <input type="range" min="0.05" max="1" step="0.05" value={drawOpacity} onChange={(e) => setDrawOpacity(Number(e.target.value))} aria-label="Draw layer opacity" />
+                          <span>{Math.round(drawOpacity * 100)}%</span>
+                          <select value={drawBlend} onChange={(e) => setDrawBlend(e.target.value)} aria-label="Draw blend mode">
+                            {BLEND_MODES.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+                          </select>
+                        </div>
+                      </div>
+                    );
+                    const photoCard = (
+                      <div key="sys-photo">
+                        <div className="draw-layer-card is-system">
+                          <button type="button" className="draw-icon-btn" onClick={() => setShowOverlayPhoto((v) => !v)} aria-label="Toggle photo layer">
+                            {showOverlayPhoto ? <Eye size={14} /> : <EyeOff size={14} />}
+                          </button>
+                          <button type="button" className="draw-layer-name" onClick={() => { setTool('movePhoto'); setActiveTab('photo'); }}>
+                            {my ? 'ဓာတ်ပုံအလွှာ' : 'Photo Layer'} {hasPhoto && effectiveGuide?.naturalWidth ? '· ON' : '· —'}
+                          </button>
+                          <button type="button" className="draw-icon-btn" disabled={photoAboveInk} onClick={() => setPhotoAboveInk(true)} title="Move Photo above Brush" aria-label="Move Photo above Brush">
+                            <ArrowUp size={13} />
+                          </button>
+                          <button type="button" className="draw-icon-btn" disabled={!photoAboveInk} onClick={() => setPhotoAboveInk(false)} title="Move Photo below Brush" aria-label="Move Photo below Brush">
+                            <ArrowDown size={13} />
+                          </button>
+                          <button type="button" className="draw-icon-btn" onClick={() => setPhotoLocked((v) => !v)} aria-label="Lock photo layer">
+                            {photoLocked ? <Lock size={13} /> : <Unlock size={13} />}
+                          </button>
+                        </div>
+                        <div className="draw-layer-sub">
+                          <input type="range" min="0.05" max="1" step="0.05" value={traceOpacity} onChange={(e) => setTraceOpacity(Number(e.target.value))} aria-label="Photo layer opacity" />
+                          <span>{Math.round(traceOpacity * 100)}%</span>
+                          <select value={photoBlend} onChange={(e) => setPhotoBlend(e.target.value)} aria-label="Photo blend mode">
+                            {BLEND_MODES.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+                          </select>
+                        </div>
+                      </div>
+                    );
+                    return photoAboveInk ? [photoCard, inkCard] : [inkCard, photoCard];
+                  })()}
 
                   {/* Canvas Background */}
                   <div className="draw-panel-divider" />

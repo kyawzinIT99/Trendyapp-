@@ -677,7 +677,7 @@ body {
   cursor: default;
 }
 
-.paint button:not(.cs-btn) {
+.paint button:not(.cs-btn):not(.tl-btn):not(.joy-close):not(.joy-pill-btn):not(.joy-photo-action):not(.joy-challenge-swatch) {
   border: 1px solid var(--cs-line);
   background: white;
   color: var(--cs-ink);

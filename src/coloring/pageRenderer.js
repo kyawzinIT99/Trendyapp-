@@ -375,45 +375,38 @@ function drawCover(ctx, W, H, model, page, artMap, issues) {
 }
 
 function drawActivityPage(ctx, W, H, model, page, artMap, issues) {
-  const m = 48;
-  ctx.save();
-  ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 3.5;
-  strokeRoundRect(ctx, m, m, W - m * 2, H - m * 2, 26);
-  ctx.restore();
-
   const { name, language, showTracing } = model;
   const { item, pageNum, totalPages } = page;
 
-  // Header bar
+  // Clean zero-trim bookstore header (no outer page border that looks like a cut box or shifts crookedly on printers)
   ctx.save();
-  ctx.fillStyle = '#111111';
-  ctx.font = fontStr(700, 22);
+  ctx.fillStyle = '#334155';
+  ctx.font = fontStr(700, 21);
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
   const shortOwner = name.length > 22 ? `${name.slice(0, 21)}…` : name;
-  ctx.fillText(shortOwner, 80, 96);
+  ctx.fillText(shortOwner, 68, 86);
   ctx.textAlign = 'right';
   const pageTag = language === 'my'
     ? `စာမျက်နှာ ${toMyanmarDigits(pageNum)}/${toMyanmarDigits(totalPages)}`
     : `Page ${pageNum} of ${totalPages}`;
-  ctx.fillText(pageTag, W - 80, 96);
-  ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 2;
+  ctx.fillText(pageTag, W - 68, 86);
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.moveTo(76, 112);
-  ctx.lineTo(W - 76, 112);
+  ctx.moveTo(68, 102);
+  ctx.lineTo(W - 68, 102);
   ctx.stroke();
   ctx.restore();
 
-  // Maximize crisp bookstore illustration (~72% height when clean, slightly shorter if tracing enabled)
-  const artTop = 138;
-  const maxArtH = showTracing ? Math.round(H * 0.58) : Math.round(H * 0.69);
-  const maxArtW = W - 160;
-  const storySpace = item.story ? (language === 'both' ? 250 : 160) : 0;
-  const artSize = Math.min(maxArtW, maxArtH, H - 380 - storySpace - (showTracing ? 110 : 0));
+  // Maximize crisp bookstore illustration inside ONE single clean frame
+  const artTop = 128;
+  const maxArtH = showTracing ? Math.round(H * 0.60) : Math.round(H * 0.72);
+  const maxArtW = W - 136;
+  const storySpace = item.story ? (language === 'both' ? 240 : 152) : 0;
+  const artSize = Math.min(maxArtW, maxArtH, H - 350 - storySpace - (showTracing ? 110 : 0));
   const img = artMap?.get(page.artId) || null;
-  drawArtBox(ctx, img, { x: (W - artSize) / 2, y: artTop, w: artSize, h: artSize }, 18);
+  drawArtBox(ctx, img, { x: (W - artSize) / 2, y: artTop, w: artSize, h: artSize }, 20);
 
   // Caption cleanly positioned under the framed artwork
   const labelY = artTop + artSize + 56;

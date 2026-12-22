@@ -2253,8 +2253,8 @@ body {
 }
 .draw-qgroup {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
   flex: 1 1 100%;
 }
 .draw-qactions {
@@ -2635,6 +2635,40 @@ body {
   font-size: 0.8rem;
   font-weight: 800;
   cursor: pointer;
+}
+.draw-pro-details {
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  padding: 8px 10px;
+}
+.draw-pro-details summary {
+  cursor: pointer;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #1b1340;
+  list-style: none;
+}
+.draw-pro-details summary::-webkit-details-marker {
+  display: none;
+}
+.draw-hsl-bands {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.draw-hsl-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px #cbd5e1;
+  cursor: pointer;
+}
+.draw-hsl-dot.is-active {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2.5px #1b1340;
 }
 .draw-layer-sub {
   display: grid;

@@ -1,5 +1,13 @@
 // Pure on-device Photo, Filter, Shape & Text Layer engine for DrawStudio.
 // Zero network uploads; all math/filter helpers work cleanly in Node tests too.
+import {
+  DEFAULT_PRO_COLOR,
+  applyCmykSoftProof,
+  applyHslMixer,
+  applyLevelsAndCurves,
+  applyMaskClipPath,
+  hasActiveHsl,
+} from './proPhotoEngine.js';
 
 export const DEFAULT_ADJUSTMENTS = Object.freeze({
   brightness: 100,
@@ -260,6 +268,8 @@ export function renderPhotoLayer(ctx, img, width, height, {
   opacity = 1,
   adjustments = DEFAULT_ADJUSTMENTS,
   blendMode = 'normal',
+  mask = 'none',
+  proColor = DEFAULT_PRO_COLOR,
 } = {}) {
   const iw = img?.naturalWidth || img?.width || 0;
   const ih = img?.naturalHeight || img?.height || 0;
@@ -269,10 +279,19 @@ export function renderPhotoLayer(ctx, img, width, height, {
   const normAdj = normalizeAdjustments(adjustments);
   const rect = fitImageRect(iw, ih, width, height, tr.fit);
   const blend = getBlendInfo(blendMode);
+  const pc = proColor || DEFAULT_PRO_COLOR;
+  const hasPro =
+    Number(pc.blackPoint || 0) !== 0 ||
+    Number(pc.midtone ?? 1) !== 1 ||
+    Number(pc.whitePoint ?? 255) !== 255 ||
+    Number(pc.curveShadows || 0) !== 0 ||
+    Number(pc.curveHighlights || 0) !== 0 ||
+    Boolean(pc.cmykProof) ||
+    hasActiveHsl(pc.hsl);
   let source = img;
 
-  // Bake color adjustments via pixel processor so exports ALWAYS match on iOS/Android/Web!
-  if (!isDefaultAdjustments(normAdj) && typeof document !== 'undefined') {
+  // Bake color adjustments + Levels/Curves/HSL/CMYK via pixel processor for exact cross-platform export!
+  if ((!isDefaultAdjustments(normAdj) || hasPro) && typeof document !== 'undefined') {
     const off = document.createElement('canvas');
     off.width = Math.max(1, Math.round(rect.w));
     off.height = Math.max(1, Math.round(rect.h));
@@ -283,7 +302,12 @@ export function renderPhotoLayer(ctx, img, width, height, {
     octx.drawImage(img, 0, 0, off.width, off.height);
     octx.filter = 'none';
     const imgData = octx.getImageData(0, 0, off.width, off.height);
-    applyAdjustmentsToImageData(imgData.data, normAdj);
+    if (!isDefaultAdjustments(normAdj)) applyAdjustmentsToImageData(imgData.data, normAdj);
+    if (hasPro) {
+      applyLevelsAndCurves(imgData.data, pc);
+      applyHslMixer(imgData.data, pc.hsl);
+      if (pc.cmykProof) applyCmykSoftProof(imgData.data);
+    }
     octx.putImageData(imgData, 0, 0);
     source = off;
   }
@@ -294,6 +318,9 @@ export function renderPhotoLayer(ctx, img, width, height, {
   ctx.translate(width / 2 + tr.x, height / 2 + tr.y);
   ctx.rotate((tr.rotation * Math.PI) / 180);
   ctx.scale(tr.flipX ? -tr.scale : tr.scale, tr.flipY ? -tr.scale : tr.scale);
+  if (mask && mask !== 'none') {
+    applyMaskClipPath(ctx, mask, -rect.w / 2, -rect.h / 2, rect.w, rect.h);
+  }
   ctx.drawImage(source, -rect.w / 2, -rect.h / 2, rect.w, rect.h);
   ctx.restore();
 }
@@ -485,10 +512,61 @@ export function hitTestTextLayer(ctx, layers, px, py) {
   return null;
 }
 
+export function drawPhotoObject(ctx, obj, selected = false) {
+  if (!obj || obj.visible === false || !obj._img?.naturalWidth) return;
+  const w = Math.max(20, (Number(obj.w) || 260) * (Number(obj.scale) || 1));
+  const h = Math.max(20, (Number(obj.h) || 200) * (Number(obj.scale) || 1));
+  const x = Number(obj.x) || 0;
+  const y = Number(obj.y) || 0;
+  const rot = ((Number(obj.rotation) || 0) * Math.PI) / 180;
+  const blend = getBlendInfo(obj.blendMode);
+
+  ctx.save();
+  ctx.globalAlpha = clampNum(obj.opacity, 0.05, 1, 1);
+  ctx.globalCompositeOperation = blend.canvas;
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.scale(obj.flipX ? -1 : 1, obj.flipY ? -1 : 1);
+  ctx.save();
+  if (obj.mask && obj.mask !== 'none') {
+    applyMaskClipPath(ctx, obj.mask, -w / 2, -h / 2, w, h);
+  }
+  ctx.drawImage(obj._img, -w / 2, -h / 2, w, h);
+  ctx.restore();
+
+  if (selected) {
+    ctx.setLineDash([6, 5]);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#0ea5e9';
+    ctx.strokeRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6);
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
+export function hitTestPhotoLayer(layers, px, py) {
+  for (let i = layers.length - 1; i >= 0; i -= 1) {
+    const item = layers[i];
+    if (!item || item.type !== 'photo' || item.visible === false || item.locked) continue;
+    const w = Math.max(20, (Number(item.w) || 260) * (Number(item.scale) || 1));
+    const h = Math.max(20, (Number(item.h) || 200) * (Number(item.scale) || 1));
+    const dx = px - (Number(item.x) || 0);
+    const dy = py - (Number(item.y) || 0);
+    const rot = -((Number(item.rotation) || 0) * Math.PI) / 180;
+    const lx = dx * Math.cos(rot) - dy * Math.sin(rot);
+    const ly = dx * Math.sin(rot) + dy * Math.cos(rot);
+    if (Math.abs(lx) <= w / 2 + 8 && Math.abs(ly) <= h / 2 + 8) {
+      return item;
+    }
+  }
+  return null;
+}
+
 export function renderDesignObjects(ctx, objects, { draftShape = null, selectedId = null, showSelection = true } = {}) {
   for (const obj of objects || []) {
     if (obj.visible === false) continue;
     if (obj.type === 'shape') drawShape(ctx, obj);
+    else if (obj.type === 'photo') drawPhotoObject(ctx, obj, showSelection && obj.id === selectedId);
     else if (obj.type === 'text') drawTextLayer(ctx, obj, showSelection && obj.id === selectedId);
   }
   if (draftShape) drawShape(ctx, draftShape);

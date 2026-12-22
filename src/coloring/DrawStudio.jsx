@@ -12,22 +12,39 @@ import {
   drawBackground,
   fitImageRect,
   getBlendInfo,
+  hitTestPhotoLayer,
   hitTestTextLayer,
   renderDesignObjects,
   renderPhotoLayer,
   rgbToHex,
 } from './photoEditor.js';
+import {
+  DEFAULT_PRO_COLOR,
+  HSL_BANDS,
+  MASK_OPTIONS,
+  applyCmykSoftProof,
+  applyHealingSpot,
+  applyHslMixer,
+  applyLevelsAndCurves,
+  encodePsdBuffer,
+  getCssClipPath,
+  hasActiveHsl,
+  removeBackgroundPixels,
+  renderCmykSeparationCanvas,
+} from './proPhotoEngine.js';
 import { photoToColoringImage } from './photoToColoring.js';
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  Bandage,
   Check,
   Copy,
   Download,
   Eraser,
   Eye,
   EyeOff,
+  FileCode2,
   FlipHorizontal2,
   FlipVertical2,
   Image as ImageIcon,
@@ -43,6 +60,7 @@ import {
   RotateCcw,
   RotateCw,
   Save,
+  Scissors,
   Shapes,
   Share2,
   SlidersHorizontal,
@@ -135,16 +153,22 @@ function readDraftMeta(draftKey) {
 
 function saveDraftMeta(draftKey, meta) {
   try {
+    // Never store raw photo objects / DOM Image nodes in localStorage.
+    const cleanObjects = Array.isArray(meta.objects)
+      ? meta.objects.filter((o) => o && o.type !== 'photo')
+      : [];
+    const safeMeta = { ...meta, objects: cleanObjects };
     const hasContent =
-      (Array.isArray(meta.objects) && meta.objects.length > 0) ||
-      meta.bgColor !== '#ffffff' ||
-      meta.drawOpacity !== 1 ||
-      meta.drawBlend !== 'normal' ||
-      meta.drawVisible === false ||
-      meta.photoBlend !== 'normal' ||
-      meta.activePreset !== 'original';
+      cleanObjects.length > 0 ||
+      safeMeta.bgColor !== '#ffffff' ||
+      safeMeta.drawOpacity !== 1 ||
+      safeMeta.drawBlend !== 'normal' ||
+      safeMeta.drawVisible === false ||
+      safeMeta.photoBlend !== 'normal' ||
+      safeMeta.activePreset !== 'original' ||
+      (safeMeta.photoMask && safeMeta.photoMask !== 'none');
     if (hasContent) {
-      localStorage.setItem(`${draftKey}:meta`, JSON.stringify(meta));
+      localStorage.setItem(`${draftKey}:meta`, JSON.stringify(safeMeta));
     } else {
       localStorage.removeItem(`${draftKey}:meta`);
     }
@@ -197,6 +221,16 @@ export default function DrawStudio() {
   const [photoTransform, setPhotoTransform] = useState(() => ({ ...DEFAULT_PHOTO_TRANSFORM }));
   const [photoAdjust, setPhotoAdjust] = useState(() => ({ ...DEFAULT_ADJUSTMENTS }));
   const [activePreset, setActivePreset] = useState('original');
+  const [photoMask, setPhotoMask] = useState('none');
+  const [bgTolerance, setBgTolerance] = useState(38);
+  const [cutoutCache, setCutoutCache] = useState({ src: null, img: null });
+  const [cutoutBusy, setCutoutBusy] = useState(false);
+  const [proColor, setProColor] = useState(() => ({
+    ...DEFAULT_PRO_COLOR,
+    hsl: Object.fromEntries(HSL_BANDS.map((b) => [b.id, { hue: 0, sat: 0 }])),
+  }));
+  const [activeHslBand, setActiveHslBand] = useState('red');
+  const [proPreviewUrl, setProPreviewUrl] = useState('');
 
   // Design objects (editable shapes & text layers)
   const [objects, setObjects] = useState([]);
@@ -225,6 +259,7 @@ export default function DrawStudio() {
   const editInputRef = useRef(null);
   const drafts = useRef(new Map());
   const fileInputRef = useRef(null);
+  const extraPhotoInputRef = useRef(null);
   const uploadId = useRef(0);
   const savedTimerRef = useRef(null);
   const noteTimerRef = useRef(null);
@@ -246,12 +281,57 @@ export default function DrawStudio() {
     savedTimerRef.current = setTimeout(() => setSavedToast(false), 2200);
   }, []);
 
-  // Resolve edge-converted photo when Sketch or Line Art preset is selected
+  // Resolve edge-converted photo (Sketch / Line Art) and smart cutout photo (non-destructive)
   const presetObj = FILTER_PRESETS.find((p) => p.id === activePreset) || FILTER_PRESETS[0];
   const needsEdge = Boolean(presetObj.edgeStyle && guideImage?.naturalWidth);
+  const activeCutout = cutoutCache.src === guideImage && cutoutCache.img ? cutoutCache.img : null;
   const effectiveGuide = needsEdge && edgeCache.src === guideImage && edgeCache.style === presetObj.edgeStyle
     ? edgeCache.img
-    : guideImage;
+    : (activeCutout || guideImage);
+
+  // Compute live preview URL when Pro Color (Levels/Curves/HSL/CMYK) is active
+  const hasProColorActive = useMemo(() => (
+    Number(proColor.blackPoint || 0) !== 0 ||
+    Number(proColor.midtone ?? 1) !== 1 ||
+    Number(proColor.whitePoint ?? 255) !== 255 ||
+    Number(proColor.curveShadows || 0) !== 0 ||
+    Number(proColor.curveHighlights || 0) !== 0 ||
+    Boolean(proColor.cmykProof) ||
+    hasActiveHsl(proColor.hsl)
+  ), [proColor]);
+
+  useEffect(() => {
+    if (!hasProColorActive || !effectiveGuide?.naturalWidth) {
+      setProPreviewUrl('');
+      return undefined;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      try {
+        const maxSide = 640;
+        const scale = Math.min(1, maxSide / Math.max(effectiveGuide.naturalWidth, effectiveGuide.naturalHeight));
+        const cw = Math.max(16, Math.round(effectiveGuide.naturalWidth * scale));
+        const ch = Math.max(16, Math.round(effectiveGuide.naturalHeight * scale));
+        const off = document.createElement('canvas');
+        off.width = cw;
+        off.height = ch;
+        const ctx = off.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(effectiveGuide, 0, 0, cw, ch);
+        const imgData = ctx.getImageData(0, 0, cw, ch);
+        applyLevelsAndCurves(imgData.data, proColor);
+        applyHslMixer(imgData.data, proColor.hsl);
+        if (proColor.cmykProof) applyCmykSoftProof(imgData.data);
+        ctx.putImageData(imgData, 0, 0);
+        if (!cancelled) setProPreviewUrl(off.toDataURL('image/png'));
+      } catch {
+        if (!cancelled) setProPreviewUrl('');
+      }
+    }, 80);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [hasProColorActive, effectiveGuide, proColor]);
 
   useEffect(() => {
     if (!needsEdge || !guideImage?.naturalWidth) return undefined;
@@ -643,6 +723,8 @@ export default function DrawStudio() {
         opacity: traceOpacity,
         adjustments: photoAdjust,
         blendMode: photoBlend,
+        mask: photoMask,
+        proColor,
       });
     }
 
@@ -688,7 +770,31 @@ export default function DrawStudio() {
       return;
     }
 
+    if (tool === 'heal') {
+      if (!canvasRef.current) return;
+      const ctx = canvasRef.current.getContext('2d', { willReadFrequently: true });
+      const healed = applyHealingSpot(ctx, pt.x, pt.y, Math.max(12, size * 1.4));
+      flashNote(healed ? (my ? '✨ အစက်အပြောက် ပြင်ပြီး' : '✨ Spot healed') : (my ? 'ပထမ ပုံ/ဆေး ရှိရန် လိုအပ်ပါသည်' : 'Heal works on drawn/flattened pixels — tap Flatten first to retouch a photo'));
+      return;
+    }
+
     if (tool === 'movePhoto') {
+      const hitExtra = hitTestPhotoLayer(objects, pt.x, pt.y);
+      if (hitExtra) {
+        setSelectedObjId(hitExtra.id);
+        setActiveTab('photo');
+        dragRef.current = {
+          id: e.pointerId,
+          type: 'moveText',
+          objId: hitExtra.id,
+          startX: pt.x,
+          startY: pt.y,
+          origX: hitExtra.x,
+          origY: hitExtra.y,
+        };
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        return;
+      }
       if (!hasPhoto) {
         flashNote(my ? 'ပထမ ဓာတ်ပုံ တင်ပါ' : 'Upload a photo first to move it');
         return;
@@ -697,6 +803,7 @@ export default function DrawStudio() {
         flashNote(my ? 'ဓာတ်ပုံကို Lock ချထားပါသည်' : 'Photo layer is locked');
         return;
       }
+      setSelectedObjId(null);
       dragRef.current = {
         id: e.pointerId,
         type: 'movePhoto',
@@ -884,6 +991,8 @@ export default function DrawStudio() {
     setTraceArtId('photo');
     setUploadedUrl(url);
     setEdgeCache({ src: null, style: null, img: null });
+    setCutoutCache({ src: null, img: null });
+    setPhotoMask('none');
     setMode('trace');
     setShowOverlayPhoto(true);
     setTraceOpacity(1);
@@ -894,6 +1003,129 @@ export default function DrawStudio() {
     setTool('movePhoto');
     setActiveTab('photo');
     flashNote(my ? 'ဓာတ်ပုံ ပြင်ဆင်ရန် အဆင်သင့်ပါပြီ — ဆွဲရွှေ့၊ လှည့်၊ Filter ထည့်နိုင်သည်' : 'Photo ready — drag, rotate, zoom, filter & layer it!');
+  }
+
+  async function handleAddExtraPhoto(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+      const w = aspect >= 1 ? 300 : Math.round(300 * aspect);
+      const h = aspect >= 1 ? Math.round(300 / aspect) : 300;
+      const item = {
+        id: nextId('photo'),
+        type: 'photo',
+        name: (file.name || 'Photo').slice(0, 18),
+        x: CANVAS_W / 2,
+        y: CANVAS_H / 2,
+        w,
+        h,
+        scale: 1,
+        rotation: 0,
+        flipX: false,
+        flipY: false,
+        opacity: 1,
+        blendMode: 'normal',
+        mask: 'none',
+        visible: true,
+        locked: false,
+        _img: img,
+      };
+      setObjects((prev) => [...prev, item]);
+      setSelectedObjId(item.id);
+      setTool('movePhoto');
+      setActiveTab('photo');
+      const draft = drafts.current.get(draftKey);
+      if (draft) {
+        draft.history.push({ kind: 'object', id: item.id });
+        draft.redo = [];
+        setCanRedo(false);
+      }
+      flashNote(my ? '✓ ဓာတ်ပုံအလွှာအသစ် ထည့်ပြီး — ဆွဲရွှေ့/လှည့်/Mask ထည့်နိုင်သည်' : '✓ Added extra photo layer — drag, scale, rotate & mask it!');
+    } catch {
+      URL.revokeObjectURL(url);
+      setPhotoError(true);
+    }
+  }
+
+  function handleRemoveBg() {
+    const targetImg = selectedObj?.type === 'photo' ? selectedObj._img : guideImage;
+    if (!targetImg?.naturalWidth) {
+      flashNote(my ? 'ဓာတ်ပုံ အရင်တင်ပါ' : 'Upload a photo first to remove its background');
+      return;
+    }
+    setCutoutBusy(true);
+    setTimeout(() => {
+      try {
+        const maxSide = 780;
+        const scale = Math.min(1, maxSide / Math.max(targetImg.naturalWidth, targetImg.naturalHeight));
+        const cw = Math.max(16, Math.round(targetImg.naturalWidth * scale));
+        const ch = Math.max(16, Math.round(targetImg.naturalHeight * scale));
+        const off = document.createElement('canvas');
+        off.width = cw;
+        off.height = ch;
+        const ctx = off.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(targetImg, 0, 0, cw, ch);
+        const src = ctx.getImageData(0, 0, cw, ch);
+        const cutout = removeBackgroundPixels(src.data, cw, ch, { tolerance: bgTolerance, feather: true });
+        ctx.putImageData(new ImageData(cutout, cw, ch), 0, 0);
+        const outImg = new Image();
+        outImg.onload = () => {
+          if (selectedObj?.type === 'photo') {
+            updateSelectedObj({ _img: outImg });
+          } else {
+            setCutoutCache({ src: guideImage, img: outImg });
+          }
+          setCutoutBusy(false);
+          flashNote(my ? '✂️ နောက်ခံ ဖယ်ရှားပြီးပါပြီ (အနားပတ်လည် နူးညံ့ပြီး)' : '✂️ Background removed on-device with soft edge feathering!');
+        };
+        outImg.src = off.toDataURL('image/png');
+      } catch {
+        setCutoutBusy(false);
+        flashNote(my ? 'နောက်ခံ ဖယ်ရှားမရပါ' : 'Could not remove background on this image.');
+      }
+    }, 20);
+  }
+
+  function handleExportPsd() {
+    try {
+      const comp = renderCompositeCanvas(false);
+      const rgba = comp.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, CANVAS_W, CANVAS_H).data;
+      const psdBuf = encodePsdBuffer(rgba, CANVAS_W, CANVAS_H);
+      const blob = new Blob([psdBuf], { type: 'image/vnd.adobe.photoshop' });
+      saveBlobFile(blob, `trendy-studio-${mode}.psd`).then((res) => {
+        if (res?.ok) {
+          flashSaved();
+          flashNote(my ? '✓ Photoshop .PSD ဖိုင် သိမ်းပြီးပါပြီ' : `✓ Exported valid .PSD (${CANVAS_W}×${CANVAS_H} RGBA)!`);
+        } else if (!res?.cancelled) {
+          flashNote(res?.error || 'Could not export .PSD file.');
+        }
+      });
+    } catch {
+      flashNote('Could not generate .PSD file.');
+    }
+  }
+
+  function handleExportCmykPlates() {
+    try {
+      const comp = renderCompositeCanvas(false);
+      const sheet = renderCmykSeparationCanvas(comp);
+      sheet.toBlob(async (blob) => {
+        if (!blob) return;
+        const res = await saveBlobFile(blob, `trendy-cmyk-plates-${mode}.png`);
+        if (res?.ok) {
+          flashSaved();
+          flashNote(my ? '✓ CMYK 4-Plate Print Sheet သိမ်းပြီးပါပြီ' : '✓ Saved CMYK 4-Plate Separation Sheet!');
+        }
+      }, 'image/png');
+    } catch {
+      flashNote('Could not generate CMYK plates.');
+    }
   }
 
   function applyPreset(preset) {
@@ -1010,6 +1242,7 @@ export default function DrawStudio() {
     transformOrigin: 'center center',
     opacity: traceOpacity,
     mixBlendMode: getBlendInfo(photoBlend).css,
+    clipPath: getCssClipPath(photoMask),
     pointerEvents: 'none',
     userSelect: 'none',
   } : {
@@ -1017,6 +1250,7 @@ export default function DrawStudio() {
     inset: 0,
     opacity: traceOpacity,
     mixBlendMode: getBlendInfo(photoBlend).css,
+    clipPath: getCssClipPath(photoMask),
     pointerEvents: 'none',
     userSelect: 'none',
   };
@@ -1037,6 +1271,13 @@ export default function DrawStudio() {
         accept="image/*"
         hidden
         onChange={handleUploadPhoto}
+      />
+      <input
+        ref={extraPhotoInputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={handleAddExtraPhoto}
       />
 
       <header className="draw-header">
@@ -1111,8 +1352,8 @@ export default function DrawStudio() {
               >
                 {hasPhoto && !tracingPhoto && (
                   <div style={photoWrapStyle}>
-                    {needsEdge && effectiveGuide && effectiveGuide !== guideImage ? (
-                      <img src={effectiveGuide.src} alt="" className="draw-layer-img" style={photoImgFilterStyle} draggable={false} />
+                    {(proPreviewUrl || (needsEdge && effectiveGuide && effectiveGuide !== guideImage) || activeCutout) ? (
+                      <img src={proPreviewUrl || effectiveGuide.src} alt="" className="draw-layer-img" style={photoImgFilterStyle} draggable={false} />
                     ) : (
                       <TraceGuide
                         key={traceArtId}
@@ -1128,11 +1369,13 @@ export default function DrawStudio() {
                 {hasPhoto && tracingPhoto && uploadedUrl && (
                   <div style={photoWrapStyle}>
                     <img
-                      key={needsEdge && effectiveGuide !== guideImage ? effectiveGuide?.src : uploadedUrl}
+                      key={proPreviewUrl ? 'pro' : (needsEdge && effectiveGuide !== guideImage ? effectiveGuide?.src : (activeCutout ? 'cutout' : uploadedUrl))}
                       onLoad={(e) => {
-                        if (!needsEdge || effectiveGuide === guideImage) setGuideImage(e.currentTarget);
+                        if (!proPreviewUrl && !activeCutout && (!needsEdge || effectiveGuide === guideImage)) {
+                          setGuideImage(e.currentTarget);
+                        }
                       }}
-                      src={needsEdge && effectiveGuide && effectiveGuide !== guideImage ? effectiveGuide.src : uploadedUrl}
+                      src={proPreviewUrl || (activeCutout && !needsEdge ? activeCutout.src : (needsEdge && effectiveGuide && effectiveGuide !== guideImage ? effectiveGuide.src : uploadedUrl))}
                       alt=""
                       className="draw-layer-img"
                       style={photoImgFilterStyle}
@@ -1256,6 +1499,10 @@ export default function DrawStudio() {
                 <button type="button" className={`draw-qbtn ${tool === 'eyedropper' ? 'is-active' : ''}`} onClick={() => setTool('eyedropper')} title="Color Picker (I)">
                   <Pipette size={15} />
                   <span>{my ? 'ကူး' : 'Pick'}</span>
+                </button>
+                <button type="button" className={`draw-qbtn ${tool === 'heal' ? 'is-active' : ''}`} onClick={() => setTool('heal')} title="Spot Healing Brush">
+                  <Bandage size={15} />
+                  <span>{my ? 'ပြင်' : 'Heal'}</span>
                 </button>
               </div>
               <span className="draw-qsep" aria-hidden="true" />
@@ -1472,15 +1719,73 @@ export default function DrawStudio() {
                       {showOverlayPhoto ? <EyeOff size={14} /> : <Eye size={14} />}
                       {showOverlayPhoto ? (my ? 'ဖျောက်' : 'Hide') : (my ? 'ပြ' : 'Show')}
                     </button>
-                    <button type="button" className="draw-tool-btn" onClick={() => { setPhotoTransform({ ...DEFAULT_PHOTO_TRANSFORM }); setTraceOpacity(1); }}>
+                    <button type="button" className="draw-tool-btn" onClick={() => { setPhotoTransform({ ...DEFAULT_PHOTO_TRANSFORM }); setTraceOpacity(1); setPhotoMask('none'); setCutoutCache({ src: null, img: null }); }}>
                       {my ? 'ပြန်စ' : 'Reset'}
                     </button>
                     {uploadedUrl && (
-                      <button type="button" className="draw-tool-btn" onClick={() => { setUploadedUrl(''); setTraceArtId(PICTURES[0].artId); setActivePreset('original'); }}>
+                      <button type="button" className="draw-tool-btn" onClick={() => { setUploadedUrl(''); setTraceArtId(PICTURES[0].artId); setActivePreset('original'); setCutoutCache({ src: null, img: null }); setPhotoMask('none'); }}>
                         {my ? 'ပုံဖယ်' : 'Remove'}
                       </button>
                     )}
                   </div>
+
+                  <div className="draw-panel-divider" />
+                  <p className="draw-panel-label">{my ? 'နောက်ခံဖယ်ရှား (Cutout)' : 'Smart Background Removal'}</p>
+                  <label className="draw-slider-row">
+                    <span>{my ? 'Sensitivity' : 'Tolerance'}</span>
+                    <input type="range" min="10" max="110" value={bgTolerance} onChange={(e) => setBgTolerance(Number(e.target.value))} />
+                    <b>{bgTolerance}</b>
+                  </label>
+                  <div className="draw-btn-grid cols-2">
+                    <button type="button" className="draw-primary-wide" disabled={cutoutBusy} onClick={handleRemoveBg}>
+                      <Scissors size={14} /> {cutoutBusy ? 'Cutting…' : (my ? 'နောက်ခံဖယ်' : 'Remove BG')}
+                    </button>
+                    <button type="button" className="draw-tool-btn" onClick={() => extraPhotoInputRef.current?.click()}>
+                      <ImageIcon size={14} /> {my ? '+ ပုံထပ်တင်' : '+ Add Layer'}
+                    </button>
+                  </div>
+
+                  <p className="draw-panel-label">{my ? 'Layer Mask (ပုံဖြတ်ဘောင်)' : 'Clipping Mask'}</p>
+                  <div className="draw-preset-grid">
+                    {MASK_OPTIONS.map((m) => {
+                      const activeMask = selectedObj?.type === 'photo' ? (selectedObj.mask || 'none') : photoMask;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          className={`draw-preset-chip ${activeMask === m.id ? 'is-active' : ''}`}
+                          onClick={() => {
+                            if (selectedObj?.type === 'photo') updateSelectedObj({ mask: m.id });
+                            else setPhotoMask(m.id);
+                          }}
+                        >
+                          {my ? m.my : m.en}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {selectedObj?.type === 'photo' && (
+                    <>
+                      <div className="draw-panel-divider" />
+                      <p className="draw-panel-label">{my ? 'ရွေးထားသော ဓာတ်ပုံအလွှာ' : `Selected Photo · ${selectedObj.name}`}</p>
+                      <label className="draw-slider-row">
+                        <span>{my ? 'အကြီး/သေး' : 'Scale'}</span>
+                        <input type="range" min="0.2" max="3" step="0.05" value={selectedObj.scale || 1} onChange={(e) => updateSelectedObj({ scale: Number(e.target.value) })} />
+                        <b>{Math.round((selectedObj.scale || 1) * 100)}%</b>
+                      </label>
+                      <label className="draw-slider-row">
+                        <span>{my ? 'လှည့်' : 'Rotate'}</span>
+                        <input type="range" min="-180" max="180" value={selectedObj.rotation || 0} onChange={(e) => updateSelectedObj({ rotation: Number(e.target.value) })} />
+                        <b>{selectedObj.rotation || 0}°</b>
+                      </label>
+                      <label className="draw-slider-row">
+                        <span>{my ? 'ထင်ရှားမှု' : 'Opacity'}</span>
+                        <input type="range" min="0.05" max="1" step="0.05" value={selectedObj.opacity ?? 1} onChange={(e) => updateSelectedObj({ opacity: Number(e.target.value) })} />
+                        <b>{Math.round((selectedObj.opacity ?? 1) * 100)}%</b>
+                      </label>
+                    </>
+                  )}
                   <p className="draw-panel-note">
                     {my ? '🔒 ဓာတ်ပုံများကို ဖုန်း/စက်ထဲတွင်သာ ပြင်ဆင်ပါသည်။ ဆာဗာသို့ မတင်ပါ။' : '🔒 Edited 100% on-device — photos never leave your phone or computer.'}
                   </p>
@@ -1539,10 +1844,102 @@ export default function DrawStudio() {
                   <button
                     type="button"
                     className="draw-tool-btn"
-                    onClick={() => { setActivePreset('original'); setPhotoAdjust({ ...DEFAULT_ADJUSTMENTS }); }}
+                    onClick={() => {
+                      setActivePreset('original');
+                      setPhotoAdjust({ ...DEFAULT_ADJUSTMENTS });
+                      setProColor({
+                        ...DEFAULT_PRO_COLOR,
+                        hsl: Object.fromEntries(HSL_BANDS.map((b) => [b.id, { hue: 0, sat: 0 }])),
+                      });
+                    }}
                   >
                     <RotateCcw size={14} /> {my ? 'အလင်း/အရောင် ပြန်စ' : 'Reset Adjustments'}
                   </button>
+
+                  <details className="draw-pro-details">
+                    <summary>{my ? '⚡ Pro Color: Levels · Curves · HSL · CMYK' : '⚡ Pro Color: Levels · Curves · HSL · CMYK'}</summary>
+                    <div className="draw-panel" style={{ marginTop: 10 }}>
+                      <p className="draw-panel-label">Levels</p>
+                      <label className="draw-slider-row">
+                        <span>Black</span>
+                        <input type="range" min="0" max="100" value={proColor.blackPoint} onChange={(e) => setProColor((p) => ({ ...p, blackPoint: Number(e.target.value) }))} />
+                        <b>{proColor.blackPoint}</b>
+                      </label>
+                      <label className="draw-slider-row">
+                        <span>Midtone</span>
+                        <input type="range" min="0.4" max="2.2" step="0.05" value={proColor.midtone} onChange={(e) => setProColor((p) => ({ ...p, midtone: Number(e.target.value) }))} />
+                        <b>{proColor.midtone.toFixed(2)}</b>
+                      </label>
+                      <label className="draw-slider-row">
+                        <span>White</span>
+                        <input type="range" min="155" max="255" value={proColor.whitePoint} onChange={(e) => setProColor((p) => ({ ...p, whitePoint: Number(e.target.value) }))} />
+                        <b>{proColor.whitePoint}</b>
+                      </label>
+
+                      <p className="draw-panel-label">Tone Curve</p>
+                      <label className="draw-slider-row">
+                        <span>Shadows</span>
+                        <input type="range" min="-50" max="50" value={proColor.curveShadows} onChange={(e) => setProColor((p) => ({ ...p, curveShadows: Number(e.target.value) }))} />
+                        <b>{proColor.curveShadows}</b>
+                      </label>
+                      <label className="draw-slider-row">
+                        <span>Highlights</span>
+                        <input type="range" min="-50" max="50" value={proColor.curveHighlights} onChange={(e) => setProColor((p) => ({ ...p, curveHighlights: Number(e.target.value) }))} />
+                        <b>{proColor.curveHighlights}</b>
+                      </label>
+
+                      <p className="draw-panel-label">HSL Color Mixer</p>
+                      <div className="draw-hsl-bands">
+                        {HSL_BANDS.map((b) => (
+                          <button
+                            key={b.id}
+                            type="button"
+                            className={`draw-hsl-dot ${activeHslBand === b.id ? 'is-active' : ''}`}
+                            style={{ background: b.color }}
+                            title={b.label}
+                            onClick={() => setActiveHslBand(b.id)}
+                          />
+                        ))}
+                      </div>
+                      <label className="draw-slider-row">
+                        <span>{activeHslBand} Hue</span>
+                        <input
+                          type="range"
+                          min="-60"
+                          max="60"
+                          value={proColor.hsl[activeHslBand]?.hue || 0}
+                          onChange={(e) => setProColor((p) => ({
+                            ...p,
+                            hsl: { ...p.hsl, [activeHslBand]: { ...p.hsl[activeHslBand], hue: Number(e.target.value) } },
+                          }))}
+                        />
+                        <b>{proColor.hsl[activeHslBand]?.hue || 0}°</b>
+                      </label>
+                      <label className="draw-slider-row">
+                        <span>{activeHslBand} Sat</span>
+                        <input
+                          type="range"
+                          min="-100"
+                          max="100"
+                          value={proColor.hsl[activeHslBand]?.sat || 0}
+                          onChange={(e) => setProColor((p) => ({
+                            ...p,
+                            hsl: { ...p.hsl, [activeHslBand]: { ...p.hsl[activeHslBand], sat: Number(e.target.value) } },
+                          }))}
+                        />
+                        <b>{proColor.hsl[activeHslBand]?.sat || 0}%</b>
+                      </label>
+
+                      <div className="draw-panel-divider" />
+                      <label className="draw-check">
+                        <input type="checkbox" checked={proColor.cmykProof} onChange={(e) => setProColor((p) => ({ ...p, cmykProof: e.target.checked }))} />
+                        {my ? 'CMYK ပုံနှိပ်အရောင် ကြိုကြည့်' : 'CMYK Print Soft-Proof'}
+                      </label>
+                      <button type="button" className="draw-tool-btn" onClick={handleExportCmykPlates}>
+                        <Download size={14} /> {my ? 'CMYK 4-Plate Sheet ထုတ်မယ်' : 'Export CMYK 4-Plate Sheet'}
+                      </button>
+                    </div>
+                  </details>
                 </div>
               )}
 
@@ -1697,7 +2094,7 @@ export default function DrawStudio() {
                     <button type="button" className="draw-tool-btn" onClick={() => addTextLayer()}>
                       <Type size={14} /> {my ? '+ စာအလွှာ' : '+ Text Layer'}
                     </button>
-                    <button type="button" className="draw-tool-btn" onClick={() => fileInputRef.current?.click()}>
+                    <button type="button" className="draw-tool-btn" onClick={() => extraPhotoInputRef.current?.click()}>
                       <ImageIcon size={14} /> {my ? '+ ဓာတ်ပုံအလွှာ' : '+ Photo Layer'}
                     </button>
                   </div>
@@ -1708,8 +2105,8 @@ export default function DrawStudio() {
                       <button type="button" className="draw-icon-btn" onClick={() => setObjects((prev) => prev.map((o) => o.id === obj.id ? { ...o, visible: o.visible === false } : o))} aria-label="Toggle visibility">
                         {obj.visible === false ? <EyeOff size={14} /> : <Eye size={14} />}
                       </button>
-                      <button type="button" className="draw-layer-name" onClick={() => { setSelectedObjId(obj.id); setTool(obj.type === 'text' ? 'text' : 'shape'); setActiveTab('design'); }}>
-                        {obj.type === 'text' ? `T · ${obj.text.slice(0, 16)}` : `◆ · ${obj.kind}`}
+                      <button type="button" className="draw-layer-name" onClick={() => { setSelectedObjId(obj.id); if (obj.type === 'photo') { setTool('movePhoto'); setActiveTab('photo'); } else { setTool(obj.type === 'text' ? 'text' : 'shape'); setActiveTab('design'); } }}>
+                        {obj.type === 'text' ? `T · ${obj.text.slice(0, 16)}` : obj.type === 'photo' ? `🖼 · ${obj.name || 'Photo'}` : `◆ · ${obj.kind}`}
                       </button>
                       <button type="button" className="draw-icon-btn" disabled={revIdx === 0} onClick={() => moveObjLayer(obj.id, 1)} aria-label="Move layer up"><ArrowUp size={13} /></button>
                       <button type="button" className="draw-icon-btn" disabled={revIdx === objects.length - 1} onClick={() => moveObjLayer(obj.id, -1)} aria-label="Move layer down"><ArrowDown size={13} /></button>
@@ -1775,9 +2172,14 @@ export default function DrawStudio() {
                     <input type="color" value={bgColor === 'transparent' ? '#ffffff' : bgColor} onChange={(e) => setBgColor(e.target.value)} aria-label="Custom background color" />
                   </div>
 
-                  <button type="button" className="draw-tool-btn" onClick={flattenPhotoAndArt}>
-                    <Layers size={14} /> {my ? 'အလွှာအားလုံး ပေါင်းမယ်' : 'Flatten Layers'}
-                  </button>
+                  <div className="draw-btn-grid cols-2">
+                    <button type="button" className="draw-tool-btn" onClick={flattenPhotoAndArt}>
+                      <Layers size={14} /> {my ? 'ပေါင်းမယ်' : 'Flatten'}
+                    </button>
+                    <button type="button" className="draw-primary-wide" onClick={handleExportPsd}>
+                      <FileCode2 size={14} /> {my ? '.PSD ထုတ်မယ်' : 'Export .PSD'}
+                    </button>
+                  </div>
                 </div>
               )}
 

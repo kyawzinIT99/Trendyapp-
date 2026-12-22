@@ -7,6 +7,7 @@ import {
   FILTER_PRESETS,
   FONT_OPTIONS,
   SHAPE_TOOLS,
+  applyAdjustmentsToImageData,
   buildCssFilter,
   clampTransform,
   drawBackground,
@@ -14,6 +15,7 @@ import {
   getBlendInfo,
   hitTestPhotoLayer,
   hitTestTextLayer,
+  isDefaultAdjustments,
   renderDesignObjects,
   renderPhotoLayer,
   rgbToHex,
@@ -166,7 +168,15 @@ function saveDraftMeta(draftKey, meta) {
       safeMeta.drawVisible === false ||
       safeMeta.photoBlend !== 'normal' ||
       safeMeta.activePreset !== 'original' ||
-      (safeMeta.photoMask && safeMeta.photoMask !== 'none');
+      (safeMeta.photoMask && safeMeta.photoMask !== 'none') ||
+      (safeMeta.photoAdjust && !isDefaultAdjustments(safeMeta.photoAdjust)) ||
+      Boolean(safeMeta.proColor?.cmykProof) ||
+      Number(safeMeta.proColor?.blackPoint || 0) !== 0 ||
+      Number(safeMeta.proColor?.midtone ?? 1) !== 1 ||
+      Number(safeMeta.proColor?.whitePoint ?? 255) !== 255 ||
+      Number(safeMeta.proColor?.curveShadows || 0) !== 0 ||
+      Number(safeMeta.proColor?.curveHighlights || 0) !== 0 ||
+      hasActiveHsl(safeMeta.proColor?.hsl);
     if (hasContent) {
       localStorage.setItem(`${draftKey}:meta`, JSON.stringify(safeMeta));
     } else {
@@ -300,6 +310,8 @@ export default function DrawStudio() {
     hasActiveHsl(proColor.hsl)
   ), [proColor]);
 
+  // Live WYSIWYG pixel preview when Pro Color (Levels/Curves/HSL/CMYK) is active.
+  // Applies photoAdjust FIRST, then Levels/Curves -> HSL -> CMYK (exact same order as export!).
   useEffect(() => {
     if (!hasProColorActive || !effectiveGuide?.naturalWidth) {
       setProPreviewUrl('');
@@ -308,7 +320,7 @@ export default function DrawStudio() {
     let cancelled = false;
     const timer = setTimeout(() => {
       try {
-        const maxSide = 640;
+        const maxSide = 720;
         const scale = Math.min(1, maxSide / Math.max(effectiveGuide.naturalWidth, effectiveGuide.naturalHeight));
         const cw = Math.max(16, Math.round(effectiveGuide.naturalWidth * scale));
         const ch = Math.max(16, Math.round(effectiveGuide.naturalHeight * scale));
@@ -316,8 +328,13 @@ export default function DrawStudio() {
         off.width = cw;
         off.height = ch;
         const ctx = off.getContext('2d', { willReadFrequently: true });
+        if (Number(photoAdjust.blur) > 0 && 'filter' in ctx) {
+          ctx.filter = `blur(${photoAdjust.blur}px)`;
+        }
         ctx.drawImage(effectiveGuide, 0, 0, cw, ch);
+        ctx.filter = 'none';
         const imgData = ctx.getImageData(0, 0, cw, ch);
+        if (!isDefaultAdjustments(photoAdjust)) applyAdjustmentsToImageData(imgData.data, photoAdjust);
         applyLevelsAndCurves(imgData.data, proColor);
         applyHslMixer(imgData.data, proColor.hsl);
         if (proColor.cmykProof) applyCmykSoftProof(imgData.data);
@@ -326,12 +343,12 @@ export default function DrawStudio() {
       } catch {
         if (!cancelled) setProPreviewUrl('');
       }
-    }, 80);
+    }, 60);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [hasProColorActive, effectiveGuide, proColor]);
+  }, [hasProColorActive, effectiveGuide, photoAdjust, proColor]);
 
   useEffect(() => {
     if (!needsEdge || !guideImage?.naturalWidth) return undefined;
@@ -389,6 +406,17 @@ export default function DrawStudio() {
         if (Number.isFinite(meta.traceOpacity)) setTraceOpacity(meta.traceOpacity);
         if (typeof meta.photoBlend === 'string') setPhotoBlend(meta.photoBlend);
         if (typeof meta.photoLocked === 'boolean') setPhotoLocked(meta.photoLocked);
+        if (typeof meta.photoMask === 'string') setPhotoMask(meta.photoMask);
+        if (meta.proColor && typeof meta.proColor === 'object') {
+          setProColor({
+            ...DEFAULT_PRO_COLOR,
+            ...meta.proColor,
+            hsl: {
+              ...Object.fromEntries(HSL_BANDS.map((b) => [b.id, { hue: 0, sat: 0 }])),
+              ...(meta.proColor.hsl || {}),
+            },
+          });
+        }
       }
     }
     setCanRedo(draft.redo.length > 0);
@@ -413,10 +441,13 @@ export default function DrawStudio() {
       traceOpacity,
       photoBlend,
       photoLocked,
+      photoMask,
+      proColor,
     });
   }, [
     draftKey, objects, bgColor, drawVisible, drawOpacity, drawBlend, drawLocked,
     photoTransform, photoAdjust, activePreset, traceOpacity, photoBlend, photoLocked,
+    photoMask, proColor,
   ]);
 
   useEffect(() => {
@@ -992,6 +1023,7 @@ export default function DrawStudio() {
     setUploadedUrl(url);
     setEdgeCache({ src: null, style: null, img: null });
     setCutoutCache({ src: null, img: null });
+    setProPreviewUrl('');
     setPhotoMask('none');
     setMode('trace');
     setShowOverlayPhoto(true);
@@ -1014,6 +1046,25 @@ export default function DrawStudio() {
       const img = new Image();
       img.src = url;
       await img.decode();
+      // If no main editable photo is loaded yet, promote this upload so Adjust/Filters/Cutout work immediately!
+      if (!guideImage?.naturalWidth && (!uploadedUrl || (mode === 'trace' && tracingPhoto && !uploadedUrl))) {
+        const id = await identifyPhoto(file);
+        finishInteraction();
+        setPhotoId(id);
+        setTraceArtId('photo');
+        setUploadedUrl(url);
+        setEdgeCache({ src: null, style: null, img: null });
+        setCutoutCache({ src: null, img: null });
+        setPhotoMask('none');
+        setMode('trace');
+        setShowOverlayPhoto(true);
+        setTraceOpacity(1);
+        setPhotoTransform({ ...DEFAULT_PHOTO_TRANSFORM });
+        setTool('movePhoto');
+        setActiveTab('adjust');
+        flashNote(my ? '✓ ဓာတ်ပုံ တင်ပြီး — Filter & Adjust များကို ချက်ချင်း ပြင်နိုင်ပါပြီ' : '✓ Photo loaded — Filters, Adjust, BG Cutout & Masks ready!');
+        return;
+      }
       const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
       const w = aspect >= 1 ? 300 : Math.round(300 * aspect);
       const h = aspect >= 1 ? Math.round(300 / aspect) : 300;
@@ -1075,7 +1126,11 @@ export default function DrawStudio() {
         const ctx = off.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(targetImg, 0, 0, cw, ch);
         const src = ctx.getImageData(0, 0, cw, ch);
-        const cutout = removeBackgroundPixels(src.data, cw, ch, { tolerance: bgTolerance, feather: true });
+        const { data: cutout, removedPercent } = removeBackgroundPixels(src.data, cw, ch, {
+          tolerance: bgTolerance,
+          feather: true,
+          returnStats: true,
+        });
         ctx.putImageData(new ImageData(cutout, cw, ch), 0, 0);
         const outImg = new Image();
         outImg.onload = () => {
@@ -1084,8 +1139,16 @@ export default function DrawStudio() {
           } else {
             setCutoutCache({ src: guideImage, img: outImg });
           }
+          // Reveal transparent checkerboard automatically so users immediately see the cutout!
+          if (removedPercent > 0 && bgColor === '#ffffff') {
+            setBgColor('transparent');
+          }
           setCutoutBusy(false);
-          flashNote(my ? '✂️ နောက်ခံ ဖယ်ရှားပြီးပါပြီ (အနားပတ်လည် နူးညံ့ပြီး)' : '✂️ Background removed on-device with soft edge feathering!');
+          flashNote(
+            removedPercent > 0
+              ? (my ? `✂️ နောက်ခံ ${removedPercent}% ဖယ်ပြီးပါပြီ (အကွက်ကျား = transparent)` : `✂️ Removed ${removedPercent}% background! Checkerboard = transparent.`)
+              : (my ? 'နောက်ခံ မတွေ့ပါ — Tolerance ကို ၆၀+ တင်ပြီး ပြန်စမ်းပါ' : 'No edge background matched — raise Tolerance (60+) and try again.'),
+          );
         };
         outImg.src = off.toDataURL('image/png');
       } catch {
@@ -1257,7 +1320,8 @@ export default function DrawStudio() {
     pointerEvents: 'none',
     userSelect: 'none',
   };
-  const photoImgFilterStyle = { filter: photoFilterCss };
+  // When proPreviewUrl is already baked with photoAdjust + Levels/Curves/HSL/CMYK, do NOT double-apply CSS filter!
+  const photoImgFilterStyle = { filter: proPreviewUrl ? 'none' : photoFilterCss };
 
   const stageBgStyle = mode === 'scratch'
     ? { background: foilCss }
@@ -1372,7 +1436,6 @@ export default function DrawStudio() {
                 {hasPhoto && tracingPhoto && uploadedUrl && (
                   <div style={photoWrapStyle}>
                     <img
-                      key={proPreviewUrl ? 'pro' : (needsEdge && effectiveGuide !== guideImage ? effectiveGuide?.src : (activeCutout ? 'cutout' : uploadedUrl))}
                       onLoad={(e) => {
                         if (!proPreviewUrl && !activeCutout && (!needsEdge || effectiveGuide === guideImage)) {
                           setGuideImage(e.currentTarget);

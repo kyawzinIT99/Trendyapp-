@@ -53,53 +53,73 @@ function colorDist(r1, g1, b1, r2, g2, b2) {
 }
 
 /**
- * Smart edge-seeded background removal (flood-fill from border corners/edges).
- * Leaves interior pixels matching the background color intact (e.g., white eyes/teeth).
+ * Smart multi-seed edge background removal (flood-fill from border seeds + soft edge feathering).
+ * Works on BOTH solid/white studio backdrops AND gradient/sky/two-tone photo backgrounds,
+ * while protecting enclosed interior whites (eyes/teeth/shirts) inside the subject.
  */
-export function removeBackgroundPixels(data, width, height, { tolerance = 38, feather = true } = {}) {
+export function removeBackgroundPixels(data, width, height, { tolerance = 42, feather = true, returnStats = false } = {}) {
   const out = new Uint8ClampedArray(data);
   const w = Math.max(1, width | 0);
   const h = Math.max(1, height | 0);
-  const tol = Math.max(5, Math.min(180, Number(tolerance) || 38));
+  const tol = Math.max(6, Math.min(180, Number(tolerance) || 42));
   const softTol = feather ? tol + 24 : tol;
+  const stepTol = Math.max(10, Math.min(48, tol * 0.55));
 
-  // Estimate dominant edge color from the 4 corners
-  const sampleCoords = [
+  // Build up to 6 local border color seeds (top-left, top-mid, top-right, bottom-left, bottom-right, side-mids)
+  const seedPoints = [
     [0, 0],
     [w - 1, 0],
+    [Math.floor(w / 2), 0],
     [0, h - 1],
     [w - 1, h - 1],
-    [Math.floor(w / 2), 0],
-    [Math.floor(w / 2), h - 1],
+    [0, Math.floor(h / 2)],
+    [w - 1, Math.floor(h / 2)],
   ];
-  let sr = 0;
-  let sg = 0;
-  let sb = 0;
-  for (const [sx, sy] of sampleCoords) {
+  const seeds = [];
+  for (const [sx, sy] of seedPoints) {
     const idx = (sy * w + sx) * 4;
-    sr += data[idx];
-    sg += data[idx + 1];
-    sb += data[idx + 2];
+    if (data[idx + 3] < 20) continue;
+    const c = [data[idx], data[idx + 1], data[idx + 2]];
+    // Deduplicate very similar seeds to keep matching crisp
+    if (!seeds.some((s) => colorDist(s[0], s[1], s[2], c[0], c[1], c[2]) < 16)) {
+      seeds.push(c);
+    }
   }
-  sr = Math.round(sr / sampleCoords.length);
-  sg = Math.round(sg / sampleCoords.length);
-  sb = Math.round(sb / sampleCoords.length);
+  const minSeedDist = (p) => {
+    let best = 999;
+    const r = data[p];
+    const g = data[p + 1];
+    const b = data[p + 2];
+    for (let i = 0; i < seeds.length; i += 1) {
+      const s = seeds[i];
+      const d = colorDist(r, g, b, s[0], s[1], s[2]);
+      if (d < best) best = d;
+    }
+    return best;
+  };
 
   const total = w * h;
   const visited = new Uint8Array(total);
   const removed = new Uint8Array(total);
   const stack = new Int32Array(total);
   let sp = 0;
+  let removedCount = 0;
 
-  const tryPush = (x, y) => {
+  const tryPush = (x, y, fromP = -1) => {
     const pos = y * w + x;
     if (visited[pos]) return;
     const p = pos * 4;
-    const dist = colorDist(data[p], data[p + 1], data[p + 2], sr, sg, sb);
-    if (dist <= tol) {
+    const dist = minSeedDist(p);
+    // Allow gradual sky/gradient shifts along connected background pixels,
+    // while blocking hard subject edges.
+    const neighborOk = fromP < 0
+      ? dist <= tol
+      : (dist <= tol || (dist <= tol * 1.4 && colorDist(data[p], data[p + 1], data[p + 2], data[fromP], data[fromP + 1], data[fromP + 2]) <= stepTol));
+    if (neighborOk) {
       visited[pos] = 1;
       removed[pos] = 1;
       out[p + 3] = 0;
+      removedCount += 1;
       stack[sp++] = pos;
     }
   };
@@ -115,12 +135,13 @@ export function removeBackgroundPixels(data, width, height, { tolerance = 38, fe
 
   while (sp > 0) {
     const pos = stack[--sp];
+    const p = pos * 4;
     const x = pos % w;
     const y = (pos - x) / w;
-    if (x > 0) tryPush(x - 1, y);
-    if (x + 1 < w) tryPush(x + 1, y);
-    if (y > 0) tryPush(x, y - 1);
-    if (y + 1 < h) tryPush(x, y + 1);
+    if (x > 0) tryPush(x - 1, y, p);
+    if (x + 1 < w) tryPush(x + 1, y, p);
+    if (y > 0) tryPush(x, y - 1, p);
+    if (y + 1 < h) tryPush(x, y + 1, p);
   }
 
   // Soft 1px edge feather so cutout looks smooth rather than jagged
@@ -132,7 +153,7 @@ export function removeBackgroundPixels(data, width, height, { tolerance = 38, fe
         const touchesRemoved = removed[pos - 1] || removed[pos + 1] || removed[pos - w] || removed[pos + w];
         if (!touchesRemoved) continue;
         const p = pos * 4;
-        const dist = colorDist(data[p], data[p + 1], data[p + 2], sr, sg, sb);
+        const dist = minSeedDist(p);
         if (dist <= softTol) {
           const factor = Math.max(0, Math.min(1, (dist - tol * 0.65) / (softTol - tol * 0.65)));
           out[p + 3] = Math.round(out[p + 3] * factor);
@@ -141,6 +162,9 @@ export function removeBackgroundPixels(data, width, height, { tolerance = 38, fe
     }
   }
 
+  if (returnStats) {
+    return { data: out, removedPercent: Math.round((removedCount / Math.max(1, total)) * 100) };
+  }
   return out;
 }
 

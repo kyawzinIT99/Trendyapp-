@@ -1785,6 +1785,14 @@ body {
   border: 2px solid #cbd5e1;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
 }
+@media (max-width: 899px) {
+  .draw-stage-wrap {
+    position: sticky;
+    top: max(6px, env(safe-area-inset-top));
+    z-index: 4;
+    background: #f5f3fa;
+  }
+}
 .draw-stage {
   position: relative;
   width: 100%;

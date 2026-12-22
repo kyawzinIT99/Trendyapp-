@@ -35,6 +35,33 @@ test('removeBackgroundPixels cuts out border-connected white background and keep
   assert.equal(out[(1 * w + 1) * 4 + 3], 255);
   // Enclosed white eye/tooth pixel inside subject is PROTECTED (alpha 255)
   assert.equal(out[(2 * w + 2) * 4 + 3], 255);
+
+  const statsRes = removeBackgroundPixels(data, w, h, { tolerance: 35, feather: false, returnStats: true });
+  assert.equal(statsRes.removedPercent, 64); // 16 of 25 outer border pixels removed
+});
+
+test('removeBackgroundPixels handles two-tone gradient backgrounds (sky top + dark bottom)', () => {
+  const w = 5;
+  const h = 5;
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const p = (y * w + x) * 4;
+      const isSubject = x === 2 && y === 2;
+      if (isSubject) {
+        data[p] = 220; data[p + 1] = 40; data[p + 2] = 40; data[p + 3] = 255; // red subject
+      } else if (y < 2) {
+        data[p] = 180; data[p + 1] = 215; data[p + 2] = 250; data[p + 3] = 255; // blue sky
+      } else {
+        data[p] = 35; data[p + 1] = 40; data[p + 2] = 45; data[p + 3] = 255; // dark table/floor
+      }
+    }
+  }
+  const { data: out, removedPercent } = removeBackgroundPixels(data, w, h, { tolerance: 30, feather: false, returnStats: true });
+  assert.equal(out[3], 0);                       // top sky removed
+  assert.equal(out[(4 * w + 0) * 4 + 3], 0);     // bottom dark removed
+  assert.equal(out[(2 * w + 2) * 4 + 3], 255);   // red subject protected!
+  assert.equal(removedPercent, 96);              // 24/25 background removed
 });
 
 test('buildToneLut and applyLevelsAndCurves shape shadows and highlights accurately', () => {

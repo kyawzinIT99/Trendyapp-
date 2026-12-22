@@ -25,15 +25,18 @@ import {
   HSL_BANDS,
   MASK_OPTIONS,
   applyCmykSoftProof,
+  applyCutoutBrushSpot,
   applyHealingSpot,
   applyHslMixer,
   applyLevelsAndCurves,
   encodePsdBuffer,
   getCssClipPath,
   hasActiveHsl,
+  magicWandErasePixels,
   removeBackgroundPixels,
   renderCmykSeparationCanvas,
 } from './proPhotoEngine.js';
+import { runAiBackgroundRemoval } from './aiBgRemoval.js';
 import { photoToColoringImage } from './photoToColoring.js';
 import {
   ArrowLeft,
@@ -68,6 +71,7 @@ import {
   Trash2,
   Type,
   Unlock,
+  Wand2,
 } from 'lucide-react';
 import { PICTURES } from './catalog.js';
 import ScratchFactsCard from './ScratchFactsCard.jsx';
@@ -233,6 +237,8 @@ export default function DrawStudio() {
   const [activePreset, setActivePreset] = useState('original');
   const [photoMask, setPhotoMask] = useState('none');
   const [bgTolerance, setBgTolerance] = useState(38);
+  const [bgSoftness, setBgSoftness] = useState(22);
+  const [cutoutBrushSize, setCutoutBrushSize] = useState(34);
   const [cutoutCache, setCutoutCache] = useState({ src: null, img: null });
   const [cutoutBusy, setCutoutBusy] = useState(false);
   const [proColor, setProColor] = useState(() => ({
@@ -274,6 +280,9 @@ export default function DrawStudio() {
   const uploadId = useRef(0);
   const savedTimerRef = useRef(null);
   const noteTimerRef = useRef(null);
+  const cutoutWorkRef = useRef(null);
+  const cutoutDirtyRef = useRef(false);
+  const cutoutBusyStrokeRef = useRef(false);
 
   const erasing = tool === 'erase';
   const tracingPhoto = traceArtId === 'photo';
@@ -513,6 +522,11 @@ export default function DrawStudio() {
     const drag = dragRef.current;
     if (drag && (e?.pointerId == null || e.pointerId === drag.id)) {
       dragRef.current = null;
+      if (drag.type === 'cutoutBrush' && cutoutDirtyRef.current && drag.ws) {
+        cutoutDirtyRef.current = false;
+        commitCutoutWorkspace(drag.ws, drag.mode === 'erase');
+        return;
+      }
       if (drag.type === 'shape' && drag.shape) {
         const dx = Math.abs(drag.shape.x2 - drag.shape.x1);
         const dy = Math.abs(drag.shape.y2 - drag.shape.y1);
@@ -844,6 +858,62 @@ export default function DrawStudio() {
       return;
     }
 
+    if (tool === 'wand') {
+      const ws = ensureCutoutWorkspace();
+      if (!ws) {
+        flashNote(my ? 'ဓာတ်ပုံ အရင်တင်ပါ' : 'Upload a photo first to use Magic Wand');
+        return;
+      }
+      const mapped = mapCanvasPointToPhoto(pt, ws);
+      if (!mapped) {
+        flashNote(my ? 'ဓာတ်ပုံပေါ်တွင် တိုက်ရိုက်နှိပ်ပါ' : 'Tap directly on the photo area you want to erase');
+        return;
+      }
+      const cur = ws.workCtx.getImageData(0, 0, ws.cw, ws.ch);
+      const { data: nextData, removedCount, removedPercent } = magicWandErasePixels(
+        cur.data,
+        ws.cw,
+        ws.ch,
+        mapped.px,
+        mapped.py,
+        { tolerance: bgTolerance, feather: true },
+      );
+      if (removedCount === 0) {
+        flashNote(my ? 'ဖျက်ရန် နေရာ မတွေ့ပါ' : 'Already transparent here — tap a leftover background spot');
+        return;
+      }
+      ws.workCtx.putImageData(new ImageData(nextData, ws.cw, ws.ch), 0, 0);
+      commitCutoutWorkspace(ws, true);
+      flashNote(my ? `🪄 နေရာ ${removedPercent}% ဖယ်ရှားပြီး` : `🪄 Erased ${removedPercent}% connected background pocket`);
+      return;
+    }
+
+    if (tool === 'bgErase' || tool === 'bgRestore') {
+      const ws = ensureCutoutWorkspace();
+      if (!ws) {
+        flashNote(my ? 'ဓာတ်ပုံ အရင်တင်ပါ' : 'Upload a photo first to edit cutout edges');
+        return;
+      }
+      const mapped = mapCanvasPointToPhoto(pt, ws);
+      dragRef.current = {
+        id: e.pointerId,
+        type: 'cutoutBrush',
+        mode: tool === 'bgRestore' ? 'restore' : 'erase',
+        ws,
+      };
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      if (mapped) {
+        const radiusPx = Math.max(6, Math.round(cutoutBrushSize * mapped.scaleRatio));
+        const cur = ws.workCtx.getImageData(0, 0, ws.cw, ws.ch);
+        if (applyCutoutBrushSpot(cur.data, ws.origData, ws.cw, ws.ch, mapped.px, mapped.py, radiusPx, dragRef.current.mode)) {
+          ws.workCtx.putImageData(cur, 0, 0);
+          cutoutDirtyRef.current = true;
+          scheduleCutoutPreviewCommit(ws);
+        }
+      }
+      return;
+    }
+
     if (tool === 'movePhoto') {
       const hitExtra = hitTestPhotoLayer(objects, pt.x, pt.y);
       if (hitExtra) {
@@ -947,7 +1017,7 @@ export default function DrawStudio() {
 
   function handlePointerMove(e) {
     const pt = getPoint(e);
-    if (e.pointerType === 'mouse' && (tool === 'brush' || tool === 'erase')) {
+    if (e.pointerType === 'mouse' && (tool === 'brush' || tool === 'erase' || tool === 'bgErase' || tool === 'bgRestore')) {
       setCursorPt({ x: (pt.x / CANVAS_W) * 100, y: (pt.y / CANVAS_H) * 100 });
     } else if (cursorPt) {
       setCursorPt(null);
@@ -955,6 +1025,19 @@ export default function DrawStudio() {
 
     const drag = dragRef.current;
     if (drag?.id === e.pointerId) {
+      if (drag.type === 'cutoutBrush') {
+        const mapped = mapCanvasPointToPhoto(pt, drag.ws);
+        if (mapped) {
+          const radiusPx = Math.max(6, Math.round(cutoutBrushSize * mapped.scaleRatio));
+          const cur = drag.ws.workCtx.getImageData(0, 0, drag.ws.cw, drag.ws.ch);
+          if (applyCutoutBrushSpot(cur.data, drag.ws.origData, drag.ws.cw, drag.ws.ch, mapped.px, mapped.py, radiusPx, drag.mode)) {
+            drag.ws.workCtx.putImageData(cur, 0, 0);
+            cutoutDirtyRef.current = true;
+            scheduleCutoutPreviewCommit(drag.ws);
+          }
+        }
+        return;
+      }
       if (drag.type === 'movePhoto') {
         const dx = pt.x - drag.startX;
         const dy = pt.y - drag.startY;
@@ -1058,6 +1141,7 @@ export default function DrawStudio() {
     setUploadedUrl(url);
     setEdgeCache({ src: null, style: null, img: null });
     setCutoutCache({ src: null, img: null });
+    cutoutWorkRef.current = null;
     setProPreviewUrl('');
     setPhotoMask('none');
     setMode('trace');
@@ -1140,6 +1224,188 @@ export default function DrawStudio() {
     }
   }
 
+  function getActiveCutoutTarget() {
+    if (selectedObj?.type === 'photo') {
+      const origImg = selectedObj._origImg || selectedObj._img;
+      const curImg = selectedObj._img || origImg;
+      return origImg?.naturalWidth ? { isExtra: true, obj: selectedObj, origImg, curImg, key: `extra:${selectedObj.id}:${origImg.src}` } : null;
+    }
+    if (!guideImage?.naturalWidth) return null;
+    const curImg = activeCutout || guideImage;
+    return { isExtra: false, obj: null, origImg: guideImage, curImg, key: `main:${guideImage.src}` };
+  }
+
+  function ensureCutoutWorkspace() {
+    const target = getActiveCutoutTarget();
+    if (!target) return null;
+    const existing = cutoutWorkRef.current;
+    if (existing && existing.key === target.key && existing.curSrc === target.curImg.src) {
+      return existing;
+    }
+    const maxSide = 960;
+    const natW = target.origImg.naturalWidth;
+    const natH = target.origImg.naturalHeight;
+    const scale = Math.min(1, maxSide / Math.max(natW, natH));
+    const cw = Math.max(16, Math.round(natW * scale));
+    const ch = Math.max(16, Math.round(natH * scale));
+
+    const origCanvas = document.createElement('canvas');
+    origCanvas.width = cw;
+    origCanvas.height = ch;
+    const origCtx = origCanvas.getContext('2d', { willReadFrequently: true });
+    origCtx.drawImage(target.origImg, 0, 0, cw, ch);
+    const origData = origCtx.getImageData(0, 0, cw, ch).data;
+
+    const workCanvas = document.createElement('canvas');
+    workCanvas.width = cw;
+    workCanvas.height = ch;
+    const workCtx = workCanvas.getContext('2d', { willReadFrequently: true });
+    workCtx.drawImage(target.curImg, 0, 0, cw, ch);
+
+    const ws = {
+      key: target.key,
+      curSrc: target.curImg.src,
+      isExtra: target.isExtra,
+      objId: target.obj?.id || null,
+      origImg: target.origImg,
+      workCanvas,
+      workCtx,
+      origData,
+      cw,
+      ch,
+    };
+    cutoutWorkRef.current = ws;
+    return ws;
+  }
+
+  function mapCanvasPointToPhoto(pt, ws) {
+    if (!ws) return null;
+    if (ws.isExtra) {
+      const obj = objects.find((o) => o.id === ws.objId);
+      if (!obj) return null;
+      const w = obj.w || 300;
+      const h = obj.h || 300;
+      const dx = pt.x - obj.x;
+      const dy = pt.y - obj.y;
+      const rad = -((obj.rotation || 0) * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const rx = dx * cos - dy * sin;
+      const ry = dx * sin + dy * cos;
+      const sc = Math.max(0.05, obj.scale || 1);
+      const ux = rx / (sc * (obj.flipX ? -1 : 1)) + w / 2;
+      const uy = ry / (sc * (obj.flipY ? -1 : 1)) + h / 2;
+      if (ux < 0 || ux > w || uy < 0 || uy > h) return null;
+      return {
+        px: (ux / w) * ws.cw,
+        py: (uy / h) * ws.ch,
+        scaleRatio: ws.cw / Math.max(1, w * sc),
+      };
+    }
+    const rect = fitImageRect(ws.origImg.naturalWidth, ws.origImg.naturalHeight, CANVAS_W, CANVAS_H, photoTransform.fit);
+    const cx = rect.x + rect.w / 2 + photoTransform.x;
+    const cy = rect.y + rect.h / 2 + photoTransform.y;
+    const dx = pt.x - cx;
+    const dy = pt.y - cy;
+    const rad = -((photoTransform.rotation || 0) * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const rx = dx * cos - dy * sin;
+    const ry = dx * sin + dy * cos;
+    const sc = Math.max(0.05, photoTransform.scale || 1);
+    const ux = rx / (sc * (photoTransform.flipX ? -1 : 1)) + rect.w / 2;
+    const uy = ry / (sc * (photoTransform.flipY ? -1 : 1)) + rect.h / 2;
+    if (ux < 0 || ux > rect.w || uy < 0 || uy > rect.h) return null;
+    return {
+      px: (ux / rect.w) * ws.cw,
+      py: (uy / rect.h) * ws.ch,
+      scaleRatio: ws.cw / Math.max(1, rect.w * sc),
+    };
+  }
+
+  function commitCutoutWorkspace(ws, revealChecker = false) {
+    const dataUrl = ws.workCanvas.toDataURL('image/png');
+    const outImg = new Image();
+    outImg.onload = () => {
+      ws.curSrc = outImg.src;
+      if (ws.isExtra && ws.objId) {
+        setObjects((prev) => prev.map((o) => (o.id === ws.objId ? { ...o, _img: outImg } : o)));
+      } else {
+        setCutoutCache({ src: ws.origImg, img: outImg });
+      }
+      if (revealChecker && bgColor === '#ffffff') setBgColor('transparent');
+      cutoutBusyStrokeRef.current = false;
+    };
+    outImg.onerror = () => {
+      cutoutBusyStrokeRef.current = false;
+    };
+    outImg.src = dataUrl;
+  }
+
+  function scheduleCutoutPreviewCommit(ws) {
+    if (cutoutBusyStrokeRef.current) return;
+    cutoutBusyStrokeRef.current = true;
+    requestAnimationFrame(() => commitCutoutWorkspace(ws, false));
+  }
+
+  async function handleAiRemoveBg() {
+    const targetImg = selectedObj?.type === 'photo'
+      ? (selectedObj._origImg || selectedObj._img)
+      : guideImage;
+    if (!targetImg?.naturalWidth) {
+      flashNote(my ? 'ဓာတ်ပုံ အရင်တင်ပါ' : 'Upload a photo first for AI background removal');
+      return;
+    }
+    setCutoutBusy(true);
+    flashNote(my ? '✨ AI ဖြင့် နောက်ခံဖယ်ရှားနေပါသည်...' : '✨ Running offline AI cutout…');
+    try {
+      const { dataUrl, removedPercent } = await runAiBackgroundRemoval(targetImg, {
+        maxSide: 960,
+        threshold: 0.48,
+        softness: bgSoftness / 100,
+      });
+      const outImg = new Image();
+      outImg.onload = () => {
+        cutoutWorkRef.current = null;
+        if (selectedObj?.type === 'photo') {
+          updateSelectedObj({ _img: outImg });
+        } else {
+          if (needsEdge) setActivePreset('original');
+          setCutoutCache({ src: guideImage, img: outImg });
+        }
+        if (removedPercent > 0 && bgColor === '#ffffff') setBgColor('transparent');
+        setCutoutBusy(false);
+        flashNote(
+          removedPercent > 0
+            ? (my ? `✨ AI နောက်ခံ ${removedPercent}% ဖယ်ပြီး! လိုရင် Wand/Eraser နဲ့ ထပ်ညှိပါ` : `✨ AI removed ${removedPercent}% background! Fine-tune with Wand or BG Erase.`)
+            : (my ? 'လူပုံ မတွေ့ပါ — Solid BG သို့ Wand Erase ကို သုံးပါ' : 'No person detected — try Solid BG or Wand Erase for objects/pets.'),
+        );
+      };
+      outImg.onerror = () => {
+        setCutoutBusy(false);
+        flashNote(my ? 'AI Cutout ပုံဖတ်မရပါ' : 'Could not render AI cutout result.');
+      };
+      outImg.src = dataUrl;
+    } catch (err) {
+      setCutoutBusy(false);
+      console.error('AI Remove BG failed:', err);
+      flashNote(my ? 'AI Engine မဖွင့်နိုင်ပါ — Solid BG / Wand ကို သုံးပါ' : 'Offline AI model unavailable — try Solid BG or Wand Erase.');
+    }
+  }
+
+  function handleRestoreCutout() {
+    cutoutWorkRef.current = null;
+    if (selectedObj?.type === 'photo') {
+      updateSelectedObj({ _img: selectedObj._origImg || selectedObj._img, mask: 'none' });
+    } else {
+      setCutoutCache({ src: null, img: null });
+      setPhotoMask('none');
+    }
+    if (bgColor === 'transparent') setBgColor('#ffffff');
+    if (tool === 'wand' || tool === 'bgErase' || tool === 'bgRestore') setTool('brush');
+    flashNote(my ? '↺ မူရင်းဓာတ်ပုံ ပြန်ထည့်ပြီး' : '↺ Restored original photo');
+  }
+
   function handleRemoveBg() {
     const targetImg = selectedObj?.type === 'photo'
       ? (selectedObj._origImg || selectedObj._img)
@@ -1169,6 +1435,7 @@ export default function DrawStudio() {
         ctx.putImageData(new ImageData(cutout, cw, ch), 0, 0);
         const outImg = new Image();
         outImg.onload = () => {
+          cutoutWorkRef.current = null;
           if (selectedObj?.type === 'photo') {
             updateSelectedObj({ _img: outImg });
           } else {
@@ -1181,8 +1448,8 @@ export default function DrawStudio() {
           setCutoutBusy(false);
           flashNote(
             removedPercent > 0
-              ? (my ? `✂️ နောက်ခံ ${removedPercent}% ဖယ်ပြီးပါပြီ (အကွက်ကျား = transparent)` : `✂️ Removed ${removedPercent}% background! Checkerboard = transparent.`)
-              : (my ? 'နောက်ခံ မတွေ့ပါ — Tolerance ကို ၆၀+ တင်ပြီး ပြန်စမ်းပါ' : 'No edge background matched — raise Tolerance (60+) and try again.'),
+              ? (my ? `✂️ နောက်ခံ ${removedPercent}% ဖယ်ပြီးပါပြီ (Wand/Erase ဖြင့် ထပ်သန့်စင်နိုင်)` : `✂️ Removed ${removedPercent}% solid background! Clean edges with Wand or BG Erase.`)
+              : (my ? 'နောက်ခံ မတွေ့ပါ — Tolerance ကို ၆၀+ တင်ပြီး ပြန်စမ်းပါ' : 'No edge background matched — raise Tolerance (60+) or try AI Cutout.'),
           );
         };
         outImg.src = off.toDataURL('image/png');
@@ -1574,15 +1841,16 @@ export default function DrawStudio() {
                   );
                 })()}
 
-                {cursorPt && (tool === 'brush' || tool === 'erase') && (
+                {cursorPt && (tool === 'brush' || tool === 'erase' || tool === 'bgErase' || tool === 'bgRestore') && (
                   <span
                     aria-hidden="true"
                     className="draw-cursor-ring"
                     style={{
                       left: `${cursorPt.x}%`,
                       top: `${cursorPt.y}%`,
-                      width: `${Math.max(8, size * 0.9)}px`,
-                      height: `${Math.max(8, size * 0.9)}px`,
+                      width: `${Math.max(10, (tool === 'bgErase' || tool === 'bgRestore' ? cutoutBrushSize * 2 : size) * 0.9)}px`,
+                      height: `${Math.max(10, (tool === 'bgErase' || tool === 'bgRestore' ? cutoutBrushSize * 2 : size) * 0.9)}px`,
+                      borderColor: tool === 'bgRestore' ? '#22c55e' : tool === 'bgErase' ? '#ef4444' : undefined,
                     }}
                   />
                 )}
@@ -1835,31 +2103,71 @@ export default function DrawStudio() {
                       {showOverlayPhoto ? <EyeOff size={14} /> : <Eye size={14} />}
                       {showOverlayPhoto ? (my ? 'ဖျောက်' : 'Hide') : (my ? 'ပြ' : 'Show')}
                     </button>
-                    <button type="button" className="draw-tool-btn" onClick={() => { setPhotoTransform({ ...DEFAULT_PHOTO_TRANSFORM }); setTraceOpacity(1); setPhotoMask('none'); setCutoutCache({ src: null, img: null }); }}>
+                    <button type="button" className="draw-tool-btn" onClick={() => { cutoutWorkRef.current = null; setPhotoTransform({ ...DEFAULT_PHOTO_TRANSFORM }); setTraceOpacity(1); setPhotoMask('none'); setCutoutCache({ src: null, img: null }); }}>
                       {my ? 'ပြန်စ' : 'Reset'}
                     </button>
                     {uploadedUrl && (
-                      <button type="button" className="draw-tool-btn" onClick={() => { setUploadedUrl(''); setTraceArtId(PICTURES[0].artId); setActivePreset('original'); setCutoutCache({ src: null, img: null }); setPhotoMask('none'); }}>
+                      <button type="button" className="draw-tool-btn" onClick={() => { cutoutWorkRef.current = null; setUploadedUrl(''); setTraceArtId(PICTURES[0].artId); setActivePreset('original'); setCutoutCache({ src: null, img: null }); setPhotoMask('none'); }}>
                         {my ? 'ပုံဖယ်' : 'Remove'}
                       </button>
                     )}
                   </div>
 
                   <div className="draw-panel-divider" />
-                  <p className="draw-panel-label">{my ? 'နောက်ခံဖယ်ရှား (Cutout)' : 'Smart Background Removal'}</p>
+                  <p className="draw-panel-label">{my ? 'AI နောက်ခံဖယ်ရှား (Offline Cutout)' : 'AI Background Removal'}</p>
+                  <button type="button" className="draw-primary-wide draw-ai-cutout-btn" disabled={cutoutBusy} onClick={handleAiRemoveBg}>
+                    <Sparkles size={15} /> {cutoutBusy ? (my ? 'ဖယ်ရှားနေသည်…' : 'Cutting…') : (my ? '✨ AI လူပုံ နောက်ခံဖယ် (Offline)' : '✨ AI Person Cutout (Offline)')}
+                  </button>
+                  <label className="draw-slider-row">
+                    <span>{my ? 'အစွန်းနူးညံ့' : 'Edge Soft'}</span>
+                    <input type="range" min="5" max="60" value={bgSoftness} onChange={(e) => setBgSoftness(Number(e.target.value))} />
+                    <b>{bgSoftness}%</b>
+                  </label>
                   <label className="draw-slider-row">
                     <span>{my ? 'Sensitivity' : 'Tolerance'}</span>
                     <input type="range" min="10" max="110" value={bgTolerance} onChange={(e) => setBgTolerance(Number(e.target.value))} />
                     <b>{bgTolerance}</b>
                   </label>
                   <div className="draw-btn-grid cols-2">
-                    <button type="button" className="draw-primary-wide" disabled={cutoutBusy} onClick={handleRemoveBg}>
-                      <Scissors size={14} /> {cutoutBusy ? 'Cutting…' : (my ? 'နောက်ခံဖယ်' : 'Remove BG')}
+                    <button type="button" className="draw-tool-btn" disabled={cutoutBusy} onClick={handleRemoveBg}>
+                      <Scissors size={14} /> {my ? 'အဖြူ/တစ်ရောင် BG' : 'Solid / White BG'}
                     </button>
-                    <button type="button" className="draw-tool-btn" onClick={() => extraPhotoInputRef.current?.click()}>
-                      <ImageIcon size={14} /> {my ? '+ ပုံထပ်တင်' : '+ Add Layer'}
+                    <button type="button" className="draw-tool-btn" onClick={handleRestoreCutout}>
+                      <RotateCcw size={14} /> {my ? 'မူရင်းပြန်ထား' : 'Restore Original'}
                     </button>
                   </div>
+                  <p className="draw-panel-label">{my ? 'လက်ဖြင့် အစွန်းသန့်စင် (Touch-up)' : 'Clean Up Stains & Edges'}</p>
+                  <div className="draw-btn-grid cols-3">
+                    <button type="button" className={`draw-tool-btn ${tool === 'wand' ? 'is-active' : ''}`} onClick={() => setTool('wand')}>
+                      <Wand2 size={14} /> {my ? 'Wand' : 'Wand'}
+                    </button>
+                    <button type="button" className={`draw-tool-btn ${tool === 'bgErase' ? 'is-active' : ''}`} onClick={() => setTool('bgErase')}>
+                      <Eraser size={14} /> {my ? 'BG ဖျက်' : 'BG Erase'}
+                    </button>
+                    <button type="button" className={`draw-tool-btn ${tool === 'bgRestore' ? 'is-active' : ''}`} onClick={() => setTool('bgRestore')}>
+                      <RotateCcw size={14} /> {my ? 'ပြန်ဖော်' : 'Restore'}
+                    </button>
+                  </div>
+                  {(tool === 'bgErase' || tool === 'bgRestore') && (
+                    <label className="draw-slider-row">
+                      <span>{my ? 'စုတ်တံအရွယ်' : 'Cutout Brush'}</span>
+                      <input type="range" min="10" max="90" value={cutoutBrushSize} onChange={(e) => setCutoutBrushSize(Number(e.target.value))} />
+                      <b>{cutoutBrushSize}px</b>
+                    </label>
+                  )}
+                  <div className="draw-btn-grid cols-2">
+                    <button type="button" className="draw-tool-btn" onClick={() => extraPhotoInputRef.current?.click()}>
+                      <ImageIcon size={14} /> {my ? '+ ပုံထပ်တင်' : '+ Add Photo Layer'}
+                    </button>
+                    <button type="button" className="draw-tool-btn" onClick={() => setBgColor((c) => (c === 'transparent' ? '#ffffff' : 'transparent'))}>
+                      {bgColor === 'transparent' ? (my ? 'အဖြူနောက်ခံ' : 'White BG') : (my ? 'အကွက်ကျားပြ' : 'Show Checker')}
+                    </button>
+                  </div>
+                  <p className="draw-panel-note">
+                    {my
+                      ? '💡 သဘာဝနောက်ခံ (သစ်ပင်/အခန်း/ဆိုင်) အတွက် ✨ AI Cutout သုံးပါ။ အစွန်းကျန်လျှင် Wand သို့ BG Erase / Restore ဖြင့် ချောအောင် ညှိနိုင်သည်။'
+                      : '💡 Use AI Person Cutout for natural photos (trees, rooms, cafés). Fine-tune hair or stains with Wand, BG Erase & Restore. Solid/White BG works best on flat studio backdrops.'}
+                  </p>
 
                   <p className="draw-panel-label">{my ? 'Layer Mask (ပုံဖြတ်ဘောင်)' : 'Clipping Mask'}</p>
                   <div className="draw-preset-grid">

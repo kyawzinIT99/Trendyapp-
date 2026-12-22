@@ -2464,6 +2464,17 @@ body {
   padding: 6px 6px;
   font-size: 0.74rem;
 }
+.draw-ai-cutout-btn {
+  background: linear-gradient(135deg, #0e6f53 0%, #0d9488 100%);
+  box-shadow: 0 6px 14px rgba(14, 111, 83, 0.24);
+}
+.draw-ai-cutout-btn:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+.draw-canvas-top.tool-wand { cursor: pointer; }
+.draw-canvas-top.tool-bgErase,
+.draw-canvas-top.tool-bgRestore { cursor: none; }
 .draw-slider-row {
   display: grid;
   grid-template-columns: 78px minmax(0, 1fr) 44px;

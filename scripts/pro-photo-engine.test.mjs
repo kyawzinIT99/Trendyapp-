@@ -2,11 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyCmykSoftProof,
+  applyConfidenceMaskToImageData,
+  applyCutoutBrushSpot,
   applyHslMixer,
   applyLevelsAndCurves,
   buildToneLut,
   encodePsdBuffer,
   getCssClipPath,
+  magicWandErasePixels,
   removeBackgroundPixels,
   rgbToCmyk,
 } from '../src/coloring/proPhotoEngine.js';
@@ -133,4 +136,66 @@ test('getCssClipPath supports circle, rounded, heart, and star masks', () => {
   assert.match(getCssClipPath('rounded'), /round/);
   assert.match(getCssClipPath('heart'), /polygon/);
   assert.match(getCssClipPath('star'), /polygon/);
+});
+
+test('applyConfidenceMaskToImageData upsamples AI mask bilinearly and respects invert', () => {
+  const w = 4;
+  const h = 4;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  rgba.fill(255);
+  // 2x2 AI background mask: left column background (1.0), right column person (0.0)
+  const mask = new Float32Array([
+    1.0, 0.0,
+    1.0, 0.0,
+  ]);
+  const res = applyConfidenceMaskToImageData(rgba, w, h, mask, 2, 2, {
+    threshold: 0.5,
+    softness: 0.2,
+    invert: true,
+  });
+  // Left edge (background) erased
+  assert.equal(res.data[3], 0);
+  // Right edge (person) kept fully opaque
+  assert.equal(res.data[3 * 4 + 3], 255);
+  assert.equal(res.removedPercent, 50);
+  assert.equal(res.keptPercent, 50);
+});
+
+test('magicWandErasePixels removes only the connected pocket tapped by the user', () => {
+  const w = 5;
+  const h = 5;
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const p = (y * w + x) * 4;
+      // Vertical black wall at x=2 separating left white pocket (x=0,1) and right white pocket (x=3,4)
+      const val = x === 2 ? 10 : 250;
+      data[p] = val; data[p + 1] = val; data[p + 2] = val; data[p + 3] = 255;
+    }
+  }
+  const { data: out, removedCount } = magicWandErasePixels(data, w, h, 0, 2, { tolerance: 30, feather: false });
+  assert.equal(removedCount, 10);              // only left 2x5 pocket erased
+  assert.equal(out[3], 0);                     // left pocket removed
+  assert.equal(out[2 * 4 + 3], 255);           // barrier kept
+  assert.equal(out[4 * 4 + 3], 255);           // right pocket untouched!
+});
+
+test('applyCutoutBrushSpot erases stains and restores original pixels non-destructively', () => {
+  const w = 12;
+  const h = 12;
+  const orig = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i += 1) {
+    orig[i * 4] = 200; orig[i * 4 + 1] = 100; orig[i * 4 + 2] = 50; orig[i * 4 + 3] = 255;
+  }
+  const work = new Uint8ClampedArray(orig);
+  // Erase center spot (radius 4)
+  assert.equal(applyCutoutBrushSpot(work, orig, w, h, 6, 6, 4, 'erase'), true);
+  assert.equal(work[(6 * w + 6) * 4 + 3], 0);
+  // Corner (0,0) outside brush radius (dist 8.49 > 4) untouched
+  assert.equal(work[3], 255);
+
+  // Restore center spot from orig
+  assert.equal(applyCutoutBrushSpot(work, orig, w, h, 6, 6, 4, 'restore'), true);
+  assert.equal(work[(6 * w + 6) * 4 + 3], 255);
+  assert.equal(work[(6 * w + 6) * 4], 200);
 });

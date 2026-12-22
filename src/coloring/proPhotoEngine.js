@@ -168,6 +168,218 @@ export function removeBackgroundPixels(data, width, height, { tolerance = 42, fe
   return out;
 }
 
+/**
+ * Bilinearly upsample an AI confidence mask (e.g. 256×256 float32 [0..1]) onto an RGBA image buffer
+ * and apply a smoothstep feather threshold to preserve crisp hair & shoulder edges.
+ */
+export function applyConfidenceMaskToImageData(
+  data,
+  width,
+  height,
+  maskValues,
+  maskW,
+  maskH,
+  { threshold = 0.48, softness = 0.22, invert = false } = {},
+) {
+  const out = new Uint8ClampedArray(data);
+  const w = Math.max(1, width | 0);
+  const h = Math.max(1, height | 0);
+  const mw = Math.max(1, maskW | 0);
+  const mh = Math.max(1, maskH | 0);
+  const half = Math.max(0.01, Math.min(0.45, Number(softness) / 2));
+  const lo = Math.max(0, Number(threshold) - half);
+  const hi = Math.min(1, Number(threshold) + half);
+  const span = Math.max(0.001, hi - lo);
+
+  let removedCount = 0;
+  let keptCount = 0;
+  const total = w * h;
+
+  for (let y = 0; y < h; y += 1) {
+    const fy = h > 1 ? (y / (h - 1)) * (mh - 1) : 0;
+    const y0 = Math.floor(fy);
+    const y1 = Math.min(mh - 1, y0 + 1);
+    const wy = fy - y0;
+    const row0 = y0 * mw;
+    const row1 = y1 * mw;
+
+    for (let x = 0; x < w; x += 1) {
+      const fx = w > 1 ? (x / (w - 1)) * (mw - 1) : 0;
+      const x0 = Math.floor(fx);
+      const x1 = Math.min(mw - 1, x0 + 1);
+      const wx = fx - x0;
+
+      const v00 = maskValues[row0 + x0];
+      const v10 = maskValues[row0 + x1];
+      const v01 = maskValues[row1 + x0];
+      const v11 = maskValues[row1 + x1];
+      const top = v00 + (v10 - v00) * wx;
+      const bot = v01 + (v11 - v01) * wx;
+      let conf = top + (bot - top) * wy;
+      if (invert) conf = 1 - conf;
+
+      // Smoothstep feather across [lo, hi]
+      const t = Math.max(0, Math.min(1, (conf - lo) / span));
+      const alphaFactor = t * t * (3 - 2 * t);
+      const p = (y * w + x) * 4;
+      const nextA = Math.round(out[p + 3] * alphaFactor);
+      out[p + 3] = nextA;
+      if (nextA <= 20) removedCount += 1;
+      else keptCount += 1;
+    }
+  }
+
+  return {
+    data: out,
+    removedPercent: Math.round((removedCount / Math.max(1, total)) * 100),
+    keptPercent: Math.round((keptCount / Math.max(1, total)) * 100),
+  };
+}
+
+/**
+ * Magic Wand tap-to-erase: flood-fills a connected color pocket starting at (startX, startY)
+ * so users can clean any stained background region left between arms, hair, chairs, or sky.
+ */
+export function magicWandErasePixels(
+  data,
+  width,
+  height,
+  startX,
+  startY,
+  { tolerance = 38, feather = true } = {},
+) {
+  const out = new Uint8ClampedArray(data);
+  const w = Math.max(1, width | 0);
+  const h = Math.max(1, height | 0);
+  const sx = Math.max(0, Math.min(w - 1, Math.round(startX)));
+  const sy = Math.max(0, Math.min(h - 1, Math.round(startY)));
+  const sp0 = (sy * w + sx) * 4;
+  if (out[sp0 + 3] < 10) {
+    return { data: out, removedPercent: 0, removedCount: 0 };
+  }
+
+  const sr = data[sp0];
+  const sg = data[sp0 + 1];
+  const sb = data[sp0 + 2];
+  const tol = Math.max(6, Math.min(180, Number(tolerance) || 38));
+  const softTol = feather ? tol + 22 : tol;
+
+  const total = w * h;
+  const visited = new Uint8Array(total);
+  const removed = new Uint8Array(total);
+  const stack = new Int32Array(total);
+  let sp = 0;
+  let removedCount = 0;
+
+  const seedPos = sy * w + sx;
+  visited[seedPos] = 1;
+  removed[seedPos] = 1;
+  out[sp0 + 3] = 0;
+  removedCount = 1;
+  stack[sp++] = seedPos;
+
+  const tryPush = (x, y) => {
+    const pos = y * w + x;
+    if (visited[pos]) return;
+    visited[pos] = 1;
+    const p = pos * 4;
+    if (data[p + 3] < 10) return;
+    if (colorDist(data[p], data[p + 1], data[p + 2], sr, sg, sb) <= tol) {
+      removed[pos] = 1;
+      out[p + 3] = 0;
+      removedCount += 1;
+      stack[sp++] = pos;
+    }
+  };
+
+  while (sp > 0) {
+    const pos = stack[--sp];
+    const x = pos % w;
+    const y = (pos - x) / w;
+    if (x > 0) tryPush(x - 1, y);
+    if (x + 1 < w) tryPush(x + 1, y);
+    if (y > 0) tryPush(x, y - 1);
+    if (y + 1 < h) tryPush(x, y + 1);
+  }
+
+  if (feather) {
+    for (let y = 1; y < h - 1; y += 1) {
+      for (let x = 1; x < w - 1; x += 1) {
+        const pos = y * w + x;
+        if (removed[pos]) continue;
+        const touchesRemoved = removed[pos - 1] || removed[pos + 1] || removed[pos - w] || removed[pos + w];
+        if (!touchesRemoved) continue;
+        const p = pos * 4;
+        const dist = colorDist(data[p], data[p + 1], data[p + 2], sr, sg, sb);
+        if (dist <= softTol) {
+          const factor = Math.max(0, Math.min(1, (dist - tol * 0.65) / (softTol - tol * 0.65)));
+          out[p + 3] = Math.round(out[p + 3] * factor);
+        }
+      }
+    }
+  }
+
+  return {
+    data: out,
+    removedCount,
+    removedPercent: Math.round((removedCount / Math.max(1, total)) * 100),
+  };
+}
+
+/**
+ * Non-destructive Cutout Brush dab:
+ *  - mode='erase': feathers alpha down toward 0 to remove leftover stains/halos
+ *  - mode='restore': restores original RGBA & alpha from origData to bring back clipped hair/objects
+ */
+export function applyCutoutBrushSpot(
+  workingData,
+  origData,
+  width,
+  height,
+  cx,
+  cy,
+  radius = 22,
+  mode = 'erase',
+) {
+  const w = Math.max(1, width | 0);
+  const h = Math.max(1, height | 0);
+  const r = Math.max(4, Math.min(140, Number(radius) || 22));
+  const x0 = Math.max(0, Math.floor(cx - r));
+  const y0 = Math.max(0, Math.floor(cy - r));
+  const x1 = Math.min(w - 1, Math.ceil(cx + r));
+  const y1 = Math.min(h - 1, Math.ceil(cy + r));
+  const rSq = r * r;
+  let changed = false;
+
+  for (let y = y0; y <= y1; y += 1) {
+    const dy = y - cy;
+    for (let x = x0; x <= x1; x += 1) {
+      const dx = x - cx;
+      const dSq = dx * dx + dy * dy;
+      if (dSq > rSq) continue;
+      const norm = Math.sqrt(dSq) / r;
+      // Soft feather outer 35% of the brush
+      const strength = norm <= 0.65 ? 1 : Math.max(0, (1 - norm) / 0.35);
+      const p = (y * w + x) * 4;
+      if (mode === 'restore') {
+        if (!origData) continue;
+        workingData[p] = Math.round(workingData[p] * (1 - strength) + origData[p] * strength);
+        workingData[p + 1] = Math.round(workingData[p + 1] * (1 - strength) + origData[p + 1] * strength);
+        workingData[p + 2] = Math.round(workingData[p + 2] * (1 - strength) + origData[p + 2] * strength);
+        workingData[p + 3] = Math.max(workingData[p + 3], Math.round(origData[p + 3] * strength));
+        changed = true;
+      } else {
+        const nextA = Math.round(workingData[p + 3] * (1 - strength));
+        if (nextA !== workingData[p + 3]) {
+          workingData[p + 3] = nextA;
+          changed = true;
+        }
+      }
+    }
+  }
+  return changed;
+}
+
 export function buildToneLut({
   blackPoint = 0,
   midtone = 1,

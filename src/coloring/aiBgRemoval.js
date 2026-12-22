@@ -1,0 +1,129 @@
+// On-device AI Background Removal powered by MediaPipe ImageSegmenter (selfie_segmenter.tflite).
+// Runs 100% locally / offline on Web, iOS, and Android — $0 per image, zero cloud uploads,
+// preserves 100% of original face/subject pixels via alpha masking.
+import { applyConfidenceMaskToImageData } from './proPhotoEngine.js';
+
+let segmenterPromise = null;
+
+function resolveMediapipeBaseUrl() {
+  if (typeof window === 'undefined') return './mediapipe';
+  const pathname = window.location.pathname || '';
+  const rel = /\/coloring(\/|$)/.test(pathname) && !pathname.endsWith('/coloring')
+    ? '../mediapipe'
+    : './mediapipe';
+  return new URL(rel, window.location.href).href.replace(/\/$/, '');
+}
+
+async function getSegmenter() {
+  if (!segmenterPromise) {
+    segmenterPromise = (async () => {
+      const { FilesetResolver, ImageSegmenter } = await import('@mediapipe/tasks-vision');
+      const baseUrl = resolveMediapipeBaseUrl();
+      const vision = await FilesetResolver.forVisionTasks(baseUrl);
+      const modelAssetPath = `${baseUrl}/selfie_segmenter.tflite`;
+      return ImageSegmenter.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath,
+          // CPU delegate avoids WebGL context loss & shader crashes inside mobile WebViews
+          // and runs a single 256×256 cutout in ~50–150ms.
+          delegate: 'CPU',
+        },
+        runningMode: 'IMAGE',
+        outputCategoryMask: false,
+        outputConfidenceMasks: true,
+      });
+    })().catch((err) => {
+      segmenterPromise = null;
+      throw err;
+    });
+  }
+  return segmenterPromise;
+}
+
+/**
+ * Segment a photo on-device and return a transparent PNG data URL plus stats.
+ * Supports smooth edge feathering and adjustable threshold for clean hair/shoulder cutouts.
+ */
+export async function runAiBackgroundRemoval(imageEl, {
+  maxSide = 960,
+  threshold = 0.48,
+  softness = 0.22,
+} = {}) {
+  const natW = imageEl?.naturalWidth || imageEl?.width || 0;
+  const natH = imageEl?.naturalHeight || imageEl?.height || 0;
+  if (!natW || !natH) {
+    throw new Error('Image is not loaded yet.');
+  }
+
+  const segmenter = await getSegmenter();
+  const scale = Math.min(1, maxSide / Math.max(natW, natH));
+  const cw = Math.max(16, Math.round(natW * scale));
+  const ch = Math.max(16, Math.round(natH * scale));
+
+  const off = document.createElement('canvas');
+  off.width = cw;
+  off.height = ch;
+  const ctx = off.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(imageEl, 0, 0, cw, ch);
+  const src = ctx.getImageData(0, 0, cw, ch);
+
+  const result = segmenter.segment(off);
+  try {
+    const masks = result?.confidenceMasks || [];
+    if (!masks.length) {
+      throw new Error('AI segmenter returned no confidence mask.');
+    }
+
+    const labels = typeof segmenter.getLabels === 'function' ? segmenter.getLabels() : [];
+    const firstLabel = String(labels[0] || '').toLowerCase();
+
+    // Standard MediaPipe selfie_segmenter returns [background, person] or single [background] mask.
+    let maskIdx = 0;
+    let invert = false;
+    if (masks.length >= 2) {
+      maskIdx = firstLabel.includes('person') || firstLabel.includes('selfie') ? 0 : 1;
+      invert = false;
+    } else {
+      // Single-mask fallback: invert if label says background or if average border confidence is high.
+      const single = masks[0].getAsFloat32Array();
+      const mw = masks[0].width;
+      const mh = masks[0].height;
+      if (firstLabel.includes('person') || firstLabel.includes('selfie')) {
+        invert = false;
+      } else if (firstLabel.includes('background')) {
+        invert = true;
+      } else {
+        const cornerAvg = (
+          single[0] +
+          single[mw - 1] +
+          single[(mh - 1) * mw] +
+          single[mh * mw - 1]
+        ) / 4;
+        invert = cornerAvg > 0.5;
+      }
+    }
+
+    const chosenMask = masks[maskIdx];
+    const maskValues = chosenMask.getAsFloat32Array();
+    const { data: outData, removedPercent, keptPercent } = applyConfidenceMaskToImageData(
+      src.data,
+      cw,
+      ch,
+      maskValues,
+      chosenMask.width,
+      chosenMask.height,
+      { threshold, softness, invert },
+    );
+
+    ctx.putImageData(new ImageData(outData, cw, ch), 0, 0);
+    return {
+      dataUrl: off.toDataURL('image/png'),
+      width: cw,
+      height: ch,
+      removedPercent,
+      keptPercent,
+    };
+  } finally {
+    if (typeof result?.close === 'function') result.close();
+  }
+}

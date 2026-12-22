@@ -244,6 +244,7 @@ export default function DrawStudio() {
       drafts.current.set(draftKey, {
         strokes: readDrawing(draftKey),
         redo: [],
+        history: [],
         cleared: null,
         unsaved: false,
       });
@@ -293,6 +294,7 @@ export default function DrawStudio() {
       const draft = drafts.current.get(draftKey);
       if (draft) {
         draft.strokes.push(active.stroke);
+        draft.history.push({ kind: 'stroke' });
         draft.redo = [];
         persist();
       }
@@ -307,6 +309,12 @@ export default function DrawStudio() {
           const added = { ...drag.shape, id: nextId('shape'), type: 'shape', visible: true, locked: false };
           setObjects((prev) => [...prev, added]);
           setSelectedObjId(added.id);
+          const draft = drafts.current.get(draftKey);
+          if (draft) {
+            draft.history.push({ kind: 'object', id: added.id });
+            draft.redo = [];
+            setCanRedo(false);
+          }
         }
         setDraftShape(null);
       }
@@ -340,26 +348,52 @@ export default function DrawStudio() {
     finishInteraction();
     const draft = drafts.current.get(draftKey);
     if (!draft) return;
+    const last = draft.history.pop();
+    if (last?.kind === 'object') {
+      const removed = objects.find((o) => o.id === last.id);
+      if (removed) {
+        setObjects((prev) => prev.filter((o) => o.id !== last.id));
+        if (selectedObjId === last.id) setSelectedObjId(null);
+        draft.redo.push({ kind: 'object', item: removed });
+        setCanRedo(true);
+        return;
+      }
+    }
     if (draft.strokes.length) {
-      draft.redo.push(draft.strokes.pop());
+      draft.redo.push({ kind: 'stroke', stroke: draft.strokes.pop() });
     } else if (draft.cleared) {
       draft.strokes = draft.cleared;
       draft.cleared = null;
     } else if (objects.length) {
+      const popped = objects[objects.length - 1];
       setObjects((prev) => prev.slice(0, -1));
+      if (selectedObjId === popped.id) setSelectedObjId(null);
+      draft.redo.push({ kind: 'object', item: popped });
+      setCanRedo(true);
       return;
     } else {
       return;
     }
     replayDrawing(canvasRef.current, mode, draft.strokes);
     persist();
-  }, [draftKey, mode, persist, finishInteraction, objects.length]);
+  }, [draftKey, mode, persist, finishInteraction, objects, selectedObjId]);
 
   const handleRedo = useCallback(() => {
     finishInteraction();
     const draft = drafts.current.get(draftKey);
     if (!draft || !draft.redo.length) return;
-    draft.strokes.push(draft.redo.pop());
+    const entry = draft.redo.pop();
+    if (entry?.kind === 'object' && entry.item) {
+      setObjects((prev) => [...prev, entry.item]);
+      setSelectedObjId(entry.item.id);
+      draft.history.push({ kind: 'object', id: entry.item.id });
+      setCanRedo(draft.redo.length > 0);
+      return;
+    }
+    const stroke = entry?.kind === 'stroke' ? entry.stroke : entry;
+    if (!stroke) return;
+    draft.strokes.push(stroke);
+    draft.history.push({ kind: 'stroke' });
     replayDrawing(canvasRef.current, mode, draft.strokes);
     persist();
   }, [draftKey, mode, persist, finishInteraction]);
@@ -401,7 +435,13 @@ export default function DrawStudio() {
     setSelectedObjId(item.id);
     setTool('text');
     setActiveTab('design');
-  }, [color, my]);
+    const draft = drafts.current.get(draftKey);
+    if (draft) {
+      draft.history.push({ kind: 'object', id: item.id });
+      draft.redo = [];
+      setCanRedo(false);
+    }
+  }, [color, my, draftKey]);
 
   const updateSelectedObj = useCallback((patch) => {
     if (!selectedObjId) return;
@@ -694,6 +734,7 @@ export default function DrawStudio() {
     setPhotoId(id);
     setTraceArtId('photo');
     setUploadedUrl(url);
+    setEdgeCache({ src: null, style: null, img: null });
     setMode('trace');
     setShowOverlayPhoto(true);
     setTraceOpacity(1);
@@ -954,47 +995,51 @@ export default function DrawStudio() {
 
             {/* Quick Pro Toolbar */}
             <div className="draw-quickbar" role="toolbar" aria-label="Editor tools">
-              <button type="button" className={`draw-qbtn ${tool === 'brush' ? 'is-active' : ''}`} onClick={() => { setTool('brush'); setActiveTab('brush'); }} title="Brush (B)">
-                {mode === 'scratch' ? <Sparkles size={16} /> : <Pencil size={16} />}
-                <span>{mode === 'scratch' ? (my ? 'ခြစ်' : 'Scratch') : (my ? 'ခဲတံ' : 'Brush')}</span>
-              </button>
-              <button type="button" className={`draw-qbtn ${tool === 'erase' ? 'is-active' : ''}`} onClick={() => setTool('erase')} title="Eraser (E)">
-                <Eraser size={16} />
-                <span>{my ? 'ဖျက်' : 'Erase'}</span>
-              </button>
-              <button type="button" className={`draw-qbtn ${tool === 'movePhoto' ? 'is-active' : ''}`} onClick={() => { setTool('movePhoto'); setActiveTab('photo'); }} title="Move Photo (V)">
-                <Move size={16} />
-                <span>{my ? 'ရွှေ့' : 'Move'}</span>
-              </button>
-              <button type="button" className={`draw-qbtn ${tool === 'shape' ? 'is-active' : ''}`} onClick={() => { setTool('shape'); setActiveTab('design'); }} title="Shapes (U)">
-                <Shapes size={16} />
-                <span>{my ? 'ပုံသဏ္ဌာန်' : 'Shape'}</span>
-              </button>
-              <button type="button" className={`draw-qbtn ${tool === 'text' ? 'is-active' : ''}`} onClick={() => { setTool('text'); setActiveTab('design'); }} title="Text (T)">
-                <Type size={16} />
-                <span>{my ? 'စာ' : 'Text'}</span>
-              </button>
-              <button type="button" className={`draw-qbtn ${tool === 'eyedropper' ? 'is-active' : ''}`} onClick={() => setTool('eyedropper')} title="Color Picker (I)">
-                <Pipette size={16} />
-                <span>{my ? 'အရောင်ကူး' : 'Pick'}</span>
-              </button>
+              <div className="draw-qgroup">
+                <button type="button" className={`draw-qbtn ${tool === 'brush' ? 'is-active' : ''}`} onClick={() => { setTool('brush'); setActiveTab('brush'); }} title="Brush (B)">
+                  {mode === 'scratch' ? <Sparkles size={15} /> : <Pencil size={15} />}
+                  <span>{mode === 'scratch' ? (my ? 'ခြစ်' : 'Scratch') : (my ? 'ခဲတံ' : 'Brush')}</span>
+                </button>
+                <button type="button" className={`draw-qbtn ${tool === 'erase' ? 'is-active' : ''}`} onClick={() => setTool('erase')} title="Eraser (E)">
+                  <Eraser size={15} />
+                  <span>{my ? 'ဖျက်' : 'Erase'}</span>
+                </button>
+                <button type="button" className={`draw-qbtn ${tool === 'movePhoto' ? 'is-active' : ''}`} onClick={() => { setTool('movePhoto'); setActiveTab('photo'); }} title="Move Photo (V)">
+                  <Move size={15} />
+                  <span>{my ? 'ရွှေ့' : 'Move'}</span>
+                </button>
+                <button type="button" className={`draw-qbtn ${tool === 'shape' ? 'is-active' : ''}`} onClick={() => { setTool('shape'); setActiveTab('design'); }} title="Shapes (U)">
+                  <Shapes size={15} />
+                  <span>{my ? 'ပုံ' : 'Shape'}</span>
+                </button>
+                <button type="button" className={`draw-qbtn ${tool === 'text' ? 'is-active' : ''}`} onClick={() => { setTool('text'); setActiveTab('design'); }} title="Text (T)">
+                  <Type size={15} />
+                  <span>{my ? 'စာ' : 'Text'}</span>
+                </button>
+                <button type="button" className={`draw-qbtn ${tool === 'eyedropper' ? 'is-active' : ''}`} onClick={() => setTool('eyedropper')} title="Color Picker (I)">
+                  <Pipette size={15} />
+                  <span>{my ? 'ကူး' : 'Pick'}</span>
+                </button>
+              </div>
               <span className="draw-qsep" aria-hidden="true" />
-              <button type="button" className="draw-qbtn" onClick={handleUndo} title="Undo (Ctrl+Z)">
-                <RotateCcw size={16} />
-                <span>{my ? 'နောက်ပြန်' : 'Undo'}</span>
-              </button>
-              <button type="button" className="draw-qbtn" onClick={handleRedo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">
-                <Redo2 size={16} />
-                <span>{my ? 'ရှေ့ပြန်' : 'Redo'}</span>
-              </button>
-              <button type="button" className="draw-qbtn" onClick={clearDrawing} title="Clear">
-                <Trash2 size={16} />
-                <span>{my ? 'ရှင်း' : 'Clear'}</span>
-              </button>
-              <button type="button" className={`draw-qbtn ${savedToast ? 'is-active' : ''}`} onClick={handleManualSave} data-testid="draw-save-btn" title="Save draft">
-                {savedToast ? <Check size={16} /> : <Save size={16} />}
-                <span>{savedToast ? (my ? 'သိမ်းပြီး' : 'Saved') : (my ? 'သိမ်း' : 'Save')}</span>
-              </button>
+              <div className="draw-qgroup draw-qactions">
+                <button type="button" className="draw-qbtn" onClick={handleUndo} title="Undo (Ctrl+Z)">
+                  <RotateCcw size={15} />
+                  <span>{my ? 'နောက်ပြန်' : 'Undo'}</span>
+                </button>
+                <button type="button" className="draw-qbtn" onClick={handleRedo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">
+                  <Redo2 size={15} />
+                  <span>{my ? 'ရှေ့ပြန်' : 'Redo'}</span>
+                </button>
+                <button type="button" className="draw-qbtn" onClick={clearDrawing} title="Clear">
+                  <Trash2 size={15} />
+                  <span>{my ? 'ရှင်း' : 'Clear'}</span>
+                </button>
+                <button type="button" className={`draw-qbtn ${savedToast ? 'is-active' : ''}`} onClick={handleManualSave} data-testid="draw-save-btn" title="Save draft">
+                  {savedToast ? <Check size={15} /> : <Save size={15} />}
+                  <span>{savedToast ? (my ? 'သိမ်းပြီး' : 'Saved') : (my ? 'သိမ်း' : 'Save')}</span>
+                </button>
+              </div>
             </div>
 
             {statusNote && <p className="draw-status-pill" role="status">{statusNote}</p>}

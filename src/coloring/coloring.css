@@ -2241,31 +2241,36 @@ body {
 
 .draw-quickbar {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
   padding: 6px;
   border-radius: 14px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
-.draw-quickbar::-webkit-scrollbar {
-  display: none;
+.draw-qgroup {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  flex: 1 1 100%;
+}
+.draw-qactions {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .draw-qbtn {
-  flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 4px;
   min-height: 36px;
-  padding: 6px 10px;
+  padding: 6px 4px;
   border-radius: 10px;
   border: 1px solid transparent;
   background: #f8fafc;
   color: #1b1340;
-  font-size: 0.74rem;
+  font-size: 0.7rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -2279,10 +2284,47 @@ body {
   cursor: not-allowed;
 }
 .draw-qsep {
+  display: none;
   flex: none;
   width: 1px;
   height: 22px;
   background: #e2e8f0;
+}
+@media (min-width: 900px) {
+  .draw-quickbar {
+    flex-wrap: nowrap;
+  }
+  .draw-qgroup {
+    display: flex;
+    flex: none;
+    gap: 5px;
+  }
+  .draw-qbtn {
+    padding: 6px 9px;
+    font-size: 0.73rem;
+  }
+  .draw-qsep {
+    display: block;
+  }
+}
+@media (max-width: 600px) {
+  .draw-modes button {
+    font-size: 0.72rem;
+    padding: 6px 4px;
+    white-space: nowrap;
+  }
+  .draw-qbtn {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 44px;
+    font-size: 0.62rem;
+  }
+  .draw-qactions .draw-qbtn {
+    flex-direction: row;
+    gap: 4px;
+    min-height: 38px;
+    font-size: 0.7rem;
+  }
 }
 
 .draw-status-pill {

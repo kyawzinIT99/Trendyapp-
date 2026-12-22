@@ -445,6 +445,27 @@ export default function DrawStudio() {
             },
           });
         }
+      } else {
+        // Fresh draft with no saved metadata: never leak old photo's layers/selection/bg!
+        setObjects([]);
+        setSelectedObjId(null);
+        setBgColor('#ffffff');
+        setDrawVisible(true);
+        setDrawOpacity(1);
+        setDrawBlend('normal');
+        setDrawLocked(false);
+        setPhotoTransform({ ...DEFAULT_PHOTO_TRANSFORM });
+        setPhotoAdjust({ ...DEFAULT_ADJUSTMENTS });
+        setActivePreset('original');
+        setTraceOpacity(mode === 'trace' ? 1 : 0.5);
+        setPhotoBlend('normal');
+        setPhotoLocked(false);
+        setPhotoAboveInk(false);
+        setPhotoMask('none');
+        setProColor({
+          ...DEFAULT_PRO_COLOR,
+          hsl: Object.fromEntries(HSL_BANDS.map((b) => [b.id, { hue: 0, sat: 0 }])),
+        });
       }
     }
     setCanRedo(draft.redo.length > 0);
@@ -1168,6 +1189,8 @@ export default function DrawStudio() {
     }
     finishInteraction();
     setPhotoPending(false);
+    setSelectedObjId(null);
+    setObjects((prev) => prev.filter((o) => o.type !== 'photo'));
     setPhotoId(id);
     setTraceArtId('photo');
     setUploadedUrl(url);
@@ -1178,6 +1201,7 @@ export default function DrawStudio() {
     cutoutWorkRef.current = null;
     setProPreviewUrl('');
     setPhotoMask('none');
+    setBgColor('#ffffff');
     setMode('trace');
     setShowOverlayPhoto(true);
     setTraceOpacity(1);
@@ -1203,19 +1227,25 @@ export default function DrawStudio() {
       if (!guideImage?.naturalWidth && (!uploadedUrl || (mode === 'trace' && tracingPhoto && !uploadedUrl))) {
         const id = await identifyPhoto(file);
         finishInteraction();
+        setSelectedObjId(null);
         setPhotoId(id);
         setTraceArtId('photo');
         setUploadedUrl(url);
+        origPhotoImgRef.current = img;
+        setGuideImage(img);
         setEdgeCache({ src: null, style: null, img: null });
         setCutoutCache({ src: null, img: null });
+        cutoutWorkRef.current = null;
+        setProPreviewUrl('');
         setPhotoMask('none');
+        setBgColor('#ffffff');
         setMode('trace');
         setShowOverlayPhoto(true);
         setTraceOpacity(1);
         setPhotoTransform({ ...DEFAULT_PHOTO_TRANSFORM });
         setTool('movePhoto');
-        setActiveTab('adjust');
-        flashNote(my ? '✓ ဓာတ်ပုံ တင်ပြီး — Filter & Adjust များကို ချက်ချင်း ပြင်နိုင်ပါပြီ' : '✓ Photo loaded — Filters, Adjust, BG Cutout & Masks ready!');
+        setActiveTab('photo');
+        flashNote(my ? '✓ ဓာတ်ပုံ တင်ပြီး — AI Cutout, Filter & Adjust များကို ချက်ချင်း ပြင်နိုင်ပါပြီ' : '✓ Photo loaded — AI Cutout, Filters, Adjust & Masks ready!');
         return;
       }
       const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
@@ -2167,14 +2197,35 @@ export default function DrawStudio() {
                       {my ? 'ပြန်စ' : 'Reset'}
                     </button>
                     {uploadedUrl && (
-                      <button type="button" className="draw-tool-btn" onClick={() => { cutoutWorkRef.current = null; origPhotoImgRef.current = null; setUploadedUrl(''); setTraceArtId(PICTURES[0].artId); setActivePreset('original'); setCutoutCache({ src: null, img: null }); setPhotoMask('none'); }}>
+                      <button
+                        type="button"
+                        className="draw-tool-btn"
+                        onClick={() => {
+                          cutoutWorkRef.current = null;
+                          origPhotoImgRef.current = null;
+                          setGuideImage(null);
+                          setSelectedObjId(null);
+                          setUploadedUrl('');
+                          setTraceArtId(PICTURES[0].artId);
+                          setActivePreset('original');
+                          setCutoutCache({ src: null, img: null });
+                          setProPreviewUrl('');
+                          setPhotoMask('none');
+                          if (bgColor === 'transparent') setBgColor('#ffffff');
+                        }}
+                      >
                         {my ? 'ပုံဖယ်' : 'Remove'}
                       </button>
                     )}
                   </div>
 
                   <div className="draw-panel-divider" />
-                  <p className="draw-panel-label">{my ? 'AI နောက်ခံဖယ်ရှား (Offline Cutout)' : 'AI Background Removal'}</p>
+                  <p className="draw-panel-label">
+                    {my ? 'AI နောက်ခံဖယ်ရှား (Offline Cutout)' : 'AI Background Removal'}
+                    {selectedObj?.type === 'photo'
+                      ? ` · ${selectedObj.name}`
+                      : (my ? ' · ပင်မပုံ' : ' · Main Photo')}
+                  </p>
                   <button type="button" className="draw-primary-wide draw-ai-cutout-btn" disabled={cutoutBusy} onClick={handleAiRemoveBg}>
                     <Sparkles size={15} /> {cutoutBusy ? (my ? 'ဖယ်ရှားနေသည်…' : 'Cutting…') : (my ? 'AI လူပုံ နောက်ခံဖယ် (Offline)' : 'AI Person Cutout (Offline)')}
                   </button>

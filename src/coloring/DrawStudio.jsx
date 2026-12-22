@@ -268,6 +268,7 @@ export default function DrawStudio() {
   const [editingTextId, setEditingTextId] = useState(null);
 
   const canvasRef = useRef(null);
+  const underlayRef = useRef(null);
   const overlayRef = useRef(null);
   const photoImgRef = useRef(null);
   const origPhotoImgRef = useRef(null);
@@ -487,13 +488,24 @@ export default function DrawStudio() {
     } catch { /* Non-fatal. */ }
   }, [mode, foilTheme, traceArtId, photoId]);
 
-  // Paint live Shapes & Text overlay canvas
+  // Paint live Shapes, Text & Extra Photo layers across Underlay (behind main) & Overlay (above main)
   useEffect(() => {
+    const behindObjects = objects.filter((o) => o.behindMain);
+    const frontObjects = objects.filter((o) => !o.behindMain);
+    const un = underlayRef.current;
+    if (un) {
+      const uctx = un.getContext('2d');
+      uctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+      renderDesignObjects(uctx, behindObjects, {
+        selectedId: null,
+        showSelection: false,
+      });
+    }
     const ov = overlayRef.current;
     if (!ov) return;
     const ctx = ov.getContext('2d');
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-    renderDesignObjects(ctx, objects, {
+    renderDesignObjects(ctx, frontObjects, {
       draftShape,
       selectedId: tool === 'text' ? selectedObjId : null,
       showSelection: true,
@@ -723,9 +735,17 @@ export default function DrawStudio() {
       if (idx === -1) return prev;
       const next = [...prev];
       const [item] = next.splice(idx, 1);
-      if (dir === 'front') next.push(item);
-      else if (dir === 'back') next.unshift(item);
-      else {
+      if (dir === 'front') {
+        next.push({ ...item, behindMain: false });
+      } else if (dir === 'back') {
+        const frontCount = prev.filter((o) => !o.behindMain).length;
+        const shouldGoBehind = item.behindMain || frontCount <= 1 || idx === 0;
+        next.unshift({ ...item, behindMain: shouldGoBehind });
+      } else if (dir === 'behind') {
+        next.unshift({ ...item, behindMain: true });
+      } else if (dir === 'above') {
+        next.push({ ...item, behindMain: false });
+      } else {
         const target = Math.max(0, Math.min(next.length, idx + dir));
         next.splice(target, 0, item);
       }
@@ -785,6 +805,15 @@ export default function DrawStudio() {
       bgColor,
     });
 
+    const behindObjects = objects.filter((o) => o.behindMain);
+    const frontObjects = objects.filter((o) => !o.behindMain);
+    if (behindObjects.length) {
+      renderDesignObjects(octx, behindObjects, {
+        selectedId: null,
+        showSelection: false,
+      });
+    }
+
     const paintPhoto = () => {
       const imgToDraw = effectiveGuide?.naturalWidth
         ? effectiveGuide
@@ -817,7 +846,7 @@ export default function DrawStudio() {
       paintInk();
     }
 
-    renderDesignObjects(octx, objects, {
+    renderDesignObjects(octx, frontObjects, {
       selectedId: includeSelection ? selectedObjId : null,
       showSelection: includeSelection,
     });
@@ -1742,6 +1771,13 @@ export default function DrawStudio() {
                 style={stageBgStyle}
                 onWheel={handleStageWheel}
               >
+                <canvas
+                  ref={underlayRef}
+                  width={CANVAS_W}
+                  height={CANVAS_H}
+                  className="draw-canvas draw-canvas-underlay"
+                  aria-hidden="true"
+                />
                 {hasPhoto && !tracingPhoto && (
                   <div style={photoWrapStyle}>
                     {(proPreviewUrl || (needsEdge && effectiveGuide && effectiveGuide !== guideImage) || activeCutout) ? (
@@ -2252,6 +2288,27 @@ export default function DrawStudio() {
                           <Trash2 size={14} />
                         </button>
                       </div>
+                      <div className="draw-btn-grid cols-2">
+                        <button
+                          type="button"
+                          className={`draw-tool-btn ${selectedObj.behindMain ? 'is-active' : ''}`}
+                          onClick={() => moveObjLayer(selectedObj.id, selectedObj.behindMain ? 'above' : 'behind')}
+                        >
+                          <Layers size={14} /> {selectedObj.behindMain ? (my ? 'အပေါ်သို့ပို့' : 'Bring Above') : (my ? 'နောက်ခံသို့ပို့' : 'Send Behind')}
+                        </button>
+                        <button
+                          type="button"
+                          className="draw-tool-btn"
+                          onClick={() => {
+                            const rect = fitImageRect(selectedObj.w || 300, selectedObj.h || 300, CANVAS_W, CANVAS_H, 'cover');
+                            const fillScale = Math.max(rect.w / Math.max(1, selectedObj.w || 300), rect.h / Math.max(1, selectedObj.h || 300));
+                            updateSelectedObj({ x: CANVAS_W / 2, y: CANVAS_H / 2, scale: Number(fillScale.toFixed(2)), rotation: 0 });
+                            flashNote(my ? '✓ Canvas အပြည့်ချိန်ပြီး' : '✓ Fitted layer to fill canvas');
+                          }}
+                        >
+                          <Maximize2 size={14} /> {my ? 'အပြည့်ချိန်' : 'Fill Canvas'}
+                        </button>
+                      </div>
                     </>
                   )}
                   <p className="draw-panel-note">
@@ -2568,27 +2625,31 @@ export default function DrawStudio() {
                   </div>
                   <p className="draw-panel-label">{my ? 'အလွှာများ (အပေါ် → အောက်)' : 'Layers (Top → Bottom)'}</p>
 
-                  {[...objects].reverse().map((obj, revIdx) => (
-                    <div key={obj.id} className={`draw-layer-card ${selectedObjId === obj.id ? 'is-selected' : ''}`}>
-                      <button type="button" className="draw-icon-btn" onClick={() => setObjects((prev) => prev.map((o) => o.id === obj.id ? { ...o, visible: o.visible === false } : o))} aria-label="Toggle visibility">
-                        {obj.visible === false ? <EyeOff size={14} /> : <Eye size={14} />}
-                      </button>
-                      <button type="button" className="draw-layer-name" onClick={() => { setSelectedObjId(obj.id); if (obj.type === 'photo') { setTool('movePhoto'); setActiveTab('photo'); } else { setTool(obj.type === 'text' ? 'text' : 'shape'); setActiveTab('design'); } }}>
-                        {obj.type === 'text' ? `T · ${obj.text.slice(0, 14)}` : obj.type === 'photo' ? `🖼 · ${obj.name || 'Photo'}` : `◆ · ${obj.kind}`}
-                      </button>
-                      <button type="button" className="draw-layer-pill-btn" disabled={revIdx === 0} onClick={() => moveObjLayer(obj.id, 'front')} title="Bring to Front">
-                        {my ? 'အပေါ်' : 'Front'}
-                      </button>
-                      <button type="button" className="draw-layer-pill-btn" disabled={revIdx === objects.length - 1} onClick={() => moveObjLayer(obj.id, 'back')} title="Send to Back">
-                        {my ? 'အောက်' : 'Back'}
-                      </button>
-                      <button type="button" className="draw-icon-btn" onClick={() => duplicateObj(obj.id)} aria-label="Duplicate"><Copy size={13} /></button>
-                      <button type="button" className="draw-icon-btn" onClick={() => removeObj(obj.id)} aria-label="Delete"><Trash2 size={13} /></button>
-                    </div>
-                  ))}
-
-                  {/* System Layers — clear Front / Back buttons instead of arrows */}
                   {(() => {
+                    const renderObjCard = (obj, idxInGroup, groupLen) => (
+                      <div key={obj.id} className={`draw-layer-card ${selectedObjId === obj.id ? 'is-selected' : ''}`}>
+                        <button type="button" className="draw-icon-btn" onClick={() => setObjects((prev) => prev.map((o) => o.id === obj.id ? { ...o, visible: o.visible === false } : o))} aria-label="Toggle visibility">
+                          {obj.visible === false ? <EyeOff size={14} /> : <Eye size={14} />}
+                        </button>
+                        <button type="button" className="draw-layer-name" onClick={() => { setSelectedObjId(obj.id); if (obj.type === 'photo') { setTool('movePhoto'); setActiveTab('photo'); } else { setTool(obj.type === 'text' ? 'text' : 'shape'); setActiveTab('design'); } }}>
+                          {obj.type === 'text' ? `T · ${obj.text.slice(0, 14)}` : obj.type === 'photo' ? `🖼 · ${obj.name || 'Photo'}` : `◆ · ${obj.kind}`}
+                        </button>
+                        <div className="draw-layer-actions">
+                          <button type="button" className="draw-layer-pill-btn" disabled={!obj.behindMain && idxInGroup === 0} onClick={() => moveObjLayer(obj.id, 'front')} title="Bring to Front">
+                            {my ? 'အပေါ်' : 'Front'}
+                          </button>
+                          <button type="button" className="draw-layer-pill-btn" disabled={obj.behindMain && idxInGroup === groupLen - 1} onClick={() => moveObjLayer(obj.id, 'back')} title="Send Behind Main Photo">
+                            {my ? 'အောက်' : 'Back'}
+                          </button>
+                          <button type="button" className="draw-icon-btn" onClick={() => duplicateObj(obj.id)} aria-label="Duplicate"><Copy size={13} /></button>
+                          <button type="button" className="draw-icon-btn" onClick={() => removeObj(obj.id)} aria-label="Delete"><Trash2 size={13} /></button>
+                        </div>
+                      </div>
+                    );
+
+                    const frontList = [...objects].filter((o) => !o.behindMain).reverse();
+                    const behindList = [...objects].filter((o) => o.behindMain).reverse();
+
                     const inkCard = (
                       <div key="sys-ink">
                         <div className="draw-layer-card is-system">
@@ -2596,12 +2657,14 @@ export default function DrawStudio() {
                             {drawVisible ? <Eye size={14} /> : <EyeOff size={14} />}
                           </button>
                           <span className="draw-layer-name">{mode === 'scratch' ? (my ? 'ခြစ်အလွှာ' : 'Scratch Foil Layer') : (my ? 'ပုံဆွဲအလွှာ' : 'Brush / Ink Layer')}</span>
-                          <button type="button" className="draw-layer-pill-btn" onClick={() => setPhotoAboveInk((v) => !v)}>
-                            {photoAboveInk ? (my ? 'အပေါ်ပို့' : 'Front') : (my ? 'အောက်ပို့' : 'Back')}
-                          </button>
-                          <button type="button" className="draw-icon-btn" onClick={() => setDrawLocked((v) => !v)} aria-label="Lock draw layer">
-                            {drawLocked ? <Lock size={13} /> : <Unlock size={13} />}
-                          </button>
+                          <div className="draw-layer-actions">
+                            <button type="button" className="draw-layer-pill-btn" onClick={() => setPhotoAboveInk((v) => !v)}>
+                              {photoAboveInk ? (my ? 'အပေါ်ပို့' : 'Front') : (my ? 'အောက်ပို့' : 'Back')}
+                            </button>
+                            <button type="button" className="draw-icon-btn" onClick={() => setDrawLocked((v) => !v)} aria-label="Lock draw layer">
+                              {drawLocked ? <Lock size={13} /> : <Unlock size={13} />}
+                            </button>
+                          </div>
                         </div>
                         <div className="draw-layer-sub">
                           <input type="range" min="0.05" max="1" step="0.05" value={drawOpacity} onChange={(e) => setDrawOpacity(Number(e.target.value))} aria-label="Draw layer opacity" />
@@ -2621,12 +2684,14 @@ export default function DrawStudio() {
                           <button type="button" className="draw-layer-name" onClick={() => { setTool('movePhoto'); setActiveTab('photo'); }}>
                             {my ? 'ဓာတ်ပုံအလွှာ' : 'Photo Layer'} {hasPhoto && effectiveGuide?.naturalWidth ? '· ON' : '· —'}
                           </button>
-                          <button type="button" className="draw-layer-pill-btn" onClick={() => setPhotoAboveInk((v) => !v)}>
-                            {photoAboveInk ? (my ? 'အောက်ပို့' : 'Back') : (my ? 'အပေါ်ပို့' : 'Front')}
-                          </button>
-                          <button type="button" className="draw-icon-btn" onClick={() => setPhotoLocked((v) => !v)} aria-label="Lock photo layer">
-                            {photoLocked ? <Lock size={13} /> : <Unlock size={13} />}
-                          </button>
+                          <div className="draw-layer-actions">
+                            <button type="button" className="draw-layer-pill-btn" onClick={() => setPhotoAboveInk((v) => !v)}>
+                              {photoAboveInk ? (my ? 'အောက်ပို့' : 'Back') : (my ? 'အပေါ်ပို့' : 'Front')}
+                            </button>
+                            <button type="button" className="draw-icon-btn" onClick={() => setPhotoLocked((v) => !v)} aria-label="Lock photo layer">
+                              {photoLocked ? <Lock size={13} /> : <Unlock size={13} />}
+                            </button>
+                          </div>
                         </div>
                         <div className="draw-layer-sub">
                           <input type="range" min="0.05" max="1" step="0.05" value={traceOpacity} onChange={(e) => setTraceOpacity(Number(e.target.value))} aria-label="Photo layer opacity" />
@@ -2637,7 +2702,12 @@ export default function DrawStudio() {
                         </div>
                       </div>
                     );
-                    return photoAboveInk ? [photoCard, inkCard] : [inkCard, photoCard];
+                    const sysCards = photoAboveInk ? [photoCard, inkCard] : [inkCard, photoCard];
+                    return [
+                      ...frontList.map((o, i) => renderObjCard(o, i, frontList.length)),
+                      ...sysCards,
+                      ...behindList.map((o, i) => renderObjCard(o, i, behindList.length)),
+                    ];
                   })()}
 
                   {/* Canvas Background */}

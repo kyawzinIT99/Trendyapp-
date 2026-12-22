@@ -1788,9 +1788,10 @@ body {
 @media (max-width: 899px) {
   .draw-stage-wrap {
     position: sticky;
-    top: max(6px, env(safe-area-inset-top));
+    top: max(12px, env(safe-area-inset-top));
     z-index: 4;
     background: #f5f3fa;
+    box-shadow: 0 -18px 0 0 #f5f3fa, 0 8px 20px rgba(15, 23, 42, 0.14);
   }
 }
 .draw-stage {
@@ -2224,6 +2225,10 @@ body {
   pointer-events: none;
   user-select: none;
 }
+.draw-canvas-underlay {
+  z-index: 0;
+  pointer-events: none;
+}
 .draw-canvas-ink {
   z-index: 2;
   pointer-events: none;
@@ -2553,12 +2558,22 @@ body {
 }
 .draw-layer-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   padding: 6px 8px;
   border-radius: 10px;
   border: 1px solid #e2e8f0;
   background: #ffffff;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.draw-layer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  flex: none;
 }
 .draw-layer-card.is-selected {
   border-color: #6366f1;
@@ -2568,7 +2583,7 @@ body {
   background: #f8fafc;
 }
 .draw-layer-name {
-  flex: 1 1 auto;
+  flex: 1 1 88px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2576,15 +2591,15 @@ body {
   border: 0;
   background: transparent;
   text-align: left;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #1b1340;
   cursor: pointer;
 }
 .draw-icon-btn {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 7px;
   border: 0;
   background: transparent;

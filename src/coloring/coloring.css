@@ -1698,7 +1698,20 @@ body {
   overflow-x: clip;
   touch-action: pan-y;
 }
+.draw-studio::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: #f5f3fa;
+  z-index: 15;
+  pointer-events: none;
+}
 .draw-header {
+  position: relative;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;

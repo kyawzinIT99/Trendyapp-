@@ -44,6 +44,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
+      fs: { deny: ['.env', '.env.*', '*.{crt,pem,jks}', '**/.git/**', '**/.studio-books.local/**', '**/scripts/world-books.py', '**/keystore.properties'] },
       port: 5174,
       host: '127.0.0.1',
       strictPort: true,

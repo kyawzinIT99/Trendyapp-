@@ -12,6 +12,8 @@ dist
 dist-mobile
 dist-ssr
 *.local
+# Private master artwork regenerates the paid book interiors.
+scripts/world-books.py
 
 # Editor directories and files
 .vscode/*

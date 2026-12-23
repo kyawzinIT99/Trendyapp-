@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import {
-  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogIn, LogOut, User, Tag, Store, Gift, Cake, Palette
+  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogIn, LogOut, User, Tag, Store, Gift, Cake, Palette, BookOpen
 } from 'lucide-react';
 import { LANGS, useI18n } from '../services/i18n.jsx';
 
 export function MobileHeader({
+  bookShop = false,
   searchQuery,
   setSearchQuery,
   cartCount,
@@ -25,10 +26,12 @@ export function MobileHeader({
   const [menuOpen, setMenuOpen] = useState(false);
   const displayName = (user?.name || 'Trendy').trim().split(/\s+/)[0];
 
+  const my = lang === 'my';
+  const searchLabel = bookShop ? (my ? 'စာအုပ်ရှာရန်' : 'Search books and activities') : t('header.search');
   const navItems = [
     { id: 'home',     label: t('nav.home'),    Icon: Home,        badge: null },
-    { id: 'trending', label: t('nav.trendy'),  Icon: Sparkles,    badge: null },
-    { id: 'promotions', label: t('nav.promotions'), Icon: Tag,     badge: null },
+    { id: 'trending', label: bookShop ? 'World Sketchbooks' : t('nav.trendy'), Icon: bookShop ? Palette : Sparkles,    badge: null },
+    { id: 'promotions', label: bookShop ? (my ? 'အခမဲ့ စာအုပ်များ' : 'Free library') : t('nav.promotions'), Icon: bookShop ? BookOpen : Tag,     badge: null },
     { id: 'orders',   label: t('nav.orders'),  Icon: Package,     badge: ordersCount > 0 ? ordersCount : null },
     { id: 'saved',    label: t('nav.saved'),   Icon: Heart,       badge: favoritesCount > 0 ? favoritesCount : null },
     { id: 'bag',      label: t('nav.bag'),     Icon: ShoppingBag, badge: cartCount > 0 ? cartCount : null },
@@ -57,8 +60,8 @@ export function MobileHeader({
             <Menu size={21} />
           </button>
           <button className="store-brand" type="button" onClick={() => onSelectTab?.('home')} aria-label="Trendy Home">
-            <span className="trendy-brand-orb"><Sparkles size={19} /></span>
-            <span className="user-name">{user ? t('header.hello', { name: displayName }) : 'Trendy'}</span>
+            <span className="trendy-brand-orb">{bookShop ? <Palette size={31} strokeWidth={2.4}/> : <Sparkles size={19} />}</span>
+            <span className="user-name">{user && !bookShop ? t('header.hello', { name: displayName }) : 'Trendy'}</span>
           </button>
         </div>
 
@@ -67,8 +70,8 @@ export function MobileHeader({
             <Search size={18} color={isFocused ? '#1c1917' : '#a8a29e'} style={{ flexShrink: 0 }} />
             <input
               type="text"
-              aria-label={t('header.search')}
-              placeholder={t('header.search')}
+              aria-label={searchLabel}
+              placeholder={searchLabel}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => setIsFocused(true)}
@@ -86,10 +89,15 @@ export function MobileHeader({
           </div>
         </div>
 
-        <a className="birthday-shortcut" href="./birthday/">
+        {bookShop ? (
+          <button type="button" className="bs-head-saved" aria-pressed={activeTab==='saved'}
+            onClick={() => onSelectTab(activeTab==='saved' ? 'home' : 'saved')}>
+            <Heart size={19}/>{t('nav.saved')}{favoritesCount ? ' ('+favoritesCount+')' : ''}
+          </button>
+        ) : <a className="birthday-shortcut" href="./birthday/">
           <Cake size={18} aria-hidden="true" />
           <span>{t('nav.birthdayStudio')}</span>
-        </a>
+        </a>}
 
         <div className="header-actions">
           {canOpenAdmin && onOpenAdminPanel && (
@@ -160,7 +168,7 @@ export function MobileHeader({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12, borderBottom: '1px solid rgba(28,25,23,0.08)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <div className="trendy-brand-orb" style={{ width: 34, height: 34, borderRadius: 10 }}>
-                  <Sparkles size={17} color="#6366f1" />
+                  {bookShop ? <Palette size={21} /> : <Sparkles size={17} color="#6366f1" />}
                 </div>
                 <div>
                   <div style={{ fontSize: '0.98rem', fontWeight: 900, letterSpacing: '-0.03em', color: '#1c1917' }}>Trendy</div>

@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PDFDocument } from 'pdf-lib';
+import { createPaidPacksHandler } from '../supabase/functions/trendy-paid-packs/handler.js';
+
+const books = JSON.parse(await readFile(new URL('../src/shop/worldBooks.json',import.meta.url)));
+const local = 'http://127.0.0.1:5186';
+const attempt = 'f368d902-1dd0-45c3-a8ba-5e23b5a087b6';
+const prices = Object.fromEntries(books.map(b => ['price_'+b.slug, {
+  kind:'pack', id:'world-'+b.slug, currency:'usd', amount:200,
+}]));
+
+function setup(slug, overrides={}) {
+  const requests=[];
+  const signed=[];
+  const store={
+    syncStripe:()=>assert.fail('checkout and redemption cannot create entitlements'),
+    getPackById:async id=>({id,active:true,storage_path:'world/'+id.slice(6)+'-A4.pdf'}),
+    findOrderByCode:async ()=>({pack_id:'world-'+slug,status:'paid',download_count:0,max_downloads:15}),
+    markOrderDownloaded:async()=>{},
+    createSignedDownloadUrl:async path=>{signed.push(path);return 'https://storage.invalid/'+path;},
+  };
+  const handler=createPaidPacksHandler({
+    store,
+    stripeSandbox:{key:'sk_test_dummy',secret:'whsec_dummy',prices,deliver:()=>assert.fail('no email')},
+    fetchFn:async (url,options)=>{
+      if (url.endsWith('/prices/price_'+slug)) {
+        return Response.json({id:'price_'+slug, active:true,type:'one_time',livemode:false,
+          unit_amount:200,currency:'usd',...overrides});
+      }
+      assert.equal(url,'https://api.stripe.com/v1/checkout/sessions');
+      requests.push(options);
+      return Response.json({livemode:false, id:'cs_test_123456',amount_total:200,
+        currency:'usd',mode:'payment',url:'https://checkout.stripe.com/c/pay/cs_test_123456'});
+    },
+  });
+  const post=(body,origin=local)=>handler(new Request('https://test.invalid/trendy-paid-packs',{
+    method:'POST', headers:{origin}, body:JSON.stringify(body),
+  }));
+  return {post,requests,signed};
+}
+
+for (const {slug} of books) {
+  test(slug+' uses only its mapped test Price, ignores client amounts and binds the return URL',async()=>{
+    const {post,requests,signed}=setup(slug);
+    const res=await post({action:'book_checkout',slug,attempt,amount:1,price:'price_other',success_url:'https://other.invalid/'});
+    assert.equal(res.status,200);
+    assert.deepEqual(signed,['world/'+slug+'-A4.pdf','world/'+slug+'-A5.pdf']);
+    const req=requests[0];
+    assert.equal(req.method,'POST');
+    assert.equal(req.body.get('line_items[0][price]'),'price_'+slug);
+    assert.equal(req.body.get('line_items[0][quantity]'),'1');
+    assert.equal(req.body.get('success_url'),local+'/?session_id={CHECKOUT_SESSION_ID}');
+    assert.equal(req.headers['Idempotency-Key'],'world-'+slug+'-'+attempt);
+  });
+
+  test(slug+' code returns both sizes only for the purchased title',async()=>{
+    const {post}=setup(slug);
+    const result=await (await post({action:'redeem',unlockCode:'TRN-ABCD-1234',packId:'other'})).json();
+    assert.equal(result.downloadUrl,'https://storage.invalid/world/'+slug+'-A4.pdf');
+    assert.equal(result.a5Url,'https://storage.invalid/world/'+slug+'-A5.pdf');
+    assert.equal(result.remainingDownloads,14);
+  });
+
+  test(slug+' previews include exactly two printable pages in each paper size',async()=>{
+    for (const [size,width,height] of [['A4',210,297],['A5',148,210]]) {
+      const file=await readFile('public/shop-books/'+slug+'-sample-'+size+'.pdf');
+      const pdf=await PDFDocument.load(file);
+      assert.equal(pdf.getPageCount(),2);
+      for (const page of pdf.getPages()) {
+        assert.equal(Math.round(page.getWidth()*25.4/72),width);
+        assert.equal(Math.round(page.getHeight()*25.4/72),height);
+      }
+    }
+  });
+}
+test('public site, mobile, unknown title, wrong amount and live Price cannot start a session',async()=>{
+  const body={action:'book_checkout',slug:'reef',attempt};
+  const f=setup('reef');
+  for(const origin of ['https://trendyshop.app','capacitor://localhost','https://localhost']) {
+    assert.equal((await f.post(body,origin)).status,403);
+  }
+  assert.equal((await f.post({...body,slug:'other'})).status,400);
+  assert.equal(f.requests.length,0);
+  for(const change of [{unit_amount:201},{livemode:true},{currency:'thb'}]){
+    const bad=setup('reef',change);
+    assert.ok(!(await bad.post(body)).ok);
+    assert.equal(bad.requests.length,0);
+  }
+});

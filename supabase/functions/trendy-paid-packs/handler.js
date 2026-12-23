@@ -7,6 +7,7 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'capacitor://localhost',
   'https://localhost',
   'http://localhost:5173',
+  'http://127.0.0.1:5186',
   'http://127.0.0.1:4175',
 ];
 
@@ -313,6 +314,10 @@ export function createPaidPacksHandler({
     }
 
     const downloadUrl = await store.createSignedDownloadUrl(pack.storage_path, SIGNED_URL_TTL_SECONDS);
+    const world = /^world-(lanterns|fuji|reef)$/.exec(pack.id);
+    const a5Url = world && pack.storage_path === 'world/' + world[1] + '-A4.pdf'
+      ? await store.createSignedDownloadUrl('world/' + world[1] + '-A5.pdf', SIGNED_URL_TTL_SECONDS)
+      : null;
     const nextCount = order.download_count + 1;
     await store.markOrderDownloaded(order.id, nextCount, now().toISOString());
     await safeBumpMetric('pack_unlocks');
@@ -322,6 +327,7 @@ export function createPaidPacksHandler({
       {
         pack: sanitizePack(pack),
         downloadUrl,
+        ...(a5Url ? { a5Url } : {}),
         expiresIn: SIGNED_URL_TTL_SECONDS,
         remainingDownloads: Math.max(0, order.max_downloads - nextCount),
       },
@@ -779,6 +785,7 @@ export function createPaidPacksHandler({
 
       if (action === 'catalog') return await handleCatalog(origin);
       if (action === 'redeem') return await handleRedeem(body, origin);
+      if (action === 'book_checkout') return json(200, await stripe.startBook(body, origin), origin);
       if (action === 'verify_stripe') return json(200, await stripe.status(body), origin);
       if (action === 'admin_issue') return await handleAdminIssue(request, body, origin);
       if (action === 'admin_issue_subscription') {

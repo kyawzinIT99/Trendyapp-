@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { DeviceFrame } from './components/DeviceFrame';
 import { MobileHeader } from './components/MobileHeader';
-import { UnifiedControlBar } from './components/UnifiedControlBar';
+import { BookShelf, books } from './shop/BookShelf';
 import { ItemCard } from './components/ItemCard';
 import { PromotionArea } from './components/PromotionArea';
 import { lowStockQuantity, promotionListings, readPromotionLink, selectFlashIds } from './campaign/promotion.js';
@@ -15,8 +15,8 @@ import { SignInScreen } from './components/SignInScreen';
 import { FloatingCustomerBot } from './components/SupportBotWidget';
 import InAppBrowserBanner from './components/InAppBrowserBanner.jsx';
 import { useCatalogSearch } from './services/useCatalogSearch';
-import { getStoredItems, saveStoredItems, CATEGORIES } from './services/api';
-import { hydrateCatalog, catalogNeedsRewrite, isUploadedImageRef, catalogPhotoFor } from './services/catalogImages';
+import { getStoredItems, saveStoredItems } from './services/api';
+import { hydrateCatalog, catalogNeedsRewrite, isUploadedImageRef } from './services/catalogImages';
 import { fetchCatalogFromSupabase } from './services/supabaseClient';
 import { dispatchBackendN8NEvent, lookupOrdersTracking, lookupOrderTracking, lookupCourierTracking, bookCourierShipment, reportCourierPickup, reportCourierStep, dispatchOrderSubmitted, registerTelegramUser, requestTelegramInvoice, fetchSellerCatalogRemote, withTrackingToken, TRACKING_POLL_MS } from './services/n8nService';
 import {
@@ -25,7 +25,7 @@ import {
   getUserOrders, saveUserOrders,
   getUserFavorites, saveUserFavorites,
 } from './services/authService';
-import { Heart, PackageCheck, CheckCircle, TrendingUp, SearchX, Store, Share2 } from 'lucide-react';
+import { Heart, PackageCheck, CheckCircle, TrendingUp, Store, Share2 } from 'lucide-react';
 import { useI18n } from './services/i18n.jsx';
 import {
   formatItemPrice,
@@ -35,8 +35,6 @@ import {
   summarizeNativeTotals,
 } from './services/currency';
 import {
-  LOCATION_FILTER_OPTIONS,
-  itemMatchesCountryFilter,
   resolveItemLocation,
 } from './services/locations';
 import { isBusinessOwner, canReviseBackend, isSheetOwner } from './services/roles';
@@ -106,11 +104,7 @@ export default function App() {
       ? { ...item, imageKey: item.image, image: 'images/headset.jpg' }
       : item
   )));
-  const [activeCategory, setActiveCategory] = useState('all');
-  const [marketFilter, setMarketFilter] = useState('all');
-  const [countryFilter, setCountryFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState('featured');
 
   // Checkout & Orders flow
   const [checkoutView, setCheckoutView] = useState(null);
@@ -335,20 +329,7 @@ export default function App() {
   }, [items]);
 
   const query = searchQuery.trim();
-  const categoryItems = useMemo(
-    () => storefrontItems.filter((item) => {
-      if (activeCategory !== 'all' && item.category_slug !== activeCategory) return false;
-      if (!itemMatchesCountryFilter(item, countryFilter)) return false;
-      if (marketFilter === 'secondhand') {
-        return item.category_slug === 'secondhand' || ['like_new', 'good', 'fair'].includes(item.condition);
-      }
-      if (marketFilter === 'collect') return Boolean(item.localCollect);
-      if (marketFilter === 'digital') return item.type === 'digital' || item.category_slug === 'digital';
-      if (marketFilter === 'services') return item.type === 'service' || item.category_slug === 'services';
-      return true;
-    }),
-    [storefrontItems, activeCategory, countryFilter, marketFilter]
-  );
+  const categoryItems = storefrontItems;
   const keywordItems = useMemo(() => {
     if (!query) return categoryItems;
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -368,30 +349,20 @@ export default function App() {
     });
   }, [categoryItems, query]);
   const semantic = useCatalogSearch(
-    query, categoryItems, keywordItems.length === 0 && activeTab === 'home' && !checkoutView
+    query, categoryItems, !!activeShopKey && keywordItems.length === 0 && activeTab === 'home' && !checkoutView
   );
   const filteredItems = useMemo(() => {
     const byId = new Map(categoryItems.map((item) => [item.id, item]));
     const semanticItems = semantic.matches?.map((id) => byId.get(id)).filter(Boolean);
     const result = [...(semanticItems?.length ? semanticItems : keywordItems)];
-    if (sortBy === 'price_asc') result.sort((a, b) => a.price - b.price);
-    else if (sortBy === 'price_desc') result.sort((a, b) => b.price - a.price);
-    else if (sortBy === 'rating') result.sort((a, b) => b.rating - a.rating);
-    else if (!semanticItems?.length) result.sort((a, b) => Number(!!b.featured) - Number(!!a.featured));
+    if (!semanticItems?.length) result.sort((a, b) => Number(!!b.featured) - Number(!!a.featured));
     return result;
-  }, [categoryItems, keywordItems, semantic.matches, sortBy]);
+  }, [categoryItems, keywordItems, semantic.matches]);
 
   // Favorite Items list
   const favoriteItems = useMemo(() => {
     return storefrontItems.filter(item => favorites.has(item.id));
   }, [storefrontItems, favorites]);
-
-  // Per-category counts for the filter chips
-  const categoryCounts = useMemo(() => {
-    const counts = { all: storefrontItems.length };
-    storefrontItems.forEach(i => { counts[i.category_slug] = (counts[i.category_slug] || 0) + 1; });
-    return counts;
-  }, [storefrontItems]);
 
   // Trending = rating weighted by review volume (Explore tab)
   const trendingItems = useMemo(() => {
@@ -400,7 +371,7 @@ export default function App() {
     );
   }, [storefrontItems]);
 
-  const isSearching = searchQuery.trim() !== '';
+  const bookView = !activeShopKey && !checkoutView && !(promotion && activeTab === 'promotions') && ['home','saved','trending','promotions'].includes(activeTab);
   const currentPublishedFeed = publishedFeed?.shopKey === activeShopKey ? publishedFeed : emptyPromotionFeed;
   const publishedById = useMemo(
     () => new Map(promotionListings(currentPublishedFeed.items).map((item) => [String(item.id), item])),
@@ -761,7 +732,7 @@ export default function App() {
   // Keyboard navigation & scrolling on Mac/desktop (ArrowUp/ArrowDown/PageUp/PageDown/Home/End/Escape)
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.bs-dialog[open]')) return;
       const target = e.target;
       const tag = target?.tagName;
       const isTyping =
@@ -858,7 +829,7 @@ export default function App() {
         },
       });
     }
-    if (totalCartCount > 0 && (activeTab === 'home' || activeTab === 'saved')) {
+    if (!bookView && totalCartCount > 0 && (activeTab === 'home' || activeTab === 'saved')) {
       return syncTelegramMainButton({
         visible: true,
         text: `${t('nav.bag')} (${totalCartCount}) · ${totalCartNativeDisplay}`,
@@ -866,22 +837,23 @@ export default function App() {
       });
     }
     return syncTelegramMainButton({ visible: false });
-  }, [isAdminOpen, showSignIn, checkoutView, isCartOpen, selectedItem, totalCartCount, totalCartNativeDisplay, activeTab, t, lang]);
+  }, [isAdminOpen, showSignIn, checkoutView, isCartOpen, selectedItem, totalCartCount, totalCartNativeDisplay, activeTab, bookView, t, lang]);
 
   return (
     <DeviceFrame>
       <InAppBrowserBanner lang={lang} />
-      <div className="screen-scroll-view">
+      <div className={bookView ? 'screen-scroll-view book-store' : 'screen-scroll-view'}>
         {/* Customer Header + Top Hamburger Navigation Drawer */}
         <MobileHeader
           searchQuery={searchQuery}
           setSearchQuery={(value) => { setSearchQuery(value); if (value.trim()) setActiveTab('home'); }}
           cartCount={totalCartCount}
           onOpenCart={() => setIsCartOpen(true)}
-          favoritesCount={favorites.size}
+          bookShop={!activeShopKey && !promotion}
+          favoritesCount={bookView ? books.filter(book => favorites.has(book.id)).length : favorites.size}
           ordersCount={orders.length}
           activeTab={activeTab}
-          onSelectTab={(tab) => { hapticSelection(); setShowSignIn(false); setCheckoutView(null); setActiveTab(tab); }}
+          onSelectTab={(tab) => { if (!activeShopKey) setSearchQuery(''); hapticSelection(); setShowSignIn(false); setCheckoutView(null); setActiveTab(tab); }}
           canOpenAdmin={isBusinessOwner(user)}
           onOpenAdminPanel={openAdminPanel}
           onStartSelling={() => { setSignInInitialTab('register'); setShowSignIn(true); }}
@@ -950,37 +922,11 @@ export default function App() {
         {!checkoutView && (
           <>
 
-        {activeTab === 'home' && (
+        {bookView && <BookShelf key={activeTab} tab={activeTab} query={query} favorites={favorites}
+          onSave={handleToggleFavorite} onHome={() => { setSearchQuery(''); setActiveTab('home'); }} />}
+
+        {!bookView && activeTab === 'home' && (
           <div className="editorial-home">
-            {!activeShopKey && !query && (
-              <section className="trendy-studio-spotlight" aria-label={lang === 'my' ? 'Trendy ဖန်တီးမှုစတူဒီယို' : 'Trendy Creative Studio'}>
-                <div className="trendy-studio-spotlight-head">
-                  <img src="./story-thumbs/stars.webp" alt="" width="56" height="56" />
-                  <div>
-                    <span className="trendy-studio-badge">
-                      {lang === 'my' ? '🛡️ ကလေးများအတွက် လုံခြုံ · ကြော်ငြာမပါ' : '🛡️ Kid-Safe · No Ads · Bilingual'}
-                    </span>
-                    <b>{lang === 'my' ? 'Trendy ဖန်တီးမှုစတူဒီယို' : 'Trendy Creative Studio'}</b>
-                    <span>
-                      {lang === 'my'
-                        ? 'ပုံ ၇၉ · ပုံပြင် ၃၅ · မွေးနေ့ 30s ဗီဒီယို · AI အသံ'
-                        : '79 Pictures · 35 Stories · 30s Birthday MP4 · Live AI Voice'}
-                    </span>
-                  </div>
-                </div>
-                <div className="trendy-studio-spotlight-links">
-                  <a href={lang === 'my' ? './coloring/?paint=1&lang=my&theme=all-pictures&via=store' : './coloring/?paint=1&lang=en&theme=all-pictures&via=store'}>
-                    {lang === 'my' ? '🎨 ဆေးခြယ်မယ်' : '🎨 Paint Live'}
-                  </a>
-                  <a href={lang === 'my' ? './coloring/?lang=my&via=store#books' : './coloring/?lang=en&via=store#books'}>
-                    {lang === 'my' ? '📚 ပုံပြင်များ' : '📚 Storybooks'}
-                  </a>
-                  <a href="./birthday/">
-                    {lang === 'my' ? '🎂 မွေးနေ့ဗီဒီယို' : '🎂 Birthday Video'}
-                  </a>
-                </div>
-              </section>
-            )}
             {activeShopKey && (() => {
               const prof = getSellerProfile(activeShopKey);
               const shopItems = storefrontItems;
@@ -1123,85 +1069,8 @@ export default function App() {
                 </div>
               );
             })()}
-            {!activeShopKey && (
-              <UnifiedControlBar
-                categories={CATEGORIES}
-                activeCategory={activeCategory}
-                onSelectCategory={setActiveCategory}
-                sortBy={sortBy}
-                setSortBy={setSortBy}
-                counts={categoryCounts}
-              >
-                <div className="store-filters" role="group" aria-label="Storefront filters">
-                  <select
-                    aria-label="Filter by country"
-                    value={countryFilter}
-                    onChange={(e) => setCountryFilter(e.target.value)}
-                    className={countryFilter !== 'all' ? 'is-filtered' : ''}
-                  >
-                    {LOCATION_FILTER_OPTIONS.map((opt) => {
-                      const count = opt.id === 'all'
-                        ? storefrontItems.length
-                        : storefrontItems.filter((it) => itemMatchesCountryFilter(it, opt.id)).length;
-                      return (
-                        <option key={opt.id} value={opt.id}>
-                          {opt.flag} {t(opt.labelKey)} ({count})
-                        </option>
-                      );
-                    })}
-                  </select>
-
-                  <select
-                    aria-label="Filter by listing type"
-                    value={marketFilter}
-                    onChange={(e) => setMarketFilter(e.target.value)}
-                    className={marketFilter !== 'all' ? 'is-filtered' : ''}
-                  >
-                    <option value="all">{t('mkt.all')}</option>
-                    <option value="secondhand">♻️ {t('mkt.secondhand')}</option>
-                    <option value="collect">📍 {t('mkt.collect')}</option>
-                    <option value="digital">⚡ {t('mkt.digital')}</option>
-                    <option value="services">💼 {t('mkt.services')}</option>
-                  </select>
-
-                  {(countryFilter !== 'all' || marketFilter !== 'all') && (
-                    <button
-                      type="button"
-                      onClick={() => { setCountryFilter('all'); setMarketFilter('all'); }}
-                      aria-label={t('home.clearSearch')}
-                      title={t('home.clearSearch')}
-                      style={{
-                        flexShrink: 0,
-                        padding: '6px 10px',
-                        borderRadius: 999,
-                        border: '1px solid rgba(28,25,23,0.14)',
-                        background: '#1c1917',
-                        color: '#f6f3ee',
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-              </UnifiedControlBar>
-            )}
-
             <div className="section-headline">
-              <span className="section-title">
-                {activeShopKey
-                  ? `${getSellerProfile(activeShopKey).shopName || activeShopLabel || 'Seller'} Items (${filteredItems.length})`
-                  : isSearching
-                    ? <>{t(semantic.matches?.length ? 'home.similarResultsFor' : 'home.resultsFor')} <em className="section-query">“{searchQuery.trim()}”</em></>
-                    : activeCategory === 'all' ? t('home.featured') : t(`cat.${activeCategory}`)}
-              </span>
-              {!activeShopKey && (
-                <span className="count-tag">
-                  {filteredItems.length} {t('home.items')}
-                </span>
-              )}
+              <span className="section-title">{getSellerProfile(activeShopKey).shopName || activeShopLabel || 'Seller'} Items ({filteredItems.length})</span>
             </div>
 
             {semantic.pending ? (
@@ -1211,22 +1080,6 @@ export default function App() {
                 <div className="search-empty-icon"><Store size={26} /></div>
                 <div className="search-empty-title">No public items listed in this seller profile yet</div>
                 <div className="search-empty-sub">Contact the seller directly above for their latest stock and prices.</div>
-              </div>
-            ) : filteredItems.length === 0 ? (
-              <div className="search-empty">
-                <div className="search-empty-icon"><SearchX size={26} /></div>
-                <div className="search-empty-title">{t('home.emptyTitle', { query: searchQuery.trim() || t('home.thisFilter') })}</div>
-                <div className="search-empty-sub">{t('home.emptySub')}</div>
-                <div className="search-empty-chips">
-                  {CATEGORIES.filter(c => c.id !== 'all').map(c => (
-                    <button key={c.id} className="search-empty-chip" onClick={() => { setSearchQuery(''); setActiveCategory(c.id); }}>
-                      {t(`cat.${c.id}`)}
-                    </button>
-                  ))}
-                </div>
-                <button className="search-empty-reset" onClick={() => { setSearchQuery(''); setActiveCategory('all'); setMarketFilter('all'); setCountryFilter('all'); }}>
-                  {t('home.clearSearch')}
-                </button>
               </div>
             ) : (
               <div className="items-grid-container">
@@ -1247,7 +1100,7 @@ export default function App() {
           </div>
         )}
 
-        {viewingPromotions && (
+        {!bookView && viewingPromotions && (
           <PromotionArea
             campaign={promotion}
             feed={activeShopKey ? promotionFeed : currentPublishedFeed}
@@ -1257,7 +1110,7 @@ export default function App() {
         )}
 
         {/* Tab 2: Explore View */}
-        {activeTab === 'trending' && (
+        {!bookView && activeTab === 'trending' && (
           <div style={{ paddingTop: 2 }}>
             <div className="section-headline" style={{ paddingBottom: 4 }}>
               <span className="section-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -1306,7 +1159,7 @@ export default function App() {
         )}
 
         {/* Tab 3: Saved Items (Wishlist) */}
-        {activeTab === 'saved' && (
+        {!bookView && activeTab === 'saved' && (
           <div style={{ padding: '16px' }}>
             <div className="section-headline" style={{ padding: '0 0 14px 0' }}>
               <span className="section-title">{t('saved.title', { count: favoriteItems.length })}</span>
@@ -1464,7 +1317,7 @@ export default function App() {
           </>
         )}
 
-        <footer
+        {!bookView && <footer
           style={{
             marginTop: 24,
             padding: '16px 14px 86px',
@@ -1475,7 +1328,7 @@ export default function App() {
           }}
         >
           <strong style={{ color: '#44403c' }}>{t('disclaimer.title')}:</strong> {t('disclaimer.body')}
-        </footer>
+        </footer>}
       </div>
 
       {/* Item Detail Sheet with Multi-Photo Gallery & Variants */}
@@ -1538,7 +1391,7 @@ export default function App() {
       />
 
       {/* Customer Support Bot (Storefront — strictly website-only, no links/PNGs/large text) */}
-      {!isAdminOpen && !checkoutView && (
+      {!bookView && !isAdminOpen && !checkoutView && (
         <FloatingCustomerBot
           userName={user?.name || ''}
           catalogItems={storefrontItems}

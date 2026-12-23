@@ -54,7 +54,6 @@ export const CLUB_PLANS = [
     priceMy: 'A$4.99/လ · 149 ฿ · 15,000 ကျပ်',
     noteEn: 'All-access pass · Cancel anytime',
     noteMy: 'အားလုံးသုံးခွင့် · အချိန်မရွေး ပယ်ဖျက်နိုင်',
-    stripePaymentLink: 'https://buy.stripe.com/dRmfZg98nbnrdXab9x7N602',
   },
   {
     id: 'club-yearly',
@@ -66,7 +65,6 @@ export const CLUB_PLANS = [
     priceMy: 'A$39.90/နှစ် · 1,190 ฿ · 120,000 ကျပ်',
     noteEn: '12 months all-access + 2 custom requests',
     noteMy: '၁၂ လလုံး သုံးခွင့် + စိတ်ကြိုက် ၂ ကြိမ်',
-    stripePaymentLink: 'https://buy.stripe.com/eVqaEW98n77b7yMcdB7N603',
   },
 ];
 
@@ -74,7 +72,6 @@ export const PAYMENT_METHODS = [
   { id: 'KBZPay / WavePay', currency: 'MMK', en: 'KBZPay / WavePay (MMK)', my: 'KBZPay / WavePay (ကျပ်)' },
   { id: 'PromptPay (THB)', currency: 'THB', en: 'PromptPay QR (THB)', my: 'PromptPay QR (ဘတ်)' },
   { id: 'PayID / Bank (AUD)', currency: 'AUD', en: 'PayID / Bank (AUD)', my: 'PayID / ဘဏ်လွှဲ (AUD)' },
-  { id: 'Card / Stripe', en: 'Card / Stripe Link', my: 'ကတ် / Stripe' },
 ];
 
 export const FALLBACK_PAID_PACKS = [
@@ -91,7 +88,6 @@ export const FALLBACK_PAID_PACKS = [
     price_mmk: 6500,
     page_count: 36,
     cover_path: '/cover-boba.jpg',
-    stripe_payment_link: 'https://buy.stripe.com/5kQbJ098n63706k3H57N600',
     active: true,
     sort_order: 1,
   },
@@ -108,7 +104,6 @@ export const FALLBACK_PAID_PACKS = [
     price_mmk: 9900,
     page_count: 109,
     cover_path: '/cover-shiba.jpg',
-    stripe_payment_link: 'https://buy.stripe.com/8x23cugAP8bf8CQ4L97N601',
     active: true,
     sort_order: 2,
   },
@@ -311,7 +306,7 @@ async function callPaidPacksFunction(payload, extraHeaders = {}) {
   const { anonKey } = getSupabaseEnv();
   const { isSupabaseConfigured } = await import('../services/supabaseClient.js');
   if (!endpoint || !anonKey || !isSupabaseConfigured()) {
-    throw new Error('Unlock service is being connected. Submit an order request to receive your PDF code.');
+    throw new Error('Unlock service unavailable. Please try again later.');
   }
 
   const res = await fetch(endpoint, {
@@ -326,7 +321,7 @@ async function callPaidPacksFunction(payload, extraHeaders = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data?.error || 'Could not process pack request.');
+    throw Object.assign(new Error(data?.error || 'Could not process pack request.'), { status: res.status });
   }
   return data;
 }
@@ -342,7 +337,7 @@ export async function fetchPaidPacks() {
       const supabase = getSupabase();
       const { data } = await supabase
         .from('paid_packs')
-        .select('id,title_en,title_my,summary_en,summary_my,price_aud_cents,price_thb,price_mmk,page_count,cover_path,stripe_payment_link,active,sort_order')
+        .select('id,title_en,title_my,summary_en,summary_my,price_aud_cents,price_thb,price_mmk,page_count,cover_path,active,sort_order')
         .eq('active', true)
         .order('sort_order', { ascending: true });
       if (Array.isArray(data)) return data;
@@ -382,11 +377,12 @@ export function getClientDeviceLabel() {
   return 'Browser';
 }
 
-export function redeemPackCode(unlockCode) {
+export function redeemPackCode(unlockCode, { statusOnly = false } = {}) {
   const code = String(unlockCode || '').trim();
   const payload = {
     action: 'redeem',
     unlockCode: code,
+    ...(statusOnly ? { statusOnly: true } : {}),
   };
   if (code.toUpperCase().startsWith('CLUB-')) {
     const deviceId = getOrCreateClientDeviceId();
@@ -398,12 +394,10 @@ export function redeemPackCode(unlockCode) {
   return callPaidPacksFunction(payload);
 }
 
-export function verifyStripePackSession(sessionId, packId = '', planId = '') {
+export function verifyStripePackSession(sessionId) {
   return callPaidPacksFunction({
     action: 'verify_stripe',
     sessionId: String(sessionId || '').trim(),
-    packId: String(packId || '').trim(),
-    planId: String(planId || '').trim(),
   });
 }
 

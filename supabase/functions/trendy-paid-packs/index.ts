@@ -2,7 +2,31 @@ import { createPaidPacksHandler } from './handler.js';
 
 const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').replace(/\/+$/, '');
 const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-const stripeSecretKey = Deno.env.get('STRIPE_SECRET_KEY') || '';
+// Never fall back to a production key or a public URL. Bad configuration disables only Stripe.
+function testStripeConfig() {
+  if (Deno.env.get('TRENDY_STRIPE_MODE') !== 'sandbox') return null;
+  try {
+    const prices = JSON.parse(Deno.env.get('STRIPE_TEST_PRICES') || '{}');
+    const url = new URL(Deno.env.get('TRENDY_TEST_DELIVERY_URL') || '');
+    const token = Deno.env.get('TRENDY_TEST_DELIVERY_TOKEN');
+    if (!token || url.protocol !== 'https:' || !Object.keys(prices).length) return null;
+    return {
+      key: Deno.env.get('STRIPE_TEST_SECRET_KEY'),
+      secret: Deno.env.get('STRIPE_TEST_WEBHOOK_SECRET'),
+      prices,
+      async deliver(payload: { idempotencyKey: string }) {
+        const res = await fetch(url, {
+          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(6000),
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json',
+            'Idempotency-Key': payload.idempotencyKey },
+          body: JSON.stringify(payload),
+        });
+        const ack = res.ok && await res.json();
+        if (!ack?.accepted || ack.idempotencyKey !== payload.idempotencyKey) throw new Error('Delivery pending');
+      },
+    };
+  } catch { return null; }
+}
 const adminSecret = Deno.env.get('TRENDY_PACKS_ADMIN_SECRET') || '';
 const geminiApiKey = Deno.env.get('GEMINI_API_VOICE') || '';
 const rawVoiceGlobalLimit = Deno.env.get('VOICE_GLOBAL_DAILY_LIMIT');
@@ -35,17 +59,26 @@ async function restFetch(path, init = {}) {
 }
 
 const store = {
+  async syncStripe(payload) {
+    return restFetch('rpc/trendy_sync_stripe', {
+      method: 'POST', body: JSON.stringify({ p: payload }),
+    });
+  },
+  async stripeReceipt(sessionId) {
+    const rows = await restFetch('trendy_stripe_receipts?select=state,product&session_id=eq.' + encodeURIComponent(sessionId));
+    return rows?.[0];
+  },
   async listActivePacks() {
-    return restFetch('paid_packs?select=id,title_en,title_my,summary_en,summary_my,price_aud_cents,price_thb,price_mmk,page_count,cover_path,stripe_payment_link,active,sort_order&active=eq.true&order=sort_order.asc');
+    return restFetch('paid_packs?select=id,title_en,title_my,summary_en,summary_my,price_aud_cents,price_thb,price_mmk,page_count,cover_path,active,sort_order&active=eq.true&order=sort_order.asc');
   },
 
   async listActivePacksWithStorage() {
-    return restFetch('paid_packs?select=id,title_en,title_my,summary_en,summary_my,price_aud_cents,price_thb,price_mmk,page_count,cover_path,storage_path,stripe_payment_link,active,sort_order&active=eq.true&order=sort_order.asc');
+    return restFetch('paid_packs?select=id,title_en,title_my,summary_en,summary_my,price_aud_cents,price_thb,price_mmk,page_count,cover_path,storage_path,active,sort_order&active=eq.true&order=sort_order.asc');
   },
 
   async getPackById(packId) {
     const rows = await restFetch(
-      `paid_packs?select=id,title_en,title_my,summary_en,summary_my,price_aud_cents,price_thb,price_mmk,page_count,cover_path,storage_path,stripe_payment_link,active,sort_order&id=eq.${encodeURIComponent(packId)}&limit=1`,
+      `paid_packs?select=id,title_en,title_my,summary_en,summary_my,price_aud_cents,price_thb,price_mmk,page_count,cover_path,storage_path,active,sort_order&id=eq.${encodeURIComponent(packId)}&limit=1`,
     );
     return rows?.[0] || null;
   },
@@ -287,7 +320,7 @@ const store = {
 Deno.serve(createPaidPacksHandler({
   store,
   adminSecret,
-  stripeSecretKey,
+  stripeSandbox: testStripeConfig(),
   geminiApiKey,
   voiceGlobalDailyLimit,
   onLaunchMilestone: (payload) => {

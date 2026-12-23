@@ -24,8 +24,7 @@ Set secrets on your Supabase project:
 
 ```bash
 supabase secrets set TRENDY_PACKS_ADMIN_SECRET="choose-a-long-random-secret"
-# Optional if using Stripe Checkout redirects (?session_id={CHECKOUT_SESSION_ID}):
-supabase secrets set STRIPE_SECRET_KEY="sk_live_..."
+# Do not set live Stripe keys. The public checkout is intentionally unavailable.
 ```
 
 Deploy the function (`verify_jwt = false` is already configured in [`supabase/config.toml`](config.toml)):
@@ -38,6 +37,47 @@ Set these GitHub Actions / `.env` build variables for the static site so `/color
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY`
+
+## Stripe sandbox only
+
+Use a **separate** test project with its own empty order tables, synthetic buyers and mail sink.
+Apply the pack and Club migrations before `20261223_stripe_sandbox.sql`. Never point a test payment
+at live content. Existing purchases are not backfilled. The client does not expose payment links;
+the return page checks status only. Keep production and any previously published Payment Links
+disabled independently. Changing this code cannot disable Stripe-hosted URLs already shared.
+
+Server secrets only (never VITE variables):
+
+- `TRENDY_STRIPE_MODE=sandbox`, `STRIPE_TEST_SECRET_KEY` (test or restricted test key),
+  `STRIPE_TEST_WEBHOOK_SECRET` (test endpoint signing secret).
+- `STRIPE_TEST_PRICES`: JSON object keyed by exact test Price ID. Example only:
+  `{"price_testBook":{"kind":"pack","id":"cozy-cute-bold-easy","currency":"thb","amount":6900},"price_testMonthly":{"kind":"club","id":"club-monthly","currency":"thb","amount":14900}}`.
+  Use integer minor units. Only one line, one unit, no discounts, taxes, trials, prorations,
+  currencies converted at checkout or plan switching. Allowlist each supported currency/price.
+  Club must use a recurring monthly or yearly Price matching the plan. Use dedicated test Prices.
+- `TRENDY_TEST_DELIVERY_URL` and `TRENDY_TEST_DELIVERY_TOKEN`: HTTPS test-only email receiver.
+  Verify Bearer auth and durably deduplicate on the Idempotency-Key header (Checkout Session ID).
+  Body: `{email,code,product,idempotencyKey}`. Queue the **existing** code for the sandbox inbox;
+  do not issue another. Return 2xx JSON `{accepted:true,idempotencyKey}` only after durable acceptance.
+  Never log the payload. A delivery error returns a webhook error; retries after the 30s lease use
+  the original code. Monitor pending receipts and resend failed events after the lease if needed.
+
+Use test Checkout with a customer email and a return URL ending in
+`/coloring/?session_id={CHECKOUT_SESSION_ID}#packs`. Subscribe the test destination at
+`/functions/v1/trendy-paid-packs/stripe-webhook` to:
+`checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`,
+`invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.paused`,
+`customer.subscription.resumed`, `customer.subscription.deleted`, `charge.refunded`,
+`refund.created`, `refund.updated`, `charge.refund.updated`. Stripe reads pin 2024-06-20.
+Successful partial refunds are recorded, full refunds revoke the affected charge only; a future
+paid period may restore a refunded subscription unless cancelled. Scheduled cancellation retains
+the paid period. Issued PDF URLs expire after five minutes. Already saved copies cannot be recalled.
+
+Run `node --test scripts/*.test.mjs` with local PostgreSQL binaries on PATH and a non-root user.
+Tests use signed fixtures, an ephemeral database and fake delivery. Before release, repeat in Stripe
+test mode with real test Price IDs, a test clock, interrupted redirects, duplicate/resend events,
+mail verification and device checks. Public checkout is deliberately absent, even after tests pass.
+Production enablement needs a separate reviewed change and the owner's approval.
 
 ## 4. Issue a manual unlock code (Telegram / QR Pay / Viber orders)
 

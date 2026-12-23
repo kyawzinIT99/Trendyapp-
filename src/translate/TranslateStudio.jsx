@@ -103,14 +103,7 @@ function LanguagePickerModal({ open, title, selectedCode, onSelect, onClose }) {
 
 export default function TranslateStudio() {
   const isNativeMobile = import.meta.env.VITE_MOBILE_APP === '1';
-  const isAppEmbed = useMemo(() => {
-    if (isNativeMobile) return true;
-    try {
-      return new URLSearchParams(window.location.search).get('app') === '1';
-    } catch {
-      return false;
-    }
-  }, [isNativeMobile]);
+  const isAppEmbed = isNativeMobile || new URLSearchParams(window.location.search).get('app') === '1';
 
   const [sourceCode, setSourceCode] = useState('en');
   const [targetCode, setTargetCode] = useState('es');
@@ -251,7 +244,7 @@ export default function TranslateStudio() {
       return;
     }
     if (balance && Number(balance.remainingSeconds) <= 0) {
-      const msg = 'No minutes remaining. Refill your TRANS- balance to keep translating.';
+      const msg = 'No minutes remaining on this TRANS- code.';
       setErrorMsg(msg);
       setWalletError(msg);
       setWalletOpen(true);
@@ -321,7 +314,7 @@ export default function TranslateStudio() {
               if (updated?.ok && activeCodeRef.current === creditCode) {
                 setBalance(updated);
                 if (Number(updated.remainingSeconds) <= 0) {
-                  const msg = 'No minutes remaining. Refill your TRANS- balance to keep translating.';
+                  const msg = 'No minutes remaining on this TRANS- code.';
                   setErrorMsg(msg);
                   setWalletError(msg);
                   setWalletOpen(true);
@@ -414,7 +407,7 @@ export default function TranslateStudio() {
           data-testid="translate-wallet-btn"
         >
           <Wallet size={15} />
-          <span>{remainingSecLabel || (creditCode ? 'Wallet' : 'Refill / Code')}</span>
+          <span>{remainingSecLabel || (creditCode ? 'Wallet' : isAppEmbed ? 'Enter code' : 'Refill / Code')}</span>
         </button>
       </header>
 
@@ -664,7 +657,7 @@ export default function TranslateStudio() {
               </div>
             )}
 
-            {creditCode && (
+            {!isAppEmbed && creditCode && (
               <div className="tr-refill-mode" role="group" aria-label="Refill option">
                 <button
                   type="button"
@@ -683,11 +676,11 @@ export default function TranslateStudio() {
               </div>
             )}
 
-            <p className="tr-refill-hint">
+            {!isAppEmbed && <p className="tr-refill-hint">
               {creditCode && refillMode === 'same'
                 ? `Refill adds minutes to your SAME code (${creditCode}). Confirmation is sent back by email.`
                 : 'Requesting a new code gives you a DIFFERENT separate TRANS- code (for another phone or gift), sent back by email.'}
-            </p>
+            </p>}
 
             <form className="tr-code-form" onSubmit={applyCreditCode}>
               <label htmlFor="trans-code-input">
@@ -709,7 +702,7 @@ export default function TranslateStudio() {
               {walletError && <p className="tr-error" role="alert">{walletError}</p>}
             </form>
 
-            <div className="tr-packs">
+            {!isAppEmbed && <div className="tr-packs">
               <strong>
                 {creditCode && refillMode === 'same'
                   ? `Top up ${creditCode}`
@@ -788,7 +781,7 @@ export default function TranslateStudio() {
                   {orderNotice.text}
                 </p>
               )}
-            </div>
+            </div>}
           </div>
         </div>
       )}

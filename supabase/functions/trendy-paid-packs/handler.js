@@ -1,3 +1,5 @@
+import { createStripeSandbox, StripeError } from './stripe.js';
+
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://trendyshop.app',
   'https://www.trendyshop.app',
@@ -99,20 +101,20 @@ export function sanitizePack(row) {
     price_mmk: Number(row.price_mmk ?? 0),
     page_count: Number(row.page_count ?? 0),
     cover_path: String(row.cover_path || ''),
-    stripe_payment_link: String(row.stripe_payment_link || ''),
     active: Boolean(row.active),
     sort_order: Number(row.sort_order ?? 0),
   };
 }
 
-async function readJsonBody(request) {
+async function readJsonBody(request, rawOnly = false) {
+  const limit = rawOnly ? 512 * 1024 : MAX_BODY_BYTES;
   if (!request.body) throw new RequestError(400, 'Missing request body.');
   const declaredLength = Number(request.headers.get('content-length'));
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+  if (Number.isFinite(declaredLength) && declaredLength > limit) {
     throw new RequestError(413, 'Request body is too large.');
   }
   const reader = request.body.getReader();
-  const decoder = new TextDecoder();
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   let total = 0;
   let raw = '';
   try {
@@ -120,13 +122,14 @@ async function readJsonBody(request) {
       const { value, done } = await reader.read();
       if (done) break;
       total += value.byteLength;
-      if (total > MAX_BODY_BYTES) {
+      if (total > limit) {
         await reader.cancel();
         throw new RequestError(413, 'Request body is too large.');
       }
       raw += decoder.decode(value, { stream: true });
     }
     raw += decoder.decode();
+    if (rawOnly) return raw;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       throw new RequestError(400, 'Request body must be a JSON object.');
@@ -150,7 +153,7 @@ export function createPaidPacksHandler({
   store,
   allowedOrigins = DEFAULT_ALLOWED_ORIGINS,
   adminSecret = '',
-  stripeSecretKey = '',
+  stripeSandbox = null,
   geminiApiKey = '',
   voiceGlobalDailyLimit = VOICE_GLOBAL_DAILY_LIMIT,
   onLaunchMilestone = null,
@@ -205,7 +208,7 @@ export function createPaidPacksHandler({
     return json(200, { packs: packs.map(sanitizePack) }, origin);
   }
 
-  async function handleClubRedeem(code, origin, deviceId = '', deviceLabel = '') {
+  async function handleClubRedeem(code, origin, deviceId = '', deviceLabel = '', statusOnly = false) {
     if (typeof store.findSubscriptionByCode !== 'function') {
       throw new RequestError(501, 'Club subscriptions are not configured on this server.');
     }
@@ -217,7 +220,7 @@ export function createPaidPacksHandler({
       throw new RequestError(403, 'This Club membership is paused or cancelled.');
     }
     if (!sub.renews_at || new Date(sub.renews_at).getTime() <= now().getTime()) {
-      throw new RequestError(403, 'This Club membership has expired. Renew on Telegram to continue.');
+      throw new RequestError(403, 'This Club membership has expired.');
     }
 
     const codeMaxDevices = code === 'CLUB-GIRL-2027' ? 10 : CLUB_MAX_DEVICES;
@@ -234,6 +237,16 @@ export function createPaidPacksHandler({
       await store.upsertSubscriptionDevice(code, deviceId, deviceLabel, now().toISOString());
       devicesUsed = existing ? devices.length : devices.length + 1;
     }
+
+    const membership = {
+      planId: sub.plan_id,
+      ...(sub.channel === 'stripe' ? { stripeManaged: true } : {}),
+      memberName: String(sub.member_name || ''),
+      renewsAt: sub.renews_at,
+      status: sub.status,
+      ...(devicesUsed !== null ? { devicesUsed, maxDevices: codeMaxDevices } : {}),
+    };
+    if (statusOnly) return json(200, { membership }, origin);
 
     const activePacks = typeof store.listActivePacksWithStorage === 'function'
       ? await store.listActivePacksWithStorage()
@@ -260,13 +273,7 @@ export function createPaidPacksHandler({
     return json(
       200,
       {
-        membership: {
-          planId: sub.plan_id,
-          memberName: String(sub.member_name || ''),
-          renewsAt: sub.renews_at,
-          status: sub.status,
-          ...(devicesUsed !== null ? { devicesUsed, maxDevices: codeMaxDevices } : {}),
-        },
+        membership,
         expiresIn: SIGNED_URL_TTL_SECONDS,
         packs: signedPacks,
       },
@@ -283,7 +290,7 @@ export function createPaidPacksHandler({
     if (code.startsWith('CLUB-')) {
       const deviceId = cleanText(body.deviceId, 80);
       const deviceLabel = cleanText(body.deviceLabel, 40);
-      return handleClubRedeem(code, origin, deviceId, deviceLabel);
+      return handleClubRedeem(code, origin, deviceId, deviceLabel, body.statusOnly === true);
     }
 
     const order = await store.findOrderByCode(code);
@@ -322,144 +329,10 @@ export function createPaidPacksHandler({
     );
   }
 
-  async function handleVerifyStripe(body, origin) {
-    const sessionId = cleanText(body.sessionId, 160);
-    if (!/^cs_[a-zA-Z0-9_]{8,140}$/.test(sessionId)) {
-      throw new RequestError(400, 'Invalid Stripe Checkout session ID.');
-    }
-    if (!stripeSecretKey) {
-      throw new RequestError(503, 'Stripe verification is not configured on this server.');
-    }
-
-    const stripeRes = await fetchFn(
-      `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
-      {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${stripeSecretKey}`,
-        },
-      },
-    );
-    if (!stripeRes.ok) {
-      throw new RequestError(400, 'Could not verify Stripe checkout session.');
-    }
-
-    const session = await stripeRes.json();
-    if (session.payment_status !== 'paid') {
-      throw new RequestError(402, 'Stripe payment is not completed yet.');
-    }
-
-    const planId = cleanText(session?.metadata?.plan_id, 32) || cleanText(body.planId, 32);
-    if (ALLOWED_CLUB_PLANS.has(planId)) {
-      const paymentRef = cleanText(session.id, 140);
-      if (typeof store.findSubscriptionByContact === 'function') {
-        const existingSub = await store.findSubscriptionByContact(paymentRef);
-        if (existingSub) {
-          return json(
-            200,
-            {
-              ok: true,
-              membership: {
-                memberCode: existingSub.member_code,
-                planId: existingSub.plan_id,
-                memberName: existingSub.member_name,
-                renewsAt: existingSub.renews_at,
-                status: existingSub.status,
-              },
-              memberCode: existingSub.member_code,
-            },
-            origin,
-          );
-        }
-      }
-      if (typeof store.createSubscription !== 'function') {
-        throw new RequestError(501, 'Subscription store is not configured.');
-      }
-      const durationDays = ALLOWED_CLUB_PLANS.get(planId);
-      const startedAt = now();
-      const renewsAt = new Date(startedAt.getTime() + durationDays * 86400000).toISOString();
-      const sub = await store.createSubscription({
-        member_code: generateClubCode(randomBytesFn),
-        plan_id: planId,
-        member_name: cleanText(session?.customer_details?.name, 80),
-        buyer_email: cleanText(session?.customer_details?.email, 254).toLowerCase(),
-        contact: paymentRef,
-        channel: 'stripe',
-        status: 'active',
-        started_at: startedAt.toISOString(),
-        renews_at: renewsAt,
-        last_unlocked_at: startedAt.toISOString(),
-      });
-      await safeBumpMetric('pack_unlocks');
-      return json(
-        200,
-        {
-          ok: true,
-          membership: {
-            memberCode: sub.member_code,
-            planId: sub.plan_id,
-            memberName: sub.member_name,
-            renewsAt: sub.renews_at,
-            status: sub.status,
-          },
-          memberCode: sub.member_code,
-        },
-        origin,
-      );
-    }
-
-    const requestedPackId = cleanText(body.packId, 80);
-    const resolvedPackId = cleanText(session?.metadata?.pack_id, 80) || requestedPackId;
-    if (!resolvedPackId) {
-      throw new RequestError(400, 'Unable to match checkout session to a paid pack.');
-    }
-
-    const pack = await store.getPackById(resolvedPackId);
-    if (!pack || !pack.active || !pack.storage_path) {
-      throw new RequestError(404, 'Purchased pack could not be found.');
-    }
-
-    let order = await store.findOrderByPaymentRef(session.id);
-    let nextCount;
-    if (!order) {
-      order = await store.createOrder({
-        pack_id: pack.id,
-        unlock_code: generateUnlockCode(randomBytesFn),
-        buyer_email: cleanText(session?.customer_details?.email, 254).toLowerCase(),
-        channel: 'stripe',
-        payment_ref: session.id,
-        status: 'paid',
-        download_count: 1,
-        max_downloads: 15,
-        expires_at: null,
-        last_downloaded_at: now().toISOString(),
-      });
-      nextCount = order.download_count;
-      await safeBumpMetric('pack_unlocks');
-    } else {
-      if (order.status !== 'paid') {
-        throw new RequestError(403, 'This order has been revoked.');
-      }
-      if (order.download_count >= order.max_downloads) {
-        throw new RequestError(403, 'Download limit reached for this order.');
-      }
-      nextCount = order.download_count + 1;
-      await store.markOrderDownloaded(order.id, nextCount, now().toISOString());
-    }
-
-    const downloadUrl = await store.createSignedDownloadUrl(pack.storage_path, SIGNED_URL_TTL_SECONDS);
-    return json(
-      200,
-      {
-        pack: sanitizePack(pack),
-        unlockCode: order.unlock_code,
-        downloadUrl,
-        expiresIn: SIGNED_URL_TTL_SECONDS,
-        remainingDownloads: Math.max(0, order.max_downloads - nextCount),
-      },
-      origin,
-    );
-  }
+  const stripe = createStripeSandbox({
+    config: stripeSandbox, store, now, fetchFn,
+    makeCode: club => club ? generateClubCode(randomBytesFn) : generateUnlockCode(randomBytesFn),
+  });
 
   async function handleAdminIssue(request, body, origin) {
     assertAdminSecret(request);
@@ -896,12 +769,17 @@ export function createPaidPacksHandler({
         throw new RequestError(405, 'Method not allowed.');
       }
 
+      if (new URL(request.url).pathname.endsWith('/stripe-webhook') || request.headers.has('stripe-signature')) {
+        const signature = request.headers.get('stripe-signature');
+        if (!signature) throw new RequestError(400, 'Missing Stripe signature.');
+        return json(200, await stripe.webhook(await readJsonBody(request, true), signature), origin);
+      }
       const body = await readJsonBody(request);
       const action = cleanText(body.action, 40);
 
       if (action === 'catalog') return await handleCatalog(origin);
       if (action === 'redeem') return await handleRedeem(body, origin);
-      if (action === 'verify_stripe') return await handleVerifyStripe(body, origin);
+      if (action === 'verify_stripe') return json(200, await stripe.status(body), origin);
       if (action === 'admin_issue') return await handleAdminIssue(request, body, origin);
       if (action === 'admin_issue_subscription') {
         return await handleAdminIssueSubscription(request, body, origin);
@@ -921,7 +799,7 @@ export function createPaidPacksHandler({
 
       throw new RequestError(400, 'Unknown action.');
     } catch (err) {
-      if (err instanceof RequestError) {
+      if (err instanceof RequestError || err instanceof StripeError) {
         return json(err.status, { error: err.message }, origin);
       }
       return json(500, { error: 'Internal server error.' }, origin);

@@ -130,6 +130,7 @@ export function saveClubSession(membership, memberCode) {
     memberName: String(membership.memberName || ''),
     renewsAt: String(membership.renewsAt || ''),
     status: String(membership.status || 'active'),
+    ...(membership.stripeManaged ? { stripeManaged: true, checkedAt: Date.now() } : {}),
   };
   if (!isSessionValid(record)) return null;
   try {
@@ -254,6 +255,34 @@ export function useClubAccess() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!session?.stripeManaged) return;
+    let active = true;
+    const refresh = async () => {
+      const current = readClubSession();
+      if (!current) { setSession(null); return; }
+      if (current.memberCode !== session.memberCode) return;
+      if (Date.now() - current.checkedAt < 60000) return;
+      try {
+        const { membership } = await redeemPackCode(current.memberCode, { statusOnly: true });
+        if (active && readClubSession()?.memberCode === current.memberCode && membership?.stripeManaged) {
+          saveClubSession(membership, current.memberCode);
+        }
+      } catch (err) {
+        if (active && readClubSession()?.memberCode === current.memberCode &&
+          ([403, 404].includes(err.status) || Date.now() - current.checkedAt >= 300000)) clearClubSession();
+      }
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 60000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [session?.memberCode, session?.stripeManaged]);
 
   async function unlockWithCode(rawCode) {
     const trimmed = String(rawCode || '').trim().toUpperCase();

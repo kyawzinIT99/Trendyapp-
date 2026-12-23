@@ -338,7 +338,7 @@ export default function StudioHome() {
         {import.meta.env.VITE_MOBILE_APP !== '1' && (
           <a href="#print-packs" onClick={() => setMenuOpen(false)}>
             <ShoppingBag />
-            <span><strong>{tStudio(uiLang, 'buy_books')}</strong><small>{tStudio(uiLang, 'drawer_buy_sub')}</small></span>
+            <span><strong>{my ? 'စာအုပ်နမူနာ' : 'Book previews'}</strong><small>{tStudio(uiLang, 'drawer_buy_sub')}</small></span>
           </a>
         )}
       </nav>
@@ -409,7 +409,7 @@ export default function StudioHome() {
             </a>
             {import.meta.env.VITE_MOBILE_APP !== '1' && (
               <a href="#print-packs">
-                <ShoppingBag />{tStudio(uiLang, 'buy_books')}
+                <ShoppingBag />{my ? 'စာအုပ်နမူနာ' : 'Book previews'}
               </a>
             )}
           </div>
@@ -417,7 +417,7 @@ export default function StudioHome() {
             ? (my ? 'အခမဲ့ A4 · အိမ်သုံးအတွက်သာ' : 'Free A4 PDF · Personal home use')
             : (my
               ? 'အခမဲ့ A4 · အိမ်သုံးအတွက်သာ · ဆိုင်/ပြန်ရောင်းလိုပါက လိုင်စင်မှာယူနိုင်ပါသည်'
-              : 'Free A4 PDF · Personal home use · Shop & seller packs available')}</small>
+              : 'Free A4 PDF · Personal home use · Free book previews')}</small>
           {(artistStats.painted > 0 || artistStats.badges > 0) && (
             <a className="studio-artist-pill" href={pageFile + '?paint=1&lang=' + uiLang + '&theme=all-pictures'}>
               <span>🔥 <b>{artistStats.streak || 1}d</b></span>
@@ -446,18 +446,12 @@ export default function StudioHome() {
           </div>
           <div className="studio-post-download-actions">
             <a href="#print-packs" className="is-primary">
-              {my ? 'Paid PDF စာအုပ်များ ကြည့်မယ်' : 'View Paid Print Books'} <ArrowRight />
+              {my ? 'Paid PDF စာအုပ်များ ကြည့်မယ်' : 'Preview print books'} <ArrowRight />
             </a>
             <a href={pageFile + '?book=1&lang=' + uiLang} data-activity="book">
               {my ? 'A4/A5 စိတ်ကြိုက်စာအုပ် လုပ်မယ်' : 'Create A4/A5 Book'}
             </a>
-            <a
-              href="https://wa.me/66825674570?text=Hi%20Trendy%2C%20I%20downloaded%20the%20free%20PDF%20and%20want%20Paid%20Print-Ready%20Books"
-              target="_blank"
-              rel="noreferrer"
-            >
-              {my ? 'WhatsApp မှာယူမယ်' : 'Buy on WhatsApp'}
-            </a>
+
           </div>
         </div>
       )}

@@ -122,6 +122,7 @@ test('catalog strips storage_path and increments daily view metric', async () =>
   assert.equal(data.packs.length, 1);
   assert.equal(data.packs[0].id, 'future-worlds-deluxe');
   assert.equal('storage_path' in data.packs[0], false);
+  assert.equal('stripe_payment_link' in data.packs[0], false);
   assert.equal(store.metrics['2026-12-18'].catalog_views, 1);
 });
 
@@ -235,39 +236,12 @@ test('order confirmation requires a matching Telegram receipt', async (t) => {
   }
 });
 
-test('verify_stripe verifies paid Checkout sessions idempotently and rejects unpaid ones', async () => {
+test('legacy Stripe secrets and browser hints cannot issue pack codes', async () => {
   const store = makeStore();
-  const handler = createPaidPacksHandler({
-    store,
-    stripeSecretKey: 'sk_test_mock',
-    fetchFn: async (url) => {
-      if (url.includes('cs_unpaid_123456')) {
-        return new Response(JSON.stringify({ id: 'cs_unpaid_123456', payment_status: 'unpaid', metadata: { pack_id: 'future-worlds-deluxe' } }), { status: 200 });
-      }
-      return new Response(JSON.stringify({
-        id: 'cs_paid_12345678',
-        payment_status: 'paid',
-        customer_details: { email: 'parent@example.com' },
-        metadata: { pack_id: 'future-worlds-deluxe' },
-      }), { status: 200 });
-    },
-  });
-
-  const unpaidRes = await handler(makeReq({ body: { action: 'verify_stripe', sessionId: 'cs_unpaid_123456' } }));
-  assert.equal(unpaidRes.status, 402);
-
-  const firstRes = await handler(makeReq({ body: { action: 'verify_stripe', sessionId: 'cs_paid_12345678' } }));
-  assert.equal(firstRes.status, 200);
-  const firstData = await firstRes.json();
-  assert.match(firstData.unlockCode, /^TRN-/);
-  assert.equal(store.orders.length, 1);
-
-  const secondRes = await handler(makeReq({ body: { action: 'verify_stripe', sessionId: 'cs_paid_12345678' } }));
-  assert.equal(secondRes.status, 200);
-  const secondData = await secondRes.json();
-  assert.equal(secondData.unlockCode, firstData.unlockCode);
-  assert.equal(store.orders.length, 1);
-  assert.equal(store.orders[0].download_count, 2);
+  const handler = createPaidPacksHandler({store, stripeSecretKey:'sk_test_mock'});
+  const response = await handler(makeReq({body:{action:'verify_stripe',sessionId:'cs_test_sample',packId:'future-worlds-deluxe'}}));
+  assert.equal(response.status,503);
+  assert.equal(store.orders.length,0);
 });
 
 test('service-tagged Telegram messages and prefilled URLs identify all four Studio services', () => {
@@ -392,6 +366,8 @@ test('club subscription issuing, multi-pack CLUB redeem, expiry check, and feedb
   const clubData = await redeemClub.json();
   assert.equal(clubData.membership.planId, 'club-monthly');
   assert.equal(clubData.packs.length, 2);
+  const status = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode, statusOnly: true } }));
+  assert.deepEqual(await status.json(), { membership: clubData.membership });
 
   const listAll = await handler(makeReq({
     headers: { 'x-trendy-admin-secret': 'club-admin-secret' },
@@ -648,52 +624,15 @@ test('claim_launch_pass grants 60-day pass once per device, never resets, respec
   assert.equal(rExisting.status, 200);
 });
 
-test('verify_stripe auto-issues CLUB VIP subscription idempotently when metadata.plan_id is set', async () => {
-  const subsByContact = new Map();
-  let created = 0;
-
-  const store = {
-    async findSubscriptionByContact(contact) {
-      return subsByContact.get(contact) || null;
-    },
-    async createSubscription(sub) {
-      created += 1;
-      subsByContact.set(sub.contact, sub);
-      return sub;
-    },
-  };
-
+test('payment metadata alone cannot activate Club', async () => {
   const handler = createPaidPacksHandler({
-    store,
-    stripeSecretKey: 'sk_test_fake',
-    now: () => new Date('2026-12-19T06:00:00.000Z'),
-    fetchFn: async () => new Response(JSON.stringify({
-      id: 'cs_test_club_123456',
-      payment_status: 'paid',
-      customer_details: { name: 'May Parent', email: 'may@example.com' },
-      metadata: { plan_id: 'club-monthly' },
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    store: { syncStripe: () => assert.fail('must not fulfill') },
+    stripeSandbox: { key:'sk_test_mock', secret:'whsec_test', prices:{}, deliver:()=>{} },
+    fetchFn: async () => Response.json({ id:'cs_test_sample', object:'checkout.session', status:'complete',
+      livemode:false, payment_status:'paid', metadata:{plan_id:'club-monthly'} }),
   });
-
-  const post = () => handler(new Request('https://example.supabase.co/functions/v1/trendy-paid-packs', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Origin: 'https://trendyshop.app' },
-    body: JSON.stringify({ action: 'verify_stripe', sessionId: 'cs_test_club_123456' }),
-  }));
-
-  const r1 = await post();
-  assert.equal(r1.status, 200);
-  const d1 = await r1.json();
-  assert.equal(d1.ok, true);
-  assert.equal(d1.memberCode.startsWith('CLUB-'), true);
-  assert.equal(d1.membership.planId, 'club-monthly');
-
-  // Calling again returns the SAME code (idempotent, no duplicate subscription!)
-  const r2 = await post();
-  assert.equal(r2.status, 200);
-  const d2 = await r2.json();
-  assert.equal(d2.memberCode, d1.memberCode);
-  assert.equal(created, 1);
+  const response = await handler(makeReq({body:{action:'verify_stripe',sessionId:'cs_test_sample',planId:'club-monthly'}}));
+  assert.equal(response.status,422);
 });
 
 test('CLUB VIP enforces 3-device family limit and supports admin device reset', async () => {

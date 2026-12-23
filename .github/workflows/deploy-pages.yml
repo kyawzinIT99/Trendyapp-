@@ -30,6 +30,11 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Test checkout and entitlements before packaging
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          node --test scripts/stripe-sandbox.test.mjs scripts/paid-packs.test.mjs
+
       - name: Build Trendy Mini App
         env:
           VITE_N8N_WEBHOOK_URL: ${{ secrets.VITE_N8N_WEBHOOK_URL }}

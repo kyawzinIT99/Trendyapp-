@@ -150,6 +150,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
     const params = new URLSearchParams(window.location.search);
     const sessionId = params.get('session_id');
     const packId = params.get('pack_id') || '';
+    const planId = params.get('plan_id') || '';
     if (!sessionId || !/^cs_[a-zA-Z0-9_]+$/.test(sessionId)) return;
 
     let active = true;
@@ -158,7 +159,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
     setError('');
 
     // Let React discard a superseded mount before consuming a checkout session.
-    Promise.resolve().then(() => active && verifyStripePackSession(sessionId, packId))
+    Promise.resolve().then(() => active && verifyStripePackSession(sessionId, packId, planId))
       .then((result) => {
         if (!active) return;
         const memberCode = result.memberCode || result.membership?.memberCode;
@@ -176,6 +177,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
         const cleanUrl = new URL(window.location.href);
         cleanUrl.searchParams.delete('session_id');
         cleanUrl.searchParams.delete('pack_id');
+        cleanUrl.searchParams.delete('plan_id');
         window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
         requestAnimationFrame(() => {
           const target = result.membership ? '.studio-club-active-bar' : '#pack-unlock-code';
@@ -629,6 +631,48 @@ export default function PaidPacksSection({ lang = 'en' }) {
             ? tr('vip_note_mobile')
             : tr('vip_note_web')}
         </p>
+      )}
+
+      {!isNativeMobile && !isClub && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+            gap: 8,
+            marginTop: 12,
+          }}
+          data-testid="web-stripe-vip-buttons"
+        >
+          {CLUB_PLANS.filter((p) => p.stripePaymentLink).map((plan) => (
+            <a
+              key={plan.id}
+              href={plan.stripePaymentLink}
+              target="_blank"
+              rel="noreferrer"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                minHeight: 42,
+                padding: '8px 12px',
+                borderRadius: 12,
+                background: plan.id === 'club-yearly' ? 'linear-gradient(135deg, #fde68a, #f59e0b)' : 'rgba(255, 255, 255, 0.14)',
+                color: plan.id === 'club-yearly' ? '#0b241d' : '#fef9c3',
+                border: plan.id === 'club-yearly' ? '0' : '1px solid rgba(253, 230, 138, 0.4)',
+                fontWeight: 800,
+                fontSize: 12.5,
+                textDecoration: 'none',
+                textAlign: 'center',
+              }}
+            >
+              {plan.id === 'club-yearly'
+                ? (my ? 'နှစ်စဉ် VIP · 1,190 THB' : 'Yearly VIP · ฿1,190/yr')
+                : (my ? 'လစဉ် VIP · 149 THB' : 'Monthly VIP · ฿149/mo')}
+              <ArrowRight size={14} />
+            </a>
+          ))}
+        </div>
       )}
 
       {isClub && error && <p className="studio-unlock-error" role="alert">{error}</p>}

@@ -54,6 +54,7 @@ export const CLUB_PLANS = [
     priceMy: 'A$4.99/လ · 149 ฿ · 15,000 ကျပ်',
     noteEn: 'All-access pass · Cancel anytime',
     noteMy: 'အားလုံးသုံးခွင့် · အချိန်မရွေး ပယ်ဖျက်နိုင်',
+    stripePaymentLink: 'https://buy.stripe.com/dRmfZg98nbnrdXab9x7N602',
   },
   {
     id: 'club-yearly',
@@ -65,6 +66,7 @@ export const CLUB_PLANS = [
     priceMy: 'A$39.90/နှစ် · 1,190 ฿ · 120,000 ကျပ်',
     noteEn: '12 months all-access + 2 custom requests',
     noteMy: '၁၂ လလုံး သုံးခွင့် + စိတ်ကြိုက် ၂ ကြိမ်',
+    stripePaymentLink: 'https://buy.stripe.com/eVqaEW98n77b7yMcdB7N603',
   },
 ];
 
@@ -89,7 +91,7 @@ export const FALLBACK_PAID_PACKS = [
     price_mmk: 6500,
     page_count: 36,
     cover_path: '/cover-boba.jpg',
-    stripe_payment_link: '',
+    stripe_payment_link: 'https://buy.stripe.com/5kQbJ098n63706k3H57N600',
     active: true,
     sort_order: 1,
   },
@@ -106,7 +108,7 @@ export const FALLBACK_PAID_PACKS = [
     price_mmk: 9900,
     page_count: 109,
     cover_path: '/cover-shiba.jpg',
-    stripe_payment_link: '',
+    stripe_payment_link: 'https://buy.stripe.com/8x23cugAP8bf8CQ4L97N601',
     active: true,
     sort_order: 2,
   },
@@ -396,11 +398,12 @@ export function redeemPackCode(unlockCode) {
   return callPaidPacksFunction(payload);
 }
 
-export function verifyStripePackSession(sessionId, packId = '') {
+export function verifyStripePackSession(sessionId, packId = '', planId = '') {
   return callPaidPacksFunction({
     action: 'verify_stripe',
     sessionId: String(sessionId || '').trim(),
     packId: String(packId || '').trim(),
+    planId: String(planId || '').trim(),
   });
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight, BookOpen, BookPlus, CakeSlice, Download, Eye, Globe, Languages,
+  ArrowRight, BookOpen, BookPlus, CakeSlice, Download, Eye, Film, Globe, Languages,
   Menu, Palette, Paintbrush, Pencil, ShoppingBag, X,
 } from 'lucide-react';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
@@ -8,6 +8,7 @@ import { gifts, storyPath, sources } from '../gift/offers.js';
 import { isPictureFree, isStoryFree, useClubAccess } from '../services/clubAccess.js';
 import PaidPacksSection from './PaidPacksSection.jsx';
 import BookPreviewModal from './BookPreviewModal.jsx';
+import VideoJoinerModal from '../video/VideoJoinerModal.jsx';
 import { computeBadges, listPaintedGallery, readArtistProgress } from './artistProgress.js';
 import './art-joy.css';
 import LiveStoryBuddy from './LiveStoryBuddy.jsx';
@@ -175,6 +176,7 @@ export default function StudioHome() {
   const [libSavingId, setLibSavingId] = useState('');
   const [libSavedId, setLibSavedId] = useState('');
   const [previewBook, setPreviewBook] = useState(null);
+  const [joinerOpen, setJoinerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [bookFilter, setBookFilter] = useState('all'); // all | free | vip | ai
   const [aiStoryIds, setAiStoryIds] = useState([]);
@@ -306,6 +308,20 @@ export default function StudioHome() {
         <a href={(isNativeMobile ? '../birthday/index.html' : '../birthday/') + '?lang=' + uiLang} data-activity="birthday" onClick={() => setMenuOpen(false)}>
           <CakeSlice />
           <span><strong>{tStudio(uiLang, 'bd_title')}</strong><small>{tStudio(uiLang, 'drawer_birthday_sub')}</small></span>
+        </a>
+        <a
+          href="#join-videos"
+          onClick={(e) => {
+            e.preventDefault();
+            setMenuOpen(false);
+            setJoinerOpen(true);
+          }}
+        >
+          <Film />
+          <span>
+            <strong>{uiLang === 'my' ? 'ဗီဒီယို ၂ ခု ဆက်မည်' : 'Join 2 Videos'}</strong>
+            <small>{uiLang === 'my' ? 'မွေးနေ့ကတ် + ဗီဒီယို ၁ ဖိုင်တည်းပေါင်း' : 'Merge 2 MP4 clips on-device'}</small>
+          </span>
         </a>
         <a
           href={isNativeMobile ? '../translate/index.html' : '../translate/'}
@@ -444,6 +460,29 @@ export default function StudioHome() {
             </a>
           </div>
         </div>
+      )}
+      {!storiesView && (
+      <section className="studio-section" id="join-videos">
+        <button
+          type="button"
+          className="vj-launch-card"
+          data-testid="studio-join-videos-btn"
+          onClick={() => setJoinerOpen(true)}
+        >
+          <span className="vj-launch-card-left">
+            <span className="vj-launch-icon"><Film size={22} /></span>
+            <span>
+              <strong>{uiLang === 'my' ? 'ဗီဒီယို ၂ ခု ဆက်မည် (Join 2 Videos)' : 'Join 2 Videos into 1 MP4'}</strong>
+              <small>
+                {uiLang === 'my'
+                  ? 'မွေးနေ့ကတ် + မိသားစုဗီဒီယို သို့မဟုတ် Time-Lapse + ပြီးစီးပုံ · ဖုန်းထဲတွင်သာ ($0)'
+                  : 'Stitch a Birthday Card + family clip or Time-Lapse + reveal · 100% on-device'}
+              </small>
+            </span>
+          </span>
+          <span className="vj-launch-pill">{uiLang === 'my' ? 'ဖွင့်မည်' : 'Open'}</span>
+        </button>
+      </section>
       )}
       {!storiesView && (
       <section className="studio-section" id="pdf-library">
@@ -664,6 +703,11 @@ export default function StudioHome() {
       </footer>
       )}
     </main>
+    <VideoJoinerModal
+      open={joinerOpen}
+      lang={uiLang}
+      onClose={() => setJoinerOpen(false)}
+    />
     <MobileTabBar active={storiesView ? 'stories' : 'studio'} lang={uiLang} basePrefix="./" />
   </div>;
 }

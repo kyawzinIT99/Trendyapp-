@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Send } from 'lucide-react';
+import { Film, Send } from 'lucide-react';
+import VideoJoinerModal from '../video/VideoJoinerModal.jsx';
 import ClubGateBanner from '../components/ClubGateBanner.jsx';
 import { isBirthdaySceneFree, useClubAccess } from '../services/clubAccess.js';
 import { buildServiceTelegramUrl, buildServiceWhatsAppUrl, submitServiceTelegramAlert } from '../coloring/paidPacks.js';
@@ -103,6 +104,7 @@ export default function BirthdayStudio() {
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(null);
   const [headerVipOpen, setHeaderVipOpen] = useState(false);
+  const [joinerOpen, setJoinerOpen] = useState(false);
   const mixedUrlRef = useRef(null);
 
   const canvasRef = useRef(null);
@@ -864,6 +866,17 @@ export default function BirthdayStudio() {
                   {tr('share')}
                 </button>
               </div>
+              <button
+                type="button"
+                className="bs-btn bs-btn-secondary"
+                style={{ width: '100%', justifyContent: 'center', gap: 7, marginTop: 6 }}
+                data-testid="bs-join-video-btn"
+                disabled={voiceBusy}
+                onClick={() => setJoinerOpen(true)}
+              >
+                <Film size={16} />
+                {language === 'my' ? 'နောက်ထပ် ဗီဒီယို ၁ ခုနဲ့ ဆက်မည်' : 'Join with Another Video Clip'}
+              </button>
               <button type="button" className="bs-link" onClick={startExport} disabled={!canExport}>Render again after edits</button>
             </div>
           )}
@@ -946,6 +959,12 @@ export default function BirthdayStudio() {
           </div>
         </div>
       )}
+      <VideoJoinerModal
+        open={joinerOpen}
+        lang={language === 'my' ? 'my' : 'en'}
+        initialClipA={exportState.status === 'ready' && exportState.blob ? { blob: exportState.blob, name: exportState.filename || 'birthday-card.mp4' } : null}
+        onClose={() => setJoinerOpen(false)}
+      />
       <MobileTabBar active="birthday" lang={uiLang} basePrefix="../" />
     </div>
   );

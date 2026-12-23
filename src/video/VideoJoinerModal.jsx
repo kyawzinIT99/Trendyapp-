@@ -220,7 +220,7 @@ export default function VideoJoinerModal({ open, lang = 'en', initialClipA = nul
         />
         {clip ? (
           <>
-            <video src={clip.url} className="vj-thumb" muted playsInline preload="metadata" />
+            <video src={`${clip.url}#t=0.1`} className="vj-thumb" muted playsInline preload="metadata" />
             <span className="vj-slot-meta" title={clip.name}>
               {formatDuration(clip.duration)} · {clip.width}×{clip.height} · {fmtBytes(clip.blob?.size)}
             </span>

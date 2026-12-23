@@ -396,12 +396,12 @@ export async function joinTwoVideos({
           const localT = localFrame * frameStep;
           const globalT = globalFrame * frameStep;
 
-          // Interleave 1-second mono audio chunks alongside video frames.
+          // Interleave mono audio chunks alongside video frames (exact length avoids trailing silence).
           if (audioSource && mergedPcm && globalFrame % VIDEO_FPS === 0) {
             const offset = audioSecSent * AUDIO_RATE;
             if (offset < mergedPcm.length) {
               const chunkLen = Math.min(AUDIO_RATE, mergedPcm.length - offset);
-              const ab = new AudioBuffer({ length: AUDIO_RATE, numberOfChannels: 1, sampleRate: AUDIO_RATE });
+              const ab = new AudioBuffer({ length: chunkLen, numberOfChannels: 1, sampleRate: AUDIO_RATE });
               const data = ab.getChannelData(0);
               data.set(mergedPcm.subarray(offset, offset + chunkLen), 0);
               await audioSource.add(ab);

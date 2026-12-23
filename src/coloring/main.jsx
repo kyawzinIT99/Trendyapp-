@@ -1,6 +1,7 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import './coloring.css';
+import { telegramShopTarget } from '../services/telegramShop.js';
 
 const params = new URLSearchParams(location.search);
 const admin = params.has('admin');
@@ -14,10 +15,15 @@ const Page = admin
       ? lazy(() => import('./ColoringStudio.jsx'))
       : lazy(() => import('./StudioHome.jsx'));
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <Suspense fallback={<progress aria-label="Loading studio" />}>
-      <Page />
-    </Suspense>
-  </StrictMode>,
-);
+const shopTarget = import.meta.env.VITE_MOBILE_APP !== '1' && telegramShopTarget(location);
+if (shopTarget) {
+  location.replace(shopTarget);
+} else {
+  createRoot(document.getElementById('root')).render(
+    <StrictMode>
+      <Suspense fallback={<progress aria-label="Loading studio" />}>
+        <Page />
+      </Suspense>
+    </StrictMode>,
+  );
+}

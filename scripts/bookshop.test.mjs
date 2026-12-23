@@ -2,6 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PDFDocument } from 'pdf-lib';
+import { telegramShopTarget } from '../src/services/telegramShop.js';
+
+test('Telegram opens one shop at the existing root without replacing Studio routes', () => {
+  const search = '?tgWebAppStartParam=bookshop';
+  const hash = '#tgWebAppData=mock&tgWebAppPlatform=android';
+  assert.equal(telegramShopTarget({search, hash}), '../' + hash);
+  assert.equal(telegramShopTarget({search:'', hash:'#tgWebAppStartParam=bookshop'}), '../#tgWebAppStartParam=bookshop');
+  assert.equal(telegramShopTarget({search:'', hash}), null);
+  assert.equal(telegramShopTarget({search, hash:'#books'}), null);
+  for (const route of ['paint','draw','admin','theme','scene','view','book','session_id','vip','code']) {
+    assert.equal(telegramShopTarget({search:search+'&'+route+'=1',hash}),null);
+  }
+});
 import { createPaidPacksHandler } from '../supabase/functions/trendy-paid-packs/handler.js';
 
 const books = JSON.parse(await readFile(new URL('../src/shop/worldBooks.json',import.meta.url)));

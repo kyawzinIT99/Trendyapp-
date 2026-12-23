@@ -4,6 +4,14 @@ import { useI18n } from '../services/i18n.jsx';
 import { redeemPackCode, verifyStripePackSession } from '../coloring/paidPacks.js';
 import originals from './worldBooks.json';
 import './bookshop.css';
+import { isTelegramMiniApp, openExternalUrl } from '../services/telegramMiniApp.js';
+
+// Telegram webviews do not consistently support the HTML download attribute.
+function openPdf(event) {
+  if (!isTelegramMiniApp()) return;
+  event.preventDefault();
+  openExternalUrl(event.currentTarget.href);
+}
 
 const editions = [
   ['cozy-cute-a5','Cozy & Cute Bold & Easy','colour','A5',16,'Twelve colouring sheets, a colour test and a completion award.',4],
@@ -121,11 +129,11 @@ function Preview({book,onClose,my}) {
               {error && <p role="alert">{error}</p>}
               <p>{my?'အခမဲ့ လေ့ကျင့်ခန်း ၂ မျက်နှာ':'Free two-page sample'}</p>
               <div className="bs-sizes">{['A4','A5'].map(size=>
-                <a key={size} className="bs-action" href={'/shop-books/'+book.slug+'-sample-'+size+'.pdf'} download>
+                <a key={size} className="bs-action" href={'/shop-books/'+book.slug+'-sample-'+size+'.pdf'} onClick={openPdf} download>
                   <Download size={17}/>{size} PDF
                 </a>)}</div>
             </div>
-          </> : <a className="bs-action" href={book.href} download><Download size={17}/>{my?'အခမဲ့ PDF':'Download free PDF'}</a>}
+          </> : <a className="bs-action" href={book.href} onClick={openPdf} download><Download size={17}/>{my?'အခမဲ့ PDF':'Download free PDF'}</a>}
         </div>
       </div>}
     </div>
@@ -201,7 +209,7 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
             <div className="bs-links">
               <button onClick={()=>setSelected(b)}><BookOpen size={17}/>{my?'ဖတ်ကြည့်ရန်':'Look inside'}</button>
               {paid ? <button onClick={()=>setSelected(b)}>{testMode?<Check size={16}/>:<Download size={16}/>}{testMode?'Test checkout':my?'နမူနာ':'Free sample'}</button>
-                :<a href={b.href} download><Download size={16}/>{my?'ဒေါင်းလုဒ်':'Download'}</a>}
+                :<a href={b.href} onClick={openPdf} download><Download size={16}/>{my?'ဒေါင်းလုဒ်':'Download'}</a>}
             </div>
           </article>
         })}</div>

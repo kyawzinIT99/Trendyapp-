@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight, Check, Copy, Crown, Download, Eye, KeyRound, LockOpen, Send, ShieldCheck, Sparkles, Star, X,
+  ArrowRight, Check, Copy, Crown, Download, Eye, FileText, KeyRound, LockOpen, Send, ShieldCheck, Sparkles, Star, X,
 } from 'lucide-react';
 import BookPreviewModal from './BookPreviewModal.jsx';
+import TrendyInvoiceModal from '../components/TrendyInvoiceModal.jsx';
 import { toMyanmarDigits } from './catalog.js';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { openNativeTranslateWeb, saveUrlFile } from '../services/nativeDownload.js';
@@ -87,6 +88,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const [fbBusy, setFbBusy] = useState(false);
   const [fbStatus, setFbStatus] = useState(null);
   const [previewPack, setPreviewPack] = useState(null);
+  const [invoiceData, setInvoiceData] = useState(null);
 
   useEffect(() => {
     const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches;
@@ -1125,6 +1127,39 @@ export default function PaidPacksSection({ lang = 'en' }) {
                     : (my ? 'မှာယူမှုစာ ကူးယူမည်' : 'Copy Order Message')}
                 </button>
               </div>}
+              <div className="studio-order-confirm-actions" style={{ marginTop: 8 }}>
+                <button
+                  type="button"
+                  data-testid="order-view-invoice-btn"
+                  onClick={() => {
+                    const pack = serviceType === 'paid_pack' ? selectedPack : null;
+                    const plan = serviceType === 'club_subscription' ? selectedPlan : null;
+                    const isThb = /THB/i.test(paymentMethod);
+                    const isAud = /AUD/i.test(paymentMethod);
+                    const currency = isThb ? 'THB' : isAud ? 'AUD' : 'MMK';
+                    const unitPrice = pack
+                      ? (currency === 'THB' ? pack.price_thb : currency === 'AUD' ? (pack.price_aud_cents || 199) / 100 : pack.price_mmk)
+                      : plan
+                        ? (plan.id === 'club-yearly' ? (currency === 'THB' ? 1190 : currency === 'AUD' ? 39.9 : 120000) : (currency === 'THB' ? 149 : currency === 'AUD' ? 4.99 : 15000))
+                        : 15000;
+                    const itemDesc = pack ? (my ? pack.title_my : pack.title_en) : plan ? (my ? plan.titleMy : plan.titleEn) : 'Trendy Studio Service';
+                    setInvoiceData({
+                      invoiceNumber: `INV-${orderResult.orderRef}`,
+                      status: 'pending',
+                      currency,
+                      lang: uiLang,
+                      customerName: buyerName,
+                      customerContact: buyerContact,
+                      paymentMethod,
+                      referenceCode: orderResult.orderRef,
+                      items: [{ id: 'item-1', description: itemDesc, qty: 1, unitPrice: unitPrice || 0 }],
+                    });
+                  }}
+                >
+                  <FileText size={15} />
+                  {my ? 'Trendy Invoice ကြည့်/သိမ်းမည်' : 'View / Save Trendy Invoice'}
+                </button>
+              </div>
             </div>
           )}
         </form>
@@ -1319,6 +1354,13 @@ export default function PaidPacksSection({ lang = 'en' }) {
             openOrderSheet({ pack: b.pack, defaultService: 'paid_pack' });
           }
         }}
+      />
+      <TrendyInvoiceModal
+        open={Boolean(invoiceData)}
+        initialInvoice={invoiceData}
+        editable={false}
+        lang={uiLang}
+        onClose={() => setInvoiceData(null)}
       />
     </section>
   );

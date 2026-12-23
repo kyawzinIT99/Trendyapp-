@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import {
-  Check, Copy, Crown, Eye, EyeOff, KeyRound, Mail, RefreshCw, Search, Send, ShieldCheck, Trash2,
+  Check, Copy, Crown, Eye, EyeOff, FileText, KeyRound, Mail, RefreshCw, Search, Send, ShieldCheck, Trash2,
 } from 'lucide-react';
+import TrendyInvoiceModal from '../components/TrendyInvoiceModal.jsx';
 import {
   CLUB_PLANS,
   FALLBACK_PAID_PACKS,
@@ -143,6 +144,7 @@ export default function AdminIssuer() {
   const [lookupError, setLookupError] = useState('');
   const [members, setMembers] = useState(null);
   const [statusBusyId, setStatusBusyId] = useState('');
+  const [invoiceModal, setInvoiceModal] = useState({ open: false, data: null });
 
   function handleSecretChange(rawValue) {
     const clean = normalizeAdminSecret(rawValue);
@@ -364,7 +366,17 @@ export default function AdminIssuer() {
           <h1>Owner Code Issuer</h1>
           <p>2 Unlock Ways · 15,000 MMK All-Services VIP &amp; Collector Packs</p>
         </div>
-        <a className="cs-cross" href="./?paint=1&theme=all-pictures">🎨 Paint</a>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <button
+            type="button"
+            className="cs-cross"
+            data-testid="admin-open-invoice-btn"
+            onClick={() => setInvoiceModal({ open: true, data: null })}
+          >
+            <FileText size={14} /> Invoice
+          </button>
+          <a className="cs-cross" href="./?paint=1&theme=all-pictures">🎨 Paint</a>
+        </div>
       </header>
 
       <main className="admin-main">
@@ -644,6 +656,42 @@ export default function AdminIssuer() {
                 {copiedField === 'reply' ? <Check size={15} /> : <Copy size={15} />}
                 {copiedField === 'reply' ? 'Reply Copied' : 'Copy 1-Tap Reply'}
               </button>
+              <button
+                type="button"
+                className="cs-btn cs-btn-secondary"
+                data-testid="admin-create-invoice-btn"
+                onClick={() => {
+                  const isClubMode = issued.mode === 'club';
+                  const isTrans = issued.mode === 'translate';
+                  const planObj = CLUB_PLANS.find((p) => p.id === planId) || CLUB_PLANS[0];
+                  const packObj = FALLBACK_PAID_PACKS.find((p) => p.id === packId) || FALLBACK_PAID_PACKS[0];
+                  const itemDesc = isClubMode
+                    ? planObj.titleEn
+                    : isTrans
+                      ? `Trendy Live Translate AI (${transMinutes} min)`
+                      : packObj.title_en;
+                  const unitPrice = isClubMode
+                    ? (planObj.id === 'club-yearly' ? 120000 : 15000)
+                    : isTrans
+                      ? Math.round((Number(transMinutes) || 60) * (10000 / 60))
+                      : (packObj.price_mmk || 6500);
+                  setInvoiceModal({
+                    open: true,
+                    data: {
+                      status: 'paid',
+                      currency: 'MMK',
+                      customerName: memberName || '',
+                      customerContact: contact || '',
+                      paymentMethod: channel || 'KBZPay / WavePay',
+                      referenceCode: issued.code || '',
+                      items: [{ id: 'item-1', description: itemDesc, qty: 1, unitPrice }],
+                    },
+                  });
+                }}
+              >
+                <FileText size={15} />
+                Create Invoice
+              </button>
               <a
                 className="cs-btn cs-btn-telegram"
                 href={buildTelegramPrefillUrl(issued.replyText)}
@@ -755,6 +803,13 @@ export default function AdminIssuer() {
           )}
         </form>
       </main>
+      <TrendyInvoiceModal
+        open={invoiceModal.open}
+        initialInvoice={invoiceModal.data}
+        editable
+        lang="en"
+        onClose={() => setInvoiceModal({ open: false, data: null })}
+      />
     </div>
   );
 }

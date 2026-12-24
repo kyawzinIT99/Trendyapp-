@@ -90,7 +90,8 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
     const session = await response.json();
     requireValue(session.livemode === false && sessionPattern.test(session.id) &&
       session.amount_total === 200 && session.currency === 'usd' && session.mode === 'payment' &&
-      session.url && new URL(session.url).origin === 'https://checkout.stripe.com', 502);
+      session.url && new URL(session.url).origin === 'https://checkout.stripe.com' &&
+      new URL(session.url).pathname === '/c/pay/' + session.id, 502);
     return { url: session.url };
   }
 
@@ -256,7 +257,18 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
     requireValue(receipt.product === rule.id);
     if (receipt.state === 'revoked') return { payment: 'revoked', delivery: 'stopped' };
     requireValue(['pending', 'sent'].includes(receipt.state));
-    return { payment: 'verified', product: rule.id, delivery: receipt.state };
+    // Report the method actually charged, not the methods offered at checkout.
+    const charge = await get('charges/' + id(receipt.charge, 'ch_'));
+    const refunded = charge.amount_refunded;
+    requireValue(charge.id === receipt.charge && charge.paid === true && charge.captured === true &&
+      charge.currency === rule.currency && charge.amount === rule.amount && charge.amount_captured === rule.amount &&
+      Number.isSafeInteger(refunded) && refunded >= 0 && refunded <= rule.amount);
+    if (charge.refunded || refunded === rule.amount) return { payment:'refunded', delivery:'stopped' };
+    const details = charge.payment_method_details;
+    const method = details?.type === 'card' ? details.card?.wallet?.type || 'card' : details?.type;
+    return { payment: refunded ? 'partially_refunded' : 'verified', product: rule.id,
+      delivery: receipt.state, currency: rule.currency, netAmount: rule.amount - refunded,
+      method: method || 'unknown' };
   }
   return { status, webhook, startBook, paymentStatus };
 }

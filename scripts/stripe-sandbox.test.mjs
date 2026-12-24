@@ -19,7 +19,7 @@ before(() => {
   execFileSync('pg_ctl', ['-D', db, '-l', join(dir,'server.log'), '-o', "-c listen_addresses='' -k " + dir, '-w','start']);
   running = true;
   sql('create role anon; create role authenticated; create role service_role bypassrls; create schema storage; create table storage.buckets (id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[])');
-  for (const file of ['20261218_paid_packs','20261219_studio_club_subscriptions','20261223_stripe_sandbox']) {
+  for (const file of ['20261218_paid_packs','20261219_studio_club_subscriptions','20261224_hide_legacy_payment_links','20261223_stripe_sandbox']) {
     execFileSync('psql', [...args, '-f', 'supabase/migrations/' + file + '.sql']);
   }
 });
@@ -99,10 +99,22 @@ function setup(club = false) {
   return {sid,ref,charge,price,line,s,sub,invoice,config,verify,hook,order,member,refund,sent,store,post};
 }
 
+test('a legacy n8n manual request cannot create access, even with an owner secret', async () => {
+  const handler = createPaidPacksHandler({store:{},adminSecret:'owner'});
+  for (const action of ['admin_issue','admin_issue_subscription']) {
+    const response = await handler(new Request('https://test.invalid', {
+      method:'POST',headers:{'x-trendy-admin-secret':'owner'},
+      body:JSON.stringify({action,channel:'manual',paymentRef:'ORDER-123',durationDays:60}),
+    }));
+    assert.equal(response.status,403);
+    assert.deepEqual(await response.json(),{error:'Manual issuance disabled.'});
+  }
+});
+
 test('owner check is read-only, requires a verified webhook and never returns a code', async () => {
   const f = setup();
   const handler = createPaidPacksHandler({store:f.store, adminSecret:'owner', stripeSandbox:f.config,
-    fetchFn: async () => Response.json(f.s)});
+    fetchFn: async url => Response.json(url.includes('/charges/') ? f.charge : f.s)});
   const check = (secret = 'owner') => handler(new Request('https://test.invalid', {
     method:'POST', headers:{ 'x-trendy-admin-secret':secret },
     body: JSON.stringify({ action:'admin_check_payment',sessionId:f.sid }),
@@ -114,8 +126,14 @@ test('owner check is read-only, requires a verified webhook and never returns a 
   assert.deepEqual(await (await check()).json(),{payment:'awaiting_webhook',delivery:'not_sent'});
   assert.equal(f.order(),'');
   assert.equal((await f.hook()).status,200);
-  assert.deepEqual(await (await check()).json(),{payment:'verified',product:pack,delivery:'sent'});
-  assert.equal((await f.refund(3500)).status,200);
+  const verified={payment:'verified',product:pack,delivery:'sent',currency:'thb',netAmount:3500};
+  assert.deepEqual(await (await check()).json(),{...verified,method:'unknown'});
+  f.charge.payment_method_details = { type:'card',card:{wallet:{type:'apple_pay'}} };
+  assert.deepEqual(await (await check()).json(),{...verified,method:'apple_pay'});
+  f.charge.payment_method_details = { type:'promptpay' };
+  assert.equal((await f.refund(500)).status,200);
+  assert.deepEqual(await (await check()).json(),{...verified,method:'promptpay',payment:'partially_refunded',netAmount:3000});
+  assert.equal((await f.refund(3000)).status,200);
   assert.deepEqual(await (await check()).json(),{payment:'revoked',delivery:'stopped'});
   assert.equal(f.sent.length,1);
 });

@@ -15,7 +15,9 @@ test('a new invoice is not a payment confirmation', () => {
   assert.equal(draft.status, 'pending');
   assert.equal(draft.paymentMethod, '');
   assert.equal(draft.referenceCode, '');
-  assert.doesNotMatch(buildInvoicePrintHtml(draft), /Verified Trendy/);
+  assert.doesNotMatch(buildInvoicePrintHtml(draft), /Verified Trendy|Card \/ Stripe/);
+  assert.match(buildInvoiceText(draft), /Not selected/);
+  assert.equal(createDefaultInvoice({status:'paid'}).status, 'pending');
 });
 
 test('generateInvoiceNumber returns INV-YYYYMMDD-XXXX format', () => {

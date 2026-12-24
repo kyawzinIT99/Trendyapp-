@@ -160,6 +160,7 @@ export function createPaidPacksHandler({
   store,
   allowedOrigins = DEFAULT_ALLOWED_ORIGINS,
   adminSecret = '',
+  allowOfflineIssue = false,
   stripeSandbox = null,
   geminiApiKey = '',
   voiceGlobalDailyLimit = VOICE_GLOBAL_DAILY_LIMIT,
@@ -348,6 +349,7 @@ export function createPaidPacksHandler({
 
   async function handleAdminIssue(request, body, origin) {
     assertAdminSecret(request);
+    if (!allowOfflineIssue) throw new RequestError(403, 'Manual issuance disabled.');
 
     const packId = cleanText(body.packId, 80);
     if (!packId) throw new RequestError(400, 'packId is required.');
@@ -394,6 +396,7 @@ export function createPaidPacksHandler({
 
   async function handleAdminIssueSubscription(request, body, origin) {
     assertAdminSecret(request);
+    if (!allowOfflineIssue) throw new RequestError(403, 'Manual issuance disabled.');
     const channel = manualChannel(body);
     if (typeof store.createSubscription !== 'function') {
       throw new RequestError(501, 'Subscriptions store is not configured.');

@@ -10,9 +10,7 @@ export const INVOICE_CURRENCIES = [
 ];
 
 export const INVOICE_STATUSES = [
-  { id: 'paid', en: 'PAID', my: 'ပေးချေပြီး', bg: '#dcfce7', fg: '#166534', border: '#86efac' },
   { id: 'pending', en: 'PENDING', my: 'စောင့်ဆိုင်းဆဲ', bg: '#fef3c7', fg: '#92400e', border: '#fcd34d' },
-  { id: 'trial', en: 'FREE TRIAL', my: 'အခမဲ့စမ်းသုံး', bg: '#ccfbf1', fg: '#115e59', border: '#5eead4' },
 ];
 
 export const INVOICE_PRESETS = [
@@ -113,7 +111,7 @@ export function createDefaultInvoice(overrides = {}) {
   return {
     invoiceNumber: overrides.invoiceNumber || generateInvoiceNumber(),
     issueDate: overrides.issueDate || todayIsoDate(),
-    status: overrides.status || 'pending',
+    status: 'pending',
     currency,
     lang: overrides.lang === 'my' ? 'my' : 'en',
     customerName: overrides.customerName || '',
@@ -149,13 +147,13 @@ export function buildInvoiceText(invoice) {
     `Invoice No: ${invoice.invoiceNumber}`,
     `Date:       ${invoice.issueDate}`,
     `Status:     ${st.en}`,
-    `Payment:    ${invoice.paymentMethod || 'Card / Stripe'}`,
+    `Payment:    ${invoice.paymentMethod || 'Not selected'}`,
   ];
   if (invoice.customerName || invoice.customerContact) {
     lines.push(`Bill To:    ${[invoice.customerName, invoice.customerContact].filter(Boolean).join(' · ')}`);
   }
   if (invoice.referenceCode) {
-    lines.push(`Access/Ref: ${invoice.referenceCode}`);
+    lines.push(`Reference:  ${invoice.referenceCode}`);
   }
   lines.push('--------------------------------');
   for (const item of invoice.items || []) {
@@ -298,7 +296,7 @@ export function buildInvoicePrintHtml(invoice, logoUrl = '/trendy-logo.png') {
         </div>
         <div class="box">
           <small>${my ? 'ငွေပေးချေမှု အချက်အလက်' : 'Payment Details'}</small>
-          <strong>${escapeHtml(invoice.paymentMethod || 'Card / Stripe')}</strong>
+          <strong>${escapeHtml(invoice.paymentMethod || 'Not selected')}</strong>
           <span>${my ? 'ရက်စွဲ' : 'Issued'}: ${escapeHtml(invoice.issueDate)} · ${escapeHtml(invoice.currency)}</span>
         </div>
       </div>
@@ -323,7 +321,7 @@ export function buildInvoicePrintHtml(invoice, logoUrl = '/trendy-logo.png') {
       </div>
       ${invoice.referenceCode ? `
       <div class="code-box">
-        <span>${my ? 'အသုံးပြုခွင့် ကုဒ် / Reference' : 'Access Code / Reference'}</span>
+        <span>${my ? 'ငွေပေးချေမှု အညွှန်း' : 'Payment reference'}</span>
         <code>${escapeHtml(invoice.referenceCode)}</code>
       </div>` : ''}
       ${invoice.note ? `<p class="note">${escapeHtml(invoice.note)}</p>` : ''}
@@ -507,7 +505,7 @@ export async function renderInvoicePngBlob(invoice) {
 
     ctx.fillStyle = '#0b241d';
     ctx.font = `800 24px ${font}`;
-    const line1 = i === 0 ? (invoice.customerName || 'Valued Customer') : (invoice.paymentMethod || 'Card / Stripe');
+    const line1 = i === 0 ? (invoice.customerName || 'Valued Customer') : (invoice.paymentMethod || 'Not selected');
     ctx.fillText(line1.slice(0, 28), bx + 22, y + 46);
 
     ctx.fillStyle = '#47635b';
@@ -611,7 +609,7 @@ export async function renderInvoicePngBlob(invoice) {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#92400e';
     ctx.font = `700 19px ${font}`;
-    ctx.fillText(my ? 'အသုံးပြုခွင့် ကုဒ် / Reference' : 'Access Code / Reference', tableX + 24, y + 38);
+    ctx.fillText(my ? 'ငွေပေးချေမှု အညွှန်း' : 'Payment reference', tableX + 24, y + 38);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#78350f';
     ctx.font = `800 24px monospace`;

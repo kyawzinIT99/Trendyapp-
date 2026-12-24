@@ -188,7 +188,7 @@ export default function TrendyInvoiceModal({ open, initialInvoice = null, editab
                 </div>
                 <div className="ti-pv-box">
                   <small>{my ? 'ငွေပေးချေမှု' : 'Payment'}</small>
-                  <strong>{invoice.paymentMethod || 'Card / Stripe'}</strong>
+                  <strong>{invoice.paymentMethod || 'Not selected'}</strong>
                   <span>{invoice.issueDate} · {invoice.currency}</span>
                 </div>
               </div>
@@ -232,7 +232,7 @@ export default function TrendyInvoiceModal({ open, initialInvoice = null, editab
 
               {invoice.referenceCode && (
                 <div className="ti-pv-code">
-                  <span>{my ? 'အသုံးပြုခွင့် ကုဒ် / Ref' : 'Code / Ref'}</span>
+                  <span>{my ? 'အသုံးပြုခွင့် ကုဒ် / Ref' : 'Reference'}</span>
                   <code>{invoice.referenceCode}</code>
                 </div>
               )}
@@ -243,16 +243,6 @@ export default function TrendyInvoiceModal({ open, initialInvoice = null, editab
           {editable && (
             <div className="ti-editor">
               <div className="ti-presets">
-                {INVOICE_STATUSES.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className={`ti-chip ${invoice.status === s.id ? 'is-active' : ''}`}
-                    onClick={() => updateField('status', s.id)}
-                  >
-                    {s.en}
-                  </button>
-                ))}
                 <button
                   type="button"
                   className={`ti-chip ${invoice.lang === 'en' ? 'is-active' : ''}`}
@@ -283,7 +273,9 @@ export default function TrendyInvoiceModal({ open, initialInvoice = null, editab
                 <label className="ti-field">
                   <span>Payment Method</span>
                   <select value={invoice.paymentMethod} onChange={(e) => updateField('paymentMethod', e.target.value)}>
-                    <option value="Card / Stripe">Card / Stripe</option>
+                    <option value="">Not selected</option>
+                    <option value="Cash">Cash</option>
+                    <option value="QR / Bank transfer">QR / Bank transfer</option>
                     <option value="KBZPay / WavePay">KBZPay / WavePay</option>
                     <option value="PromptPay QR">PromptPay QR</option>
                     <option value="PayID / Bank">PayID / Bank</option>
@@ -293,8 +285,8 @@ export default function TrendyInvoiceModal({ open, initialInvoice = null, editab
 
               <div className="ti-editor-row">
                 <label className="ti-field">
-                  <span>Access Code / Ref</span>
-                  <input value={invoice.referenceCode} onChange={(e) => updateField('referenceCode', e.target.value)} placeholder="CLUB-XXXX / pi_..." maxLength={60} />
+                  <span>Payment reference</span>
+                  <input value={invoice.referenceCode} onChange={(e) => updateField('referenceCode', e.target.value)} placeholder="Order reference" maxLength={60} />
                 </label>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                   <label className="ti-field">

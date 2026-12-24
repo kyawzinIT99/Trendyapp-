@@ -79,7 +79,10 @@ test mode with real test Price IDs, a test clock, interrupted redirects, duplica
 mail verification and device checks. Public checkout is deliberately absent, even after tests pass.
 Production enablement needs a separate reviewed change and the owner's approval.
 
-## 4. Manual issue for independently confirmed offline orders only
+## 4. Offline issue (isolated tests only)
+
+The deployed handler defaults to rejecting both legacy manual issue actions,
+even with an owner secret. Only isolated test fixtures enable allowOfflineIssue.
 
 An inquiry or invoice draft is not proof of payment. Never wire an inquiry to manual issue.
 Use the owner-only admin_check_payment action with a Stripe test Checkout Session ID to

@@ -65,7 +65,7 @@ const store = {
     });
   },
   async stripeReceipt(sessionId) {
-    const rows = await restFetch('trendy_stripe_receipts?select=state,product&session_id=eq.' + encodeURIComponent(sessionId));
+    const rows = await restFetch('trendy_stripe_receipts?select=state,product,charge&session_id=eq.' + encodeURIComponent(sessionId));
     return rows?.[0];
   },
   async listActivePacks() {

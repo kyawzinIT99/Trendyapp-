@@ -476,10 +476,10 @@ export default function App() {
         const status = await openTelegramInvoice(inv.invoiceUrl);
         if (status === 'paid') {
           setOrders((previous) => previous.map((item) => (
-            item.orderId === order.orderId ? { ...item, paymentStatus: 'Paid' } : item
+            item.orderId === order.orderId ? { ...item, paymentStatus: 'Verifying' } : item
           )));
-          setCurrentOrder((prev) => (prev?.orderId === order.orderId ? { ...prev, paymentStatus: 'Paid' } : prev));
-          showToast(`Payment confirmed for ${order.orderId}`);
+          setCurrentOrder((prev) => (prev?.orderId === order.orderId ? { ...prev, paymentStatus: 'Verifying' } : prev));
+          showToast(`Verifying payment for ${order.orderId}`);
         }
       }).catch(() => {});
     }

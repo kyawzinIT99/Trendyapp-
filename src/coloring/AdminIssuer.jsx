@@ -131,12 +131,12 @@ export default function AdminIssuer() {
   const [transRefillCode, setTransRefillCode] = useState(initialTransRefill);
   const [memberName, setMemberName] = useState((params.get('name') || '').slice(0, 80));
   const [contact, setContact] = useState((params.get('contact') || '').slice(0, 80));
-  const [paymentRef, setPaymentRef] = useState((params.get('ref') || '').slice(0, 120));
+  const [paymentRef, setPaymentRef] = useState((params.get('ref') || '').slice(0, 175));
   const [channel, setChannel] = useState('telegram');
   const [busy, setBusy] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState('');
   const inquiry = params.has('ref') || params.has('contact') || params.has('name');
-  const offline = !inquiry && ['manual', 'qr'].includes(channel);
+  const offline = mode === 'translate' && !inquiry && ['manual', 'qr'].includes(channel);
   const [error, setError] = useState('');
   const [issued, setIssued] = useState(null);
   const [copiedField, setCopiedField] = useState('');
@@ -263,8 +263,9 @@ export default function AdminIssuer() {
     setPaymentStatus('');
     try {
       const result = await adminCheckPayment(adminSecret, paymentRef.trim());
-      const label = result.payment === 'verified'
-        ? `Test payment verified: ${result.product}. Delivery: ${result.delivery}.`
+      const label = ['verified', 'partially_refunded'].includes(result.payment)
+        ? `Stripe test: ${result.product} · ${result.payment} · ${result.method} · ${result.currency.toUpperCase()} ${(result.netAmount / 100).toFixed(2)} after refunds. Delivery: ${result.delivery}.`
+        : result.payment === 'refunded' ? 'Test payment refunded.'
         : result.payment === 'revoked' ? 'Access revoked.' : 'Awaiting verified payment notification.';
       setPaymentStatus(label);
     } catch (err) {
@@ -335,7 +336,7 @@ export default function AdminIssuer() {
         <a className="cs-back" href="./">← Studio</a>
         <div className="cs-title">
           <h1>Owner Code Issuer</h1>
-          <p>Inquiries, payment checks and offline orders</p>
+          <p>Inquiries and payment checks</p>
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <button
@@ -554,7 +555,7 @@ export default function AdminIssuer() {
                 disabled={busy}
                 onChange={(e) => { setPaymentRef(e.target.value); setPaymentStatus(''); setIssued(null); }}
                 placeholder="Payment reference"
-                maxLength={120}
+                maxLength={175}
               />
             </label>
             <label className="cs-field">
@@ -568,8 +569,8 @@ export default function AdminIssuer() {
               }}>
                 <option value="telegram">Telegram inquiry (unpaid)</option>
                 <option value="stripe">Stripe test payment</option>
-                {!inquiry && <option value="qr">QR / Bank Transfer</option>}
-                {!inquiry && <option value="manual">Manual Cash / Direct</option>}
+                {!inquiry && mode === 'translate' && <option value="qr">QR / Bank Transfer</option>}
+                {!inquiry && mode === 'translate' && <option value="manual">Manual Cash / Direct</option>}
               </select>
             </label>
           </div>
@@ -648,7 +649,7 @@ export default function AdminIssuer() {
                       currency: 'MMK',
                       customerName: memberName || '',
                       customerContact: contact || '',
-                      paymentMethod: channel || 'KBZPay / WavePay',
+                      paymentMethod: channel === 'manual' ? 'Cash' : 'QR / Bank transfer',
                       referenceCode: paymentRef.trim(),
                       items: [{ id: 'item-1', description: itemDesc, qty: 1, unitPrice }],
                     },

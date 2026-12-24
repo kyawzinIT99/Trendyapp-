@@ -184,6 +184,7 @@ test('admin_issue requires constant-time secret and issues unlock codes', async 
   const handler = createPaidPacksHandler({
     store,
     adminSecret: 'super-secret-key',
+    allowOfflineIssue: true,
     randomBytesFn: () => Uint8Array.from([0, 1, 2, 3, 4, 5, 6, 7]),
   });
 
@@ -220,7 +221,7 @@ test('each printable book code returns only the ordered edition', async () => {
     ...pack, storage_path: 'packs/' + pack.id + '.pdf',
   })) });
   const adminSecret = 'test-only';
-  const handler = createPaidPacksHandler({ store, adminSecret });
+  const handler = createPaidPacksHandler({ store, adminSecret, allowOfflineIssue:true });
   for (const { id } of FALLBACK_PAID_PACKS) {
     const issued = await handler(makeReq({
       headers: { 'x-trendy-admin-secret': adminSecret },
@@ -361,6 +362,7 @@ test('club subscription issuing, multi-pack CLUB redeem, expiry check, and feedb
   const handler = createPaidPacksHandler({
     store,
     adminSecret: 'club-admin-secret',
+    allowOfflineIssue: true,
     now: () => fakeNow,
     randomBytesFn: () => Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8]),
   });

@@ -1,4 +1,4 @@
-// One server runs in one mode: Stripe test mode, or live for VIP plans only. Each mode refuses the other's keys,
+// One server runs in one mode: Stripe test mode, or live for VIP plans and LIVE_BOOKS only. Each mode refuses the other's keys,
 // sessions and events. Pin object shapes for invoice.charge and subscription periods.
 const version = '2024-06-20';
 const enc = new TextEncoder();
@@ -6,17 +6,27 @@ const LOCAL_ORIGINS = ['http://127.0.0.1:5186','http://localhost:5173'];
 const LIVE_ORIGINS = ['https://trendyshop.app','https://www.trendyshop.app'];
 
 const book = slug => ({ kind:'pack', currency:'usd', amount:200, page:'/',
-  files:['world/' + slug + '-A4.pdf', 'world/' + slug + '-A5.pdf'] });
+  file:'world/' + slug + '-A4.pdf' });
+// Printable books approved for real sales. Each also needs its live Price in STRIPE_LIVE_PRICES.
+const LIVE_BOOKS = ['cozy-cute-bold-easy'];
 // The only products a checkout can be started for. Amounts are in minor units.
 export const CHECKOUT_PRODUCTS = {
   'world-lanterns': book('lanterns'),
   'world-fuji': book('fuji'),
   'world-reef': book('reef'),
-  'cozy-cute-bold-easy': { kind:'pack', currency:'thb', amount:6900, page:'/coloring/', files:['packs/cozy-cute-bold-easy.pdf'] },
-  'shop-school-commercial-pack': { kind:'pack', currency:'thb', amount:10000, page:'/coloring/', files:['packs/shop-school-commercial-pack.pdf'] },
+  'cozy-cute-bold-easy': { kind:'pack', currency:'thb', amount:6900, page:'/coloring/', file:'packs/cozy-cute-bold-easy.pdf' },
+  'shop-school-commercial-pack': { kind:'pack', currency:'thb', amount:10000, page:'/coloring/', file:'packs/shop-school-commercial-pack.pdf' },
   'club-monthly': { kind:'club', currency:'thb', amount:14900, interval:'month', page:'/coloring/' },
   'club-yearly': { kind:'club', currency:'thb', amount:119000, interval:'year', page:'/coloring/' },
 };
+
+// Books that come as two files: A4 is the pack's own file, A5 sits beside it.
+export function a5PathFor(pack) {
+  const world = /^world-(lanterns|fuji|reef)$/.exec(pack.id);
+  if (world && pack.storage_path === 'world/' + world[1] + '-A4.pdf') return 'world/' + world[1] + '-A5.pdf';
+  return pack.id === 'cozy-cute-bold-easy' && /^packs\/cozy-cute-bold-easy(-\d{8})?\.pdf$/.test(pack.storage_path)
+    ? pack.storage_path.replace(/\.pdf$/, '-A5.pdf') : null;
+}
 
 export class StripeError extends Error {
   constructor(status, message) {
@@ -63,8 +73,7 @@ export function createStripePayments({ config, store, fetchFn, now, makeCode }) 
   function ready() {
     requireValue((live ? /^(sk|rk)_live_\w+$/ : /^(sk|rk)_test_\w+$/).test(key) && /^whsec_\w+$/.test(secret) &&
       prices && typeof deliver === 'function' && store.syncStripe, 503, 'Checkout disabled.');
-    // Live sales are approved for VIP plans only.
-    requireValue(!live || Object.values(prices).every(rule => rule.kind === 'club'), 503, 'Checkout disabled.');
+    requireValue(!live || Object.values(prices).every(rule => rule.kind === 'club' || LIVE_BOOKS.includes(rule.id)), 503, 'Checkout disabled.');
   }
 
   async function get(path) {
@@ -88,7 +97,7 @@ export function createStripePayments({ config, store, fetchFn, now, makeCode }) 
     requireValue(typeof body.product === 'string' && Object.hasOwn(CHECKOUT_PRODUCTS, body.product) &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(body.attempt), 400);
     const product = body.product;
-    const { kind, currency, amount, interval, files, page } = CHECKOUT_PRODUCTS[product];
+    const { kind, currency, amount, interval, file, page } = CHECKOUT_PRODUCTS[product];
     const matches = Object.entries(prices).filter(([,rule]) =>
       rule.kind === kind && rule.id === product && rule.currency === currency && rule.amount === amount);
     requireValue(matches.length === 1, 503, 'Product is unavailable.');
@@ -97,8 +106,9 @@ export function createStripePayments({ config, store, fetchFn, now, makeCode }) 
     if (!club) {
       // Never take payment for a file that cannot be delivered.
       const pack = await store.getPackById(product);
-      requireValue(pack?.active && pack.id === product && pack.storage_path === files[0], 503);
-      await Promise.all(files.map(file => store.createSignedDownloadUrl(file, 60)));
+      // Stored files may carry an upload date, such as name-20261220.pdf.
+      requireValue(pack?.active && pack.id === product && pack.storage_path?.replace(/-\d{8}(?=\.pdf$)/, '') === file, 503);
+      await Promise.all([pack.storage_path, a5PathFor(pack)].filter(Boolean).map(path => store.createSignedDownloadUrl(path, 60)));
     }
     const price = await get('prices/' + priceId);
     requireValue(price.id === priceId && price.active && price.unit_amount === amount && price.currency === currency &&

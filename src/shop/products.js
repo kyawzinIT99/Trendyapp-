@@ -18,8 +18,8 @@ export const PRODUCTS = {
   'cozy-cute-bold-easy': {
     kind: 'pack', currency: 'thb', amount: 6900, image: '/previews/cozy-cute-bold-easy-1.webp',
     en: 'Cozy & Cute Bold & Easy Pack', my: 'ချစ်စရာ Cozy & Cute ဆေးခြယ်စာအုပ်',
-    includesEn: ['36-page PDF', 'Personal use at home'],
-    includesMy: ['၃၆ မျက်နှာ PDF', 'အိမ်သုံးအတွက်သာ'],
+    includesEn: ['36 pages: a cover and 35 pictures to colour', 'A4 and A5 PDF', 'Personal use at home'],
+    includesMy: ['၃၆ မျက်နှာ PDF', 'A4 နှင့် A5 PDF', 'အိမ်သုံးအတွက်သာ'],
   },
   'shop-school-commercial-pack': {
     kind: 'pack', currency: 'thb', amount: 10000, image: '/previews/shop-school-commercial-pack-1.webp',
@@ -31,6 +31,8 @@ export const PRODUCTS = {
   'club-yearly': { ...club, amount: 119000, interval: 'year', en: 'Trendy Club VIP', my: 'Trendy Club VIP', planEn: 'Yearly', planMy: 'နှစ်စဉ်' },
 };
 export const CLUB_PRODUCTS = ['club-monthly', 'club-yearly'];
+// Printable books on real sale. The server keeps its own list and refuses anything else.
+export const BOOKS_ON_SALE = ['cozy-cute-bold-easy'];
 
 export function formatPrice({ currency, amount, interval }, my = false) {
   const value = amount / 100;

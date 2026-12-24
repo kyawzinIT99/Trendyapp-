@@ -23,6 +23,7 @@ before(() => {
   for (const file of ['20261218_paid_packs','20261219_studio_club_subscriptions','20261224_hide_legacy_payment_links','20261223_stripe_sandbox']) {
     execFileSync('psql', [...args, '-f', 'supabase/migrations/' + file + '.sql']);
   }
+  sql("insert into public.paid_packs(id,title_en,title_my,price_thb,page_count,storage_path,active) values('cozy-cute-bold-easy','Cozy','Cozy',69,36,'packs/cozy-cute-bold-easy.pdf',true) on conflict(id) do nothing");
 });
 after(() => {
   if (running) execFileSync('pg_ctl', ['-D', db, '-m','fast','-w','stop']);
@@ -31,15 +32,17 @@ after(() => {
 
 const secret = 'whsec_local';
 const now = Math.floor(Date.now()/1000);
-const pack = 'future-worlds-deluxe';
+const testPack = 'future-worlds-deluxe';
 const currency = 'thb';
 let seq = 0;
 function setup(club = false, live = false) {
   const n = ++seq;
+  const pack = live ? 'cozy-cute-bold-easy' : testPack; // the only book approved for real sales
+  const packAmount = live ? 6900 : 3500;
   const sid = (live ? 'cs_live_vip' : 'cs_test_sandbox') + n;
   const ref = 'sub_' + n;
   const email = 'test@example.invalid';
-  const amount = club ? 14900 : 3500;
+  const amount = club ? 14900 : packAmount;
   const price = { id: club ? 'price_club' : 'price_pack', unit_amount: amount, currency, livemode: live,
     type: club ? 'recurring' : 'one_time', recurring: club ? {interval:'month', interval_count:1} : null };
   const list = data => ({ object:'list', has_more:false, data:[data] });
@@ -56,7 +59,7 @@ function setup(club = false, live = false) {
   const sent = [];
   const config = { live, key:live?'rk_live_local':'sk_test_local',secret, prices:{
     price_club:{ kind:'club',id:'club-monthly',currency,amount:14900 },
-    ...(live ? {} : { price_pack:{ kind:'pack',id:pack,currency,amount:3500 } }),
+    price_pack:{ kind:'pack',id:pack,currency,amount:packAmount },
   }, deliver: async job => { sent.push(job); } };
   const store = {
     getPackById: async id => id === pack ? {id,active:true,storage_path:'test.pdf'} : null,
@@ -128,7 +131,7 @@ test('owner check is read-only, requires a verified webhook and never returns a 
   assert.deepEqual(await (await check()).json(),{payment:'awaiting_webhook',delivery:'not_sent'});
   assert.equal(f.order(),'');
   assert.equal((await f.hook()).status,200);
-  const verified={payment:'verified',product:pack,delivery:'sent',currency:'thb',netAmount:3500};
+  const verified={payment:'verified',product:testPack,delivery:'sent',currency:'thb',netAmount:3500};
   assert.deepEqual(await (await check()).json(),{...verified,method:'unknown'});
   f.charge.payment_method_details = { type:'card',card:{wallet:{type:'apple_pay'}} };
   assert.deepEqual(await (await check()).json(),{...verified,method:'apple_pay'});
@@ -156,7 +159,7 @@ test('interrupted redirect: webhook alone delivers one code without using a down
 test('wrong product, unknown Price, currency, amount, multiple lines and metadata mismatch fail closed', async () => {
   const f=setup();
   for (const hints of [{packId:'other'},{planId:'club-yearly'}]) assert.equal((await f.verify(hints)).status,422);
-  assert.deepEqual(await (await f.verify({packId:pack})).json(),{status:'pending'});
+  assert.deepEqual(await (await f.verify({packId:testPack})).json(),{status:'pending'});
   for (const change of [x=>x.price.id='price_unknown',x=>x.s.currency='usd',x=>x.s.amount_total=1,
     x=>x.line.quantity=2,x=>x.s.line_items.has_more=true,x=>x.s.metadata={plan_id:'club-yearly'}]) {
     const x=setup(); change(x);
@@ -307,6 +310,61 @@ test('live VIP: payment sends one code, a refund stops it, and nothing is marked
   assert.doesNotMatch(f.member(), /^active:/);
 });
 
+test('live book: one payment sends one book code, wrong amounts get nothing, a refund stops the code', async () => {
+  const f = setup(false, true);
+  for (const type of ['checkout.session.completed', 'checkout.session.completed', 'checkout.session.async_payment_succeeded']) {
+    assert.equal((await f.hook(type)).status, 200);
+  }
+  assert.equal(f.sent.length, 1);
+  assert.match(f.sent[0].code, /^TRN-/);
+  assert.deepEqual([f.sent[0].test, f.sent[0].product, f.sent[0].amount, f.sent[0].currency], [false, 'cozy-cute-bold-easy', 6900, 'thb']);
+  assert.equal(f.order(), 'paid:0');
+  assert.deepEqual(await (await f.verify()).json(), { status: 'sent' });
+  assert.equal((await f.refund(6900)).status, 200);
+  assert.equal(f.order(), 'revoked:0');
+  const cheap = setup(false, true);
+  cheap.s.amount_total = 100;
+  assert.equal((await cheap.hook()).ok, false);
+  assert.equal(cheap.sent.length, 0);
+  assert.equal(cheap.order(), '');
+  const other = setup(false, true);
+  other.config.prices.price_pack.id = 'shop-school-commercial-pack';
+  assert.equal((await other.hook()).status, 503);
+  assert.equal(other.sent.length, 0);
+});
+
+test('live Cozy & Cute checkout charges 69 THB once, and only when both files are ready', async () => {
+  const site = 'https://trendyshop.app', id = 'cozy-cute-bold-easy', signed = [];
+  const start = async ({ product = id, amount = 6900, path = 'packs/cozy-cute-bold-easy-20261220.pdf', missing = '', listed = true, on = true } = {}) => {
+    const calls = [];
+    signed.length = 0;
+    const handler = createPaidPacksHandler({
+      store: { syncStripe: () => assert.fail('no access before payment'), getPackById: async key => ({ id: key, active: true, storage_path: path }),
+        createSignedDownloadUrl: async p => { if (missing && p.endsWith(missing)) throw new Error('missing file'); signed.push(p); return 'https://storage.invalid/' + p; } },
+      stripeConfig: { live: true, liveCheckout: on, key: 'rk_live_local', secret, deliver: () => assert.fail('no email'),
+        prices: { price_club: { kind: 'club', id: 'club-monthly', currency, amount: 14900 },
+          ...(listed && { price_cozy: { kind: 'pack', id, currency, amount: 6900 } }) } },
+      fetchFn: async (url, options) => {
+        if (url.endsWith('/prices/price_cozy')) return Response.json({ id: 'price_cozy', active: true, livemode: true, unit_amount: amount, currency, type: 'one_time' });
+        calls.push(options.body);
+        return Response.json({ livemode: true, id: 'cs_live_123456', amount_total: 6900, currency, mode: 'payment', url: 'https://checkout.stripe.com/c/pay/cs_live_123456' });
+      } });
+    const res = await handler(new Request('https://test.invalid', { method: 'POST', headers: { origin: site },
+      body: JSON.stringify({ action: 'checkout', product, attempt: '12345678-1234-4234-8234-123456789012' }) }));
+    return { status: res.status, calls };
+  };
+  const ok = await start();
+  assert.equal(ok.status, 200);
+  assert.deepEqual([ok.calls[0].get('mode'), ok.calls[0].get('line_items[0][price]'), ok.calls[0].get('metadata[pack_id]')], ['payment', 'price_cozy', id]);
+  assert.deepEqual([...signed], ['packs/cozy-cute-bold-easy-20261220.pdf', 'packs/cozy-cute-bold-easy-20261220-A5.pdf']);
+  // Leaving the Price out of the server list is the owner's off switch for this book.
+  for (const change of [{ listed: false }, { on: false }, { amount: 100 }, { missing: '-A5.pdf' }, { path: 'packs/other.pdf' },
+    { product: 'shop-school-commercial-pack' }, { product: 'world-reef' }]) {
+    const no = await start(change);
+    assert.deepEqual([no.status === 200, no.calls.length], [false, 0], JSON.stringify(change));
+  }
+});
+
 test('test and live never mix: keys, events and sessions of the other mode are refused', async () => {
   const flip = { true: 'sk_test_local', false: 'sk_live_local' };
   for (const live of [true, false]) {
@@ -322,7 +380,7 @@ test('test and live never mix: keys, events and sessions of the other mode are r
   }
 });
 
-test('live checkout needs its switch and the real website, and sells only VIP', async () => {
+test('live checkout needs its switch and the real website, and never sells unapproved books', async () => {
   const attempt = '12345678-1234-4234-8234-123456789012';
   const site = 'https://trendyshop.app';
   const start = async ({ origin = site, product = 'club-monthly', ...change } = {}) => {

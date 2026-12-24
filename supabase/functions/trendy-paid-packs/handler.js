@@ -1,4 +1,4 @@
-import { createStripePayments, StripeError } from './stripe.js';
+import { createStripePayments, StripeError, a5PathFor } from './stripe.js';
 
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://trendyshop.app',
@@ -156,14 +156,6 @@ async function hashDeviceId(rawId) {
   const bytes = new TextEncoder().encode(`trendy-launch:${String(rawId || '').trim()}`);
   const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-// Books that come as two files: A4 is the pack's own file, A5 sits beside it.
-function a5PathFor(pack) {
-  const world = /^world-(lanterns|fuji|reef)$/.exec(pack.id);
-  if (world && pack.storage_path === 'world/' + world[1] + '-A4.pdf') return 'world/' + world[1] + '-A5.pdf';
-  return pack.id === 'cozy-cute-bold-easy' && /^packs\/cozy-cute-bold-easy(-\d{8})?\.pdf$/.test(pack.storage_path)
-    ? pack.storage_path.replace(/\.pdf$/, '-A5.pdf') : null;
 }
 
 export function createPaidPacksHandler({

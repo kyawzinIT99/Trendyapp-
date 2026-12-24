@@ -4,7 +4,7 @@ import { LIVE_CHECKOUT, useCheckout } from './checkout.js';
 import { formatPrice, PRODUCTS } from './products.js';
 import './buy-panel.css';
 
-// One Buy panel for every website route. Render it only behind TEST_CHECKOUT, or CLUB_CHECKOUT for VIP plans.
+// One Buy panel for every website route. Render it only behind canBuy(), or CLUB_CHECKOUT for VIP plans.
 // Public builds replace it with an empty component until live checkout is switched on.
 // `products` lists alternatives, such as monthly and yearly. `compact` drops details already on the page.
 function BuyPanel({ products, lang = 'en', compact = false }) {
@@ -33,7 +33,9 @@ function BuyPanel({ products, lang = 'en', compact = false }) {
         {pending ? (my ? 'ဖွင့်နေသည်…' : 'Opening…') : (my ? 'ဝယ်မည်' : 'Buy') + ' · ' + formatPrice(product, my)}
       </button>
       {LIVE_CHECKOUT
-        ? <small>{my ? 'Stripe ဖြင့် လုံခြုံစွာ ပေးချေပါ · ကုဒ်အီးမေးလ်ကို စာပြန်၍ အချိန်မရွေး ပယ်ဖျက်နိုင်သည် · ' : 'Secure payment by Stripe · Cancel any time by replying to your code email · '}
+        ? <small>{product.kind === 'club'
+          ? (my ? 'Stripe ဖြင့် လုံခြုံစွာ ပေးချေပါ · ကုဒ်အီးမေးလ်ကို စာပြန်၍ အချိန်မရွေး ပယ်ဖျက်နိုင်သည် · ' : 'Secure payment by Stripe · Cancel any time by replying to your code email · ')
+          : (my ? 'Stripe ဖြင့် လုံခြုံစွာ ပေးချေပါ · တစ်ကြိမ်သာ ပေးချေရသည် · ကုဒ်ကို အီးမေးလ်ဖြင့် ပို့ပေးမည် · ' : 'Secure payment by Stripe · Pay once · Your download code comes by email · ')}
           <a href="/privacy/" target="_blank" rel="noreferrer">{my ? 'စည်းမျဉ်းများ' : 'Terms and privacy'}</a></small>
         : <small>{my ? 'Stripe စမ်းသပ်မှုသာ · ငွေ မကောက်ခံပါ' : 'Stripe test mode · no real charge'}</small>}
       {failure?.product === selected && <p role="alert">{failure.message}</p>}

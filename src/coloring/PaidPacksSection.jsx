@@ -4,8 +4,8 @@ import {
 } from 'lucide-react';
 import BookPreviewModal from './BookPreviewModal.jsx';
 import BuyPanel from '../shop/BuyPanel.jsx';
-import { CLUB_CHECKOUT, LIVE_CHECKOUT, TEST_CHECKOUT } from '../shop/checkout.js';
-import { CLUB_PRODUCTS, PRODUCTS } from '../shop/products.js';
+import { canBuy, CLUB_CHECKOUT, LIVE_CHECKOUT, TEST_CHECKOUT } from '../shop/checkout.js';
+import { CLUB_PRODUCTS, formatPrice, PRODUCTS } from '../shop/products.js';
 
 import { toMyanmarDigits } from './catalog.js';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
@@ -549,7 +549,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
       <div id="print-packs" className="studio-single-packs-heading">
         <h3>{tr('packs_title')}</h3>
         <p>{tr('packs_sub1')}</p>
-        {LIVE_CHECKOUT ? <p>{my ? 'ဤစာအုပ်များကို မရောင်းသေးပါ။ နမူနာများကို အခမဲ့ကြည့်နိုင်ပါသည်။' : 'These books are not on sale yet. Free samples and existing codes are available.'}</p> : !TEST_CHECKOUT && <p>{my ? 'ငွေပေးချေမှု ခေတ္တပိတ်ထားပါသည်။ နမူနာများကို အခမဲ့ကြည့်နိုင်ပါသည်။' : 'Checkout is paused. Free samples and existing codes are available.'}</p>}
+        {!LIVE_CHECKOUT && !TEST_CHECKOUT && <p>{my ? 'ငွေပေးချေမှု ခေတ္တပိတ်ထားပါသည်။ နမူနာများကို အခမဲ့ကြည့်နိုင်ပါသည်။' : 'Checkout is paused. Free samples and existing codes are available.'}</p>}
       </div>
 
       {packs.length === 0 && (
@@ -562,12 +562,13 @@ export default function PaidPacksSection({ lang = 'en' }) {
         {packs.map((pack) => {
           const title = my ? pack.title_my : pack.title_en;
           const shop = pack.id === 'shop-school-commercial-pack';
+          const onSale = canBuy(pack.id);
           const summary = shop
             ? (my ? 'မျက်နှာဖုံး ၃၀ နှင့် ဆေးခြယ်ပုံ ၇၉ ပုံ။ ပုံနှိပ်ထားသော စာအုပ်များကိုသာ ရောင်းချနိုင်သည်။ PDF ဖိုင်ကို ပြန်မရောင်းရပါ။' : '30 covers and 79 colouring sheets. Sell printed copies, not the digital PDF.')
             : (my ? 'မျက်နှာဖုံး ၁ ခု နှင့် ဆေးခြယ်ပုံ ၃၅ ပုံ။ အိမ်သုံးအတွက်သာ။' : 'One cover and 35 colouring sheets for personal use at home.');
           const pagesLabel = my
-            ? `${toMyanmarDigits(pack.page_count)} မျက်နှာ A4`
-            : `${pack.page_count} A4 pages`;
+            ? `${toMyanmarDigits(pack.page_count)} မျက်နှာ ${shop ? 'A4' : 'A4 + A5'}`
+            : `${pack.page_count} ${shop ? 'A4 pages' : 'pages · A4 + A5'}`;
           const openPackPreview = () => setPreviewPack({
             id: pack.id,
             pack,
@@ -575,7 +576,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
             titleMy: pack.title_my,
             specs: shop
               ? ['109 A4 pages', '30 color covers + 79 B&W plates', 'Zero trim', 'Commercial print & sell']
-              : ['36 A4 pages', '1 color cover + 35 B&W plates', 'Zero trim', 'Marker-safe single-sided'],
+              : ['36 pages, A4 and A5', '1 color cover + 35 B&W plates', 'Zero trim', 'Marker-safe single-sided'],
             note: shop
               ? (my
                 ? 'ဤနမူနာတွင် FREE PREVIEW စာသား ပါရှိပါသည်။ လိုင်စင်ဝယ်ယူပြီးပါက အဆိုပါစာသား ဖယ်ရှားထားသည့် စာအုပ်အစုံ ရရှိမည်ဖြစ်ပြီး ပုံနှိပ်ရောင်းချခွင့် ရရှိပါမည်။'
@@ -610,7 +611,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
                   aria-label={`Look inside ${title}`}
                 >
                   <img
-                    src={pack.cover_path || '/cover-cyber.jpg'}
+                    src={shop ? pack.cover_path || '/cover-cyber.jpg' : '/painted/cozy-boba-panda.webp'}
                     alt={title}
                     width="160"
                     height="160"
@@ -625,7 +626,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
                 <div className="studio-pack-meta">
                   <span>{pagesLabel}</span>
                   <div className="studio-price-stack is-right">
-                    <strong>{formatPackPrice(pack, lang)}</strong>
+                    <strong>{onSale && PRODUCTS[pack.id] ? formatPrice(PRODUCTS[pack.id], my) : formatPackPrice(pack, lang)}</strong>
                   </div>
                 </div>
                 <h3>{title}</h3>
@@ -648,7 +649,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
                     {tr('packs_have_code')}
                   </button>
                 </div>
-                {TEST_CHECKOUT && PRODUCTS[pack.id] && <BuyPanel compact products={[pack.id]} lang={uiLang} />}
+                {onSale && PRODUCTS[pack.id] && !isClub && <BuyPanel compact products={[pack.id]} lang={uiLang} />}
+                {LIVE_CHECKOUT && !onSale && <p>{my ? 'ဤစာအုပ်ကို မရောင်းသေးပါ။ နမူနာကို အခမဲ့ကြည့်နိုင်ပါသည်။' : 'Not on sale yet. The free sample and existing codes work.'}</p>}
               </div>
             </article>
           );

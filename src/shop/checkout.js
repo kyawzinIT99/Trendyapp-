@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { isInsideTelegram } from '../services/telegramMiniApp.js';
 import { getPaidPacksEndpoint } from '../coloring/paidPacks.js';
-import { CLUB_PRODUCTS } from './products.js';
+import { BOOKS_ON_SALE, CLUB_PRODUCTS } from './products.js';
 
 // Local website previews only: never public builds, mobile apps or Telegram.
 export const TEST_CHECKOUT = import.meta.env.DEV && import.meta.env.VITE_TRENDY_BOOK_SANDBOX === '1' &&
   import.meta.env.VITE_MOBILE_APP !== '1' && !isInsideTelegram();
 
-// Real sales, VIP plans only. Off unless the website build sets this; the server has its own switch too.
+// Real sales, VIP plans and BOOKS_ON_SALE only. Off unless the website build sets this; the server has its own switch too.
 export const LIVE_CHECKOUT = !TEST_CHECKOUT && import.meta.env.VITE_TRENDY_LIVE_CHECKOUT === '1' &&
   import.meta.env.VITE_MOBILE_APP !== '1' && !isInsideTelegram();
 export const CLUB_CHECKOUT = TEST_CHECKOUT || LIVE_CHECKOUT;
-const canBuy = product => TEST_CHECKOUT || (LIVE_CHECKOUT && CLUB_PRODUCTS.includes(product));
+export const canBuy = product => TEST_CHECKOUT || (LIVE_CHECKOUT && [...CLUB_PRODUCTS, ...BOOKS_ON_SALE].includes(product));
 const checkoutUrl = LIVE_CHECKOUT
   ? /^https:\/\/checkout\.stripe\.com\/[cg]\/pay\/cs_live_[A-Za-z0-9_]+(?:[#?]|$)/
   : /^https:\/\/checkout\.stripe\.com\/[cg]\/pay\/cs_test_[A-Za-z0-9_]+(?:[#?]|$)/;

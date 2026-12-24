@@ -16,7 +16,7 @@ test('Telegram opens one shop at the existing root without replacing Studio rout
   }
 });
 import { CHECKOUT_PRODUCTS } from '../supabase/functions/trendy-paid-packs/stripe.js';
-import { PRODUCTS } from '../src/shop/products.js';
+import { BOOKS_ON_SALE, PRODUCTS } from '../src/shop/products.js';
 import { isInsideTelegram } from '../src/services/telegramMiniApp.js';
 import { createPaidPacksHandler } from '../supabase/functions/trendy-paid-packs/handler.js';
 
@@ -121,10 +121,10 @@ test('the Buy panel shows exactly the products, prices and periods the server wi
 });
 
 function studio(product, change={}, testCheckout=true) {
-  const {kind,currency,amount,interval,files}=CHECKOUT_PRODUCTS[product];
+  const {kind,currency,amount,interval,file}=CHECKOUT_PRODUCTS[product];
   const requests=[];
   const signed=[];
-  const {storage=files?.[0], sign=true, url:link='https://checkout.stripe.com/c/pay/cs_test_123456', ...priceChange}=change;
+  const {storage=file, sign=true, url:link='https://checkout.stripe.com/c/pay/cs_test_123456', ...priceChange}=change;
   const handler=createPaidPacksHandler({
     store:{
       syncStripe:()=>assert.fail('checkout cannot create entitlements'),
@@ -149,7 +149,11 @@ for (const product of ['cozy-cute-bold-easy','shop-school-commercial-pack']) {
   test(product+' starts a one-time checkout only when its private file can be delivered',async()=>{
     const f=studio(product);
     assert.equal((await f.post({amount:1})).status,200);
-    assert.deepEqual(f.signed,['packs/'+product+'.pdf']);
+    const cozy=product==='cozy-cute-bold-easy';
+    assert.deepEqual(f.signed,['packs/'+product+'.pdf',...(cozy?['packs/'+product+'-A5.pdf']:[])]);
+    const dated=studio(product,{storage:'packs/'+product+'-20261220.pdf'});
+    assert.equal((await dated.post()).status,200);
+    assert.deepEqual(dated.signed,['packs/'+product+'-20261220.pdf',...(cozy?['packs/'+product+'-20261220-A5.pdf']:[])]);
     assert.equal(f.requests[0].body.get('mode'),'payment');
     assert.equal(f.requests[0].body.get('metadata[pack_id]'),product);
     assert.equal(f.requests[0].body.get('success_url'),local+'/coloring/?session_id={CHECKOUT_SESSION_ID}');
@@ -208,4 +212,9 @@ test("only Stripe's own hosted checkout links are accepted",async()=>{
     'https://checkout.stripe.com/x/pay/'+id,'https://checkout.stripe.com/g/pay/cs_test_other']) {
     assert.equal((await studio('club-monthly',{url}).post()).status,502);
   }
+});
+
+test('the website offers for real sale only books the live server approves',async()=>{
+  const server=await readFile(new URL('../supabase/functions/trendy-paid-packs/stripe.js',import.meta.url),'utf8');
+  assert.deepEqual(BOOKS_ON_SALE,[...server.match(/const LIVE_BOOKS = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map(m=>m[1]));
 });

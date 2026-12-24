@@ -2,12 +2,13 @@ import { pictureCard } from './painted.js';
 import { useEffect, useState } from 'react';
 import {
   ArrowRight, BookOpen, BookPlus, CakeSlice, Download, Eye, Film, Globe, Languages,
-  Menu, Palette, Paintbrush, Pencil, ShoppingBag, X,
+  Menu, Palette, Paintbrush, Pencil, Send, ShoppingBag, X,
 } from 'lucide-react';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
 import { gifts, storyPath, sources } from '../gift/offers.js';
 import { isPictureFree, isStoryFree, useClubAccess } from '../services/clubAccess.js';
 import PaidPacksSection from './PaidPacksSection.jsx';
+import { TELEGRAM_SHOP_URL } from './paidPacks.js';
 import BookPreviewModal from './BookPreviewModal.jsx';
 import AppBookShelf from './AppBookShelf.jsx';
 import VideoJoinerModal from '../video/VideoJoinerModal.jsx';
@@ -688,6 +689,13 @@ export default function StudioHome() {
             </a>
             {' · '}
           </>
+        )}
+        {isNativeMobile && (
+          <p>
+            <a className="studio-feedback-chat" href={TELEGRAM_SHOP_URL + '?start=help'} target="_blank" rel="noreferrer">
+              <Send size={14} /> {tStudio(uiLang, 'fb_chat')}
+            </a>
+          </p>
         )}
         <a href="/privacy/">{tStudio(uiLang, 'privacy_link')}</a>
         {!isNativeMobile && (

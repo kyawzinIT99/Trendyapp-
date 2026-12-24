@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Check, Copy, Crown, Download, Eye, KeyRound, LockOpen, Send, Star,
+  Check, Copy, Crown, Download, KeyRound, LockOpen, Send, Star,
 } from 'lucide-react';
-import BookPreviewModal from './BookPreviewModal.jsx';
 import BuyPanel from '../shop/BuyPanel.jsx';
-import { canBuy, CLUB_CHECKOUT, LIVE_CHECKOUT, TEST_CHECKOUT } from '../shop/checkout.js';
-import { CLUB_PRODUCTS, formatPrice, PRODUCTS } from '../shop/products.js';
+import { CLUB_CHECKOUT } from '../shop/checkout.js';
+import { CLUB_PRODUCTS } from '../shop/products.js';
 
 import { toMyanmarDigits } from './catalog.js';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
@@ -16,9 +15,6 @@ import {
   saveClubSession,
 } from '../services/clubAccess.js';
 import {
-  FALLBACK_PAID_PACKS,
-  fetchPaidPacks,
-  formatPackPrice,
   redeemPackCode,
   STUDIO_SERVICES,
   submitStudioFeedback,
@@ -39,8 +35,6 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const tr = (k, v) => tStudio(uiLang, k, v);
   const my = uiLang === 'my';
   const { isClub, session, autoUnlockState, signOutClub } = useClubAccess();
-  const [packs, setPacks] = useState([]);
-  const [loadingPacks, setLoadingPacks] = useState(true);
   const [copiedClubCode, setCopiedClubCode] = useState(false);
   const [pdfSavingId, setPdfSavingId] = useState('');
   const [pdfNotice, setPdfNotice] = useState(null);
@@ -63,7 +57,6 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const [fbComment, setFbComment] = useState('');
   const [fbBusy, setFbBusy] = useState(false);
   const [fbStatus, setFbStatus] = useState(null);
-  const [previewPack, setPreviewPack] = useState(null);
 
   useEffect(() => {
     const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches;
@@ -86,19 +79,16 @@ export default function PaidPacksSection({ lang = 'en' }) {
     window.addEventListener('trendy-open-unlock', openUnlock);
     const scrollToHash = () => {
       const targetId = window.location.hash.slice(1);
-      if (targetId === 'print-packs' || targetId === 'packs' || targetId === 'vip-unlock') {
-        if (targetId === 'packs' || targetId === 'vip-unlock') {
-          setMobileTab('code');
-          setUnlockOpen(true);
-          setError('');
-          requestAnimationFrame(() => focusCodeBox(140));
-          return;
-        }
-        requestAnimationFrame(() => {
-          setTimeout(() => {
-            document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }, 120);
-        });
+      // Printable books moved to the first page. Old links still arrive here.
+      if (targetId === 'print-packs' && !isNativeMobile) {
+        window.location.replace('/');
+        return;
+      }
+      if (targetId === 'packs' || targetId === 'vip-unlock') {
+        setMobileTab('code');
+        setUnlockOpen(true);
+        setError('');
+        requestAnimationFrame(() => focusCodeBox(140));
       }
     };
     scrollToHash();
@@ -106,19 +96,6 @@ export default function PaidPacksSection({ lang = 'en' }) {
     return () => {
       window.removeEventListener('trendy-open-unlock', openUnlock);
       window.removeEventListener('hashchange', scrollToHash);
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    if (isNativeMobile) return;
-    fetchPaidPacks().catch(() => []).then((rows) => {
-      if (!active) return;
-      setPacks(rows.filter(row => row?.active && FALLBACK_PAID_PACKS.some(p => p.id === row.id)));
-      setLoadingPacks(false);
-    });
-    return () => {
-      active = false;
     };
   }, []);
 
@@ -547,117 +524,6 @@ export default function PaidPacksSection({ lang = 'en' }) {
         {vipCard}
       </div>
       {CLUB_CHECKOUT && !isClub && <BuyPanel products={CLUB_PRODUCTS} lang={uiLang} />}
-      <div id="print-packs" className="studio-single-packs-heading">
-        <h3>{tr('packs_title')}</h3>
-        <p>{tr('packs_sub1')}</p>
-        {!LIVE_CHECKOUT && !TEST_CHECKOUT && <p>{my ? 'ငွေပေးချေမှု ခေတ္တပိတ်ထားပါသည်။ နမူနာများကို အခမဲ့ကြည့်နိုင်ပါသည်။' : 'Checkout is paused. Free samples and existing codes are available.'}</p>}
-      </div>
-
-      {packs.length === 0 && (
-        <p role="status">{loadingPacks
-          ? tr('packs_loading')
-          : tr('packs_empty')}</p>
-      )}
-
-      <div className="studio-packs">
-        {packs.map((pack) => {
-          const title = my ? pack.title_my : pack.title_en;
-          const shop = pack.id === 'shop-school-commercial-pack';
-          const onSale = canBuy(pack.id);
-          const summary = shop
-            ? (my ? 'မျက်နှာဖုံး ၃၀ နှင့် ဆေးခြယ်ပုံ ၇၉ ပုံ။ ပုံနှိပ်ထားသော စာအုပ်များကိုသာ ရောင်းချနိုင်သည်။ PDF ဖိုင်ကို ပြန်မရောင်းရပါ။' : '30 covers and 79 colouring sheets. Sell printed copies, not the digital PDF.')
-            : (my ? 'မျက်နှာဖုံး ၁ ခု နှင့် ဆေးခြယ်ပုံ ၃၅ ပုံ။ အိမ်သုံးအတွက်သာ။' : 'One cover and 35 colouring sheets for personal use at home.');
-          const pagesLabel = my
-            ? `${toMyanmarDigits(pack.page_count)} မျက်နှာ ${shop ? 'A4' : 'A4 + A5'}`
-            : `${pack.page_count} ${shop ? 'A4 pages' : 'pages · A4 + A5'}`;
-          const openPackPreview = () => setPreviewPack({
-            id: pack.id,
-            pack,
-            title: pack.title_en,
-            titleMy: pack.title_my,
-            specs: shop
-              ? ['109 A4 pages', '30 color covers + 79 B&W plates', 'Zero trim', 'Commercial print & sell']
-              : ['36 pages, A4 and A5', '1 color cover + 35 B&W plates', 'Zero trim', 'Marker-safe single-sided'],
-            note: shop
-              ? (my
-                ? 'ဤနမူနာတွင် FREE PREVIEW စာသား ပါရှိပါသည်။ လိုင်စင်ဝယ်ယူပြီးပါက အဆိုပါစာသား ဖယ်ရှားထားသည့် စာအုပ်အစုံ ရရှိမည်ဖြစ်ပြီး ပုံနှိပ်ရောင်းချခွင့် ရရှိပါမည်။'
-                : 'These sample pages carry a FREE PREVIEW footer. The paid license removes it and grants rights to print and sell physical copies (not the digital PDF).')
-              : (my
-                ? 'ဤနမူနာသည် တကယ့် PDF စာအုပ်အတွင်းမှ တိုက်ရိုက် ထုတ်ပြထားသော စာမျက်နှာများ ဖြစ်ပါသည်။ အိမ်သုံးအတွက်သာ ဖြစ်ပါသည်။'
-                : 'Real unedited pages straight from the downloadable PDF. Personal home use only.'),
-            samplePdfHref: shop ? '/samples/shop-license-sample.pdf' : '/samples/cozy-cute-sample.pdf',
-            samplePdfLabel: my ? 'နမူနာ ၄ မျက်နှာ PDF' : '4-Page Sample PDF',
-            pages: shop
-              ? [
-                { src: '/previews/shop-school-commercial-pack-1.webp', label: 'Sample Cover · Skate Shiba Day' },
-                { src: '/previews/shop-school-commercial-pack-2.webp', label: 'Plate 01 · Little Sea Turtle' },
-                { src: '/previews/shop-school-commercial-pack-3.webp', label: 'Plate 02 · Kitten Submarine' },
-                { src: '/previews/shop-school-commercial-pack-4.webp', label: 'Plate 03 · Rainbow Whale' },
-              ]
-              : [
-                { src: '/previews/cozy-cute-bold-easy-1.webp', label: 'Full-Color Cover' },
-                { src: '/previews/cozy-cute-bold-easy-2.webp', label: 'Page 01 · Boba Tea Cafe' },
-                { src: '/previews/cozy-cute-bold-easy-3.webp', label: 'Page 02 · Cozy Cat Bedroom' },
-                { src: '/previews/cozy-cute-bold-easy-4.webp', label: 'Page 03 · Bear Chef Ramen Stall' },
-              ],
-          });
-
-          return (
-            <article key={pack.id} id={pack.id} className="studio-pack-card">
-              <div className="studio-pack-cover">
-                <button
-                  type="button"
-                  className="studio-pack-cover-btn"
-                  onClick={openPackPreview}
-                  aria-label={`Look inside ${title}`}
-                >
-                  <img
-                    src={shop ? pack.cover_path || '/cover-cyber.jpg' : '/painted/cozy-boba-panda.webp'}
-                    alt={title}
-                    width="160"
-                    height="160"
-                    loading="lazy"
-                  />
-                </button>
-                <a className="studio-sample-link" href={shop ? '/samples/shop-license-sample.pdf' : '/samples/cozy-cute-sample.pdf'} target="_blank" rel="noreferrer">
-                  {tr('packs_sample_pdf')}
-                </a>
-              </div>
-              <div className="studio-pack-body">
-                <div className="studio-pack-meta">
-                  <span>{pagesLabel}</span>
-                  <div className="studio-price-stack is-right">
-                    <strong>{onSale && PRODUCTS[pack.id] ? formatPrice(PRODUCTS[pack.id], my) : formatPackPrice(pack, lang)}</strong>
-                  </div>
-                </div>
-                <h3>{title}</h3>
-                <p>{summary}</p>
-                <div className="studio-pack-actions">
-                  <button
-                    type="button"
-                    className="studio-pack-preview-btn"
-                    onClick={openPackPreview}
-                  >
-                    <Eye size={14} />
-                    {tr('look_inside')}
-                  </button>
-                  <button
-                    type="button"
-                    className="studio-pack-code-btn"
-                    onClick={() => window.dispatchEvent(new Event('trendy-open-unlock'))}
-                  >
-                    <KeyRound />
-                    {tr('packs_have_code')}
-                  </button>
-                </div>
-                {onSale && PRODUCTS[pack.id] && !isClub && <BuyPanel compact products={[pack.id]} lang={uiLang} />}
-                {LIVE_CHECKOUT && !onSale && <p>{my ? 'ဤစာအုပ်ကို မရောင်းသေးပါ။ နမူနာကို အခမဲ့ကြည့်နိုင်ပါသည်။' : 'Not on sale yet. The free sample and existing codes work.'}</p>}
-              </div>
-            </article>
-          );
-        })}
-      </div>
-
       <form className="studio-feedback-card" onSubmit={handleFeedbackSubmit}>
         <div className="studio-feedback-head">
           <div>
@@ -710,14 +576,6 @@ export default function PaidPacksSection({ lang = 'en' }) {
           </p>
         )}
       </form>
-
-      <BookPreviewModal
-        key={previewPack?.id || 'none'}
-        book={previewPack}
-        lang={lang}
-        isNativeMobile={isNativeMobile}
-        onClose={() => setPreviewPack(null)}
-      />
     </section>
   );
 }

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Brush, Download, Heart, KeyRound, LibraryBig, Palette, Pencil, Printer, ShoppingBag, X } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
+import { useClubAccess } from '../services/clubAccess.js';
 import { redeemPackCode, followStripeCheckout } from '../coloring/paidPacks.js';
 import originals from './worldBooks.json';
 import './bookshop.css';
 import BuyPanel from './BuyPanel.jsx';
 import { canBuy, LIVE_CHECKOUT, TEST_CHECKOUT, useCheckout } from './checkout.js';
+import { formatPrice, PRODUCTS } from './products.js';
 import StudioShowcase, { findShowcase } from './StudioShowcase.jsx';
 import { isTelegramMiniApp, openExternalUrl } from '../services/telegramMiniApp.js';
 
@@ -29,11 +31,17 @@ const COSY = {id:'cosy-world',slug:'paint-the-cosy-world',name:'Paint the Cosy W
   size:'A4 + A5',pages:28,place:'New painting book',
   description:'Eight pictures to paint. Each one has a finished example, a colour guide mixed from six paints, and three easy steps.',
   previews:[1,2,3,4].map(n=>'/painted/cosy-world-'+n+'.webp')};
+// The full book. The free library also has a 16-page Cozy & Cute, so the name must tell them apart.
+const COZY_PACK = {id:'cozy-cute-pack',slug:'cozy-cute-bold-easy',product:'cozy-cute-bold-easy',name:'Cozy & Cute · Full 36-page book',
+  category_slug:'colour',paid:true,inVip:true,size:'A4 + A5',pages:36,place:'Full colouring book',sample:'/samples/cozy-cute-sample.pdf',
+  description:'A colour cover and 35 bold, easy pictures to colour, for personal use at home.',
+  previews:[1,2,3,4].map(n=>'/previews/cozy-cute-bold-easy-'+n+'.webp')};
 const CAST = ['char-chill-capybara','town-bakery','cafe-books','char-bubble-axolotl','cafe-teapot','char-skate-shiba','moon-kite','future-crystal-train'];
 export const books = [
   COSY,
   ...originals.map(b => ({...b, paid:true, size:'A4 + A5', pages:24,
     previews:(b.look||[1,5,16,14]).map(n=>'/shop-books/'+b.slug+'-'+n+'.jpg')})),
+  COZY_PACK,
   ...editions.map(([slug,name,category_slug,size,pages,description,inside])=>({
     id:slug,slug,name,category_slug,size,pages,description,
     previews:[1,2,inside].map(n=>'/previews/'+slug+'-'+n+'.webp'),
@@ -41,7 +49,9 @@ export const books = [
   })),
 ];
 
-const onSale = book => Boolean(book.paid && !book.soon && canBuy('world-'+book.slug));
+const productOf = book => book.product || 'world-'+book.slug;
+const priceOf = (book,my) => formatPrice(PRODUCTS[productOf(book)],my);
+const onSale = book => Boolean(book.paid && !book.soon && canBuy(productOf(book)));
 
 const filters = [
   ['all','All books','အားလုံး',LibraryBig],
@@ -88,7 +98,7 @@ function Redeem({my}) {
   </div>
 }
 
-function Preview({book,onClose,my}) {
+function Preview({book,onClose,my,member}) {
   const dialog=useRef(null);
   const [page,setPage]=useState(0);
   useEffect(()=>{
@@ -117,11 +127,12 @@ function Preview({book,onClose,my}) {
           <p>{book.description}</p>
           <p className="bs-meta"><Printer size={17}/>{book.size} · {book.pages} {my?'မျက်နှာ':'pages'} · PDF</p>
           {book.paid ? <>
-            <p>{my?'အိမ် သို့မဟုတ် စာသင်ခန်းတစ်ခန်းအတွက်':'Home or one classroom'}{!book.soon && ' · US$2.00'}</p>
+            <p>{book.product ? (my?'အိမ်သုံးအတွက်သာ':'Personal use at home') : (my?'အိမ် သို့မဟုတ် စာသင်ခန်းတစ်ခန်းအတွက်':'Home or one classroom')}{!book.soon && ' · '+priceOf(book,my)}</p>
             <div className="bs-buy">
-              {onSale(book) ? <BuyPanel compact products={['world-'+book.slug]} lang={my?'my':'en'}/> : <strong>{my?'မကြာမီ ရောင်းချမည်':'Full book coming soon'}</strong>}
+              {book.inVip && member ? <a className="bs-action" href="/coloring/#packs">{my?'VIP တွင် ပါဝင်ပြီး':'Included in your VIP'}</a>
+                : onSale(book) ? <BuyPanel compact products={[productOf(book)]} lang={my?'my':'en'}/> : <strong>{my?'မကြာမီ ရောင်းချမည်':'Full book coming soon'}</strong>}
               <p>{my?'အခမဲ့ နမူနာ ၄ မျက်နှာ':'Free four-page sample'}</p>
-              <div className="bs-sizes">{['A4','A5'].map(size=>
+              <div className="bs-sizes">{book.sample ? <a className="bs-action" href={book.sample} onClick={openPdf} download><Download size={17}/>PDF</a> : ['A4','A5'].map(size=>
                 <a key={size} className="bs-action" href={'/shop-books/'+book.slug+'-sample-'+size+'.pdf'} onClick={openPdf} download>
                   <Download size={17}/>{size} PDF
                 </a>)}</div>
@@ -140,6 +151,7 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
   const [selected,setSelected]=useState(null);
   const [notice,setNotice]=useState('');
   const {buy,pending,failure}=useCheckout();
+  const {isClub}=useClubAccess();
   useEffect(()=>{
     const url=new URL(location.href);
     const sid=url.searchParams.get('session_id');
@@ -153,13 +165,14 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
       pending:'Thank you! Confirming your payment. Please do not pay again.',
     }[status]||'Unable to confirm checkout. Contact support before paying again.'));
   },[]);
+  const canTap=b=>onSale(b) && !(b.inVip && isClub);
   const filtered=books.filter(b=>{
     if(tab==='saved' && !favorites.has(b.id))return false;
-    if(tab==='trending' && !b.paid)return false;
+    if(tab==='trending' && (!b.paid || b.product))return false;
     if(tab==='promotions' && b.paid)return false;
     if(filter==='free' ? b.paid : filter!=='all' && filter!==b.category_slug &&
-      !(b.paid && (['painting','drawing'].includes(filter) || (filter==='colour' && !b.soon))))return false;
-    const words=[b.name,b.description,b.size,b.place,b.category_slug,b.paid?'drawing painting classroom':'free', 'pdf'].join(' ').toLowerCase();
+      !(b.paid && !b.product && (['painting','drawing'].includes(filter) || (filter==='colour' && !b.soon))))return false;
+    const words=[b.name,b.description,b.size,b.place,b.category_slug,b.product?'':b.paid?'drawing painting classroom':'free', 'pdf'].join(' ').toLowerCase();
     return query.toLowerCase().replaceAll('color','colour').split(/\s+/).every(term=>words.includes(term));
   });
   const showHero=tab==='home' && !query && (filter==='all'||filter==='painting');
@@ -207,7 +220,7 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
       const pictures=!paid && tab==='home' && <StudioShowcase key="pictures" my={my} query={query} filter={filter}/>;
       if(!group.length)return pictures||null;
       return [pictures,<section className="bs-collection" key={String(paid)}>
-        <h2>{paid ? (my?'ကမ္ဘာတစ်ဝန်း ပန်းချီခရီး':"Pip's World books") : (my?'အခမဲ့ စာအုပ်များ':'Free library')}</h2>
+        <h2>{paid ? (my?'ကမ္ဘာတစ်ဝန်း ပန်းချီခရီး':"Pip's World books"+(group.some(b=>b.product)?' and Cozy & Cute':'')) : (my?'အခမဲ့ စာအုပ်များ':'Free library')}</h2>
         <div className="bs-grid">{group.map((b,i)=>{
           const saved=favorites.has(b.id);
           const action=saved?'Unsave':'Save';
@@ -219,18 +232,18 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
               <button title={action} aria-label={action+' '+b.name} aria-pressed={saved}
                 className="bs-round bs-save" onClick={()=>onSave(b.id)}><Heart fill={saved?'currentColor':'none'}/></button>
             </div>
-            <div className="bs-label"><button onClick={()=>setSelected(b)}>{b.name}</button><strong>{b.soon?(my?'မကြာမီ':'Coming soon'):paid?'US$2.00':my?'အခမဲ့':'Free'}</strong></div>
+            <div className="bs-label"><button onClick={()=>setSelected(b)}>{b.name}</button><strong>{b.soon?(my?'မကြာမီ':'Coming soon'):paid?priceOf(b,my):my?'အခမဲ့':'Free'}</strong></div>
             <p>{b.size} PDF · {b.pages} {my?'မျက်နှာ':'pages'}{paid && !b.soon && !onSale(b) ? my?' · မကြာမီ':' · Coming soon':''}</p>
             <div className="bs-links">
               <button onClick={()=>setSelected(b)}><BookOpen size={17}/>{my?'ဖတ်ကြည့်ရန်':'Look inside'}</button>
-              {paid ? <button disabled={pending} className={onSale(b)?'bs-buy-now':undefined} onClick={()=>onSale(b)?buy('world-'+b.slug):setSelected(b)}>{onSale(b)?<ShoppingBag size={16}/>:<Download size={16}/>}{onSale(b)?(my?'ဝယ်မည်':'Buy'):my?'နမူနာ':'Free sample'}</button>
+              {paid ? <button disabled={pending} className={canTap(b)?'bs-buy-now':undefined} onClick={()=>canTap(b)?buy(productOf(b)):setSelected(b)}>{canTap(b)?<ShoppingBag size={16}/>:<Download size={16}/>}{canTap(b)?(my?'ဝယ်မည်':'Buy'):my?'နမူနာ':'Free sample'}</button>
                 :<a href={b.href} onClick={openPdf} download><Download size={16}/>{my?'ဒေါင်းလုဒ်':'Download'}</a>}
             </div>
-            {!selected && failure?.product==='world-'+b.slug && <p role="alert">{failure.message}</p>}
+            {!selected && failure?.product===productOf(b) && <p role="alert">{failure.message}</p>}
           </article>
         })}</div>
       </section>];
     })}
-    {selected && <Preview book={selected==='code'?null:selected} my={my} onClose={()=>setSelected(null)}/>}
+    {selected && <Preview book={selected==='code'?null:selected} my={my} member={isClub} onClose={()=>setSelected(null)}/>}
   </section>
 }

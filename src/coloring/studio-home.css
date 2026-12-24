@@ -358,12 +358,12 @@
 .studio-actions { flex-wrap: wrap; gap: 10px; }
 .studio-actions a { border-radius: 8px; padding: 12px 19px; min-height: 50px; background: white; font-weight: 700; }
 .studio-actions a:first-child, .studio-votes button:hover { background: var(--green); color: white; }
-.studio-home .studio-actions a[href="#print-packs"] {
+.studio-home .studio-actions .studio-books-link {
   background: #fffbeb;
   color: #0d1f23;
   border: 1.5px solid #d9a441;
 }
-.studio-home .studio-actions a[href="#print-packs"]:hover {
+.studio-home .studio-actions .studio-books-link:hover {
   background: #fef3c7;
   color: #0d1f23;
 }
@@ -2025,7 +2025,7 @@ html, body {
   white-space: nowrap;
 }
 
-#packs, #vip-unlock, #print-packs {
+#packs, #vip-unlock {
   scroll-margin-top: 88px;
 }
 .studio-unlock-jump-row {

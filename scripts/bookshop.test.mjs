@@ -244,3 +244,12 @@ test('the phone apps show every Pip book without a price, Buy button or website 
     await readFile(new URL('../public/shop-books/'+b.slug+'-sample-A4.pdf',import.meta.url));
   }
 });
+
+test('printable books are sold on the first page only; the coloring page sells just VIP',async()=>{
+  const read = path => readFile(new URL('../src/'+path,import.meta.url),'utf8');
+  const section = await read('coloring/PaidPacksSection.jsx');
+  assert.deepEqual([...section.matchAll(/<BuyPanel[^>]*>/g)].map(m=>m[0]),['<BuyPanel products={CLUB_PRODUCTS} lang={uiLang} />']);
+  assert.doesNotMatch(await read('coloring/StudioHome.jsx'),/BuyPanel|useCheckout|#print-packs/);
+  const shelf = await read('shop/BookShelf.jsx');
+  for (const id of BOOKS_ON_SALE) assert.ok(id.startsWith('world-') ? books.some(b=>'world-'+b.slug===id) : shelf.includes("product:'"+id+"'"),id);
+});

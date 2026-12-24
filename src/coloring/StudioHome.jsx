@@ -338,7 +338,7 @@ export default function StudioHome() {
           <span><strong>{tStudio(uiLang, 'drawer_translate')}</strong><small>{tStudio(uiLang, 'drawer_translate_sub')}</small></span>
         </a>
         {import.meta.env.VITE_MOBILE_APP !== '1' && (
-          <a href="#print-packs" onClick={() => setMenuOpen(false)}>
+          <a href="/">
             <ShoppingBag />
             <span><strong>{my ? 'စာအုပ်နမူနာ' : 'Book previews'}</strong><small>{tStudio(uiLang, 'drawer_buy_sub')}</small></span>
           </a>
@@ -410,7 +410,7 @@ export default function StudioHome() {
                   : tStudio(uiLang, 'free_pdf')}
             </a>
             {import.meta.env.VITE_MOBILE_APP !== '1' && (
-              <a href="#print-packs">
+              <a href="/" className="studio-books-link">
                 <ShoppingBag />{my ? 'စာအုပ်နမူနာ' : 'Book previews'}
               </a>
             )}
@@ -438,16 +438,16 @@ export default function StudioHome() {
             <strong>
               {my
                 ? '✅ အခမဲ့ PDF ဒေါင်းလုဒ် စတင်နေပါပြီ — နောက်ထပ် Paid စာအုပ်များ လိုအပ်ပါသလား?'
-                : '✅ Free PDF started! Ready for more print-ready books & shop licenses?'}
+                : '✅ Free PDF started! Ready for more print-ready books?'}
             </strong>
             <small>
               {my
-                ? 'အိမ်သုံးနှင့် ဆိုင်သုံး PDF နမူနာများကို အခမဲ့ ကြည့်နိုင်ပါသည်။ VIP ဝယ်ရန် မလိုပါ။'
-                : 'Preview the home and shop editions for free. Neither requires VIP.'}
+                ? 'စာအုပ်နမူနာများကို အခမဲ့ ကြည့်နိုင်ပါသည်။ VIP ဝယ်ရန် မလိုပါ။'
+                : 'See inside every book and try a free sample. No VIP needed.'}
             </small>
           </div>
           <div className="studio-post-download-actions">
-            <a href="#print-packs" className="is-primary">
+            <a href="/" className="is-primary">
               {my ? 'Paid PDF စာအုပ်များ ကြည့်မယ်' : 'Preview print books'} <ArrowRight />
             </a>
             <a href={pageFile + '?book=1&lang=' + uiLang} data-activity="book">

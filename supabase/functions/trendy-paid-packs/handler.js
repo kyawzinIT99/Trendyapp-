@@ -464,6 +464,10 @@ export function createPaidPacksHandler({
       [row.contact, row.buyer_email].some((v) => String(v || '').trim().toLowerCase() === contact.toLowerCase()))) {
       throw new RequestError(409, 'This customer already has an active key. Use Find Members below to resend it.');
     }
+    // A paid Stripe checkout creates its own key, so reaching here means no payment was found.
+    if (body.confirmFreeGift !== true) {
+      throw new RequestError(402, 'No Stripe payment found for this customer. No key was created.');
+    }
     const sub = await store.createSubscription({
       member_code: generateClubCode(randomBytesFn),
       plan_id: days >= 365 ? 'club-yearly' : 'club-monthly',

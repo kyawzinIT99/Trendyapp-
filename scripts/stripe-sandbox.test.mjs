@@ -90,7 +90,8 @@ function setup(club = false) {
   const order = () => sql("select status||':'||download_count from pack_orders where payment_ref='"+sid+"'");
   const member = () => sql("select status||':'||extract(epoch from renews_at)::bigint from studio_subscriptions where contact='"+ref+"'");
   function refund(value,status='succeeded') {
-    const r = { id:'re_'+n+'_'+charge.refunds.data.length, charge:charge.id, amount:value,status,currency,livemode:false };
+    // Like real Stripe refunds, no livemode field.
+    const r = { id:'re_'+n+'_'+charge.refunds.data.length, object:'refund', charge:charge.id, amount:value,status,currency };
     charge.refunds.data.push(r);
     if (status==='succeeded') charge.amount_refunded+=value;
     charge.refunded=charge.amount_refunded>=amount;

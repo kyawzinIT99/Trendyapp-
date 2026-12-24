@@ -16,7 +16,7 @@ async function startCheckout(product, attempt) {
     body: JSON.stringify({action:'checkout', product, attempt}),
   });
   const data = await response.json();
-  if (!response.ok || !data.url || !/^https:\/\/checkout\.stripe\.com\/c\/pay\/cs_test_[A-Za-z0-9_]+(?:[#?]|$)/.test(data.url)) {
+  if (!response.ok || !data.url || !/^https:\/\/checkout\.stripe\.com\/[cg]\/pay\/cs_test_[A-Za-z0-9_]+(?:[#?]|$)/.test(data.url)) {
     throw new Error('Test checkout is unavailable. Please try again later.');
   }
   return data.url;

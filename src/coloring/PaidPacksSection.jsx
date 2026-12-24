@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check, Copy, Crown, Download, Eye, KeyRound, LockOpen, Send, Star,
 } from 'lucide-react';
@@ -22,7 +22,7 @@ import {
   redeemPackCode,
   STUDIO_SERVICES,
   submitStudioFeedback,
-  verifyStripePackSession,
+  followStripeCheckout,
 } from './paidPacks.js';
 
 const isNativeMobile = import.meta.env.VITE_MOBILE_APP === '1';
@@ -38,7 +38,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const uiLang = readStudioLang(lang);
   const tr = (k, v) => tStudio(uiLang, k, v);
   const my = uiLang === 'my';
-  const { isClub, session, lastCode, autoUnlockState, signOutClub } = useClubAccess();
+  const { isClub, session, autoUnlockState, signOutClub } = useClubAccess();
   const [packs, setPacks] = useState([]);
   const [loadingPacks, setLoadingPacks] = useState(true);
   const [copiedClubCode, setCopiedClubCode] = useState(false);
@@ -56,6 +56,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const [regStatus, setRegStatus] = useState(null);
 
   const [checkoutNotice, setCheckoutNotice] = useState('');
+  const noticeRef = useRef(null);
   const [fbService, setFbService] = useState('club_subscription');
   const [fbRating, setFbRating] = useState(5);
   const [fbName, setFbName] = useState('');
@@ -129,12 +130,19 @@ export default function PaidPacksSection({ lang = 'en' }) {
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
     if (isNativeMobile || !/^cs_test_[a-zA-Z0-9_]+$/.test(sessionId)) return;
     // The return URL is not proof of purchase. Codes go only to the checkout email.
-    verifyStripePackSession(sessionId).then(({ status }) => {
-      setCheckoutNotice(status === 'sent'
-        ? 'Check your checkout email for your code.'
-        : 'Awaiting payment confirmation. Please do not pay again.');
-    }).catch(() => setCheckoutNotice('Unable to confirm checkout. Contact support before paying again.'));
+    followStripeCheckout(sessionId, (status) => {
+      setMobileTab('code');
+      setUnlockOpen(true);
+      setCheckoutNotice({
+        sent: 'Thank you! Payment confirmed. Check your checkout email for your code, then enter it here.',
+        pending: 'Thank you! Confirming your payment. Please do not pay again.',
+      }[status] || 'Unable to confirm checkout. Contact support before paying again.');
+    });
   }, []);
+
+  useEffect(() => {
+    if (checkoutNotice) noticeRef.current?.scrollIntoView({ block: 'center' });
+  }, [checkoutNotice]);
 
   async function handleRedeem(event) {
     event.preventDefault();
@@ -324,7 +332,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
             <KeyRound size={15} />
             {tr('vip_enter_code')}
           </button>
-          {!isNativeMobile && <button
+          <button
             type="button"
             role="tab"
             aria-selected={mobileTab === 'register'}
@@ -337,7 +345,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
           >
             <Send size={15} />
             {tr('vip_register_email')}
-          </button>}
+          </button>
         </div>
       )}
 
@@ -354,7 +362,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
                 setError('');
               }}
               disabled={busy}
-              placeholder={lastCode || 'CLUB-XXXX-XXXX'}
+              placeholder="CLUB-XXXX-XXXX"
               autoComplete="off"
               spellCheck="false"
               aria-label="VIP access code"
@@ -367,7 +375,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
           {error && <p className="studio-unlock-error" role="alert">{error}</p>}
         </form>
       )}
-      {!isNativeMobile && unlockOpen && !isClub && mobileTab === 'register' && (
+      {unlockOpen && !isClub && mobileTab === 'register' && (
         <form
           className="studio-mobile-vip-form studio-mobile-vip-register"
           onSubmit={async (e) => {
@@ -386,7 +394,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
                 body: JSON.stringify({
                   buyerEmail: email,
                   memberName: regName.trim() || 'Trendy Family',
-                  platform: 'web',
+                  platform: isNativeMobile ? (window.Capacitor?.getPlatform?.() || 'mobile') : 'web',
                   requestType: 'inquiry',
                 }),
               });
@@ -434,6 +442,12 @@ export default function PaidPacksSection({ lang = 'en' }) {
               {regBusy ? '…' : tr('vip_submit')}
             </button>
           </div>
+          {isNativeMobile && !regStatus && (
+            <p className="studio-mobile-vip-note">
+              {my ? 'မိဘများအတွက်သာ။ မေးမြန်းရန်သာဖြစ်ပြီး ငွေပေးချေခြင်း မဟုတ်ပါ။'
+                : 'For parents. This only sends a request; it is not a payment.'}
+            </p>
+          )}
           {regStatus && (
             <p className={regStatus.ok ? 'studio-mobile-vip-status' : 'studio-unlock-error'} role="status">
               {regStatus.text}
@@ -442,7 +456,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
         </form>
       )}
 
-      {checkoutNotice && <p role="status">{checkoutNotice}</p>}
+      {checkoutNotice && <p role="status" ref={noticeRef} className="studio-checkout-notice">{checkoutNotice}</p>}
 
       {isClub && error && <p className="studio-unlock-error" role="alert">{error}</p>}
 

@@ -405,6 +405,25 @@ export function verifyStripePackSession(sessionId) {
   });
 }
 
+// Stripe confirms separately from the customer's return, usually within seconds. Keep checking for a minute.
+export async function followStripeCheckout(sessionId, onStatus, {
+  verify = verifyStripePackSession, wait = ms => new Promise(done => setTimeout(done, ms)), tries = 20,
+} = {}) {
+  let known = false;
+  for (let i = 0; i < tries; i++) {
+    if (i) await wait(3000);
+    try {
+      const { status } = await verify(sessionId);
+      if (status === 'sent') { onStatus('sent'); return 'sent'; }
+      if (!known) { known = true; onStatus('pending'); }
+    } catch (err) {
+      if (err?.status === 403) { onStatus('error'); return 'error'; }
+    }
+  }
+  if (!known) onStatus('error');
+  return known ? 'pending' : 'error';
+}
+
 export async function submitStudioFeedback({
   serviceType = 'club_subscription',
   rating = 5,
@@ -482,7 +501,7 @@ export function adminIssueClubSubscription({
   return callPaidPacksFunction(payload, { 'x-trendy-admin-secret': secret });
 }
 
-export function ownerIssueClubKey({ adminSecret = '', memberName = '', contact = '', durationDays, confirmNotStripe = false } = {}) {
+export function ownerIssueClubKey({ adminSecret = '', memberName = '', contact = '', durationDays, confirmNotStripe = false, confirmFreeGift = false } = {}) {
   const secret = normalizeAdminSecret(adminSecret);
   if (!secret) throw new Error('Admin secret is required.');
   return callPaidPacksFunction({
@@ -491,6 +510,7 @@ export function ownerIssueClubKey({ adminSecret = '', memberName = '', contact =
     contact: String(contact).trim(),
     durationDays: Number(durationDays),
     confirmNotStripe: confirmNotStripe === true,
+    confirmFreeGift: confirmFreeGift === true,
   }, { 'x-trendy-admin-secret': secret });
 }
 

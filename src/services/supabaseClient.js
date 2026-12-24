@@ -45,7 +45,9 @@ export function isSupabaseConfigured() {
   return Boolean(
     SUPABASE_URL &&
     SUPABASE_ANON_KEY &&
-    /^https:\/\/[a-z0-9-]+\.supabase\.co/i.test(SUPABASE_URL)
+    (/^https:\/\/[a-z0-9-]+\.supabase\.co/i.test(SUPABASE_URL) ||
+      // Local test payments only; never set in normal builds.
+      (import.meta.env.VITE_TRENDY_BOOK_SANDBOX === '1' && /^http:\/\/127\.0\.0\.1:\d+$/.test(SUPABASE_URL)))
   );
 }
 

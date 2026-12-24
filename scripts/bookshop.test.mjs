@@ -115,7 +115,7 @@ function studio(product, change={}) {
   const {kind,currency,amount,interval,files}=CHECKOUT_PRODUCTS[product];
   const requests=[];
   const signed=[];
-  const {storage=files?.[0], sign=true, ...priceChange}=change;
+  const {storage=files?.[0], sign=true, url:link='https://checkout.stripe.com/c/pay/cs_test_123456', ...priceChange}=change;
   const handler=createPaidPacksHandler({
     store:{
       syncStripe:()=>assert.fail('checkout cannot create entitlements'),
@@ -129,7 +129,7 @@ function studio(product, change={}) {
         type:interval?'recurring':'one_time',recurring:interval?{interval,interval_count:1}:null,...priceChange});
       requests.push(options);
       return Response.json({livemode:false,id:'cs_test_123456',amount_total:amount,currency,
-        mode:interval?'subscription':'payment',url:'https://checkout.stripe.com/c/pay/cs_test_123456'});
+        mode:interval?'subscription':'payment',url:link});
     },
   });
   return {requests,signed,post:(extra={},origin=local)=>handler(new Request('https://test.invalid/trendy-paid-packs',{
@@ -188,4 +188,15 @@ test('Telegram visits are recognised on routes without its script and remembered
   assert.equal(isInsideTelegram(page({},saved)),true);
   const blocked=page({sessionStorage:{getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}}});
   assert.equal(isInsideTelegram(blocked),false);
+});
+
+test("only Stripe's own hosted checkout links are accepted",async()=>{
+  const id='cs_test_123456';
+  for(const url of ['https://checkout.stripe.com/c/pay/'+id,'https://checkout.stripe.com/g/pay/'+id+'#abc']) {
+    assert.equal((await studio('club-monthly',{url}).post()).status,200);
+  }
+  for(const url of ['https://checkout.stripe.com.evil.test/g/pay/'+id,'http://checkout.stripe.com/g/pay/'+id,
+    'https://checkout.stripe.com/x/pay/'+id,'https://checkout.stripe.com/g/pay/cs_test_other']) {
+    assert.equal((await studio('club-monthly',{url}).post()).status,502);
+  }
 });

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Brush, Check, Download, Heart, KeyRound, LibraryBig, Palette, Pencil, Printer, X } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
-import { redeemPackCode, verifyStripePackSession } from '../coloring/paidPacks.js';
+import { redeemPackCode, followStripeCheckout } from '../coloring/paidPacks.js';
 import originals from './worldBooks.json';
 import './bookshop.css';
 import BuyPanel from './BuyPanel.jsx';
@@ -137,9 +137,10 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
     url.searchParams.delete('session_id');
     history.replaceState(history.state,'',url.pathname+url.search+url.hash);
     if(!TEST_CHECKOUT || !sid.startsWith('cs_test_'))return;
-    verifyStripePackSession(sid).then(({status})=>setNotice(status==='sent'
-      ?'Test checkout complete. Check the test inbox for your code.'
-      :'Test payment pending. Please do not pay again.')).catch(()=>setNotice('Test checkout unconfirmed. Contact support before retrying.'));
+    followStripeCheckout(sid,status=>setNotice({
+      sent:'Test checkout complete. Check the test inbox for your code.',
+      pending:'Test payment pending. Please do not pay again.',
+    }[status]||'Test checkout unconfirmed. Contact support before retrying.'));
   },[]);
   const filtered=books.filter(b=>{
     if(tab==='saved' && !favorites.has(b.id))return false;

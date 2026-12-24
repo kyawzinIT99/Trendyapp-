@@ -136,6 +136,7 @@ export default function AdminIssuer() {
   const [channel, setChannel] = useState('telegram');
   const [busy, setBusy] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState('');
+  const [freeGift, setFreeGift] = useState(false);
   const inquiry = params.has('ref') || params.has('contact') || params.has('name');
   const offline = mode === 'translate' && !inquiry && ['manual', 'qr'].includes(channel);
   const [error, setError] = useState('');
@@ -265,15 +266,16 @@ export default function AdminIssuer() {
     setIssued(null);
     try {
       const res = await ownerIssueClubKey({
-        adminSecret: secret, memberName, contact, durationDays, confirmNotStripe: true,
+        adminSecret: secret, memberName, contact, durationDays, confirmNotStripe: true, confirmFreeGift: freeGift,
       });
       const until = String(res.renewsAt || '').slice(0, 10);
       saveStoredSecret(secret, rememberDevice);
+      setFreeGift(false);
       setIssued({
         mode: 'club',
         owner: true,
         code: res.memberCode,
-        meta: `Issued by owner · not paid by Stripe · valid until ${until}`,
+        meta: `Free gift from owner · not paid · valid until ${until}`,
         replyText: buildCustomerReplyMessage({
           code: res.memberCode, isClubMode: true, planLabel: getPlanTitle(res.planId), renewsAt: res.renewsAt,
         }),
@@ -570,7 +572,7 @@ export default function AdminIssuer() {
               <input
                 type="text"
                 value={contact}
-                onChange={(e) => setContact(e.target.value)}
+                onChange={(e) => { setContact(e.target.value); setFreeGift(false); }}
                 placeholder="@telegram or phone"
                 maxLength={80}
               />
@@ -623,9 +625,13 @@ export default function AdminIssuer() {
                 <button type="button" className="cs-btn cs-btn-primary" data-testid="admin-owner-issue"
                   onClick={generateOwnerKey}
                   disabled={busy || secretLen !== 64 || !contact.trim()}>
-                  <KeyRound size={16} /> {busy ? 'Generating…' : 'Approve & generate VIP key'}
+                  <KeyRound size={16} /> {busy ? 'Checking…' : freeGift ? 'Give free VIP key' : 'Check payment'}
                 </button>
-                <small className="admin-note">Recorded as issued by owner, not as a Stripe payment.</small>
+                <label className="admin-note">
+                  <input type="checkbox" data-testid="admin-free-gift" checked={freeGift} disabled={busy}
+                    onChange={(e) => setFreeGift(e.target.checked)} /> Free gift: this customer has not paid
+                </label>
+                <small className="admin-note">Paid customers get their code by email automatically.</small>
               </>
             )}
           </div>

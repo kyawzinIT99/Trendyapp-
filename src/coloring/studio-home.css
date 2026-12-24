@@ -180,7 +180,7 @@
   background: rgba(255, 255, 255, 0.1);
   color: #ffffff;
   padding: 0 12px;
-  font-size: 14px;
+  font-size: 16px; /* iOS zooms the page on smaller inputs */
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -237,6 +237,7 @@
 }
 .studio-mobile-vip-register {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .studio-mobile-vip-register > input {
@@ -248,7 +249,7 @@
   background: rgba(255, 255, 255, 0.1);
   color: #ffffff;
   padding: 0 12px;
-  font-size: 14px;
+  font-size: 16px; /* iOS zooms the page on smaller inputs */
 }
 .studio-mobile-vip-register > input::placeholder { color: rgba(220, 238, 232, 0.58); }
 .studio-mobile-vip-contact {
@@ -2056,4 +2057,15 @@ html, body {
 .studio-home a.studio-print-jump-btn:hover {
   background: #d1f2e3;
   color: #063d2d;
+}
+
+.studio-checkout-notice {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 2px solid #2f6b57;
+  border-radius: 12px;
+  background: #eefaf4;
+  color: #12332a;
+  font-size: 16px;
+  font-weight: 700;
 }

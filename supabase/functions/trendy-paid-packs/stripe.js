@@ -111,7 +111,7 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
     requireValue(session.livemode === false && sessionPattern.test(session.id) &&
       session.amount_total === amount && session.currency === currency && session.mode === mode &&
       session.url && new URL(session.url).origin === 'https://checkout.stripe.com' &&
-      new URL(session.url).pathname === '/c/pay/' + session.id, 502);
+      ['/c/pay/', '/g/pay/'].some(p => new URL(session.url).pathname === p + session.id), 502);
     return { url: session.url };
   }
 
@@ -232,8 +232,10 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
     await verify(raw, signature, secret, now().getTime());
     let event;
     try { event = JSON.parse(raw); } catch { throw new StripeError(400, 'Bad event.'); }
-    requireValue(event?.livemode === false && !event.account && event.data?.object?.livemode === false, 400);
-    const obj = event.data.object;
+    const obj = event?.data?.object;
+    // Stripe refund objects carry no livemode of their own; the event's flag covers them.
+    requireValue(event?.livemode === false && !event.account && obj &&
+      (obj.livemode === false || (obj.object === 'refund' && obj.livemode === undefined)), 400);
     const eid = id(event.id, 'evt_');
     switch (event.type) {
       case 'checkout.session.completed':

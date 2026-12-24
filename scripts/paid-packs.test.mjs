@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPaidPacksHandler, generateUnlockCode } from '../supabase/functions/trendy-paid-packs/handler.js';
 import {
+  followStripeCheckout,
   STUDIO_SERVICES,
   FALLBACK_PAID_PACKS,
   submitPackOrderAlert,
@@ -892,13 +893,14 @@ test('owner key needs the secret and confirmation, is never a sale, and is not d
   const handler = createPaidPacksHandler({ store, adminSecret: 'owner' });
   const issue = (extra = {}, secret = 'owner') => handler(makeReq({
     headers: { 'x-trendy-admin-secret': secret },
-    body: { action: 'owner_issue_club', contact: 'Mum@example.com', durationDays: 60, confirmNotStripe: true, ...extra },
+    body: { action: 'owner_issue_club', contact: 'Mum@example.com', durationDays: 60, confirmNotStripe: true, confirmFreeGift: true, ...extra },
   }));
   assert.equal((await issue({}, 'wrong')).status, 401);
   assert.equal((await issue({}, '')).status, 401);
   assert.equal((await issue({ confirmNotStripe: 'true' })).status, 400);
   assert.equal((await issue({ durationDays: 1095 })).status, 400);
   assert.equal((await issue({ contact: ' ' })).status, 400);
+  for (const confirmFreeGift of [undefined, false, 'true']) assert.equal((await issue({ confirmFreeGift })).status, 402);
   assert.equal(rows.length, 0);
   const res = await issue({ channel: 'stripe' });
   assert.equal(res.status, 201);
@@ -910,4 +912,19 @@ test('owner key needs the secret and confirmation, is never a sale, and is not d
   assert.equal((await issue({ contact: 'mum@example.com' })).status, 409);
   rows[0].status = 'cancelled';
   assert.equal((await issue()).status, 201);
+});
+
+test('the return page keeps checking until the code is sent and stops on refusal', async () => {
+  const run = async (answers) => {
+    const seen = [];
+    const end = await followStripeCheckout('cs_test_x', s => seen.push(s), { wait: async () => {}, tries: 4,
+      verify: async () => { const a = answers.shift(); if (a instanceof Error) throw a; return { status: a }; } });
+    return [end, seen];
+  };
+  const err = status => Object.assign(new Error('x'), { status });
+  assert.deepEqual(await run(['pending', 'pending', 'sent']), ['sent', ['pending', 'sent']]);
+  assert.deepEqual(await run([err(502), 'sent']), ['sent', ['sent']]);
+  assert.deepEqual(await run([err(403), 'sent']), ['error', ['error']]);
+  assert.deepEqual(await run([err(502), err(502), err(502), err(502)]), ['error', ['error']]);
+  assert.deepEqual(await run(['pending', 'pending', 'pending', 'pending']), ['pending', ['pending']]);
 });

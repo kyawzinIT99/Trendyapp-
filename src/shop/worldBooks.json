@@ -13,5 +13,6 @@
   {"id":87012,"slug":"dragons","name":"The Dragon Castle","place":"Conwy, Wales","category_slug":"creative","look":[1,10,20,5],"description":"Knock on the castle door with Pip. Design six shields, find the lost key and fly with a friendly dragon."},
   {"id":87013,"slug":"pandas","name":"Pandas in the Bamboo","place":"Sichuan, China","category_slug":"painting","look":[1,10,20,5],"description":"Have tea with the pandas. Paint six fans, slide down the snowy hill and explore the bamboo forest with Pip."},
   {"id":87014,"slug":"tulips","name":"Tulips and Windmills","place":"Lisse, Netherlands","category_slug":"creative","look":[1,10,20,5],"description":"Ride a yellow bike with Pip. Colour the tulip fields, design six clogs and float down the canal."},
-  {"id":87015,"slug":"peacocks","name":"Peacocks in Jaipur","place":"Jaipur, India","category_slug":"painting","look":[1,10,20,5],"description":"Fly a kite over the pink city with Pip. Draw a peacock, dress an elephant and join the big parade."}
+  {"id":87015,"slug":"peacocks","name":"Peacocks in Jaipur","place":"Jaipur, India","category_slug":"painting","look":[1,10,20,5],"description":"Fly a kite over the pink city with Pip. Draw a peacock, dress an elephant and join the big parade."},
+  {"id":87016,"slug":"unicorns","name":"Unicorn Island","place":"Isle of Skye, Scotland","category_slug":"creative","pages":32,"look":[1,7,11,15],"description":"Our biggest Pip book. Race over the rainbow, meet a loch monster, join the dots and make a unicorn headband to wear."}
 ]

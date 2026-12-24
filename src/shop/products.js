@@ -1,9 +1,10 @@
 // Display details for the shared Buy panel. The server owns the real prices and
 // scripts/bookshop.test.mjs fails if these ever differ from it.
-const book = (slug, en, my, place) => ({
+const myDigits = n => String(n).replace(/\d/g, d => '၀၁၂၃၄၅၆၇၈၉'[d]);
+const book = (slug, en, my, place, pages = 24) => ({
   kind: 'pack', currency: 'usd', amount: 200, en, my, image: `/shop-books/${slug}-1.jpg`,
-  includesEn: [`24 pages to colour, draw and solve · ${place}`, 'A4 and A5 PDF', 'Home or one classroom'],
-  includesMy: ['ပုံဆွဲ ဆေးခြယ်ရန် ၂၄ မျက်နှာ', 'A4 နှင့် A5 PDF', 'အိမ် သို့မဟုတ် စာသင်ခန်းတစ်ခန်းအတွက်'],
+  includesEn: [`${pages} pages to colour, draw and solve · ${place}`, 'A4 and A5 PDF', 'Home or one classroom'],
+  includesMy: [`ပုံဆွဲ ဆေးခြယ်ရန် ${myDigits(pages)} မျက်နှာ`, 'A4 နှင့် A5 PDF', 'အိမ် သို့မဟုတ် စာသင်ခန်းတစ်ခန်းအတွက်'],
 });
 const club = {
   kind: 'club', currency: 'thb', image: '',
@@ -27,6 +28,7 @@ export const PRODUCTS = {
   'world-pandas': book('pandas', 'Pandas in the Bamboo', 'ဝါးတောထဲက ပန်ဒါများ', 'Sichuan'),
   'world-tulips': book('tulips', 'Tulips and Windmills', 'ကျူးလစ်ပန်းနှင့် လေရဟတ်များ', 'Lisse'),
   'world-peacocks': book('peacocks', 'Peacocks in Jaipur', 'ဂျိုင်ပူရ်က ဥဒေါင်းများ', 'Jaipur'),
+  'world-unicorns': book('unicorns', 'Unicorn Island', 'ယူနီကွန်းကျွန်း', 'Isle of Skye', 32),
   'cozy-cute-bold-easy': {
     kind: 'pack', currency: 'thb', amount: 6900, image: '/previews/cozy-cute-bold-easy-1.webp',
     en: 'Cozy & Cute Bold & Easy Pack', my: 'ချစ်စရာ Cozy & Cute ဆေးခြယ်စာအုပ်',
@@ -46,7 +48,7 @@ export const CLUB_PRODUCTS = ['club-monthly', 'club-yearly'];
 // Printable books on real sale. The server keeps its own list and refuses anything else.
 export const BOOKS_ON_SALE = ['cozy-cute-bold-easy', 'world-lanterns', 'world-bagan', 'world-fuji', 'world-reef', 'world-moon',
   'world-penguins', 'world-safari', 'world-pyramids', 'world-paris', 'world-rainforest',
-  'world-dinosaurs', 'world-dragons', 'world-pandas', 'world-tulips', 'world-peacocks'];
+  'world-dinosaurs', 'world-dragons', 'world-pandas', 'world-tulips', 'world-peacocks', 'world-unicorns'];
 
 export function formatPrice({ currency, amount, interval }, my = false) {
   const value = amount / 100;

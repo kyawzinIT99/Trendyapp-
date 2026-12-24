@@ -39,7 +39,7 @@ const COZY_PACK = {id:'cozy-cute-pack',slug:'cozy-cute-bold-easy',product:'cozy-
 const CAST = ['char-chill-capybara','town-bakery','cafe-books','char-bubble-axolotl','cafe-teapot','char-skate-shiba','moon-kite','future-crystal-train'];
 export const books = [
   COSY,
-  ...originals.map(b => ({...b, paid:true, size:'A4 + A5', pages:24,
+  ...originals.map(b => ({...b, paid:true, size:'A4 + A5', pages:b.pages || 24,
     previews:(b.look||[1,5,16,14]).map(n=>'/shop-books/'+b.slug+'-'+n+'.jpg')})),
   COZY_PACK,
   ...editions.map(([slug,name,category_slug,size,pages,description,inside])=>({

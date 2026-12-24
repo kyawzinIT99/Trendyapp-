@@ -9,6 +9,10 @@ import BookPreviewModal from './BookPreviewModal.jsx';
 
 // Phone apps only. No price, Buy button or mention of the website: the app stores do not allow pointing to outside payment.
 // Customers ask about a book in the Telegram chat instead.
+const pageCount = (book, my) => my
+  ? `${String(book.pages || 24).replace(/\d/g, (d) => '၀၁၂၃၄၅၆၇၈၉'[d])} မျက်နှာ`
+  : `${book.pages || 24} pages`;
+
 export default function AppBookShelf({ lang }) {
   const my = lang === 'my';
   const [open, setOpen] = useState(null);
@@ -29,7 +33,7 @@ export default function AppBookShelf({ lang }) {
     id: book.slug,
     title: book.name,
     titleMy: PRODUCTS['world-' + book.slug].my,
-    specs: [my ? '၂၄ မျက်နှာ' : '24 pages', 'A4 + A5', book.place],
+    specs: [pageCount(book, my), 'A4 + A5', book.place],
     note: book.description,
     primaryLabel: tStudio(lang, 'packs_sample_pdf'),
     primaryIcon: 'download',
@@ -70,7 +74,7 @@ export default function AppBookShelf({ lang }) {
                 <img src={`/shop-books/${book.slug}-1.jpg`} alt="" width="792" height="1120" loading="lazy" />
               </button>
               <strong>{name}</strong>
-              <small>{my ? '၂၄ မျက်နှာ' : '24 pages'} · A4 + A5</small>
+              <small>{pageCount(book, my)} · A4 + A5</small>
               <button type="button" onClick={() => preview(book)}><Eye size={14} /> {tStudio(lang, 'look_inside')}</button>
               <button type="button" disabled={Boolean(saving)} onClick={() => saveSample(book.slug)}>
                 <Download size={14} /> {saving === book.slug ? tStudio(lang, 'saving') : tStudio(lang, 'packs_sample_pdf')}

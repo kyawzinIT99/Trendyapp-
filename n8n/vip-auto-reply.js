@@ -32,7 +32,7 @@ const h = text => '<h3 style="color:#096b50;margin:18px 0 6px">' + text + '</h3>
 const parts = {
   en: {
     book: h('Printable books') +
-      '<p><strong>Pip’s World books: US$2 each.</strong> 24 pages to colour, draw and solve, as A4 and A5 PDF files to print at home. You pay once.</p>' +
+      '<p><strong>Pip’s World books: US$2 each.</strong> 24 or 32 pages to colour, draw and solve, as A4 and A5 PDF files to print at home. You pay once.</p>' +
       '<ol><li>Open trendyshop.app, choose a book and tap <strong>Buy</strong>.</li><li>Pay by card. Your book code will arrive by email.</li>' +
       '<li>Tap <strong>Redeem code</strong> on the website, or <strong>Have code?</strong> in the Trendy app.</li></ol>' + button(shop, 'See the books'),
     vip: h('Trendy Club VIP') +

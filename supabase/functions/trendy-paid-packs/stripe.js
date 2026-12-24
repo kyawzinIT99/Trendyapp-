@@ -138,6 +138,8 @@ export function createStripePayments({ config, store, fetchFn, now, makeCode }) 
       body: new URLSearchParams({
         mode, 'line_items[0][price]':priceId, 'line_items[0][quantity]':'1',
         [club ? 'metadata[plan_id]' : 'metadata[pack_id]']:product, 'payment_method_types[0]':'card',
+        'custom_fields[0][key]':'telegram', 'custom_fields[0][type]':'text', 'custom_fields[0][optional]':'true',
+        'custom_fields[0][label][type]':'custom', 'custom_fields[0][label][custom]':'Telegram username', 'custom_fields[0][text][maximum_length]':'40',
         success_url:origin + page + '?session_id={CHECKOUT_SESSION_ID}', cancel_url:origin + page,
       }),
     });
@@ -353,7 +355,9 @@ export function createStripePayments({ config, store, fetchFn, now, makeCode }) 
       const s = sessions.find(s => s.mode === 'subscription' ? c.invoice && c.customer && c.customer === s.customer : c.payment_intent && c.payment_intent === s.payment_intent);
       if (!s) continue;
       payments.push({ session: s.id, ref: s.subscription || s.id, product: s.metadata.plan_id || s.metadata.pack_id,
-        email: s.customer_details?.email || '', paidAt: new Date(c.created * 1000).toISOString(), currency: c.currency,
+        email: s.customer_details?.email || '', name: s.customer_details?.name || '',
+        telegram: s.custom_fields?.find(f => f.key === 'telegram')?.text?.value || '',
+        method: (d => d?.type === 'card' ? d.card?.wallet?.type || 'card' : d?.type || '')(c.payment_method_details), paidAt: new Date(c.created * 1000).toISOString(), currency: c.currency,
         amount: c.amount, refunded: c.amount_refunded || 0, disputed: c.disputed === true, renewal: seen.has(s.id) });
       seen.add(s.id);
     }

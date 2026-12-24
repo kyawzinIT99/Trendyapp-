@@ -2821,4 +2821,8 @@ body {
 .sales-totals div { background: #f2f7f5; border-radius: 12px; padding: 12px; }
 .sales-totals dt { font-size: 12.5px; color: var(--cs-muted); }
 .sales-totals dd { margin: 4px 0 0; font-size: 20px; font-weight: 800; color: var(--cs-ink); overflow-wrap: anywhere; }
+.sales-who { margin: 0; display: grid; gap: 3px; font-size: 13.5px; }
+.sales-who div { display: grid; grid-template-columns: 78px 1fr; gap: 8px; }
+.sales-who dt { color: var(--cs-muted); }
+.sales-who dd { margin: 0; color: var(--cs-ink); overflow-wrap: anywhere; }
 .sales-empty { background: #f2f7f5; border-radius: 12px; padding: 14px; font-size: 14px; }

@@ -5,10 +5,11 @@ import { summarizeSales } from '../src/coloring/salesSummary.js';
 
 const NOW = new Date('2026-12-25T05:00:00Z');
 const at = iso => Date.parse(iso) / 1000;
-const session = (id, more) => ({ id: 'cs_live_' + id, livemode: true, payment_status: 'paid', customer_details: { email: id + '@example.invalid' }, ...more });
+const session = (id, more) => ({ id: 'cs_live_' + id, livemode: true, payment_status: 'paid', customer_details: { email: id + '@example.invalid', name: 'Buyer ' + id }, ...more });
 const charge = (id, created, more) => ({ id: 'ch_' + id, livemode: true, paid: true, status: 'succeeded', created: at(created), amount_refunded: 0, ...more });
 const sessions = [
-  session('book', { mode: 'payment', payment_intent: 'pi_1', metadata: { pack_id: 'world-fuji' } }),
+  session('book', { mode: 'payment', payment_intent: 'pi_1', metadata: { pack_id: 'world-fuji' },
+    custom_fields: [{ key: 'telegram', type: 'text', text: { value: '@fuji_fan' } }] }),
   session('vip', { mode: 'subscription', customer: 'cus_1', subscription: 'sub_1', metadata: { plan_id: 'club-monthly' } }),
   session('back', { mode: 'payment', payment_intent: 'pi_2', metadata: { pack_id: 'cozy-cute-bold-easy' } }),
   session('other', { mode: 'payment', payment_intent: 'pi_9', metadata: {} }),
@@ -16,7 +17,7 @@ const sessions = [
 ];
 const charges = [
   charge('renew', '2026-12-24T01:00:00Z', { amount: 14900, currency: 'thb', customer: 'cus_1', invoice: 'in_2' }),
-  charge('book', '2026-12-23T01:00:00Z', { amount: 200, currency: 'usd', payment_intent: 'pi_1' }),
+  charge('book', '2026-12-23T01:00:00Z', { payment_method_details: { type: 'card', card: { last4: '4242', wallet: { type: 'apple_pay' } } }, amount: 200, currency: 'usd', payment_intent: 'pi_1' }),
   charge('back', '2026-12-22T01:00:00Z', { amount: 6900, currency: 'thb', payment_intent: 'pi_2', amount_refunded: 6900 }),
   charge('vip', '2026-11-24T01:00:00Z', { amount: 14900, currency: 'thb', customer: 'cus_1', invoice: 'in_1' }),
   charge('other', '2026-12-21T01:00:00Z', { amount: 99900, currency: 'thb', payment_intent: 'pi_9' }),
@@ -60,7 +61,7 @@ test('sales list real Trendy payments, keep gifts apart and never show codes', a
   const res = await make().call('owner');
   assert.equal(res.status, 200);
   const text = await res.text(), data = JSON.parse(text);
-  assert.doesNotMatch(text, /CLUB-|TRN-|cs_live_|sub_1|cus_|99900/);
+  assert.doesNotMatch(text, /CLUB-|TRN-|4242|cs_live_|sub_1|cus_|99900/);
   assert.equal(data.complete, true);
   assert.equal(data.testMode, false);
   assert.deepEqual(data.payments.map(p => [p.product, p.renewal, p.code, p.amount, p.refunded, p.downloads]), [
@@ -69,6 +70,7 @@ test('sales list real Trendy payments, keep gifts apart and never show codes', a
     ['cozy-cute-bold-easy', false, 'revoked', 6900, 6900, 0],
     ['club-monthly', false, 'sent', 14900, 0, 0],
   ]);
+  assert.deepEqual(data.payments.slice(0, 2).map(p => [p.name, p.telegram, p.method]), [['Buyer vip', '', ''], ['Buyer book', '@fuji_fan', 'apple_pay']]);
   assert.deepEqual(data.given.map(g => [g.name, g.contact, g.active]), [['Sunshine Home', 'home', true], ['', 'old', false]]);
   assert.deepEqual(summarizeSales(data, NOW), { month: [['thb', 14900], ['usd', 200]], all: [['thb', 29800], ['usd', 200]], books: 1, vips: 1, givenActive: 1 });
 });

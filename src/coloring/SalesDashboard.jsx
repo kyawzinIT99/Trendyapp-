@@ -5,9 +5,24 @@ import { summarizeSales } from './salesSummary.js';
 import { formatPrice, PRODUCTS } from '../shop/products.js';
 
 const day = value => value ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const when = value => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const METHODS = { card: 'card', apple_pay: 'Apple Pay', google_pay: 'Google Pay', link: 'Link' };
+const GIVEN = { telegram: 'Telegram', qr: 'QR or bank transfer' };
 const total = list => list.length ? list.map(([currency, amount]) => formatPrice({ currency, amount })).join(' + ') : '0';
 const CODES = { sent: ['Code emailed', 'active'], pending: ['Code email waiting', 'paused'], revoked: ['Code stopped', 'cancelled'],
   missing: ['No code yet', 'cancelled'] };
+
+// A customer types this themself, so only a real Telegram name becomes a link.
+function Telegram({ value }) {
+  const name = /^(?:(?:https?:\/\/)?t\.me\/|@)?([a-z][a-z0-9_]{4,31})$/i.exec(value.trim())?.[1];
+  return name ? <a href={'https://t.me/' + name} target="_blank" rel="noopener noreferrer">@{name}</a> : value.trim() || 'Not given';
+}
+
+// Opens the owner's own mail app. Nothing is sent from here.
+function Email({ value }) {
+  const email = value.trim();
+  return /^[^\s@,;<>"?&]+@[^\s@,;<>"?&]+\.[^\s@,;<>"?&]+$/.test(email) ? <a href={'mailto:' + encodeURIComponent(email)}>{email}</a> : email || 'Not given';
+}
 
 function status(p) {
   if (p.disputed) return ['Disputed', 'cancelled'];
@@ -66,7 +81,13 @@ export default function SalesDashboard({ adminSecret, onSecret }) {
             const plan = p.product === 'club-yearly' ? 'VIP, yearly' : 'VIP, monthly';
             return <li key={p.paidAt + i} className="admin-member-item">
               <div className="admin-member-top"><strong>{book ? PRODUCTS[p.product]?.en || p.product : plan}{p.renewal ? ' (renewal)' : ''}</strong><b>{formatPrice(p)}</b></div>
-              <p className="admin-member-meta">{day(p.paidAt)}{p.email && ' · ' + p.email}</p>
+              <dl className="sales-who">
+                <div><dt>Customer</dt><dd>{p.name || 'No name given'}</dd></div>
+                <div><dt>Email</dt><dd><Email value={p.email || ''} /></dd></div>
+                <div><dt>Telegram</dt><dd><Telegram value={p.telegram || ''} /></dd></div>
+                <div><dt>Paid by</dt><dd>Stripe{p.method && ', ' + (METHODS[p.method] || p.method.replaceAll('_', ' '))}</dd></div>
+                <div><dt>Time</dt><dd>{when(p.paidAt)}</dd></div>
+              </dl>
               <p className="admin-member-meta"><span className={'admin-status is-' + tone}>{label}</span>{' '}
                 {p.refunded > 0 && p.refunded < p.amount && formatPrice({ ...p, amount: p.refunded }) + ' refunded · '}
                 {book ? (p.downloads ? `Downloaded ${p.downloads} ${p.downloads === 1 ? 'time' : 'times'}` : 'Not downloaded yet')
@@ -78,9 +99,9 @@ export default function SalesDashboard({ adminSecret, onSecret }) {
         <p className="admin-note">{data.given.length} given · {sum.givenActive} working now</p>
         {data.given.length > 0 && <details><summary>See who has them</summary>
           <ul className="admin-member-list">{data.given.map(g => <li key={g.id} className="admin-member-item">
-            <div className="admin-member-top"><strong>{g.name || g.contact || 'No name'}</strong>
+            <div className="admin-member-top"><strong>{g.name || 'No name'}</strong>
               <span className={'admin-status is-' + (g.active ? 'active' : 'cancelled')}>{g.active ? 'Working' : 'Ended'}</span></div>
-            <p className="admin-member-meta">{g.name && g.contact ? g.contact + ' · ' : ''}{day(g.startedAt)} to {day(g.endsAt)} · {g.opened ? 'Code used' : 'Code not used yet'}</p>
+            <p className="admin-member-meta">{g.contact && <>{g.contact.includes('@', 1) ? <Email value={g.contact} /> : <Telegram value={g.contact} />} · </>}{GIVEN[g.channel] || 'Owner page'} · {day(g.startedAt)} to {day(g.endsAt)} · {g.opened ? 'Code used' : 'Code not used yet'}</p>
           </li>)}</ul></details>}
       </>}
     </section>

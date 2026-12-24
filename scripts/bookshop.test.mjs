@@ -68,6 +68,8 @@ for (const {slug} of books) {
     assert.equal(req.body.get('line_items[0][price]'),'price_'+slug);
     assert.equal(req.body.get('line_items[0][quantity]'),'1');
     assert.equal(req.body.get('success_url'),local+'/?session_id={CHECKOUT_SESSION_ID}');
+    assert.equal(req.body.get('custom_fields[0][key]'),'telegram');
+    assert.equal(req.body.get('custom_fields[0][optional]'),'true');
     assert.equal(req.headers['Idempotency-Key'],'world-'+slug+'-'+attempt);
   });
 

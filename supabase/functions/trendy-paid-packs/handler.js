@@ -530,7 +530,7 @@ export function createPaidPacksHandler({
           vip: member ? { ref: String(member.id), active: member.status === 'active' && new Date(member.renews_at) > now(), renewsAt: member.renews_at } : null };
       }),
       given: subs.filter((s) => s.channel !== 'stripe').map((s) => ({
-        id: String(s.id), name: s.member_name || '', contact: s.contact || '', startedAt: s.started_at, endsAt: s.renews_at,
+        id: String(s.id), name: s.member_name || '', contact: s.contact || '', channel: s.channel || '', startedAt: s.started_at, endsAt: s.renews_at,
         active: s.status === 'active' && new Date(s.renews_at) > now(), opened: Boolean(s.last_unlocked_at) })),
     }, origin);
   }

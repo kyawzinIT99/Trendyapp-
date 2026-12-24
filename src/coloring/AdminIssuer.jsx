@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Check, Copy, Crown, Eye, EyeOff, FileText, KeyRound, Mail, RefreshCw, Search, Send, ShieldCheck, Trash2,
 } from 'lucide-react';
+import SalesDashboard from './SalesDashboard.jsx';
 import TrendyInvoiceModal from '../components/TrendyInvoiceModal.jsx';
 import {
   CLUB_PLANS,
@@ -397,8 +398,8 @@ export default function AdminIssuer() {
       <header className="cs-header">
         <a className="cs-back" href="./">← Studio</a>
         <div className="cs-title">
-          <h1>Owner Code Issuer</h1>
-          <p>Inquiries and payment checks</p>
+          <h1>Trendy owner page</h1>
+          <p>Sales, gift codes and members</p>
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           {mode !== 'club' && <button
@@ -414,6 +415,7 @@ export default function AdminIssuer() {
       </header>
 
       <main className="admin-main">
+        {!inquiry && <SalesDashboard adminSecret={adminSecret} onSecret={handleSecretChange} />}
         <form className="admin-card" onSubmit={handleSubmit}>
           <div className="admin-head-badge">
             <Crown size={14} /> PRIVATE OWNER APPROVAL

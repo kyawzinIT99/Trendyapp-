@@ -513,6 +513,28 @@ export function createPaidPacksHandler({
     return json(200, { ok: true, email }, origin);
   }
 
+  // The owner's sales page. Read-only. Money comes from Stripe; codes the owner gave away are listed apart and never counted as sales.
+  async function handleOwnerSales(request, origin) {
+    assertAdminSecret(request);
+    const [{ payments, complete }, receipts, orders, subs] = await Promise.all([
+      stripe.sales(), store.listStripeReceipts(), store.listStripeOrders(), store.listSubscriptions(200)]);
+    const receiptOf = new Map(receipts.map((r) => [r.session_id, r]));
+    const orderOf = new Map(orders.map((o) => [o.payment_ref, o]));
+    const memberOf = new Map(subs.filter((s) => s.channel === 'stripe').map((s) => [s.contact, s]));
+    return json(200, {
+      ok: true, complete, testMode: stripeConfig?.live !== true,
+      payments: payments.map(({ session, ref, ...p }) => {
+        const member = memberOf.get(ref);
+        return { ...p, code: receiptOf.get(session)?.state || 'missing',
+          downloads: Number(orderOf.get(session)?.download_count || 0), opened: Boolean(member?.last_unlocked_at),
+          vip: member ? { ref: String(member.id), active: member.status === 'active' && new Date(member.renews_at) > now(), renewsAt: member.renews_at } : null };
+      }),
+      given: subs.filter((s) => s.channel !== 'stripe').map((s) => ({
+        id: String(s.id), name: s.member_name || '', contact: s.contact || '', startedAt: s.started_at, endsAt: s.renews_at,
+        active: s.status === 'active' && new Date(s.renews_at) > now(), opened: Boolean(s.last_unlocked_at) })),
+    }, origin);
+  }
+
   function sanitizeSubscription(row) {
     return {
       id: String(row.id || ''),
@@ -872,6 +894,7 @@ export function createPaidPacksHandler({
         return await handleAdminIssueSubscription(request, body, origin);
       }
       if (action === 'owner_issue_club') return await handleOwnerIssueClub(request, body, origin);
+      if (action === 'owner_sales') return await handleOwnerSales(request, origin);
       if (action === 'owner_email_club_code') return await handleOwnerEmailClubCode(request, body, origin);
       if (action === 'admin_list_subscriptions') {
         return await handleAdminListSubscriptions(request, body, origin);

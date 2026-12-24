@@ -89,6 +89,12 @@ const store = {
     const rows = await restFetch('trendy_stripe_receipts?select=state,product,charge&session_id=eq.' + encodeURIComponent(sessionId));
     return rows?.[0];
   },
+  async listStripeReceipts() {
+    return restFetch('trendy_stripe_receipts?select=session_id,state&session_id=like.cs_live_*&limit=1000');
+  },
+  async listStripeOrders() {
+    return restFetch('pack_orders?select=payment_ref,download_count&channel=eq.stripe&order=created_at.desc&limit=1000');
+  },
   async listActivePacks() {
     return restFetch('paid_packs?select=id,title_en,title_my,summary_en,summary_my,price_aud_cents,price_thb,price_mmk,page_count,cover_path,active,sort_order&active=eq.true&order=sort_order.asc');
   },

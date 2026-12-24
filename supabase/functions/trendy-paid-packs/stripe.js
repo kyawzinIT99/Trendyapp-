@@ -328,5 +328,36 @@ export function createStripePayments({ config, store, fetchFn, now, makeCode }) 
       delivery: receipt.state, currency: rule.currency, netAmount: rule.amount - refunded,
       method: method || 'unknown' };
   }
-  return { status, webhook, startCheckout, paymentStatus };
+
+  async function listAll(path) {
+    const rows = [];
+    for (let page = 0, after = ''; page < 5; page++) {
+      const list = await get(path + 'limit=100' + (after && '&starting_after=' + after));
+      requireValue(Array.isArray(list.data) && list.data.every(x => x.livemode === live), 502, 'Stripe lookup failed.');
+      rows.push(...list.data);
+      if (!list.has_more) return { rows, complete: true };
+      after = id(list.data.at(-1)?.id, '');
+    }
+    return { rows, complete: false };
+  }
+
+  // Money taken for Trendy, straight from Stripe. Only checkouts this server started count: the account may hold other payments.
+  async function sales() {
+    ready();
+    const [checkouts, charges] = await Promise.all([listAll('checkout/sessions?status=complete&'), listAll('charges?')]);
+    const known = Object.keys(CHECKOUT_PRODUCTS);
+    const sessions = checkouts.rows.filter(s => s.payment_status === 'paid' && known.includes(s.metadata?.plan_id || s.metadata?.pack_id));
+    const seen = new Set();
+    const payments = [];
+    for (const c of charges.rows.filter(c => c.paid === true && c.status === 'succeeded').sort((a, b) => a.created - b.created)) {
+      const s = sessions.find(s => s.mode === 'subscription' ? c.invoice && c.customer && c.customer === s.customer : c.payment_intent && c.payment_intent === s.payment_intent);
+      if (!s) continue;
+      payments.push({ session: s.id, ref: s.subscription || s.id, product: s.metadata.plan_id || s.metadata.pack_id,
+        email: s.customer_details?.email || '', paidAt: new Date(c.created * 1000).toISOString(), currency: c.currency,
+        amount: c.amount, refunded: c.amount_refunded || 0, disputed: c.disputed === true, renewal: seen.has(s.id) });
+      seen.add(s.id);
+    }
+    return { payments: payments.reverse(), complete: checkouts.complete && charges.complete };
+  }
+  return { status, webhook, startCheckout, paymentStatus, sales };
 }

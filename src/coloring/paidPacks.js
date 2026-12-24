@@ -523,6 +523,12 @@ export function ownerIssueClubKey({ adminSecret = '', memberName = '', contact =
   }, { 'x-trendy-admin-secret': secret });
 }
 
+export function ownerSales(adminSecret = '') {
+  const secret = normalizeAdminSecret(adminSecret);
+  if (!secret) throw new Error('Admin secret is required.');
+  return callPaidPacksFunction({ action: 'owner_sales' }, { 'x-trendy-admin-secret': secret });
+}
+
 export function ownerEmailClubCode({ adminSecret = '', memberCode = '', email = '' } = {}) {
   const secret = normalizeAdminSecret(adminSecret);
   if (!secret) throw new Error('Admin secret is required.');

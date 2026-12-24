@@ -87,9 +87,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
       setRegStatus(null);
       setRegWant('book');
       setTimeout(() => {
-        const form = document.querySelector('.studio-mobile-vip-register');
-        form?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        form?.querySelector('select')?.focus({ preventScroll: true });
+        // No focus here: on iPhone, focusing the select opens its menu.
+        document.querySelector('.studio-mobile-vip-register')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 100);
     };
     window.addEventListener('trendy-open-unlock', openUnlock);

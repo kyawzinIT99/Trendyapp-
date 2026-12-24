@@ -158,6 +158,14 @@ async function hashDeviceId(rawId) {
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Books that come as two files: A4 is the pack's own file, A5 sits beside it.
+function a5PathFor(pack) {
+  const world = /^world-(lanterns|fuji|reef)$/.exec(pack.id);
+  if (world && pack.storage_path === 'world/' + world[1] + '-A4.pdf') return 'world/' + world[1] + '-A5.pdf';
+  return pack.id === 'cozy-cute-bold-easy' && /^packs\/cozy-cute-bold-easy(-\d{8})?\.pdf$/.test(pack.storage_path)
+    ? pack.storage_path.replace(/\.pdf$/, '-A5.pdf') : null;
+}
+
 export function createPaidPacksHandler({
   store,
   allowedOrigins = DEFAULT_ALLOWED_ORIGINS,
@@ -274,9 +282,12 @@ export function createPaidPacksHandler({
       if (!pack?.active || !pack?.storage_path) continue;
       try {
         const downloadUrl = await store.createSignedDownloadUrl(pack.storage_path, SIGNED_URL_TTL_SECONDS);
+        const a5Path = a5PathFor(pack);
+        const a5Url = a5Path ? await store.createSignedDownloadUrl(a5Path, SIGNED_URL_TTL_SECONDS) : null;
         signedPacks.push({
           pack: sanitizePack(pack),
           downloadUrl,
+          ...(a5Url ? { a5Url } : {}),
         });
       } catch {
         // Keep CLUB- VIP unlock working for all apps even if an optional PDF isn't uploaded yet.
@@ -331,10 +342,8 @@ export function createPaidPacksHandler({
     }
 
     const downloadUrl = await store.createSignedDownloadUrl(pack.storage_path, SIGNED_URL_TTL_SECONDS);
-    const world = /^world-(lanterns|fuji|reef)$/.exec(pack.id);
-    const a5Url = world && pack.storage_path === 'world/' + world[1] + '-A4.pdf'
-      ? await store.createSignedDownloadUrl('world/' + world[1] + '-A5.pdf', SIGNED_URL_TTL_SECONDS)
-      : null;
+    const a5Path = a5PathFor(pack);
+    const a5Url = a5Path ? await store.createSignedDownloadUrl(a5Path, SIGNED_URL_TTL_SECONDS) : null;
     const nextCount = order.download_count + 1;
     await store.markOrderDownloaded(order.id, nextCount, now().toISOString());
     await safeBumpMetric('pack_unlocks');

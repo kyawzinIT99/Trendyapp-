@@ -219,7 +219,7 @@ test('admin_issue requires constant-time secret and issues unlock codes', async 
 
 test('each printable book code returns only the ordered edition', async () => {
   const store = makeStore({ extraPacks: FALLBACK_PAID_PACKS.map(pack => ({
-    ...pack, storage_path: 'packs/' + pack.id + '.pdf',
+    ...pack, storage_path: 'packs/' + pack.id + '-20261220.pdf',
   })) });
   const adminSecret = 'test-only';
   const handler = createPaidPacksHandler({ store, adminSecret, allowOfflineIssue:true });
@@ -235,7 +235,9 @@ test('each printable book code returns only the ordered edition', async () => {
     const result = await response.json();
     assert.equal(result.pack.id, id);
     assert.equal(result.packs, undefined);
-    assert.ok(new URL(result.downloadUrl).pathname.endsWith('/packs/' + id + '.pdf'));
+    assert.ok(new URL(result.downloadUrl).pathname.endsWith('/packs/' + id + '-20261220.pdf'));
+    if (id === 'cozy-cute-bold-easy') assert.ok(new URL(result.a5Url).pathname.endsWith('/packs/cozy-cute-bold-easy-20261220-A5.pdf'));
+    else assert.equal(result.a5Url, undefined);
   }
 });
 

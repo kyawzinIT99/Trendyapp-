@@ -214,8 +214,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
     }
   }
 
-  async function handlePdfDownload(e, pack, url) {
-    const packId = pack?.id || 'trendy-pack';
+  async function handlePdfDownload(e, pack, url, size = '') {
+    const packId = (pack?.id || 'trendy-pack') + size;
     if (!isNativeMobile) return;
     e.preventDefault();
     if (pdfSavingId) return;
@@ -235,6 +235,25 @@ export default function PaidPacksSection({ lang = 'en' }) {
         text: res?.error || (my ? 'PDF ဒေါင်းလုဒ် မအောင်မြင်ပါ။ လင့်ခ်အသစ် ပြန်ယူပါ။' : 'Could not save PDF. Tap refresh to get a new link.'),
       });
     }
+  }
+
+  // Some books come as two files, A4 and A5.
+  function pdfLinks(pack, { downloadUrl, a5Url }) {
+    const files = a5Url ? [['-A4', downloadUrl], ['-A5', a5Url]] : [['', downloadUrl]];
+    return files.map(([size, url]) => (
+      <a
+        key={size}
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        download
+        onClick={(e) => handlePdfDownload(e, pack, url, size)}
+      >
+        <Download size={14} />
+        {pdfSavingId === (pack?.id || 'trendy-pack') + size ? '…'
+          : size ? size.slice(1) + ' PDF' : (my ? 'PDF သိမ်းမည်' : 'Save PDF')}
+      </a>
+    ));
   }
 
   const vipCard = (
@@ -480,20 +499,10 @@ export default function PaidPacksSection({ lang = 'en' }) {
           {unlocked.packs.map((entry) => {
             const p = entry.pack || {};
             const title = p[my ? 'title_my' : 'title_en'] || p.title_en || p.id;
-            const saving = pdfSavingId === p.id;
             return (
               <div key={p.id} className="studio-mobile-vip-pdf-row">
                 <span>{title}</span>
-                <a
-                  href={entry.downloadUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  download
-                  onClick={(e) => handlePdfDownload(e, p, entry.downloadUrl)}
-                >
-                  <Download size={14} />
-                  {saving ? '…' : (my ? 'PDF သိမ်းမည်' : 'Save PDF')}
-                </a>
+                {pdfLinks(p, entry)}
               </div>
             );
           })}
@@ -510,16 +519,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
           </small>
           <div className="studio-mobile-vip-pdf-row">
             <span>{unlocked.pack?.[my ? 'title_my' : 'title_en'] || unlocked.pack?.title_en || 'Printable PDF'}</span>
-            <a
-              href={unlocked.downloadUrl}
-              target="_blank"
-              rel="noreferrer"
-              download
-              onClick={(e) => handlePdfDownload(e, unlocked.pack, unlocked.downloadUrl)}
-            >
-              <Download size={14} />
-              {pdfSavingId === unlocked.pack?.id ? '…' : (my ? 'PDF သိမ်းမည်' : 'Save PDF')}
-            </a>
+            {pdfLinks(unlocked.pack, unlocked)}
           </div>
         </div>
       )}

@@ -1,108 +1,127 @@
 import { useEffect, useState } from 'react';
-import { Gift, RefreshCw } from 'lucide-react';
-import { ownerSales } from './paidPacks.js';
-import { summarizeSales } from './salesSummary.js';
+import { RefreshCw, Search } from 'lucide-react';
+import { adminCheckPayment, ownerSales } from './paidPacks.js';
+import { Contact, day, explain, Tag } from './ownerParts.jsx';
+import { needsHelp, summarizeSales } from './salesSummary.js';
 import { formatPrice, PRODUCTS } from '../shop/products.js';
 
-const day = value => value ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const when = value => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const METHODS = { card: 'card', apple_pay: 'Apple Pay', google_pay: 'Google Pay', link: 'Link' };
 const GIVEN = { telegram: 'Telegram', qr: 'QR or bank transfer' };
-const total = list => list.length ? list.map(([currency, amount]) => formatPrice({ currency, amount })).join(' + ') : '0';
-const CODES = { sent: ['Code emailed', 'active'], pending: ['Code email waiting', 'paused'], revoked: ['Code stopped', 'cancelled'],
-  missing: ['No code yet', 'cancelled'] };
-
-// A customer types this themself, so only a real Telegram name becomes a link.
-function Telegram({ value }) {
-  const name = /^(?:(?:https?:\/\/)?t\.me\/|@)?([a-z][a-z0-9_]{4,31})$/i.exec(value.trim())?.[1];
-  return name ? <a href={'https://t.me/' + name} target="_blank" rel="noopener noreferrer">@{name}</a> : value.trim() || 'Not given';
-}
-
-// Opens the owner's own mail app. Nothing is sent from here.
-function Email({ value }) {
-  const email = value.trim();
-  return /^[^\s@,;<>"?&]+@[^\s@,;<>"?&]+\.[^\s@,;<>"?&]+$/.test(email) ? <a href={'mailto:' + encodeURIComponent(email)}>{email}</a> : email || 'Not given';
-}
+const CODES = { sent: ['Code emailed', 'good'], pending: ['Sending code', 'wait'], revoked: ['Code stopped', 'off'], missing: ['No code yet', 'wait'] };
+const nameOf = id => id === 'club-yearly' ? 'VIP, yearly' : id === 'club-monthly' ? 'VIP, monthly' : PRODUCTS[id]?.en || id;
 
 function status(p) {
-  if (p.disputed) return ['Disputed', 'cancelled'];
-  if (p.refunded >= p.amount) return ['Refunded', 'cancelled'];
-  if (p.renewal) return ['Code extended', 'active'];
-  return CODES[p.code] || CODES.missing;
+  if (p.disputed) return ['Disputed', 'bad'];
+  if (p.refunded >= p.amount) return ['Refunded', 'off'];
+  if (p.renewal) return ['Code extended', 'good'];
+  const [label, tone] = CODES[p.code] || CODES.missing;
+  return needsHelp(p) ? ['Code not sent', 'bad'] : [label, tone];
+}
+const use = p => p.product.startsWith('club-')
+  ? (p.opened ? 'Code used' : 'Code not used yet') + (p.vip?.active ? ', until ' + day(p.vip.renewsAt) : '')
+  : p.downloads ? `Downloaded ${p.downloads} ${p.downloads === 1 ? 'time' : 'times'}` : 'Not downloaded yet';
+
+const Money = ({ list }) => list.length ? list.map(([currency, amount]) => <span key={currency}>{formatPrice({ currency, amount })}</span>) : <span>0</span>;
+
+function PaymentLookup({ adminSecret, onWrongPassword }) {
+  const [ref, setRef] = useState('');
+  const [state, setState] = useState({});
+  async function check(event) {
+    event.preventDefault();
+    setState({ busy: true });
+    try {
+      const r = await adminCheckPayment(adminSecret, ref.trim());
+      const test = ref.trim().startsWith('cs_test_') ? 'Test payment. ' : '';
+      setState({ text: test + (['verified', 'partially_refunded'].includes(r.payment)
+        ? `Paid: ${nameOf(r.product)}, ${formatPrice({ currency: r.currency, amount: r.netAmount })} after refunds. ${r.delivery === 'sent' ? 'The code was emailed.' : 'The code has not been emailed yet.'}`
+        : r.payment === 'refunded' ? 'Refunded.' : r.payment === 'revoked' ? 'Access was stopped.' : 'Paid in Stripe, but Trendy has not recorded it yet.') });
+    } catch (err) {
+      setState({ error: explain(err, onWrongPassword) });
+    }
+  }
+  return (
+    <details className="own-more"><summary>Check one Stripe payment by its ID</summary>
+      <form onSubmit={check}>
+        <label className="own-field">Checkout ID from Stripe
+          <span className="own-row">
+            <input value={ref} maxLength={175} placeholder="cs_live_…" onChange={(e) => { setRef(e.target.value); setState({}); }} />
+            <button type="submit" className="own-btn" disabled={state.busy || !/^cs_(test|live)_/.test(ref.trim())}><Search size={16} aria-hidden="true" /> {state.busy ? 'Checking…' : 'Check payment'}</button>
+          </span>
+        </label>
+        {state.text && <p role="status">{state.text}</p>}
+        {state.error && <p className="own-alert" role="alert">{state.error}</p>}
+      </form>
+    </details>
+  );
 }
 
-export default function SalesDashboard({ adminSecret, onSecret }) {
+export default function SalesDashboard({ adminSecret, onWrongPassword }) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const ready = adminSecret.length === 64;
 
   async function load() {
     setBusy(true);
     setError('');
-    try { setData(await ownerSales(adminSecret)); }
-    catch (err) { setData(null); setError(/failed to fetch|load failed|networkerror/i.test(err.message) ? 'Could not reach the server. Check your internet, then try again.' : err.message || 'Could not load sales.'); }
+    try { setData({ ...await ownerSales(adminSecret), at: new Date() }); }
+    catch (err) { setError(explain(err, onWrongPassword)); }
     finally { setBusy(false); }
   }
-  // Opens by itself on a device that already remembers the password.
-  useEffect(() => { if (ready) load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [ready]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [adminSecret]);
 
   const sum = data && summarizeSales(data);
   return (
-    <section className="admin-card sales" data-testid="admin-sales" aria-label="Sales">
-      <div className="admin-member-top">
-        <h2>Sales</h2>
-        <button type="button" className="cs-btn cs-btn-secondary" onClick={load} disabled={busy || !ready}>
-          <RefreshCw size={15} /> {busy ? 'Loading…' : data ? 'Refresh' : 'Show sales'}
-        </button>
+    <section data-testid="admin-sales" aria-label="Sales">
+      <div className="own-head">
+        <div><h1>Sales</h1>{data && <p>Updated {data.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p>}</div>
+        <button type="button" className="own-btn" onClick={load} disabled={busy}><RefreshCw size={16} aria-hidden="true" /> {busy ? 'Loading…' : 'Refresh'}</button>
       </div>
-      {(!ready || error) && <label className="cs-field">
-        <span className="cs-label">Admin password</span>
-        <input type="password" value={adminSecret} autoComplete="new-password" spellCheck="false" placeholder="Paste your admin password"
-          onChange={(e) => onSecret(e.target.value)} />
-      </label>}
-      {error && <div className="cs-failed" role="alert"><p>{error}</p></div>}
+      {error && <p className="own-alert" role="alert">{error}</p>}
+      {!data && busy && <p className="own-empty">Loading your sales…</p>}
       {data && <>
-        {data.testMode && <p role="status"><strong>Test mode.</strong> These are not real sales.</p>}
-        {!data.complete && <p role="status">Showing the latest payments only, so older ones are not in these totals.</p>}
-        <dl className="sales-totals">
-          <div><dt>This month</dt><dd>{total(sum.month)}</dd></div>
-          <div><dt>All time</dt><dd>{total(sum.all)}</dd></div>
+        {data.testMode && <p className="own-alert">Test mode. These are not real sales.</p>}
+        {sum.attention > 0 && <p className="own-alert" role="alert"><strong>Please check:</strong> {sum.attention} paid {sum.attention === 1 ? 'order has' : 'orders have'} a problem, marked in red below.</p>}
+        {!data.complete && <p className="own-hint">Only the latest payments are shown, so older ones are not in these totals.</p>}
+        <dl className="own-figures">
+          <div className="is-lead"><dt>This month</dt><dd><Money list={sum.month} /></dd></div>
+          <div><dt>All time</dt><dd><Money list={sum.all} /></dd></div>
           <div><dt>Books sold</dt><dd>{sum.books}</dd></div>
           <div><dt>Paying VIPs now</dt><dd>{sum.vips}</dd></div>
         </dl>
-        <small className="admin-note">Money from Stripe after refunds, before Stripe fees. Free codes are not counted.</small>
+        <p className="own-hint">Money from Stripe after refunds, before Stripe fees. Free codes are not counted.</p>
 
-        <h3>Paid by customers</h3>
-        {data.payments.length === 0 ? <p className="sales-empty">No one has paid yet. The first payment will show here.</p> :
-          <ul className="admin-member-list">{data.payments.map((p, i) => {
-            const [label, tone] = status(p);
-            const book = PRODUCTS[p.product]?.kind !== 'club';
-            const plan = p.product === 'club-yearly' ? 'VIP, yearly' : 'VIP, monthly';
-            return <li key={p.paidAt + i} className="admin-member-item">
-              <div className="admin-member-top"><strong>{book ? PRODUCTS[p.product]?.en || p.product : plan}{p.renewal ? ' (renewal)' : ''}</strong><b>{formatPrice(p)}</b></div>
-              <dl className="sales-who">
-                <div><dt>Customer</dt><dd>{p.name || 'No name given'}</dd></div>
-                <div><dt>Email</dt><dd><Email value={p.email || ''} /></dd></div>
-                <div><dt>Telegram</dt><dd><Telegram value={p.telegram || ''} /></dd></div>
-                <div><dt>Paid by</dt><dd>Stripe{p.method && ', ' + (METHODS[p.method] || p.method.replaceAll('_', ' '))}</dd></div>
-                <div><dt>Time</dt><dd>{when(p.paidAt)}</dd></div>
-              </dl>
-              <p className="admin-member-meta"><span className={'admin-status is-' + tone}>{label}</span>{' '}
-                {p.refunded > 0 && p.refunded < p.amount && formatPrice({ ...p, amount: p.refunded }) + ' refunded · '}
-                {book ? (p.downloads ? `Downloaded ${p.downloads} ${p.downloads === 1 ? 'time' : 'times'}` : 'Not downloaded yet')
-                  : p.vip && (p.opened ? 'Code used' : 'Code not used yet') + (p.vip.active ? ' · until ' + day(p.vip.renewsAt) : '')}</p>
-            </li>;
-          })}</ul>}
+        <h2>Paid by customers</h2>
+        {data.payments.length === 0 ? <p className="own-empty">No one has paid yet. The first payment will show here.</p> :
+          <table className="own-table is-paid">
+            <thead><tr><th>Bought</th><th>Customer</th><th>Telegram</th><th>Paid by</th><th>Status</th><th className="is-num">Amount</th></tr></thead>
+            <tbody>{data.payments.map((p, i) => {
+              const [label, tone] = status(p);
+              return <tr key={p.paidAt + i}>
+                <td data-label="Bought"><strong>{nameOf(p.product)}{p.renewal && ' (renewal)'}</strong><small>{when(p.paidAt)}</small></td>
+                <td data-label="Customer">{p.name || 'No name given'}<small><Contact value={p.email} empty="No email" /></small></td>
+                <td data-label="Telegram"><Contact value={p.telegram && /^[a-z]/i.test(p.telegram) && !/[./:]/.test(p.telegram) ? '@' + p.telegram : p.telegram} /></td>
+                <td data-label="Paid by">Stripe{p.method && ', ' + (METHODS[p.method] || p.method.replaceAll('_', ' '))}</td>
+                <td data-label="Status"><Tag tone={tone}>{label}</Tag><small>{use(p)}</small></td>
+                <td data-label="Amount" className="is-num"><strong>{formatPrice(p)}</strong>{p.refunded > 0 && p.refunded < p.amount && <small>{formatPrice({ ...p, amount: p.refunded })} refunded</small>}</td>
+              </tr>;
+            })}</tbody>
+          </table>}
 
-        <h3><Gift size={16} aria-hidden="true" /> Given by you, no Stripe payment</h3>
-        <p className="admin-note">{data.given.length} given · {sum.givenActive} working now</p>
-        {data.given.length > 0 && <details><summary>See who has them</summary>
-          <ul className="admin-member-list">{data.given.map(g => <li key={g.id} className="admin-member-item">
-            <div className="admin-member-top"><strong>{g.name || 'No name'}</strong>
-              <span className={'admin-status is-' + (g.active ? 'active' : 'cancelled')}>{g.active ? 'Working' : 'Ended'}</span></div>
-            <p className="admin-member-meta">{g.contact && <>{g.contact.includes('@', 1) ? <Email value={g.contact} /> : <Telegram value={g.contact} />} · </>}{GIVEN[g.channel] || 'Owner page'} · {day(g.startedAt)} to {day(g.endsAt)} · {g.opened ? 'Code used' : 'Code not used yet'}</p>
-          </li>)}</ul></details>}
+        <h2>Free codes from you <span>{data.given.length} given, {sum.givenActive} working now</span></h2>
+        {data.given.length === 0 ? <p className="own-empty">You have not given any free codes.</p> :
+          <table className="own-table">
+            <thead><tr><th>Given to</th><th>Contact</th><th>Asked through</th><th>Dates</th><th>Status</th></tr></thead>
+            <tbody>{data.given.map(g => <tr key={g.id}>
+              <td data-label="Given to"><strong>{g.name || 'No name'}</strong></td>
+              <td data-label="Contact"><Contact value={g.contact} /></td>
+              <td data-label="Asked through">{GIVEN[g.channel] || 'Owner page'}</td>
+              <td data-label="Dates">{day(g.startedAt)} to {day(g.endsAt)}</td>
+              <td data-label="Status"><Tag tone={g.active ? 'good' : 'off'}>{g.active ? 'Working' : 'Ended'}</Tag><small>{g.opened ? 'Code used' : 'Code not used yet'}</small></td>
+            </tr>)}</tbody>
+          </table>}
+        <PaymentLookup adminSecret={adminSecret} onWrongPassword={onWrongPassword} />
       </>}
     </section>
   );

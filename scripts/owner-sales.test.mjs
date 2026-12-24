@@ -72,7 +72,7 @@ test('sales list real Trendy payments, keep gifts apart and never show codes', a
   ]);
   assert.deepEqual(data.payments.slice(0, 2).map(p => [p.name, p.telegram, p.method]), [['Buyer vip', '', ''], ['Buyer book', '@fuji_fan', 'apple_pay']]);
   assert.deepEqual(data.given.map(g => [g.name, g.contact, g.active]), [['Sunshine Home', 'home', true], ['', 'old', false]]);
-  assert.deepEqual(summarizeSales(data, NOW), { month: [['thb', 14900], ['usd', 200]], all: [['thb', 29800], ['usd', 200]], books: 1, vips: 1, givenActive: 1 });
+  assert.deepEqual(summarizeSales(data, NOW), { month: [['thb', 14900], ['usd', 200]], all: [['thb', 29800], ['usd', 200]], books: 1, vips: 1, attention: 1, givenActive: 1 });
 });
 
 test('long lists are read in pages and a cut list says so', async () => {

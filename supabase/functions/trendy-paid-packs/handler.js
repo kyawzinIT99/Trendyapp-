@@ -20,6 +20,7 @@ function manualChannel(body) {
   }
   return body.channel;
 }
+const OWNER_KEY_DAYS = new Set([7, 14, 30, 60, 90, 180, 365]);
 const ALLOWED_SUB_STATUSES = new Set(['active', 'paused', 'cancelled']);
 const ALLOWED_CLUB_PLANS = new Map([
   ['club-monthly', 30],
@@ -449,6 +450,36 @@ export function createPaidPacksHandler({
     );
   }
 
+  // The owner gives access by hand. Never a sale: only channel 'stripe' rows are paid through Stripe.
+  async function handleOwnerIssueClub(request, body, origin) {
+    assertAdminSecret(request);
+    const days = Number(body.durationDays);
+    if (body.confirmNotStripe !== true) throw new RequestError(400, 'Confirm that this key is not a Stripe payment.');
+    if (!OWNER_KEY_DAYS.has(days)) throw new RequestError(400, 'Choose one of the listed durations.');
+    const contact = cleanText(body.contact, 80);
+    if (!contact) throw new RequestError(400, 'Enter the customer contact.');
+    const startedAt = now();
+    const rows = (await store.listSubscriptions(200)) || [];
+    if (rows.some((row) => row.status === 'active' && new Date(row.renews_at) > startedAt &&
+      [row.contact, row.buyer_email].some((v) => String(v || '').trim().toLowerCase() === contact.toLowerCase()))) {
+      throw new RequestError(409, 'This customer already has an active key. Use Find Members below to resend it.');
+    }
+    const sub = await store.createSubscription({
+      member_code: generateClubCode(randomBytesFn),
+      plan_id: days >= 365 ? 'club-yearly' : 'club-monthly',
+      member_name: cleanText(body.memberName, 80),
+      buyer_email: '',
+      contact,
+      channel: 'manual',
+      status: 'active',
+      started_at: startedAt.toISOString(),
+      renews_at: new Date(startedAt.getTime() + days * 86400000).toISOString(),
+      last_unlocked_at: null,
+    });
+    return json(201, { ok: true, issuedBy: 'owner', stripePaid: false, planId: sub.plan_id,
+      memberCode: sub.member_code, renewsAt: sub.renews_at }, origin);
+  }
+
   function sanitizeSubscription(row) {
     return {
       id: String(row.id || ''),
@@ -807,6 +838,7 @@ export function createPaidPacksHandler({
       if (action === 'admin_issue_subscription') {
         return await handleAdminIssueSubscription(request, body, origin);
       }
+      if (action === 'owner_issue_club') return await handleOwnerIssueClub(request, body, origin);
       if (action === 'admin_list_subscriptions') {
         return await handleAdminListSubscriptions(request, body, origin);
       }

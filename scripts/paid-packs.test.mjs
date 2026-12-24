@@ -884,3 +884,30 @@ test('claim_launch_pass tracks open_count and sends one-time milestone alert whe
   assert.equal(stored.open_count, 2);
   assert.equal(alerts.length, 1);
 });
+
+test('owner key needs the secret and confirmation, is never a sale, and is not duplicated', async () => {
+  const rows = [];
+  const store = { listSubscriptions: async () => rows,
+    createSubscription: async row => { rows.push({ id: String(rows.length), ...row }); return rows.at(-1); } };
+  const handler = createPaidPacksHandler({ store, adminSecret: 'owner' });
+  const issue = (extra = {}, secret = 'owner') => handler(makeReq({
+    headers: { 'x-trendy-admin-secret': secret },
+    body: { action: 'owner_issue_club', contact: 'Mum@example.com', durationDays: 60, confirmNotStripe: true, ...extra },
+  }));
+  assert.equal((await issue({}, 'wrong')).status, 401);
+  assert.equal((await issue({}, '')).status, 401);
+  assert.equal((await issue({ confirmNotStripe: 'true' })).status, 400);
+  assert.equal((await issue({ durationDays: 1095 })).status, 400);
+  assert.equal((await issue({ contact: ' ' })).status, 400);
+  assert.equal(rows.length, 0);
+  const res = await issue({ channel: 'stripe' });
+  assert.equal(res.status, 201);
+  const key = await res.json();
+  assert.match(key.memberCode, /^CLUB-/);
+  assert.equal(key.stripePaid, false);
+  assert.equal(rows[0].channel, 'manual');
+  assert.equal(Math.round((new Date(rows[0].renews_at) - new Date(rows[0].started_at)) / 86400000), 60);
+  assert.equal((await issue({ contact: 'mum@example.com' })).status, 409);
+  rows[0].status = 'cancelled';
+  assert.equal((await issue()).status, 201);
+});

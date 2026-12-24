@@ -9,6 +9,7 @@ import {
   adminCheckPayment,
   adminIssueClubSubscription,
   adminIssuePackOrder,
+  ownerIssueClubKey,
   adminListSubscriptions,
   adminSetSubscriptionStatus,
   buildTelegramPrefillUrl,
@@ -257,6 +258,34 @@ export default function AdminIssuer() {
     }
   }
 
+  async function generateOwnerKey() {
+    const secret = normalizeAdminSecret(adminSecret);
+    setBusy(true);
+    setError('');
+    setIssued(null);
+    try {
+      const res = await ownerIssueClubKey({
+        adminSecret: secret, memberName, contact, durationDays, confirmNotStripe: true,
+      });
+      const until = String(res.renewsAt || '').slice(0, 10);
+      saveStoredSecret(secret, rememberDevice);
+      setIssued({
+        mode: 'club',
+        owner: true,
+        code: res.memberCode,
+        meta: `Issued by owner · not paid by Stripe · valid until ${until}`,
+        replyText: buildCustomerReplyMessage({
+          code: res.memberCode, isClubMode: true, planLabel: getPlanTitle(res.planId), renewsAt: res.renewsAt,
+        }),
+      });
+      setCopiedField('');
+    } catch (err) {
+      setError(err.message || 'Could not generate a key.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function checkPayment() {
     setBusy(true);
     setError('');
@@ -339,14 +368,14 @@ export default function AdminIssuer() {
           <p>Inquiries and payment checks</p>
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <button
+          {mode !== 'club' && <button
             type="button"
             className="cs-cross"
             data-testid="admin-open-invoice-btn"
             onClick={() => setInvoiceModal({ open: true, data: null })}
           >
             <FileText size={14} /> Invoice
-          </button>
+          </button>}
           <a className="cs-cross" href="./?paint=1&theme=all-pictures">🎨 Paint</a>
         </div>
       </header>
@@ -587,8 +616,18 @@ export default function AdminIssuer() {
                 <KeyRound size={16} /> {busy ? 'Issuing...' : 'Confirm offline payment & issue code'}
               </button>
             ) : <small className="admin-note" data-testid="admin-inquiry">
-              <ShieldCheck size={14} /> Inquiry only. No verified payment, no code.
+              <ShieldCheck size={14} /> {mode === 'club' ? 'Inquiry only. No Stripe payment is verified.' : 'Inquiry only. No verified payment, no code.'}
             </small>}
+            {mode === 'club' && channel === 'telegram' && (
+              <>
+                <button type="button" className="cs-btn cs-btn-primary" data-testid="admin-owner-issue"
+                  onClick={generateOwnerKey}
+                  disabled={busy || secretLen !== 64 || !contact.trim()}>
+                  <KeyRound size={16} /> {busy ? 'Generating…' : 'Approve & generate VIP key'}
+                </button>
+                <small className="admin-note">Recorded as issued by owner, not as a Stripe payment.</small>
+              </>
+            )}
           </div>
           {paymentStatus && <p role="status">{paymentStatus}</p>}
 
@@ -623,7 +662,7 @@ export default function AdminIssuer() {
                 {copiedField === 'reply' ? <Check size={15} /> : <Copy size={15} />}
                 {copiedField === 'reply' ? 'Reply Copied' : 'Copy 1-Tap Reply'}
               </button>
-              <button
+              {!issued.owner && <button
                 type="button"
                 className="cs-btn cs-btn-secondary"
                 data-testid="admin-create-invoice-btn"
@@ -658,7 +697,7 @@ export default function AdminIssuer() {
               >
                 <FileText size={15} />
                 Create Invoice
-              </button>
+              </button>}
               <a
                 className="cs-btn cs-btn-telegram"
                 href={buildTelegramPrefillUrl(issued.replyText)}
@@ -740,7 +779,8 @@ export default function AdminIssuer() {
                       <p className="admin-member-meta">
                         <strong>{sub.memberName || 'Member'}</strong>
                         {sub.contact ? ` · ${sub.contact}` : ''}
-                        {sub.renewsAt ? ` · Renews ${String(sub.renewsAt).slice(0, 10)}` : ''}
+                        {sub.renewsAt ? ` · ${sub.channel === 'stripe' ? 'Renews' : 'Ends'} ${String(sub.renewsAt).slice(0, 10)}` : ''}
+                        {sub.channel === 'stripe' ? ' · Stripe' : ' · Issued by owner, not Stripe'}
                       </p>
                       <div className="admin-member-actions">
                         <button

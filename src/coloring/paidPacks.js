@@ -482,6 +482,18 @@ export function adminIssueClubSubscription({
   return callPaidPacksFunction(payload, { 'x-trendy-admin-secret': secret });
 }
 
+export function ownerIssueClubKey({ adminSecret = '', memberName = '', contact = '', durationDays, confirmNotStripe = false } = {}) {
+  const secret = normalizeAdminSecret(adminSecret);
+  if (!secret) throw new Error('Admin secret is required.');
+  return callPaidPacksFunction({
+    action: 'owner_issue_club',
+    memberName: String(memberName).trim(),
+    contact: String(contact).trim(),
+    durationDays: Number(durationDays),
+    confirmNotStripe: confirmNotStripe === true,
+  }, { 'x-trendy-admin-secret': secret });
+}
+
 export function adminIssuePackOrder({
   adminSecret = '',
   packId = FALLBACK_PAID_PACKS[0].id,

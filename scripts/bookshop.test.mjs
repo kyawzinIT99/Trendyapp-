@@ -27,12 +27,12 @@ const prices = Object.fromEntries(books.map(b => ['price_'+b.slug, {
   kind:'pack', id:'world-'+b.slug, currency:'usd', amount:200,
 }]));
 
-function setup(slug, overrides={}, testCheckout=true) {
+function setup(slug, overrides={}, testCheckout=true, dated='') {
   const requests=[];
   const signed=[];
   const store={
     syncStripe:()=>assert.fail('checkout and redemption cannot create entitlements'),
-    getPackById:async id=>({id,active:true,storage_path:'world/'+id.slice(6)+'-A4.pdf'}),
+    getPackById:async id=>({id,active:true,storage_path:'world/'+id.slice(6)+'-A4'+dated+'.pdf'}),
     findOrderByCode:async ()=>({pack_id:'world-'+slug,status:'paid',download_count:0,max_downloads:15}),
     markOrderDownloaded:async()=>{},
     createSignedDownloadUrl:async path=>{signed.push(path);return 'https://storage.invalid/'+path;},
@@ -77,13 +77,15 @@ for (const {slug} of books) {
     assert.equal(result.downloadUrl,'https://storage.invalid/world/'+slug+'-A4.pdf');
     assert.equal(result.a5Url,'https://storage.invalid/world/'+slug+'-A5.pdf');
     assert.equal(result.remainingDownloads,14);
+    const dated=await (await setup(slug,{},true,'-20261224').post({action:'redeem',unlockCode:'TRN-ABCD-1234'})).json();
+    assert.equal(dated.a5Url,'https://storage.invalid/world/'+slug+'-A5-20261224.pdf');
   });
 
-  test(slug+' previews include exactly two printable pages in each paper size',async()=>{
+  test(slug+' previews include exactly four printable pages in each paper size',async()=>{
     for (const [size,width,height] of [['A4',210,297],['A5',148,210]]) {
       const file=await readFile('public/shop-books/'+slug+'-sample-'+size+'.pdf');
       const pdf=await PDFDocument.load(file);
-      assert.equal(pdf.getPageCount(),2);
+      assert.equal(pdf.getPageCount(),4);
       for (const page of pdf.getPages()) {
         assert.equal(Math.round(page.getWidth()*25.4/72),width);
         assert.equal(Math.round(page.getHeight()*25.4/72),height);
@@ -182,6 +184,18 @@ for (const [product,interval,wrong] of [['club-monthly','month','year'],['club-y
     assert.equal(outside.requests.length,0);
   });
 }
+
+test('VIP members get the shared packs but not the separately sold Pip books',async()=>{
+  const row=(id,storage_path)=>({id,active:true,storage_path});
+  const handler=createPaidPacksHandler({store:{
+    findSubscriptionByCode:async()=>({id:'1',plan_id:'club-monthly',status:'active',renews_at:'2999-01-01T00:00:00Z'}),
+    listActivePacksWithStorage:async()=>[row('cozy-cute-bold-easy','packs/cozy-cute-bold-easy.pdf'),...books.map(b=>row('world-'+b.slug,'world/'+b.slug+'-A4.pdf'))],
+    createSignedDownloadUrl:async path=>'https://storage.invalid/'+path,
+  }});
+  const res=await handler(new Request('https://test.invalid/trendy-paid-packs',{method:'POST',headers:{origin:local},
+    body:JSON.stringify({action:'redeem',unlockCode:'CLUB-ABCD-1234',deviceId:'device-123456'})}));
+  assert.deepEqual((await res.json()).packs.map(p=>p.pack.id),['cozy-cute-bold-easy']);
+});
 
 test('product names inherited from Object are not purchasable',async()=>{
   for (const product of ['constructor','__proto__','toString',null,['world-reef']]) {

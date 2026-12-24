@@ -7,8 +7,10 @@ const products = {
   'cozy-cute-bold-easy': ['Cozy & Cute Bold & Easy Pack', 'pack'],
   'shop-school-commercial-pack': ['Shop & School Commercial Print License', 'pack'],
   'world-lanterns': ['Lanterns on the Ping', 'book'],
+  'world-bagan': ['Balloons over Bagan', 'book'],
   'world-fuji': ['Next Stop, Fuji', 'book'],
   'world-reef': ['Reef in Bloom', 'book'],
+  'world-moon': ['Goodnight, Moon Pip', 'book'],
 };
 const text = v => typeof v === 'string' ? v.trim() : '';
 const esc = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');

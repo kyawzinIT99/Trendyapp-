@@ -39,6 +39,8 @@
 .bs-book {min-width:0;--angle:-5deg;--bg:#ffe3df}
 .bs-book:nth-child(3n+2),.bs-book[data-book=fuji] {--angle:4deg;--bg:#fff0bc}
 .bs-book:nth-child(3n+3),.bs-book[data-book=reef] {--angle:-4deg;--bg:#c6efe7}
+.bs-book[data-book=bagan] {--angle:4deg;--bg:#ffe0bd}
+.bs-book[data-book=moon] {--angle:-3deg;--bg:#dcdcf5}
 .bs-book[data-book=lanterns] {--angle:-5deg;--bg:#ffe3df}
 .bs-stage {position:relative;background:var(--bg);aspect-ratio:1.14;border-radius:8px;overflow:hidden}
 .bs-open {display:flex;align-items:center;justify-content:center;width:100%;height:100%;position:absolute;inset:0}
@@ -66,6 +68,8 @@
 .bs .bs-links>* {font-size:.83rem}
 .bs .bs-links>:first-child {color:var(--ink)}
 .bs .bs-links>:last-child {border-radius:7px;background:#e6f6ef;padding:0 13px}
+.bs .bs-links>.bs-buy-now {background:var(--jade);color:white;padding:0 18px}
+.bs-notice {background:#e6f6ef;border:1px solid #9fd6c0;border-radius:8px;padding:14px 16px;margin:0 0 20px;font-weight:700;color:#12382f}
 .bs-empty {text-align:center;padding:45px 0}
 .bs-empty h2 {margin:16px auto}
 body:has(.bs-dialog[open]) {overflow:hidden}

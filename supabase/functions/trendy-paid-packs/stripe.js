@@ -8,12 +8,14 @@ const LIVE_ORIGINS = ['https://trendyshop.app','https://www.trendyshop.app'];
 const book = slug => ({ kind:'pack', currency:'usd', amount:200, page:'/',
   file:'world/' + slug + '-A4.pdf' });
 // Printable books approved for real sales. Each also needs its live Price in STRIPE_LIVE_PRICES.
-const LIVE_BOOKS = ['cozy-cute-bold-easy'];
+const LIVE_BOOKS = ['cozy-cute-bold-easy', 'world-lanterns', 'world-bagan', 'world-fuji', 'world-reef', 'world-moon'];
 // The only products a checkout can be started for. Amounts are in minor units.
 export const CHECKOUT_PRODUCTS = {
   'world-lanterns': book('lanterns'),
+  'world-bagan': book('bagan'),
   'world-fuji': book('fuji'),
   'world-reef': book('reef'),
+  'world-moon': book('moon'),
   'cozy-cute-bold-easy': { kind:'pack', currency:'thb', amount:6900, page:'/coloring/', file:'packs/cozy-cute-bold-easy.pdf' },
   'shop-school-commercial-pack': { kind:'pack', currency:'thb', amount:10000, page:'/coloring/', file:'packs/shop-school-commercial-pack.pdf' },
   'club-monthly': { kind:'club', currency:'thb', amount:14900, interval:'month', page:'/coloring/' },
@@ -22,8 +24,8 @@ export const CHECKOUT_PRODUCTS = {
 
 // Books that come as two files: A4 is the pack's own file, A5 sits beside it.
 export function a5PathFor(pack) {
-  const world = /^world-(lanterns|fuji|reef)$/.exec(pack.id);
-  if (world && pack.storage_path === 'world/' + world[1] + '-A4.pdf') return 'world/' + world[1] + '-A5.pdf';
+  const world = /^world-(lanterns|bagan|fuji|reef|moon)$/.exec(pack.id);
+  if (world && pack.storage_path.replace(/-\d{8}(?=\.pdf$)/, '') === 'world/' + world[1] + '-A4.pdf') return pack.storage_path.replace('-A4', '-A5');
   return pack.id === 'cozy-cute-bold-easy' && /^packs\/cozy-cute-bold-easy(-\d{8})?\.pdf$/.test(pack.storage_path)
     ? pack.storage_path.replace(/\.pdf$/, '-A5.pdf') : null;
 }

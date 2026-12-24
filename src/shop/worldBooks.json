@@ -1,5 +1,7 @@
 [
-  {"id":87001,"slug":"lanterns","name":"Lanterns on the Ping","place":"Chiang Mai, Thailand","category_slug":"creative","description":"Follow Pip down the Ping River. Design a lantern, collect reflections and send a night-market postcard."},
-  {"id":87002,"slug":"fuji","name":"Next Stop, Fuji","place":"Mount Fuji, Japan","category_slug":"drawing","description":"Build a train from rounded rectangles, frame the mountain in a window and invent a new station."},
-  {"id":87003,"slug":"reef","name":"Reef in Bloom","place":"Queensland, Australia","category_slug":"painting","description":"Mix a shallow sea, paint a turtle shell and turn coral branches into an underwater postcard."}
+  {"id":87001,"slug":"lanterns","name":"Lanterns on the Ping","place":"Chiang Mai, Thailand","category_slug":"creative","description":"Follow the lights with Pip. Design six lanterns, run the night market and find the way to the river."},
+  {"id":87004,"slug":"bagan","name":"Balloons over Bagan","place":"Bagan, Myanmar","category_slug":"creative","description":"Wake up early and watch the balloons rise. Colour a temple floor, copy a pagoda and take off with Pip."},
+  {"id":87002,"slug":"fuji","name":"Next Stop, Fuji","place":"Mount Fuji, Japan","category_slug":"drawing","description":"Ride the train with Pip. Draw the mountain, visit a corner toy shop and solve the mountain path maze."},
+  {"id":87003,"slug":"reef","name":"Reef in Bloom","place":"Queensland, Australia","category_slug":"painting","description":"Dive in a bubble with Pip. Decorate turtle shells, count fish and find the lost treasure."},
+  {"id":87005,"slug":"moon","name":"Goodnight, Moon Pip","place":"The Moon","category_slug":"creative","description":"One last stop for Pip. Design rockets, join the dots and explore the crater tunnels."}
 ]

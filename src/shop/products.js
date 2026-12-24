@@ -2,8 +2,8 @@
 // scripts/bookshop.test.mjs fails if these ever differ from it.
 const book = (slug, en, my, place) => ({
   kind: 'pack', currency: 'usd', amount: 200, en, my, image: `/shop-books/${slug}-1.jpg`,
-  includesEn: [`12 pages to draw and colour · ${place}`, 'A4 and A5 PDF', 'Home or one classroom'],
-  includesMy: ['ပုံဆွဲ ဆေးခြယ်ရန် ၁၂ မျက်နှာ', 'A4 နှင့် A5 PDF', 'အိမ် သို့မဟုတ် စာသင်ခန်းတစ်ခန်းအတွက်'],
+  includesEn: [`24 pages to colour, draw and solve · ${place}`, 'A4 and A5 PDF', 'Home or one classroom'],
+  includesMy: ['ပုံဆွဲ ဆေးခြယ်ရန် ၂၄ မျက်နှာ', 'A4 နှင့် A5 PDF', 'အိမ် သို့မဟုတ် စာသင်ခန်းတစ်ခန်းအတွက်'],
 });
 const club = {
   kind: 'club', currency: 'thb', image: '',
@@ -13,8 +13,10 @@ const club = {
 
 export const PRODUCTS = {
   'world-lanterns': book('lanterns', 'Lanterns on the Ping', 'ပင်းမြစ်ပေါ်က မီးပုံးများ', 'Chiang Mai'),
+  'world-bagan': book('bagan', 'Balloons over Bagan', 'ပုဂံပေါ်က မိုးပျံပူဖောင်းများ', 'Bagan'),
   'world-fuji': book('fuji', 'Next Stop, Fuji', 'နောက်မှတ်တိုင် ဖူဂျီ', 'Mount Fuji'),
   'world-reef': book('reef', 'Reef in Bloom', 'ရောင်စုံသန္တာကျောက်တန်း', 'Queensland'),
+  'world-moon': book('moon', 'Goodnight, Moon Pip', 'လပေါ်က Pip', 'The Moon'),
   'cozy-cute-bold-easy': {
     kind: 'pack', currency: 'thb', amount: 6900, image: '/previews/cozy-cute-bold-easy-1.webp',
     en: 'Cozy & Cute Bold & Easy Pack', my: 'ချစ်စရာ Cozy & Cute ဆေးခြယ်စာအုပ်',
@@ -32,7 +34,7 @@ export const PRODUCTS = {
 };
 export const CLUB_PRODUCTS = ['club-monthly', 'club-yearly'];
 // Printable books on real sale. The server keeps its own list and refuses anything else.
-export const BOOKS_ON_SALE = ['cozy-cute-bold-easy'];
+export const BOOKS_ON_SALE = ['cozy-cute-bold-easy', 'world-lanterns', 'world-bagan', 'world-fuji', 'world-reef', 'world-moon'];
 
 export function formatPrice({ currency, amount, interval }, my = false) {
   const value = amount / 100;

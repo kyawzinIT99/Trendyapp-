@@ -271,7 +271,8 @@ export function createPaidPacksHandler({
       : [];
     const signedPacks = [];
     for (const pack of activePacks) {
-      if (!pack?.active || !pack?.storage_path) continue;
+      // Pip's World books are sold one by one and are not part of VIP.
+      if (!pack?.active || !pack?.storage_path || pack.id.startsWith('world-')) continue;
       try {
         const downloadUrl = await store.createSignedDownloadUrl(pack.storage_path, SIGNED_URL_TTL_SECONDS);
         const a5Path = a5PathFor(pack);

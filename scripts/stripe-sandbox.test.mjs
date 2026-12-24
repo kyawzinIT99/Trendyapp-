@@ -402,10 +402,10 @@ test('live checkout needs its switch and the real website, and never sells unapp
   const ok = await start();
   assert.equal(ok.status, 200);
   assert.equal(ok.calls[0].get('success_url'), site + '/coloring/?session_id={CHECKOUT_SESSION_ID}');
-  const book = { price_book: { kind: 'pack', id: 'world-reef', currency: 'usd', amount: 200 } };
+  const book = { price_book: { kind: 'pack', id: 'shop-school-commercial-pack', currency: 'thb', amount: 10000 } };
   for (const [change, status] of [[{ liveCheckout: false }, 403], [{ liveCheckout: undefined, testCheckout: true }, 403],
     [{ origin: 'capacitor://localhost' }, 403], [{ origin: 'http://127.0.0.1:5186' }, 403],
-    [{ product: 'world-reef' }, 503], [{ product: 'world-reef', prices: book }, 503]]) {
+    [{ product: 'world-reef' }, 503], [{ product: 'shop-school-commercial-pack', prices: book }, 503]]) {
     const no = await start(change);
     assert.deepEqual([no.status, no.calls.length], [status, 0], JSON.stringify(change));
   }

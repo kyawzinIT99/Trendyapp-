@@ -1485,6 +1485,9 @@ body {
   border: 1.5px solid var(--cs-line); border-radius: 12px; padding: 8px 12px;
   font: inherit; font-size: 14px; color: var(--cs-ink); background: #fafbff;
 }
+.admin-email-code { display: grid; gap: 6px; margin-top: 10px; }
+.admin-email-code p { margin: 0; font-size: 13px; line-height: 1.45; color: #065f46; overflow-wrap: anywhere; }
+.admin-email-code p[role="alert"] { color: #b42318; }
 .admin-member-list { display: grid; gap: 10px; }
 .admin-member-item {
   border: 1px solid var(--cs-line); border-radius: 12px; padding: 11px 12px;

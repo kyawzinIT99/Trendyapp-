@@ -33,6 +33,19 @@ function stripePaymentsConfig() {
     };
   } catch { return null; }
 }
+// Gift codes use their own n8n workflow, next to the paid one and behind the same token.
+async function sendGiftEmail(payload: { idempotencyKey: string }) {
+  const url = new URL('trendy-gift-code', Deno.env.get('TRENDY_TEST_DELIVERY_URL') || '');
+  const token = Deno.env.get('TRENDY_TEST_DELIVERY_TOKEN');
+  if (!token || url.protocol !== 'https:') throw new Error('Gift email is not configured');
+  const res = await fetch(url, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const ack = res.ok && await res.json();
+  if (!ack?.accepted || ack.idempotencyKey !== payload.idempotencyKey) throw new Error('Gift email not confirmed');
+}
 const adminSecret = Deno.env.get('TRENDY_PACKS_ADMIN_SECRET') || '';
 const clubGroupCodes = (Deno.env.get('TRENDY_CLUB_GROUP_CODES') || '')
   .split(',').map((code) => code.trim().toUpperCase()).filter(Boolean);
@@ -330,6 +343,7 @@ Deno.serve(createPaidPacksHandler({
   adminSecret,
   clubGroupCodes,
   stripeConfig: stripePaymentsConfig(),
+  sendGiftEmail,
   geminiApiKey,
   voiceGlobalDailyLimit,
   onLaunchMilestone: (payload) => {

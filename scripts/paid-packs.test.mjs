@@ -917,6 +917,36 @@ test('owner key needs the secret and confirmation, is never a sale, and is not d
   assert.equal((await issue()).status, 201);
 });
 
+test('the owner can email a gift code, but not a paid, paused, ended or unknown one', async () => {
+  const future = '2099-01-01T00:00:00.000Z';
+  const row = { id: 'row-1', member_code: 'CLUB-ABCD-1234', member_name: 'Sunshine Home', channel: 'manual', status: 'active', renews_at: future };
+  let current = row, sent = [], fail = false;
+  const make = sendGiftEmail => createPaidPacksHandler({ adminSecret: 'owner', sendGiftEmail,
+    store: { findSubscriptionByCode: async code => current?.member_code === code ? current : null } });
+  const handler = make(async p => { if (fail) throw new Error('down'); sent.push(p); });
+  const call = (extra = {}, secret = 'owner', h = handler) => h(makeReq({ headers: { 'x-trendy-admin-secret': secret },
+    body: { action: 'owner_email_club_code', memberCode: 'club-abcd-1234', email: 'Home@Example.com', ...extra } }));
+  assert.equal((await call({}, 'wrong')).status, 401);
+  assert.equal((await call({}, 'owner', make(null))).status, 503);
+  for (const email of ['', 'x', 'a@b.com,c@d.com', 'A <a@b.com>', 'a'.repeat(250) + '@example.com']) assert.equal((await call({ email })).status, 400, email);
+  assert.equal((await call({ memberCode: 'CLUB-ZZZZ-9999' })).status, 404);
+  for (const change of [{ channel: 'stripe' }, { status: 'paused' }, { status: 'cancelled' }, { renews_at: '2020-01-01T00:00:00.000Z' }]) {
+    current = { ...row, ...change };
+    assert.equal((await call()).status, 403, JSON.stringify(change));
+  }
+  current = row;
+  fail = true;
+  assert.equal((await call()).status, 502);
+  assert.equal(sent.length, 0);
+  fail = false;
+  const res = await call({ until: '2199-01-01', code: 'CLUB-FAKE-0000' });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, email: 'home@example.com' });
+  const { idempotencyKey, ...mail } = sent[0];
+  assert.match(idempotencyKey, /^gift_row-1_\d+$/);
+  assert.deepEqual(mail, { email: 'home@example.com', code: 'CLUB-ABCD-1234', name: 'Sunshine Home', until: future, devices: 3 });
+});
+
 test('the return page keeps checking until the code is sent and stops on refusal', async () => {
   const run = async (answers) => {
     const seen = [];

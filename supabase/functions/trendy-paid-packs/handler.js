@@ -166,6 +166,7 @@ export function createPaidPacksHandler({
   clubGroupCodes = [],
   allowOfflineIssue = false,
   stripeConfig = null,
+  sendGiftEmail = null,
   geminiApiKey = '',
   voiceGlobalDailyLimit = VOICE_GLOBAL_DAILY_LIMIT,
   onLaunchMilestone = null,
@@ -484,6 +485,32 @@ export function createPaidPacksHandler({
     });
     return json(201, { ok: true, issuedBy: 'owner', stripePaid: false, planId: sub.plan_id,
       memberCode: sub.member_code, renewsAt: sub.renews_at }, origin);
+  }
+
+  // Emails a code the owner gave away. Stripe customers get theirs from the paid flow only.
+  async function handleOwnerEmailClubCode(request, body, origin) {
+    assertAdminSecret(request);
+    if (typeof sendGiftEmail !== 'function') throw new RequestError(503, 'Gift emails are not set up yet.');
+    const email = cleanText(body.email, 255).toLowerCase();
+    if (email.length > 254 || !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(email)) {
+      throw new RequestError(400, 'Enter one correct email address.');
+    }
+    const code = normalizeUnlockCode(body.memberCode);
+    const sub = code?.startsWith('CLUB-') ? await store.findSubscriptionByCode(code) : null;
+    if (!sub) throw new RequestError(404, 'VIP code not found.');
+    if (sub.channel === 'stripe') throw new RequestError(403, 'This customer paid through Stripe. Their code is emailed automatically.');
+    if (sub.status !== 'active' || !(new Date(sub.renews_at) > now())) {
+      throw new RequestError(403, 'This code is paused or has ended, so it was not emailed.');
+    }
+    try {
+      await sendGiftEmail({
+        email, code: sub.member_code, name: sub.member_name || '', until: sub.renews_at,
+        devices: maxDevicesFor(sub.member_code), idempotencyKey: `gift_${sub.id}_${now().getTime()}`,
+      });
+    } catch {
+      throw new RequestError(502, 'We could not confirm that the email was sent. Ask the customer to check before you try again.');
+    }
+    return json(200, { ok: true, email }, origin);
   }
 
   function sanitizeSubscription(row) {
@@ -845,6 +872,7 @@ export function createPaidPacksHandler({
         return await handleAdminIssueSubscription(request, body, origin);
       }
       if (action === 'owner_issue_club') return await handleOwnerIssueClub(request, body, origin);
+      if (action === 'owner_email_club_code') return await handleOwnerEmailClubCode(request, body, origin);
       if (action === 'admin_list_subscriptions') {
         return await handleAdminListSubscriptions(request, body, origin);
       }

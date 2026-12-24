@@ -523,6 +523,14 @@ export function ownerIssueClubKey({ adminSecret = '', memberName = '', contact =
   }, { 'x-trendy-admin-secret': secret });
 }
 
+export function ownerEmailClubCode({ adminSecret = '', memberCode = '', email = '' } = {}) {
+  const secret = normalizeAdminSecret(adminSecret);
+  if (!secret) throw new Error('Admin secret is required.');
+  return callPaidPacksFunction({
+    action: 'owner_email_club_code', memberCode: String(memberCode).trim(), email: String(email).trim(),
+  }, { 'x-trendy-admin-secret': secret });
+}
+
 export function adminIssuePackOrder({
   adminSecret = '',
   packId = FALLBACK_PAID_PACKS[0].id,

@@ -9,6 +9,7 @@ import {
   adminCheckPayment,
   adminIssueClubSubscription,
   adminIssuePackOrder,
+  ownerEmailClubCode,
   ownerIssueClubKey,
   adminListSubscriptions,
   adminSetSubscriptionStatus,
@@ -104,6 +105,36 @@ const DURATION_PRESETS = [
   { days: 180, label: '180 days (6 Months)' },
   { days: 365, label: '365 days (1 Year)' },
 ];
+
+const isEmail = value => /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(value);
+
+function EmailCode({ adminSecret, code, contact }) {
+  const [email, setEmail] = useState(isEmail(contact.trim()) ? contact.trim() : '');
+  const [state, setState] = useState({});
+  async function send() {
+    setState({ busy: true });
+    try {
+      const res = await ownerEmailClubCode({ adminSecret, memberCode: code, email });
+      setState({ sent: res.email });
+    } catch (err) {
+      setState({ error: err.message || 'Could not send the email.' });
+    }
+  }
+  return (
+    <div className="admin-email-code" data-testid="admin-email-code">
+      <div className="admin-lookup-row">
+        <input type="email" value={email} maxLength={254} placeholder="customer@example.com" aria-label="Customer email"
+          disabled={state.busy} onChange={(e) => { setEmail(e.target.value); setState({}); }} />
+        <button type="button" className="cs-btn cs-btn-primary" onClick={send}
+          disabled={state.busy || Boolean(state.sent) || !isEmail(email.trim())}>
+          <Mail size={15} /> {state.busy ? 'Sending…' : state.sent ? 'Sent' : 'Email this code'}
+        </button>
+      </div>
+      {state.sent && <p role="status">Sent to {state.sent} from hello@trendyshop.app. If they cannot see it, ask them to check Spam.</p>}
+      {state.error && <p role="alert">{state.error}</p>}
+    </div>
+  );
+}
 
 export default function AdminIssuer() {
   const params = new URLSearchParams(window.location.search);
@@ -713,7 +744,7 @@ export default function AdminIssuer() {
                 <Send size={15} />
                 Open Telegram
               </a>
-              {/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.trim()) && (
+              {issued.mode !== 'club' && isEmail(contact.trim()) && (
                 <a
                   className="cs-btn cs-btn-secondary"
                   href={`mailto:${encodeURIComponent(contact.trim())}?subject=${encodeURIComponent('Your Trendy Club VIP Access Code')}&body=${encodeURIComponent(issued.replyText)}`}
@@ -723,6 +754,8 @@ export default function AdminIssuer() {
                 </a>
               )}
             </div>
+
+            {issued.mode === 'club' && <EmailCode key={issued.code} adminSecret={adminSecret} code={issued.code} contact={contact} />}
 
             <textarea
               className="admin-reply-preview"
@@ -808,6 +841,9 @@ export default function AdminIssuer() {
                             : (sub.status === 'active' ? 'Pause Code' : 'Reactivate')}
                         </button>
                       </div>
+                      {sub.channel !== 'stripe' && sub.status === 'active' && new Date(sub.renewsAt) > new Date() && (
+                        <EmailCode adminSecret={adminSecret} code={sub.memberCode} contact={sub.contact || ''} />
+                      )}
                     </article>
                   );
                 })

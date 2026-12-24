@@ -1,0 +1,209 @@
+{
+  "name": "Trendy — Gift VIP code email",
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "nodes": [
+    {
+      "id": "gift-code-from-admin-page",
+      "name": "Gift code from admin page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "trendy-gift-code",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "prepare-gift-email",
+      "name": "Prepare gift email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// n8n Code node \"Prepare gift email\". The server only calls this for an active code that was not paid through Stripe.\nconst raw = $input.first().json;\nconst b = raw.body && typeof raw.body === 'object' ? raw.body : raw;\nconst text = v => typeof v === 'string' ? v.trim() : '';\nconst esc = v => String(v).replace(/[&<>\"']/g, c => '&#' + c.charCodeAt(0) + ';');\nconst email = text(b.email), code = text(b.code), key = text(b.idempotencyKey), until = text(b.until).slice(0, 10), name = text(b.name).slice(0, 80);\nconst valid = email.length <= 254 && /^[^\\s@,;<>\"]+@[^\\s@,;<>\"]+\\.[^\\s@,;<>\"]+$/.test(email) &&\n  /^CLUB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code) && /^gift_[A-Za-z0-9_-]{4,160}$/.test(key) &&\n  /^\\d{4}-\\d\\d-\\d\\d$/.test(until) && Number.isSafeInteger(b.devices) && b.devices > 0;\nif (!valid) return [{ json: { valid: false } }];\nconst link = 'https://trendyshop.app/coloring/?vip=' + code + '#packs';\nreturn [{ json: {\n  valid: true, key, email,\n  subject: 'Your free Trendy Club VIP code',\n  html: '<div style=\"font-family:system-ui,-apple-system,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#122624\">' +\n    '<h2 style=\"color:#096b50;margin:0 0 12px\">A gift from Trendy Studio</h2>' +\n    '<p>Hello' + (name ? ' ' + esc(name) : '') + ',<br>Here is your free Trendy Club VIP. You have nothing to pay.</p>' +\n    '<p>Your code:</p>' +\n    '<div style=\"background:#0d2b26;color:#f3c86d;padding:18px;border-radius:14px;text-align:center;font-size:24px;font-weight:800;letter-spacing:2px\">' + esc(code) + '</div>' +\n    '<p style=\"text-align:center;margin:18px 0\"><a href=\"' + esc(link) + '\" style=\"display:inline-block;background:#096b50;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:700\">Open my VIP</a></p>' +\n    '<p style=\"font-size:14px;color:#4b635e\">It works until <strong>' + esc(until) + '</strong>, on up to ' + b.devices + ' devices. It then stops by itself.</p>' +\n    '<p style=\"font-size:14px;color:#4b635e\">On the iPhone or Android app, tap <strong>VIP</strong>, then <strong>Enter Code</strong>. Keep this email: you may need the code again.</p>' +\n    '<p style=\"font-size:14px;color:#4b635e\">Need help? Reply to this email.</p></div>',\n} }];\n"
+      }
+    },
+    {
+      "id": "is-valid-",
+      "name": "Is valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "valid",
+              "leftValue": "={{ $('Prepare gift email').first().json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "email-gift-code",
+      "name": "Email gift code",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "Trendy Studio <hello@trendyshop.app>",
+        "toEmail": "={{ $('Prepare gift email').first().json.email }}",
+        "subject": "={{ $('Prepare gift email').first().json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $('Prepare gift email').first().json.html }}",
+        "options": {
+          "appendAttribution": false,
+          "replyTo": "SET_IN_N8N"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "respond-accepted",
+      "name": "Respond accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ accepted: true, idempotencyKey: $('Prepare gift email').first().json.key }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "respond-email-failed",
+      "name": "Respond email failed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        880,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"accepted\":false,\"error\":\"email_failed\"}",
+        "options": {
+          "responseCode": 502
+        }
+      }
+    },
+    {
+      "id": "respond-invalid",
+      "name": "Respond invalid",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"accepted\":false,\"error\":\"invalid\"}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Gift code from admin page": {
+      "main": [
+        [
+          {
+            "node": "Prepare gift email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare gift email": {
+      "main": [
+        [
+          {
+            "node": "Is valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is valid?": {
+      "main": [
+        [
+          {
+            "node": "Email gift code",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email gift code": {
+      "main": [
+        [
+          {
+            "node": "Respond accepted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond email failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

@@ -18,7 +18,8 @@ values
   ('world-pandas','Pandas in the Bamboo','ဝါးတောထဲက ပန်ဒါများ',24,'/shop-books/pandas-1.jpg','world/pandas-A4.pdf',true),
   ('world-tulips','Tulips and Windmills','ကျူးလစ်ပန်းနှင့် လေရဟတ်များ',24,'/shop-books/tulips-1.jpg','world/tulips-A4.pdf',true),
   ('world-peacocks','Peacocks in Jaipur','ဂျိုင်ပူရ်က ဥဒေါင်းများ',24,'/shop-books/peacocks-1.jpg','world/peacocks-A4.pdf',true),
-  ('world-unicorns','Unicorn Island','ယူနီကွန်းကျွန်း',32,'/shop-books/unicorns-1.jpg','world/unicorns-A4.pdf',true);
+  ('world-unicorns','Unicorn Island','ယူနီကွန်းကျွန်း',32,'/shop-books/unicorns-1.jpg','world/unicorns-A4.pdf',true),
+  ('world-mermaids','Mermaids of Palawan','ပလာဝမ်က ရေသူမများ',32,'/shop-books/mermaids-1.jpg','world/mermaids-A4.pdf',true);
 
 insert into public.paid_packs
   (id, title_en, title_my, price_thb, page_count, cover_path, storage_path, active)

@@ -22,6 +22,7 @@ const products = {
   'world-tulips': ['Tulips and Windmills', 'book'],
   'world-peacocks': ['Peacocks in Jaipur', 'book'],
   'world-unicorns': ['Unicorn Island', 'book'],
+  'world-mermaids': ['Mermaids of Palawan', 'book'],
 };
 const text = v => typeof v === 'string' ? v.trim() : '';
 const esc = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');

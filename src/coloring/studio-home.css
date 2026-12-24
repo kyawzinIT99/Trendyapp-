@@ -1380,6 +1380,20 @@ html, body {
   gap: 10px;
 }
 
+.studio-home-links { display: flex; align-items: center; gap: 14px; }
+.studio-top .studio-back {
+  padding: 0 16px 0 12px; border: 1.5px solid var(--green); border-radius: 999px;
+  color: var(--green); font-size: 15px; font-weight: 700; white-space: nowrap;
+}
+.studio-top .studio-back:hover { background: var(--green); color: #fff; }
+/* On a phone the button matters more than the name, so the logo keeps only its picture. */
+@media (max-width: 560px) {
+  .studio-home-links { gap: 8px; }
+  .studio-top .studio-back { padding: 0 11px 0 8px; font-size: 14px; gap: 5px; }
+  .studio-back + .studio-brand span { display: none; }
+}
+@media (max-width: 400px) { .studio-back + .studio-brand { display: none; } }
+
 /* ── Clean Storybooks Section (Filter Pills + Accordion + Phone/Tablet Grid) ── */
 .studio-buddy-accordion {
   margin: 0 0 14px;

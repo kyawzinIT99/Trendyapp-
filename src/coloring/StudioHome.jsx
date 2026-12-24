@@ -1,7 +1,7 @@
 import { pictureCard } from './painted.js';
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight, BookPlus, Download, Eye, Film, Palette, Paintbrush, Send, ShoppingBag,
+  ArrowLeft, ArrowRight, BookPlus, Download, Eye, Film, Palette, Paintbrush, Send, ShoppingBag,
 } from 'lucide-react';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
 import { gifts, storyPath, sources } from '../gift/offers.js';
@@ -228,7 +228,10 @@ export default function StudioHome() {
     <InAppBrowserBanner lang={lang} />
     <header className="studio-top">
       <div className="studio-width">
-        <a className="studio-brand" href={isNativeMobile ? pageFile + '?lang=' + uiLang : '/'}><Palette size={28} strokeWidth={2.4} />Trendy</a>
+        <div className="studio-home-links">
+          {!isNativeMobile && <a className="studio-back" href="/" data-testid="back-to-main"><ArrowLeft aria-hidden="true" />{tStudio(uiLang, 'main_page')}</a>}
+          <a className="studio-brand" aria-label="Trendy" href={isNativeMobile ? pageFile + '?lang=' + uiLang : '/'}><Palette size={28} strokeWidth={2.4} /><span>Trendy</span></a>
+        </div>
         <div className="studio-links">
           <StudioLangPicker lang={uiLang} onChange={(next) => setUiLang(next)} />
           <a

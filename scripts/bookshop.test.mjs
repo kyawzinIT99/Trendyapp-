@@ -262,3 +262,8 @@ test('the bookshop has no shopping bag, even with old items saved in the browser
   const header = await readFile(new URL('../src/components/MobileHeader.jsx', import.meta.url), 'utf8');
   assert.match(header, /const showBag = !bookShop;/);
 });
+
+test('the colouring page on the website has a clear way back to the main page', async () => {
+  const page = await readFile(new URL('../src/coloring/StudioHome.jsx', import.meta.url), 'utf8');
+  assert.match(page, /\{!isNativeMobile && <a className="studio-back" href="\/"[^]*?tStudio\(uiLang, 'main_page'\)\}<\/a>\}/);
+});

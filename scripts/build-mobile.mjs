@@ -6,8 +6,15 @@
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { loadEnv } from 'vite';
 
 const OUT_DIR = path.resolve('dist-mobile');
+
+// Without these the app builds and opens, but VIP and book codes cannot unlock anything.
+const env = loadEnv('production', process.cwd(), 'VITE_');
+for (const name of ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY']) {
+  if (!env[name]) throw new Error(`${name} is missing: codes would not work in the apps.`);
+}
 
 execSync('npx vite build --outDir dist-mobile', {
   stdio: 'inherit',

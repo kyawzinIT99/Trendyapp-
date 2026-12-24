@@ -380,7 +380,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
         </div>
       )}
 
-      {unlockOpen && !isClub && mobileTab === 'code' && (
+      {/* Members need this box too: books sold separately come with their own TRN- code. */}
+      {unlockOpen && (isClub || mobileTab === 'code') && (
         <form id="vip-unlock" className="studio-mobile-vip-form" onSubmit={handleRedeem}>
           <div className="studio-mobile-vip-input-row">
             <input
@@ -393,17 +394,17 @@ export default function PaidPacksSection({ lang = 'en' }) {
                 setError('');
               }}
               disabled={busy}
-              placeholder="CLUB-XXXX-XXXX"
+              placeholder={isClub ? 'TRN-XXXX-XXXX' : 'CLUB-… / TRN-…'}
               autoComplete="off"
               spellCheck="false"
-              aria-label="VIP access code"
+              aria-label="VIP or book code"
             />
             <button type="submit" disabled={busy}>
               <LockOpen size={16} />
               {busy ? '…' : tr('vip_unlock')}
             </button>
           </div>
-          {error && <p className="studio-unlock-error" role="alert">{error}</p>}
+          {!isClub && error && <p className="studio-unlock-error" role="alert">{error}</p>}
         </form>
       )}
       {unlockOpen && !isClub && mobileTab === 'register' && (

@@ -232,3 +232,15 @@ test('the website offers for real sale only books the live server approves',asyn
   const server=await readFile(new URL('../supabase/functions/trendy-paid-packs/stripe.js',import.meta.url),'utf8');
   assert.deepEqual(BOOKS_ON_SALE,[...server.match(/const LIVE_BOOKS = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map(m=>m[1]));
 });
+
+test('the phone apps show every Pip book without a price, Buy button or website payment link',async()=>{
+  const read = path => readFile(new URL('../src/coloring/'+path,import.meta.url),'utf8');
+  const shelf = await read('AppBookShelf.jsx');
+  assert.doesNotMatch(shelf,/checkout|BuyPanel|formatPrice|amount|US\$|https?:|stripe/i);
+  assert.match(await read('StudioHome.jsx'),/\{isNativeMobile && !storiesView && <AppBookShelf /);
+  for (const b of books) {
+    assert.ok(PRODUCTS['world-'+b.slug].my);
+    for (const n of b.look || [1,5,16,14]) await readFile(new URL('../public/shop-books/'+b.slug+'-'+n+'.jpg',import.meta.url));
+    await readFile(new URL('../public/shop-books/'+b.slug+'-sample-A4.pdf',import.meta.url));
+  }
+});

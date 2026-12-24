@@ -9,6 +9,7 @@ import { gifts, storyPath, sources } from '../gift/offers.js';
 import { isPictureFree, isStoryFree, useClubAccess } from '../services/clubAccess.js';
 import PaidPacksSection from './PaidPacksSection.jsx';
 import BookPreviewModal from './BookPreviewModal.jsx';
+import AppBookShelf from './AppBookShelf.jsx';
 import VideoJoinerModal from '../video/VideoJoinerModal.jsx';
 import { computeBadges, listPaintedGallery, readArtistProgress } from './artistProgress.js';
 import './art-joy.css';
@@ -581,6 +582,7 @@ export default function StudioHome() {
         />
       </section>
       )}
+      {isNativeMobile && !storiesView && <AppBookShelf lang={uiLang} />}
       <section id="books" className="studio-section">
         <div className="studio-section-title">
           <h2>{tStudio(uiLang, 'storybooks')}</h2>

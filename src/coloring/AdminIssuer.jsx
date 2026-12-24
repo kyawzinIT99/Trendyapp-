@@ -6,7 +6,7 @@ import TrendyInvoiceModal from '../components/TrendyInvoiceModal.jsx';
 import {
   CLUB_PLANS,
   FALLBACK_PAID_PACKS,
-  adminIssueAndEmailViaN8n,
+  adminCheckPayment,
   adminIssueClubSubscription,
   adminIssuePackOrder,
   adminListSubscriptions,
@@ -64,7 +64,7 @@ function buildCustomerReplyMessage({ code, isClubMode, planLabel, packLabel, ren
   if (isClubMode) {
     const magicLink = buildVipMagicLink(code);
     return [
-      '🌟 Payment confirmed! Welcome to Trendy Studio Club VIP.',
+      'Welcome to Trendy Studio Club VIP.',
       `Plan: ${planLabel || 'Trendy Club VIP'}${renewsAt ? ` (Valid until ${renewsAt.slice(0, 10)})` : ''}`,
       '',
       `👉 1-Tap Auto-Unlock Link: ${magicLink}`,
@@ -78,26 +78,26 @@ function buildCustomerReplyMessage({ code, isClubMode, planLabel, packLabel, ren
       '',
       '💡 Pin this message in Telegram — tap the 1-tap link anytime if you clear your browser history or switch phones!',
       '',
-      'မင်္ဂလာပါ — ငွေလွှဲလက်ခံရရှိပါပြီ။ အောက်ပါ 1-Tap Link ကို နှိပ်ရုံဖြင့် ဝန်ဆောင်မှုအားလုံး၊ Feature အသစ်များနှင့် ဆေးခြယ်ပုံအားလုံး အလိုအလျောက် ဖွင့်ပေးပါမည် (Browser ဖျက်မိပါက ဤစာကို Pin လုပ်ထားပြီး ပြန်နှိပ်နိုင်ပါသည်):',
+      'မင်္ဂလာပါ — အောက်ပါ 1-Tap Link ကို နှိပ်ရုံဖြင့် ဝန်ဆောင်မှုအားလုံး၊ Feature အသစ်များနှင့် ဆေးခြယ်ပုံအားလုံး အလိုအလျောက် ဖွင့်ပေးပါမည် (Browser ဖျက်မိပါက ဤစာကို Pin လုပ်ထားပြီး ပြန်နှိပ်နိုင်ပါသည်):',
       magicLink,
     ].join('\n');
   }
 
   return [
-    '👑 Payment confirmed! Your Trendy Collector Print Pack is ready.',
+    'Your Trendy Collector Print Pack is ready.',
     `Pack: ${packLabel}`,
     `Unlock Code: ${code}`,
     '',
     'Open https://trendyshop.app/coloring/#packs -> tap "Unlock with code" -> enter your code to download the PDF.',
     '',
-    `မင်္ဂလာပါ — ငွေလွှဲလက်ခံရရှိပါပြီ။ ကုဒ် (${code}) ကို https://trendyshop.app/coloring/#packs တွင် ထည့်ပြီး PDF ဒေါင်းလုဒ်ဆွဲနိုင်ပါပြီ။`,
+    `မင်္ဂလာပါ — ကုဒ် (${code}) ကို https://trendyshop.app/coloring/#packs တွင် ထည့်ပြီး PDF ဒေါင်းလုဒ်ဆွဲနိုင်ပါပြီ။`,
   ].join('\n');
 }
 
 const DURATION_PRESETS = [
   { days: 7, label: '7 days (1 Week Trial)' },
   { days: 14, label: '14 days (2 Weeks Trial)' },
-  { days: 30, label: '30 days (1 Month / Free Launch)' },
+  { days: 30, label: '30 days (1 Month)' },
   { days: 60, label: '60 days (2 Months)' },
   { days: 90, label: '90 days (3 Months)' },
   { days: 180, label: '180 days (6 Months)' },
@@ -134,7 +134,9 @@ export default function AdminIssuer() {
   const [paymentRef, setPaymentRef] = useState((params.get('ref') || '').slice(0, 120));
   const [channel, setChannel] = useState('telegram');
   const [busy, setBusy] = useState(false);
-  const [autoEmailBusy, setAutoEmailBusy] = useState(false);
+  const [paymentStatus, setPaymentStatus] = useState('');
+  const inquiry = params.has('ref') || params.has('contact') || params.has('name');
+  const offline = !inquiry && ['manual', 'qr'].includes(channel);
   const [error, setError] = useState('');
   const [issued, setIssued] = useState(null);
   const [copiedField, setCopiedField] = useState('');
@@ -162,6 +164,7 @@ export default function AdminIssuer() {
       return;
     }
 
+    if (!offline || !paymentRef.trim()) return;
     setBusy(true);
     setError('');
     setAdminSecret(secret);
@@ -174,6 +177,7 @@ export default function AdminIssuer() {
           planId,
           memberName,
           contact,
+          paymentRef,
           channel,
           durationDays,
         });
@@ -253,53 +257,20 @@ export default function AdminIssuer() {
     }
   }
 
-  const contactIsEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.trim());
-
-  async function handleIssueAndAutoEmail() {
-    const secret = normalizeAdminSecret(adminSecret);
-    if (!secret) {
-      setError('Enter your 64-character TRENDY_PACKS_ADMIN_SECRET from line 19 of .env first.');
-      return;
-    }
-    if (!contactIsEmail) {
-      setError('Enter a valid customer email in Customer Contact first.');
-      return;
-    }
-
-    setAutoEmailBusy(true);
+  async function checkPayment() {
+    setBusy(true);
     setError('');
-    setAdminSecret(secret);
-    saveStoredSecret(secret, rememberDevice);
-
+    setPaymentStatus('');
     try {
-      const cleanEmail = contact.trim().toLowerCase();
-      const res = await adminIssueAndEmailViaN8n({
-        adminSecret: secret,
-        planId,
-        memberName,
-        buyerEmail: cleanEmail,
-        paymentRef,
-        durationDays,
-      });
-      const planObj = CLUB_PLANS.find((p) => p.id === planId) || CLUB_PLANS[0];
-      const replyText = buildCustomerReplyMessage({
-        code: res.memberCode,
-        isClubMode: true,
-        planLabel: planObj.titleEn,
-        renewsAt: res.renewsAt,
-      });
-      setIssued({
-        mode: 'club',
-        code: res.memberCode,
-        meta: `✅ Auto-emailed to ${cleanEmail} · ${planObj.titleEn} · Valid until ${String(res.renewsAt || '').slice(0, 10)}`,
-        replyText,
-        emailedViaN8n: true,
-      });
-      setCopiedField('');
+      const result = await adminCheckPayment(adminSecret, paymentRef.trim());
+      const label = result.payment === 'verified'
+        ? `Test payment verified: ${result.product}. Delivery: ${result.delivery}.`
+        : result.payment === 'revoked' ? 'Access revoked.' : 'Awaiting verified payment notification.';
+      setPaymentStatus(label);
     } catch (err) {
-      setError(err.message || 'Could not issue and email code via n8n.');
+      setError(err.message || 'Payment not verified.');
     } finally {
-      setAutoEmailBusy(false);
+      setBusy(false);
     }
   }
 
@@ -364,7 +335,7 @@ export default function AdminIssuer() {
         <a className="cs-back" href="./">← Studio</a>
         <div className="cs-title">
           <h1>Owner Code Issuer</h1>
-          <p>2 Unlock Ways · 15,000 MMK All-Services VIP &amp; Collector Packs</p>
+          <p>Inquiries, payment checks and offline orders</p>
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <button
@@ -470,7 +441,7 @@ export default function AdminIssuer() {
                   saveStoredSecret(adminSecret, next);
                 }}
               />
-              Remember secret on this phone/browser (for 1-tap approvals from Telegram)
+              Remember secret on this device
             </label>
           </div>
 
@@ -580,50 +551,45 @@ export default function AdminIssuer() {
                 type="text"
                 data-testid="admin-ref-input"
                 value={paymentRef}
-                onChange={(e) => setPaymentRef(e.target.value)}
-                placeholder="KBZ-12345 or CLUB-..."
+                disabled={busy}
+                onChange={(e) => { setPaymentRef(e.target.value); setPaymentStatus(''); setIssued(null); }}
+                placeholder="Payment reference"
                 maxLength={120}
               />
             </label>
             <label className="cs-field">
               <span className="cs-label">Payment Channel</span>
-              <select value={channel} onChange={(e) => setChannel(e.target.value)}>
-                <option value="telegram">Telegram</option>
-                <option value="qr">QR / Bank Transfer</option>
-                <option value="manual">Manual Cash / Direct</option>
+              <select value={channel} disabled={busy} onChange={(e) => {
+                setChannel(e.target.value);
+                setIssued(null);
+                setError('');
+                setPaymentStatus('');
+                setPaymentRef('');
+              }}>
+                <option value="telegram">Telegram inquiry (unpaid)</option>
+                <option value="stripe">Stripe test payment</option>
+                {!inquiry && <option value="qr">QR / Bank Transfer</option>}
+                {!inquiry && <option value="manual">Manual Cash / Direct</option>}
               </select>
             </label>
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            {mode === 'club' && contactIsEmail && (
-              <button
-                type="button"
-                className="cs-btn cs-btn-primary"
-                style={{ background: '#0e6f53', borderColor: '#0e6f53', flex: '1 1 220px' }}
-                disabled={busy || autoEmailBusy}
-                onClick={handleIssueAndAutoEmail}
-                data-testid="admin-issue-email-n8n"
-              >
-                <Mail size={16} />
-                {autoEmailBusy ? 'Issuing & Emailing…' : `Issue & Auto-Email (${durationDays === 365 ? '1 Year' : durationDays === 30 ? '1 Month' : `${durationDays} days`})`}
+            {channel === 'stripe' ? (
+              <button type="button" className="cs-btn cs-btn-secondary" onClick={checkPayment}
+                disabled={busy || !adminSecret || !paymentRef.trim().startsWith('cs_test_')}>
+                <Search size={16} /> Check test payment
               </button>
-            )}
-            <button
-              type="submit"
-              className={mode === 'club' && contactIsEmail ? 'cs-btn cs-btn-secondary' : 'cs-btn cs-btn-primary'}
-              style={{ flex: '1 1 200px' }}
-              disabled={busy || autoEmailBusy}
-              data-testid="admin-issue-submit"
-            >
-              <KeyRound size={16} />
-              {busy ? 'Issuing Unlock Code…' : 'Confirm Paid & Issue Code'}
-            </button>
+            ) : offline ? (
+              <button type="submit" className="cs-btn cs-btn-primary" disabled={busy || !paymentRef.trim()}
+                data-testid="admin-issue-submit">
+                <KeyRound size={16} /> {busy ? 'Issuing...' : 'Confirm offline payment & issue code'}
+              </button>
+            ) : <small className="admin-note" data-testid="admin-inquiry">
+              <ShieldCheck size={14} /> Inquiry only. No verified payment, no code.
+            </small>}
           </div>
-
-          <small className="admin-note">
-            <ShieldCheck size={14} /> Only issue after confirming transfer in your KBZPay, PromptPay, or bank account.
-          </small>
+          {paymentStatus && <p role="status">{paymentStatus}</p>}
 
           {error && (
             <div className="cs-failed" role="alert">
@@ -678,12 +644,12 @@ export default function AdminIssuer() {
                   setInvoiceModal({
                     open: true,
                     data: {
-                      status: 'paid',
+                      status: 'pending',
                       currency: 'MMK',
                       customerName: memberName || '',
                       customerContact: contact || '',
                       paymentMethod: channel || 'KBZPay / WavePay',
-                      referenceCode: issued.code || '',
+                      referenceCode: paymentRef.trim(),
                       items: [{ id: 'item-1', description: itemDesc, qty: 1, unitPrice }],
                     },
                   });
@@ -787,7 +753,7 @@ export default function AdminIssuer() {
                         <button
                           type="button"
                           className="cs-btn cs-btn-secondary"
-                          disabled={statusBusyId === sub.id}
+                          disabled={sub.channel === 'stripe' || statusBusyId === sub.id}
                           onClick={() => handleToggleStatus(sub)}
                         >
                           {statusBusyId === sub.id

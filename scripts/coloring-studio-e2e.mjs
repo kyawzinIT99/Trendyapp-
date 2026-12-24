@@ -383,7 +383,7 @@ async function main() {
   {
     const adminUrl = new URL('?admin=1&mode=club&plan=club-yearly&name=Khin%20May&ref=CLUB-TEST', BASE).href;
     await s('Page.navigate', { url: adminUrl });
-    await waitFor(`document.readyState === 'complete' && !!document.querySelector('[data-testid="admin-issue-submit"]')`, 15000, 'admin issuer load');
+    await waitFor(`document.readyState === 'complete' && !!document.querySelector('[data-testid="admin-inquiry"]')`, 15000, 'admin inquiry load');
     const hex64 = '0123456789abcdef'.repeat(4);
     await typeInto('[data-testid="admin-secret-input"]', `TRENDY_PACKS_ADMIN_SECRET=${hex64}`);
     await waitFor(`document.querySelector('[data-testid="admin-secret-hint"]')?.textContent.includes('64 / 64')`, 5000, 'admin secret normalization');
@@ -397,7 +397,8 @@ async function main() {
       const hasLookup = !!document.querySelector('[data-testid="admin-member-lookup"]');
       const fits = document.documentElement.scrollWidth <= window.innerWidth;
       return plan === 'club-yearly' && name === 'Khin May' && ref === 'CLUB-TEST'
-        && secType === 'text' && secVal.length === 64 && hasLookup && fits;
+        && secType === 'text' && secVal.length === 64 && hasLookup && fits
+        && !document.querySelector('[data-testid="admin-issue-submit"], [data-testid="admin-issue-email-n8n"]');
     })()`);
     check('[admin-issuer] pre-fills, normalizes pasted secret, renders lookup & fits phone', adminOk);
   }

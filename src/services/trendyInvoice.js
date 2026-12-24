@@ -113,16 +113,16 @@ export function createDefaultInvoice(overrides = {}) {
   return {
     invoiceNumber: overrides.invoiceNumber || generateInvoiceNumber(),
     issueDate: overrides.issueDate || todayIsoDate(),
-    status: overrides.status || 'paid',
+    status: overrides.status || 'pending',
     currency,
     lang: overrides.lang === 'my' ? 'my' : 'en',
     customerName: overrides.customerName || '',
     customerContact: overrides.customerContact || '',
-    paymentMethod: overrides.paymentMethod || 'Card / Stripe',
+    paymentMethod: overrides.paymentMethod || '',
     referenceCode: overrides.referenceCode || '',
     discount: Number(overrides.discount) || 0,
     taxPercent: Number(overrides.taxPercent) || 0,
-    note: overrides.note ?? 'Thank you for creating with Trendy Studio! All digital unlocks are verified at trendyshop.app.',
+    note: overrides.note ?? 'Thank you for creating with Trendy Studio!',
     items: Array.isArray(overrides.items) && overrides.items.length > 0
       ? overrides.items.map((it, i) => ({
         id: it.id || `item-${i + 1}`,
@@ -329,7 +329,7 @@ export function buildInvoicePrintHtml(invoice, logoUrl = '/trendy-logo.png') {
       ${invoice.note ? `<p class="note">${escapeHtml(invoice.note)}</p>` : ''}
     </div>
     <footer class="foot">
-      <span>✓ Verified Trendy Studio Document</span>
+      <span>Trendy Studio Invoice</span>
       <span>trendyshop.app</span>
     </footer>
   </article>
@@ -640,7 +640,7 @@ export async function renderInvoicePngBlob(invoice) {
   ctx.fillStyle = '#0f766e';
   ctx.font = `700 18px ${font}`;
   ctx.textAlign = 'left';
-  ctx.fillText('✓ Verified Trendy Studio Invoice', pad + 48, footY + footH / 2);
+  ctx.fillText('Trendy Studio Invoice', pad + 48, footY + footH / 2);
   ctx.textAlign = 'right';
   ctx.fillStyle = '#47635b';
   ctx.fillText('trendyshop.app', pad + cardW - 48, footY + footH / 2);

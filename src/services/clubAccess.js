@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
-import { claimLaunchPass, redeemPackCode } from '../coloring/paidPacks.js';
-import { getNativeDeviceId } from './nativeDownload.js';
+import { redeemPackCode } from '../coloring/paidPacks.js';
 
 export const CLUB_STORAGE_KEY = 'trendy_club_member_v1';
 export const CLUB_LAST_CODE_KEY = 'trendy_club_last_code_v1';
-let launchPassAttempted = false;
 const inFlightVipCodes = new Set();
 let temporarySession = null;
 
@@ -88,15 +86,20 @@ export function isBirthdayTrackFree(trackId) {
   return FREE_BIRTHDAY_TRACKS.has(String(trackId || ''));
 }
 
+function isRetiredPass(session) {
+  return session?.planId === 'launch-60d' || session?.memberCode === 'LAUNCH-PASS';
+}
+
 export function isSessionValid(session, nowMs = Date.now()) {
   if (!session || typeof session !== 'object') return false;
   if (session.status != null && session.status !== 'active') return false;
-  if (!session.memberCode || !session.renewsAt) return false;
+  if (isRetiredPass(session) || !session.memberCode || !session.renewsAt) return false;
   const renewsMs = new Date(session.renewsAt).getTime();
   return Number.isFinite(renewsMs) && renewsMs > nowMs;
 }
 
 export function isLocalClubPreview() {
+  if (!import.meta.env?.DEV) return false;
   if (typeof window === 'undefined' || !window.location) return false;
   const host = window.location.hostname;
   if (host !== 'localhost' && host !== '127.0.0.1') return false;
@@ -110,6 +113,10 @@ export function readClubSession() {
     const raw = window.localStorage.getItem(CLUB_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
+    if (isRetiredPass(parsed)) {
+      window.localStorage.removeItem(CLUB_STORAGE_KEY);
+      return null;
+    }
     return isSessionValid(parsed) ? parsed : null;
   } catch {
     return null;
@@ -222,39 +229,17 @@ export function useClubAccess() {
   }, []);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    if (import.meta.env.VITE_MOBILE_APP !== '1') return undefined;
-    if (launchPassAttempted) return undefined;
-    if (isSessionValid(readClubSession())) return undefined;
-    if (extractVipCodeFromSearch(window.location.search)) return undefined;
-    launchPassAttempted = true;
-
-    let active = true;
-    getNativeDeviceId()
-      .then((deviceId) => {
-        if (!deviceId || !active) return null;
-        const platform = /iPad|iPhone|iPod/i.test(navigator.userAgent || '')
-          ? 'ios'
-          : (/Android/i.test(navigator.userAgent || '') ? 'android' : 'web');
-        return claimLaunchPass({ deviceId, platform });
-      })
-      .then((result) => {
-        if (!active || !result?.membership) return;
-        const m = result.membership;
-        if (m.status === 'active' && isSessionValid({ ...m, memberCode: result.memberCode })) {
-          const saved = saveClubSession(m, result.memberCode || 'LAUNCH-PASS');
-          if (active && saved) {
-            setSession(saved);
-            setAutoUnlockState({ status: 'unlocked', error: '' });
-          }
-        }
-      })
-      .catch(() => { /* offline or promo ended: stay cleanly on free tier */ });
-
-    return () => {
-      active = false;
+    if (!session?.renewsAt) return;
+    const checkExpiry = () => {
+      if (!readClubSession()) setSession(null);
     };
-  }, []);
+    const timer = window.setInterval(checkExpiry, 30000);
+    window.addEventListener('focus', checkExpiry);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', checkExpiry);
+    };
+  }, [session?.renewsAt]);
 
   useEffect(() => {
     if (!session?.stripeManaged) return;
@@ -299,12 +284,10 @@ export function useClubAccess() {
   }
 
   const activeValid = previewActive || isSessionValid(session);
-  const isLaunchPass = activeValid && session?.planId === 'launch-60d';
   const hasLiveVoice = previewActive || (isSessionValid(session) && String(session?.memberCode || '').startsWith('CLUB-'));
 
   return {
     isClub: activeValid,
-    isLaunchPass,
     hasLiveVoice,
     session,
     lastCode,

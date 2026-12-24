@@ -458,6 +458,7 @@ export function adminIssueClubSubscription({
   planId = 'club-monthly',
   memberName = '',
   contact = '',
+  paymentRef = '',
   channel = 'telegram',
   durationDays,
 } = {}) {
@@ -465,6 +466,7 @@ export function adminIssueClubSubscription({
   if (!secret) throw new Error('Admin secret is required.');
   const payload = {
     action: 'admin_issue_subscription',
+    paymentRef: String(paymentRef).trim(),
     planId,
     memberName: String(memberName || '').trim(),
     contact: String(contact || '').trim(),
@@ -521,18 +523,6 @@ export function adminSetSubscriptionStatus({
   );
 }
 
-export function claimLaunchPass({ deviceId = '', platform = 'android' } = {}) {
-  const cleanId = String(deviceId || '').trim();
-  if (cleanId.length < 8) {
-    throw new Error('Device ID unavailable.');
-  }
-  return callPaidPacksFunction({
-    action: 'claim_launch_pass',
-    deviceId: cleanId,
-    platform: String(platform || 'android').toLowerCase(),
-  });
-}
-
 export function requestLiveVoiceToken({ memberCode = '', feature = 'birthday_helper' } = {}) {
   const code = String(memberCode || '').trim().toUpperCase();
   if (!code.startsWith('CLUB-')) {
@@ -545,44 +535,9 @@ export function requestLiveVoiceToken({ memberCode = '', feature = 'birthday_hel
   });
 }
 
-const VIP_ISSUE_EMAIL_WEBHOOK = 'https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-vip-issue-email';
-
-export async function adminIssueAndEmailViaN8n({
-  adminSecret = '',
-  planId = 'club-monthly',
-  memberName = '',
-  buyerEmail = '',
-  paymentRef = '',
-  durationDays,
-} = {}) {
-  const secret = normalizeAdminSecret(adminSecret);
-  if (!secret) throw new Error('Admin secret is required.');
-  const cleanEmail = String(buyerEmail || '').trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-    throw new Error('Enter a valid customer email in Customer Contact first.');
-  }
-  const cleanPlan = planId === 'club-yearly' ? 'club-yearly' : 'club-monthly';
-  const days = Number.isFinite(Number(durationDays)) && Number(durationDays) > 0
-    ? Math.round(Number(durationDays))
-    : (cleanPlan === 'club-yearly' ? 365 : 30);
-
-  const response = await fetch(VIP_ISSUE_EMAIL_WEBHOOK, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-trendy-admin-secret': secret,
-    },
-    body: JSON.stringify({
-      buyerEmail: cleanEmail,
-      memberName: String(memberName || 'Trendy Family').trim().slice(0, 80),
-      planId: cleanPlan,
-      paymentRef: String(paymentRef || '').trim().slice(0, 80),
-      durationDays: days,
-    }),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data?.ok || !data?.memberCode) {
-    throw new Error(data?.message || data?.error || `n8n auto-email failed (${response.status})`);
-  }
-  return data;
+export function adminCheckPayment(adminSecret, sessionId) {
+  return callPaidPacksFunction(
+    { action: 'admin_check_payment', sessionId },
+    { 'x-trendy-admin-secret': normalizeAdminSecret(adminSecret) },
+  );
 }

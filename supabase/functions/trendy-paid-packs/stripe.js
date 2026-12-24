@@ -248,5 +248,15 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
     }
     return { received: true };
   }
-  return { status, webhook, startBook };
+  async function paymentStatus(sessionId) {
+    ready();
+    const { s, rule } = await purchase(sessionId);
+    const receipt = await store.stripeReceipt(s.id);
+    if (!receipt) return { payment: 'awaiting_webhook', delivery: 'not_sent' };
+    requireValue(receipt.product === rule.id);
+    if (receipt.state === 'revoked') return { payment: 'revoked', delivery: 'stopped' };
+    requireValue(['pending', 'sent'].includes(receipt.state));
+    return { payment: 'verified', product: rule.id, delivery: receipt.state };
+  }
+  return { status, webhook, startBook, paymentStatus };
 }

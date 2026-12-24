@@ -99,6 +99,27 @@ function setup(club = false) {
   return {sid,ref,charge,price,line,s,sub,invoice,config,verify,hook,order,member,refund,sent,store,post};
 }
 
+test('owner check is read-only, requires a verified webhook and never returns a code', async () => {
+  const f = setup();
+  const handler = createPaidPacksHandler({store:f.store, adminSecret:'owner', stripeSandbox:f.config,
+    fetchFn: async () => Response.json(f.s)});
+  const check = (secret = 'owner') => handler(new Request('https://test.invalid', {
+    method:'POST', headers:{ 'x-trendy-admin-secret':secret },
+    body: JSON.stringify({ action:'admin_check_payment',sessionId:f.sid }),
+  }));
+  assert.equal((await check('wrong')).status,401);
+  f.s.payment_status = 'unpaid';
+  assert.equal((await check()).status,402);
+  f.s.payment_status = 'paid';
+  assert.deepEqual(await (await check()).json(),{payment:'awaiting_webhook',delivery:'not_sent'});
+  assert.equal(f.order(),'');
+  assert.equal((await f.hook()).status,200);
+  assert.deepEqual(await (await check()).json(),{payment:'verified',product:pack,delivery:'sent'});
+  assert.equal((await f.refund(3500)).status,200);
+  assert.deepEqual(await (await check()).json(),{payment:'revoked',delivery:'stopped'});
+  assert.equal(f.sent.length,1);
+});
+
 test('interrupted redirect: webhook alone delivers one code without using a download', async () => {
   const f=setup();
   assert.equal((await f.hook()).status,200);

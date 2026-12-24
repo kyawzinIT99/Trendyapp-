@@ -79,13 +79,17 @@ test mode with real test Price IDs, a test clock, interrupted redirects, duplica
 mail verification and device checks. Public checkout is deliberately absent, even after tests pass.
 Production enablement needs a separate reviewed change and the owner's approval.
 
-## 4. Issue a manual unlock code (Telegram / QR Pay / Viber orders)
+## 4. Manual issue for independently confirmed offline orders only
+
+An inquiry or invoice draft is not proof of payment. Never wire an inquiry to manual issue.
+Use the owner-only admin_check_payment action with a Stripe test Checkout Session ID to
+check the original verified purchase and delivery status. Do not reissue on pending delivery.
 
 ```bash
 curl -X POST "https://<PROJECT_REF>.supabase.co/functions/v1/trendy-paid-packs" \
   -H "Content-Type: application/json" \
   -H "x-trendy-admin-secret: <TRENDY_PACKS_ADMIN_SECRET>" \
-  -d '{"action":"admin_issue","packId":"future-worlds-deluxe","channel":"telegram","buyerEmail":"parent@example.com","maxDownloads":15}'
+  -d '{"action":"admin_issue","packId":"future-worlds-deluxe","channel":"manual","paymentRef":"offline-example","buyerEmail":"parent@example.com","maxDownloads":15}'
 ```
 
 Send the returned `TRN-XXXX-XXXX` code to the buyer. They click **Unlock with code** in `/coloring/` to receive a 5-minute private PDF download link.

@@ -10,6 +10,14 @@ import {
   generateInvoiceNumber,
 } from '../src/services/trendyInvoice.js';
 
+test('a new invoice is not a payment confirmation', () => {
+  const draft = createDefaultInvoice();
+  assert.equal(draft.status, 'pending');
+  assert.equal(draft.paymentMethod, '');
+  assert.equal(draft.referenceCode, '');
+  assert.doesNotMatch(buildInvoicePrintHtml(draft), /Verified Trendy/);
+});
+
 test('generateInvoiceNumber returns INV-YYYYMMDD-XXXX format', () => {
   const num = generateInvoiceNumber(new Date(2026, 11, 23));
   assert.match(num, /^INV-20261223-[A-Z0-9]{4}$/);

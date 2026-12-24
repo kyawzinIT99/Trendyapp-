@@ -15,6 +15,8 @@ import {
 } from '../src/coloring/paidPacks.js';
 import {
   CLUB_LAST_CODE_KEY,
+  CLUB_STORAGE_KEY,
+  readClubSession,
   FREE_BIRTHDAY_SCENES,
   FREE_BIRTHDAY_TRACKS,
   FREE_PAINT_IDS,
@@ -191,16 +193,26 @@ test('admin_issue requires constant-time secret and issues unlock codes', async 
   }));
   assert.equal(denied.status, 401);
 
+  for (const channel of ['telegram', 'stripe', undefined]) {
+    for (const action of ['admin_issue', 'admin_issue_subscription']) {
+      const inquiry = await handler(makeReq({
+        headers: { 'x-trendy-admin-secret': 'super-secret-key' },
+        body: { action, channel, packId:'future-worlds-deluxe', paymentRef: 'inquiry', paid: true },
+      }));
+      assert.equal(inquiry.status, 403);
+    }
+  }
+  assert.equal(store.orders.length, 0);
   const granted = await handler(makeReq({
     headers: { 'x-trendy-admin-secret': 'super-secret-key' },
-    body: { action: 'admin_issue', packId: 'future-worlds-deluxe', channel: 'telegram', maxDownloads: 10 },
+    body: { action: 'admin_issue', packId: 'future-worlds-deluxe', channel: 'manual', paymentRef: 'offline-123', maxDownloads: 10 },
   }));
   assert.equal(granted.status, 201);
   const issued = await granted.json();
   assert.match(issued.unlockCode, /^TRN-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
   assert.equal(issued.unlockCode, generateUnlockCode(() => Uint8Array.from([0, 1, 2, 3, 4, 5, 6, 7])));
   assert.equal(store.orders.length, 1);
-  assert.equal(store.orders[0].channel, 'telegram');
+  assert.equal(store.orders[0].channel, 'manual');
 });
 
 test('each printable book code returns only the ordered edition', async () => {
@@ -212,7 +224,7 @@ test('each printable book code returns only the ordered edition', async () => {
   for (const { id } of FALLBACK_PAID_PACKS) {
     const issued = await handler(makeReq({
       headers: { 'x-trendy-admin-secret': adminSecret },
-      body: { action: 'admin_issue', packId: id, channel: 'telegram' },
+      body: { action: 'admin_issue', packId: id, channel: 'manual', paymentRef: 'offline-' + id },
     }));
     assert.equal(issued.status, 201);
     const { unlockCode } = await issued.json();
@@ -355,7 +367,7 @@ test('club subscription issuing, multi-pack CLUB redeem, expiry check, and feedb
 
   const issueRes = await handler(makeReq({
     headers: { 'x-trendy-admin-secret': 'club-admin-secret' },
-    body: { action: 'admin_issue_subscription', planId: 'club-monthly', memberName: 'May', durationDays: 30 },
+    body: { action: 'admin_issue_subscription', planId: 'club-monthly', memberName: 'May', durationDays: 30, channel:'qr', paymentRef:'bank-123' },
   }));
   assert.equal(issueRes.status, 201);
   const issued = await issueRes.json();
@@ -616,12 +628,76 @@ test('claim_launch_pass grants 60-day pass once per device, never resets, respec
   const rv = await post({ action: 'live_voice_token', memberCode: d1.memberCode, feature: 'story_buddy' });
   assert.equal(rv.status, 403);
 
-  // 4) Global kill-switch blocks new devices while keeping existing device readable
+  // 4) A disabled promotion never returns an active pass, even to a previous device.
   setting = { key: 'launch_pass_60d', enabled: false, days: 60 };
   const rNew = await post({ action: 'claim_launch_pass', deviceId: 'android-newdevice9999', platform: 'android' });
   assert.equal(rNew.status, 403);
   const rExisting = await post({ action: 'claim_launch_pass', deviceId: 'android-abc123456789', platform: 'android' });
-  assert.equal(rExisting.status, 200);
+  assert.equal(rExisting.status, 403);
+  assert.equal((await rExisting.json()).membership, undefined);
+  assert.equal(passes.size, 1);
+});
+
+test('retiring a cached launch pass preserves paid VIP, free content and unrelated storage', () => {
+  const saved = globalThis.window;
+  const values = new Map([[CLUB_LAST_CODE_KEY, 'CLUB-ABCD-2345'], ['art', 'saved']]);
+  globalThis.window = { localStorage: {
+    getItem: key => values.get(key), removeItem: key => values.delete(key),
+  } };
+  try {
+    const base = { status: 'active', renewsAt: new Date(Date.now() + 86400000).toISOString() };
+    for (const promo of [{ memberCode:'LAUNCH-PASS' }, { memberCode:'old', planId:'launch-60d' }]) {
+      values.set(CLUB_STORAGE_KEY, JSON.stringify({ ...base, ...promo }));
+      assert.equal(readClubSession(), null);
+      assert.equal(values.has(CLUB_STORAGE_KEY), false);
+    }
+    const paid = { ...base, memberCode:'CLUB-ABCD-2345', planId:'club-monthly' };
+    values.set(CLUB_STORAGE_KEY, JSON.stringify(paid));
+    assert.deepEqual(readClubSession(), paid);
+    assert.equal(values.get(CLUB_LAST_CODE_KEY), paid.memberCode);
+    assert.equal(values.get('art'), 'saved');
+    assert.equal(isStoryFree('valley'), true);
+    assert.equal(isBirthdaySceneFree('space'), true);
+  } finally {
+    if (saved === undefined) delete globalThis.window;
+    else globalThis.window = saved;
+  }
+});
+
+test('iOS pass: native only, original expiry, no reset after expiry or revocation', async () => {
+  let row;
+  let time = Date.UTC(2026, 0, 1);
+  let config = null;
+  const handler = createPaidPacksHandler({
+    now: () => new Date(time),
+    store: {
+      getAppSetting: async () => config,
+      findLaunchPass: async () => row,
+      createLaunchPass: async pass => (row = pass),
+    },
+  });
+  const claim = (origin = 'capacitor://localhost', deviceId = 'ios-0123456789abcdef') =>
+    handler(makeReq({ origin, body: { action: 'claim_launch_pass', deviceId, platform: 'ios', days: 365 } }));
+  assert.equal((await claim()).status, 503);
+  config = { enabled: true, days: 60 };
+  assert.equal((await claim('https://trendyshop.app')).status, 403);
+  assert.equal((await claim('https://localhost')).status, 403);
+  assert.equal((await claim(undefined, 'android-12345678')).status, 403);
+  assert.equal(row, undefined);
+  const first = await (await claim()).json();
+  assert.equal(first.membership.daysRemaining, 60);
+  assert.equal(row.platform, 'ios');
+  assert.match(row.device_id, /^[a-f0-9]{64}$/);
+  time += 86400000;
+  assert.equal((await (await claim()).json()).membership.daysRemaining, 59);
+  row.status = 'revoked';
+  assert.equal((await (await claim()).json()).membership.status, 'revoked');
+  row.status = 'active';
+  time += 59 * 86400000;
+  const expired = await (await claim()).json();
+  assert.equal(expired.isNew, false);
+  assert.equal(expired.membership.status, 'expired');
+  assert.equal(expired.membership.renewsAt, first.membership.renewsAt);
 });
 
 test('payment metadata alone cannot activate Club', async () => {
@@ -769,7 +845,7 @@ test('claim_launch_pass tracks open_count and sends one-time milestone alert whe
 
   const post = (body) => handler(new Request('https://example.supabase.co/functions/v1/trendy-paid-packs', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Origin: 'https://trendyshop.app' },
+    headers: { 'Content-Type': 'application/json', Origin: 'https://localhost' },
     body: JSON.stringify(body),
   }));
 

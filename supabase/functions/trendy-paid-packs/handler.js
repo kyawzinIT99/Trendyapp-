@@ -13,7 +13,13 @@ const DEFAULT_ALLOWED_ORIGINS = [
 
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_BODY_BYTES = 16 * 1024;
-const ALLOWED_CHANNELS = new Set(['manual', 'stripe', 'telegram', 'qr']);
+function manualChannel(body) {
+  const ref = cleanText(body.paymentRef, 140);
+  if (!['manual', 'qr'].includes(body.channel) || !ref || /^(?:cs_|pi_|ch_|sub_|in_)/i.test(ref)) {
+    throw new RequestError(403, 'An offline payment reference is required. Online orders are provider-managed.');
+  }
+  return body.channel;
+}
 const ALLOWED_SUB_STATUSES = new Set(['active', 'paused', 'cancelled']);
 const ALLOWED_CLUB_PLANS = new Map([
   ['club-monthly', 30],
@@ -350,8 +356,7 @@ export function createPaidPacksHandler({
       throw new RequestError(404, 'Active pack not found.');
     }
 
-    const rawChannel = cleanText(body.channel, 20) || 'manual';
-    const channel = ALLOWED_CHANNELS.has(rawChannel) ? rawChannel : 'manual';
+    const channel = manualChannel(body);
     const maxDownloadsRaw = Number(body.maxDownloads ?? 15);
     const maxDownloads = Number.isInteger(maxDownloadsRaw) && maxDownloadsRaw > 0 && maxDownloadsRaw <= 100
       ? maxDownloadsRaw
@@ -389,6 +394,7 @@ export function createPaidPacksHandler({
 
   async function handleAdminIssueSubscription(request, body, origin) {
     assertAdminSecret(request);
+    const channel = manualChannel(body);
     if (typeof store.createSubscription !== 'function') {
       throw new RequestError(501, 'Subscriptions store is not configured.');
     }
@@ -403,8 +409,6 @@ export function createPaidPacksHandler({
       ? durationRaw
       : defaultDays;
 
-    const rawChannel = cleanText(body.channel, 20) || 'telegram';
-    const channel = ALLOWED_CHANNELS.has(rawChannel) ? rawChannel : 'telegram';
     const startedAt = now();
     const renewsAt = new Date(startedAt.getTime() + durationDays * 86400000).toISOString();
 
@@ -659,8 +663,21 @@ export function createPaidPacksHandler({
       throw new RequestError(400, 'Invalid device identifier.');
     }
     const rawPlatform = cleanText(body.platform, 16).toLowerCase();
-    const platform = ['android', 'ios', 'web'].includes(rawPlatform) ? rawPlatform : 'android';
+    const platform = rawPlatform;
+    const expectedOrigin = { android: 'https://localhost', ios: 'capacitor://localhost' };
+    if (!Object.hasOwn(expectedOrigin, platform) || expectedOrigin[platform] !== origin ||
+        !rawDeviceId.startsWith(platform + '-')) {
+      throw new RequestError(403, 'The free pass is for the installed mobile app.');
+    }
     const deviceHash = await hashDeviceId(rawDeviceId);
+
+    const setting = await store.getAppSetting?.('launch_pass_60d');
+    if (!setting || !Number.isInteger(setting.days) || setting.days < 1 || setting.days > 365) {
+      throw new RequestError(503, 'Free pass settings unavailable.');
+    }
+    if (setting.enabled !== true) {
+      return json(403, { ok: false, disabled: true, error: 'The free 2-month launch pass promo has ended.' }, origin);
+    }
 
     const existing = await store.findLaunchPass(deviceHash);
     const currentDate = now();
@@ -718,20 +735,6 @@ export function createPaidPacksHandler({
       return json(200, toPayload(existing, false), origin);
     }
 
-    let setting = { enabled: true, days: 60 };
-    if (typeof store.getAppSetting === 'function') {
-      const fetched = await store.getAppSetting('launch_pass_60d');
-      if (fetched) {
-        setting = {
-          enabled: fetched.enabled !== false,
-          days: Math.max(1, Math.min(365, Math.round(Number(fetched.days) || 60))),
-        };
-      }
-    }
-    if (!setting.enabled) {
-      return json(403, { ok: false, disabled: true, error: 'The free 2-month launch pass promo has ended.' }, origin);
-    }
-
     const startedAt = currentDate.toISOString();
     const expiresAt = new Date(currentDate.getTime() + setting.days * 86400000).toISOString();
     const created = await store.createLaunchPass({
@@ -741,14 +744,11 @@ export function createPaidPacksHandler({
       expires_at: expiresAt,
       status: 'active',
     });
+    // Concurrent first opens share the winning insert and its original expiry.
+    const saved = created || await store.findLaunchPass(deviceHash);
+    if (!saved) throw new RequestError(503, 'Free pass could not be confirmed.');
     await maybeNotifyMilestone();
-    return json(201, toPayload(created || {
-      device_id: deviceHash,
-      platform,
-      started_at: startedAt,
-      expires_at: expiresAt,
-      status: 'active',
-    }, true), origin);
+    return json(created ? 201 : 200, toPayload(saved, Boolean(created)), origin);
   }
 
   return async function handleRequest(request) {
@@ -787,6 +787,10 @@ export function createPaidPacksHandler({
       if (action === 'redeem') return await handleRedeem(body, origin);
       if (action === 'book_checkout') return json(200, await stripe.startBook(body, origin), origin);
       if (action === 'verify_stripe') return json(200, await stripe.status(body), origin);
+      if (action === 'admin_check_payment') {
+        assertAdminSecret(request);
+        return json(200, await stripe.paymentStatus(body.sessionId), origin);
+      }
       if (action === 'admin_issue') return await handleAdminIssue(request, body, origin);
       if (action === 'admin_issue_subscription') {
         return await handleAdminIssueSubscription(request, body, origin);

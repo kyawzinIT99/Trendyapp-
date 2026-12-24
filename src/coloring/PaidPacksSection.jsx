@@ -35,7 +35,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const uiLang = readStudioLang(lang);
   const tr = (k, v) => tStudio(uiLang, k, v);
   const my = uiLang === 'my';
-  const { isClub, isLaunchPass, session, lastCode, autoUnlockState, signOutClub } = useClubAccess();
+  const { isClub, session, lastCode, autoUnlockState, signOutClub } = useClubAccess();
   const [packs, setPacks] = useState([]);
   const [loadingPacks, setLoadingPacks] = useState(true);
   const [copiedClubCode, setCopiedClubCode] = useState(false);
@@ -233,21 +233,11 @@ export default function PaidPacksSection({ lang = 'en' }) {
           <Crown size={20} />
         </span>
         <div className="studio-mobile-vip-copy">
-          <h2>
-            {isLaunchPass
-              ? (my ? 'အခမဲ့ ၂ လ Launch Pass ဖွင့်ပြီးပါပြီ' : 'Free 2-Month Pass Active')
-              : isClub
-                ? tr('vip_active_title')
-                : (isNativeMobile
-                  ? (my ? 'အခမဲ့ ၂ လ စမ်းသပ်ခွင့်' : 'Free 2-Month Launch Pass')
-                  : 'Trendy Club VIP')}
-          </h2>
+          <h2>{isClub ? tr('vip_active_title') : 'Trendy Club VIP'}</h2>
           <p>
-            {isLaunchPass
-              ? `${session?.renewsAt ? `${my ? 'သက်တမ်းကုန်ရက်' : 'Ends'} ${session.renewsAt.slice(0, 10)} · ` : ''}${my ? 'ပုံ ၇၉ · ပုံပြင် ၃၅ · MP4 ဗီဒီယို အားလုံးဖွင့်ပြီး' : 'All 79 pics · 35 stories · HD MP4 unlocked'}`
-              : isClub
-                ? `${session?.memberCode ? `${session.memberCode}` : (my ? 'အကန့်အသတ်မရှိ သုံးနိုင်ပါပြီ' : 'All studios unlocked')}${session?.renewsAt ? ` · ${session.renewsAt.slice(0, 10)}` : ''}`
-                : tr('vip_card_sub')}
+            {isClub
+              ? [session?.memberCode, session?.renewsAt?.slice(0, 10)].filter(Boolean).join(' · ')
+              : isNativeMobile ? tr('vip_note_mobile') : tr('vip_card_sub')}
           </p>
         </div>
       </div>
@@ -260,7 +250,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
         </p>
       )}
 
-      {isClub && !isLaunchPass ? (
+      {isClub ? (
         <div className="studio-mobile-vip-actions">
           {session?.memberCode && (
             <button
@@ -331,7 +321,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
             <KeyRound size={15} />
             {tr('vip_enter_code')}
           </button>
-          <button
+          {!isNativeMobile && <button
             type="button"
             role="tab"
             aria-selected={mobileTab === 'register'}
@@ -344,11 +334,11 @@ export default function PaidPacksSection({ lang = 'en' }) {
           >
             <Send size={15} />
             {tr('vip_register_email')}
-          </button>
+          </button>}
         </div>
       )}
 
-      {unlockOpen && (!isClub || isLaunchPass) && mobileTab === 'code' && (
+      {unlockOpen && !isClub && mobileTab === 'code' && (
         <form id="vip-unlock" className="studio-mobile-vip-form" onSubmit={handleRedeem}>
           <div className="studio-mobile-vip-input-row">
             <input
@@ -374,7 +364,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
           {error && <p className="studio-unlock-error" role="alert">{error}</p>}
         </form>
       )}
-      {unlockOpen && (!isClub || isLaunchPass) && mobileTab === 'register' && (
+      {!isNativeMobile && unlockOpen && !isClub && mobileTab === 'register' && (
         <form
           className="studio-mobile-vip-form studio-mobile-vip-register"
           onSubmit={async (e) => {
@@ -387,16 +377,14 @@ export default function PaidPacksSection({ lang = 'en' }) {
             setRegBusy(true);
             setRegStatus(null);
             try {
-              const platform = isNativeMobile
-                ? (/Android/i.test(navigator.userAgent || '') ? 'android' : 'ios')
-                : 'web';
               const res = await fetch('https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-vip-request', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   buyerEmail: email,
                   memberName: regName.trim() || 'Trendy Family',
-                  platform,
+                  platform: 'web',
+                  requestType: 'inquiry',
                 }),
               });
               const data = await res.json().catch(() => ({}));
@@ -407,13 +395,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
               setRegName('');
               setRegStatus({
                 ok: true,
-                text: isNativeMobile
-                  ? (my
-                    ? `✅ မှတ်ပုံတင်ပြီးပါပြီ (${data.requestRef || 'OK'}) — အခမဲ့ ဖွင့်ခွင့်ကုဒ်ကို ${email} သို့ အီးမေးလ်ဖြင့် ပို့ပေးပါမည်။`
-                    : `✅ Registered (${data.requestRef || 'OK'}) — your free unlock code will be emailed to ${email}.`)
-                  : (my
-                    ? `✅ မှတ်ပုံတင်ပြီးပါပြီ (${data.requestRef || 'OK'}) — အတည်ပြုပြီးပါက VIP ကုဒ်ကို ${email} သို့ အလိုအလျောက် ပို့ပေးပါမည်။`
-                    : `✅ Registered (${data.requestRef || 'OK'}) — your VIP code will be emailed to ${email} once confirmed.`),
+                text: my ? 'စုံစမ်းမှုကို လက်ခံရရှိပါပြီ။ ငွေပေးချေမှု အတည်ပြုချက် မဟုတ်ပါ။'
+                  : 'Request received. This is not a payment confirmation.',
               });
             } catch (err) {
               setRegStatus({ ok: false, text: err.message });
@@ -456,7 +439,6 @@ export default function PaidPacksSection({ lang = 'en' }) {
         </form>
       )}
 
-      {!isClub && isNativeMobile && <p className="studio-mobile-vip-note">{tr('vip_note_mobile')}</p>}
       {checkoutNotice && <p role="status">{checkoutNotice}</p>}
 
       {isClub && error && <p className="studio-unlock-error" role="alert">{error}</p>}

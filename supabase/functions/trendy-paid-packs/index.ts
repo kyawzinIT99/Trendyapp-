@@ -157,7 +157,7 @@ const store = {
 
   async updateSubscriptionStatus(subscriptionId, status) {
     const rows = await restFetch(
-      `studio_subscriptions?id=eq.${encodeURIComponent(subscriptionId)}`,
+      `studio_subscriptions?channel=neq.stripe&id=eq.${encodeURIComponent(subscriptionId)}`,
       {
         method: 'PATCH',
         headers: { Prefer: 'return=representation' },
@@ -253,10 +253,10 @@ const store = {
   async createLaunchPass(row) {
     const rows = await restFetch('studio_launch_passes', {
       method: 'POST',
-      headers: { Prefer: 'return=representation' },
+      headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
       body: JSON.stringify(row),
     });
-    return rows?.[0] || row;
+    return rows?.[0] || null;
   },
 
   async createFeedback(feedback) {

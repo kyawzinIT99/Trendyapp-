@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogOut, User, Tag, Gift, Cake, Palette, BookOpen
+  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogOut, User, Tag, Gift, Cake, Palette, BookOpen, Pencil, Globe
 } from 'lucide-react';
 import { LANGS, useI18n } from '../services/i18n.jsx';
 
@@ -33,6 +33,11 @@ export function MobileHeader({
     { id: 'orders',   label: t('nav.orders'),  Icon: Package,     badge: ordersCount > 0 ? ordersCount : null },
     { id: 'saved',    label: t('nav.saved'),   Icon: Heart,       badge: favoritesCount > 0 ? favoritesCount : null },
     { id: 'bag',      label: t('nav.bag'),     Icon: ShoppingBag, badge: cartCount > 0 ? cartCount : null },
+  ];
+
+  const studioLinks = [
+    { href: './coloring/?draw=1&lang=' + (my ? 'my' : 'en'), label: my ? 'ပုံဆွဲနှင့် ရောင်စုံခြစ်ခန်း' : 'Drawing Studio', Icon: Pencil },
+    { href: './translate/', label: my ? 'တိုက်ရိုက်ဘာသာပြန် AI' : 'Live Translate AI', Icon: Globe },
   ];
 
   const handleNavPick = (tabId) => {
@@ -274,6 +279,27 @@ export function MobileHeader({
                   NEW
                 </span>
               </a>
+              {studioLinks.map(({ href, label, Icon }) => (
+                <a
+                  key={href}
+                  href={href}
+                  onClick={() => setMenuOpen(false)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '11px 12px',
+                    borderRadius: 12,
+                    color: '#171914',
+                    fontSize: '0.86rem',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                  }}
+                >
+                  <Icon size={17} strokeWidth={1.9} />
+                  <span>{label}</span>
+                </a>
+              ))}
             </nav>
 
             <div style={{ marginTop: 'auto', paddingTop: 14, borderTop: '1px solid rgba(28,25,23,0.08)', display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -1,8 +1,7 @@
 import { pictureCard } from './painted.js';
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight, BookOpen, BookPlus, CakeSlice, Download, Eye, Film, Globe, Languages,
-  Menu, Palette, Paintbrush, Pencil, Send, ShoppingBag, X,
+  ArrowRight, BookPlus, Download, Eye, Film, Palette, Paintbrush, Send, ShoppingBag,
 } from 'lucide-react';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
 import { gifts, storyPath, sources } from '../gift/offers.js';
@@ -20,8 +19,7 @@ import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import StudioLangPicker from '../components/StudioLangPicker.jsx';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
-import { openNativeTranslateWeb, saveUrlFile } from '../services/nativeDownload.js';
-import { readSavedTranslateCode } from '../translate/translateApi.js';
+import { saveUrlFile } from '../services/nativeDownload.js';
 import './studio-home.css';
 
 const params = new URLSearchParams(location.search);
@@ -180,7 +178,6 @@ export default function StudioHome() {
   const [libSavedId, setLibSavedId] = useState('');
   const [previewBook, setPreviewBook] = useState(null);
   const [joinerOpen, setJoinerOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [bookFilter, setBookFilter] = useState('all'); // all | free | vip | ai
   const [aiStoryIds, setAiStoryIds] = useState([]);
   const [uiLang, setUiLang] = useState(() => readStudioLang(lang));
@@ -191,9 +188,6 @@ export default function StudioHome() {
     return { streak: prog.streakDays, painted, badges, totalBadges: 6 };
   });
   const pics = expanded ? PICTURES : featured.map(id => PICTURES.find(p => p.artId === id));
-  const other = new URLSearchParams({ lang: my ? 'en' : 'my' });
-  if (storiesView) other.set('view', 'stories');
-  if (via !== 'other') other.set('via', via);
   useEffect(() => {
     document.documentElement.lang = lang;
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -214,12 +208,6 @@ export default function StudioHome() {
       })
       .catch(() => {});
   }, []);
-  useEffect(() => {
-    if (!menuOpen) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [menuOpen]);
 
   const filteredBooks = gifts.filter((gift) => {
     if (bookFilter === 'free') return isStoryFree(gift.id);
@@ -240,7 +228,7 @@ export default function StudioHome() {
     <InAppBrowserBanner lang={lang} />
     <header className="studio-top">
       <div className="studio-width">
-        <a className="studio-brand" href={pageFile + '?lang=' + uiLang}><Palette size={28} strokeWidth={2.4} />Trendy</a>
+        <a className="studio-brand" href={isNativeMobile ? pageFile + '?lang=' + uiLang : '/'}><Palette size={28} strokeWidth={2.4} />Trendy</a>
         <div className="studio-links">
           <StudioLangPicker lang={uiLang} onChange={(next) => setUiLang(next)} />
           <a
@@ -254,122 +242,9 @@ export default function StudioHome() {
           >
             {isClub ? '🌟 VIP' : tStudio(uiLang, 'vip_btn')}
           </a>
-          {!isNativeMobile && (
-            <button
-              type="button"
-              className="studio-burger-btn"
-              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={menuOpen}
-              aria-controls="studio-burger-drawer"
-              onClick={() => setMenuOpen((v) => !v)}
-              data-testid="studio-burger-btn"
-            >
-              {menuOpen ? <X size={20} /> : <Menu size={20} />}
-              <span>{tStudio(uiLang, 'menu_label')}</span>
-            </button>
-          )}
         </div>
       </div>
     </header>
-    {!isNativeMobile && menuOpen && (
-      <div
-        className="studio-drawer-backdrop"
-        onClick={() => setMenuOpen(false)}
-        aria-hidden="true"
-      />
-    )}
-    {!isNativeMobile && (
-    <aside
-      id="studio-burger-drawer"
-      className={`studio-drawer ${menuOpen ? 'is-open' : ''}`}
-      aria-label="Studio navigation"
-      aria-hidden={!menuOpen}
-    >
-      <div className="studio-drawer-head">
-        <strong className="studio-drawer-brand"><Palette size={22} />Trendy Studio</strong>
-        <button type="button" className="studio-drawer-close" onClick={() => setMenuOpen(false)} aria-label="Close menu">
-          <X size={20} />
-        </button>
-      </div>
-      <nav className="studio-drawer-nav" aria-label="Studio">
-        <a href={pageFile + '?paint=1&lang=' + uiLang + '&theme=all-pictures'} data-activity="paint" onClick={() => setMenuOpen(false)}>
-          <Paintbrush />
-          <span><strong>{tStudio(uiLang, 'start_painting')}</strong><small>{tStudio(uiLang, 'drawer_paint_sub')}</small></span>
-        </a>
-        <a href={pageFile + '?draw=1&lang=' + uiLang} data-activity="paint" onClick={() => setMenuOpen(false)}>
-          <Pencil />
-          <span><strong>{tStudio(uiLang, 'draw_title')}</strong><small>{tStudio(uiLang, 'drawer_draw_sub')}</small></span>
-        </a>
-        <a href="#books" onClick={() => setMenuOpen(false)}>
-          <BookOpen />
-          <span><strong>{tStudio(uiLang, 'storybooks')}</strong><small>{tStudio(uiLang, 'drawer_stories_sub')}</small></span>
-        </a>
-        <a href={pageFile + '?book=1&lang=' + uiLang} data-activity="book" onClick={() => setMenuOpen(false)}>
-          <BookPlus />
-          <span><strong>{tStudio(uiLang, 'create_book')}</strong><small>{tStudio(uiLang, 'drawer_book_sub')}</small></span>
-        </a>
-        <a href={(isNativeMobile ? '../birthday/index.html' : '../birthday/') + '?lang=' + uiLang} data-activity="birthday" onClick={() => setMenuOpen(false)}>
-          <CakeSlice />
-          <span><strong>{tStudio(uiLang, 'bd_title')}</strong><small>{tStudio(uiLang, 'drawer_birthday_sub')}</small></span>
-        </a>
-        <a
-          href="#join-videos"
-          onClick={(e) => {
-            e.preventDefault();
-            setMenuOpen(false);
-            setJoinerOpen(true);
-          }}
-        >
-          <Film />
-          <span>
-            <strong>{uiLang === 'my' ? 'ဗီဒီယို ၂ ခု ဆက်မည်' : 'Join 2 Videos'}</strong>
-            <small>{uiLang === 'my' ? 'မွေးနေ့ကတ် + ဗီဒီယို ၁ ဖိုင်တည်းပေါင်း' : 'Merge 2 MP4 clips on-device'}</small>
-          </span>
-        </a>
-        <a
-          href={isNativeMobile ? '../translate/index.html' : '../translate/'}
-          onClick={(e) => {
-            setMenuOpen(false);
-            if (isNativeMobile && openNativeTranslateWeb(readSavedTranslateCode())) {
-              e.preventDefault();
-            }
-          }}
-        >
-          <Globe />
-          <span><strong>{tStudio(uiLang, 'drawer_translate')}</strong><small>{tStudio(uiLang, 'drawer_translate_sub')}</small></span>
-        </a>
-        {import.meta.env.VITE_MOBILE_APP !== '1' && (
-          <a href="/">
-            <ShoppingBag />
-            <span><strong>{my ? 'စာအုပ်နမူနာ' : 'Book previews'}</strong><small>{tStudio(uiLang, 'drawer_buy_sub')}</small></span>
-          </a>
-        )}
-      </nav>
-      <div className="studio-drawer-foot">
-        <a
-          className="studio-drawer-vip"
-          href="#vip-unlock"
-          onClick={(e) => {
-            e.preventDefault();
-            setMenuOpen(false);
-            window.dispatchEvent(new Event('trendy-open-unlock'));
-          }}
-        >
-          {isClub ? tStudio(uiLang, 'vip_active_btn') : tStudio(uiLang, 'vip_unlock_btn')}
-        </a>
-        <div className="studio-drawer-utils">
-          <a href={'./?' + other} lang={my ? 'en' : 'my'} onClick={() => setMenuOpen(false)}>
-            <Languages />{my ? 'English' : 'မြန်မာ'}
-          </a>
-          {import.meta.env.VITE_MOBILE_APP !== '1' && (
-            <a href="../" onClick={() => setMenuOpen(false)}>
-              <ShoppingBag />{my ? 'Trendy ဆိုင်' : 'Trendy Shop'}
-            </a>
-          )}
-        </div>
-      </div>
-    </aside>
-    )}
     <main className="studio-width">
       {!storiesView && (
       <section className="studio-banner">

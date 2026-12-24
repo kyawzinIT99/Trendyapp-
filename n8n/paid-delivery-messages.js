@@ -16,6 +16,11 @@ const products = {
   'world-pyramids': ['Camels and Pyramids', 'book'],
   'world-paris': ['Cupcakes in Paris', 'book'],
   'world-rainforest': ['Toucan Treetops', 'book'],
+  'world-dinosaurs': ['Dinosaur Valley', 'book'],
+  'world-dragons': ['The Dragon Castle', 'book'],
+  'world-pandas': ['Pandas in the Bamboo', 'book'],
+  'world-tulips': ['Tulips and Windmills', 'book'],
+  'world-peacocks': ['Peacocks in Jaipur', 'book'],
 };
 const text = v => typeof v === 'string' ? v.trim() : '';
 const esc = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');

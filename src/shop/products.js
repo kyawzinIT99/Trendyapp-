@@ -22,6 +22,11 @@ export const PRODUCTS = {
   'world-pyramids': book('pyramids', 'Camels and Pyramids', 'ကုလားအုတ်နှင့် ပိရမစ်များ', 'Giza'),
   'world-paris': book('paris', 'Cupcakes in Paris', 'ပဲရစ်က ကပ်ကိတ်များ', 'Paris'),
   'world-rainforest': book('rainforest', 'Toucan Treetops', 'သစ်ပင်ထိပ်က တူးကန်ငှက်များ', 'The Amazon'),
+  'world-dinosaurs': book('dinosaurs', 'Dinosaur Valley', 'ဒိုင်နိုဆော ချိုင့်ဝှမ်း', 'Alberta'),
+  'world-dragons': book('dragons', 'The Dragon Castle', 'နဂါးရဲတိုက်', 'Conwy'),
+  'world-pandas': book('pandas', 'Pandas in the Bamboo', 'ဝါးတောထဲက ပန်ဒါများ', 'Sichuan'),
+  'world-tulips': book('tulips', 'Tulips and Windmills', 'ကျူးလစ်ပန်းနှင့် လေရဟတ်များ', 'Lisse'),
+  'world-peacocks': book('peacocks', 'Peacocks in Jaipur', 'ဂျိုင်ပူရ်က ဥဒေါင်းများ', 'Jaipur'),
   'cozy-cute-bold-easy': {
     kind: 'pack', currency: 'thb', amount: 6900, image: '/previews/cozy-cute-bold-easy-1.webp',
     en: 'Cozy & Cute Bold & Easy Pack', my: 'ချစ်စရာ Cozy & Cute ဆေးခြယ်စာအုပ်',
@@ -40,7 +45,8 @@ export const PRODUCTS = {
 export const CLUB_PRODUCTS = ['club-monthly', 'club-yearly'];
 // Printable books on real sale. The server keeps its own list and refuses anything else.
 export const BOOKS_ON_SALE = ['cozy-cute-bold-easy', 'world-lanterns', 'world-bagan', 'world-fuji', 'world-reef', 'world-moon',
-  'world-penguins', 'world-safari', 'world-pyramids', 'world-paris', 'world-rainforest'];
+  'world-penguins', 'world-safari', 'world-pyramids', 'world-paris', 'world-rainforest',
+  'world-dinosaurs', 'world-dragons', 'world-pandas', 'world-tulips', 'world-peacocks'];
 
 export function formatPrice({ currency, amount, interval }, my = false) {
   const value = amount / 100;

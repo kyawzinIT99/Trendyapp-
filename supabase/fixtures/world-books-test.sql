@@ -12,7 +12,12 @@ values
   ('world-safari','Giraffes at Sunrise','နေထွက်ချိန်က သစ်ကုလားအုတ်များ',24,'/shop-books/safari-1.jpg','world/safari-A4.pdf',true),
   ('world-pyramids','Camels and Pyramids','ကုလားအုတ်နှင့် ပိရမစ်များ',24,'/shop-books/pyramids-1.jpg','world/pyramids-A4.pdf',true),
   ('world-paris','Cupcakes in Paris','ပဲရစ်က ကပ်ကိတ်များ',24,'/shop-books/paris-1.jpg','world/paris-A4.pdf',true),
-  ('world-rainforest','Toucan Treetops','သစ်ပင်ထိပ်က တူးကန်ငှက်များ',24,'/shop-books/rainforest-1.jpg','world/rainforest-A4.pdf',true);
+  ('world-rainforest','Toucan Treetops','သစ်ပင်ထိပ်က တူးကန်ငှက်များ',24,'/shop-books/rainforest-1.jpg','world/rainforest-A4.pdf',true),
+  ('world-dinosaurs','Dinosaur Valley','ဒိုင်နိုဆော ချိုင့်ဝှမ်း',24,'/shop-books/dinosaurs-1.jpg','world/dinosaurs-A4.pdf',true),
+  ('world-dragons','The Dragon Castle','နဂါးရဲတိုက်',24,'/shop-books/dragons-1.jpg','world/dragons-A4.pdf',true),
+  ('world-pandas','Pandas in the Bamboo','ဝါးတောထဲက ပန်ဒါများ',24,'/shop-books/pandas-1.jpg','world/pandas-A4.pdf',true),
+  ('world-tulips','Tulips and Windmills','ကျူးလစ်ပန်းနှင့် လေရဟတ်များ',24,'/shop-books/tulips-1.jpg','world/tulips-A4.pdf',true),
+  ('world-peacocks','Peacocks in Jaipur','ဂျိုင်ပူရ်က ဥဒေါင်းများ',24,'/shop-books/peacocks-1.jpg','world/peacocks-A4.pdf',true);
 
 insert into public.paid_packs
   (id, title_en, title_my, price_thb, page_count, cover_path, storage_path, active)

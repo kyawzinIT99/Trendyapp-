@@ -1,5 +1,5 @@
 // n8n Code node "Check limits". Anyone can type any address into Register Email, so:
-// one reply per address per 24 hours, a daily maximum, and nothing the visitor typed appears in the email.
+// one reply per address and choice per 24 hours, a daily maximum, and nothing the visitor typed appears in the email.
 const DAY = 86400000, MAX_PER_DAY = 30;
 const raw = $input.first().json;
 const email = typeof raw.buyerEmail === 'string' ? raw.buyerEmail.trim().toLowerCase() : '';
@@ -17,15 +17,15 @@ const key = (a >>> 0).toString(36) + (b >>> 0).toString(36);
 const data = $getWorkflowStaticData('global');
 const now = Date.now();
 const recent = Object.fromEntries(Object.entries(data.replied || {}).filter(([, at]) => at > now - DAY));
-if (Object.hasOwn(recent, key) || Object.keys(recent).length >= MAX_PER_DAY) {
-  data.replied = recent;
-  return [];
-}
-recent[key] = now;
 data.replied = recent;
-
 // Only the choice from our own list changes the email: books first, or VIP first.
 const interest = ['vip', 'book', 'question'].includes(raw.interest) ? raw.interest : '';
+// Older apps send no choice and get the VIP email, so they share its turn.
+const turn = key + ':' + (interest || 'vip');
+// The caller tells the owner and the visitor why no email went out.
+if (Object.hasOwn(recent, turn)) return [{ json: { skipped: 'repeat' } }];
+if (Object.keys(recent).length >= MAX_PER_DAY) return [{ json: { skipped: 'full' } }];
+recent[turn] = now;
 const button = (link, text) => '<p style="text-align:center;margin:18px 0"><a href="' + link + '" style="display:inline-block;background:#096b50;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:700">' + text + '</a></p>';
 const shop = 'https://trendyshop.app/', club = 'https://trendyshop.app/coloring/#packs';
 const h = text => '<h3 style="color:#096b50;margin:18px 0 6px">' + text + '</h3>';

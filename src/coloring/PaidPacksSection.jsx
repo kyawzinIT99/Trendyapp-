@@ -443,8 +443,14 @@ export default function PaidPacksSection({ lang = 'en' }) {
               setRegNote('');
               setRegStatus({
                 ok: true,
-                text: my ? 'စုံစမ်းမှုကို လက်ခံရရှိပါပြီ။ အီးမေးလ်ဖြင့် ပြန်ကြားပါမည်။ ငွေပေးချေမှု အတည်ပြုချက် မဟုတ်ပါ။'
-                  : 'Request received. We will reply by email. This is not a payment confirmation.',
+                text: data.emailStatus === 'skipped'
+                  ? (my ? 'စုံစမ်းမှုကို လက်ခံရရှိပါပြီ။ ယနေ့ အီးမေးလ် ပို့ပြီးပါပြီ။ Inbox နှင့် Spam ကို စစ်ကြည့်ပါ။'
+                    : 'Request received. We already emailed you today. Please check your inbox and Spam.')
+                  : data.emailStatus === 'sent'
+                    ? (my ? 'စုံစမ်းမှုကို လက်ခံရရှိပါပြီ။ အီးမေးလ် ပို့လိုက်ပါပြီ။ Inbox နှင့် Spam ကို စစ်ကြည့်ပါ။ ငွေပေးချေမှု အတည်ပြုချက် မဟုတ်ပါ။'
+                      : 'Request received. We sent you an email. Please check your inbox and Spam. This is not a payment confirmation.')
+                    : (my ? 'စုံစမ်းမှုကို လက်ခံရရှိပါပြီ။ အီးမေးလ်ဖြင့် ပြန်ကြားပါမည်။ ငွေပေးချေမှု အတည်ပြုချက် မဟုတ်ပါ။'
+                      : 'Request received. We will reply by email. This is not a payment confirmation.'),
               });
             } catch (err) {
               setRegStatus({ ok: false, text: err.message });

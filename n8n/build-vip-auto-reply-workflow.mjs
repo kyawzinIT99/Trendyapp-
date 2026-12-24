@@ -9,12 +9,17 @@ export const workflow = {
   nodes: [
     { id: 'vip-request', name: 'VIP request', type: 'n8n-nodes-base.executeWorkflowTrigger', typeVersion: 1.1, position: [0, 0], parameters: { inputSource: 'passthrough' } },
     { id: 'check-limits', name: 'Check limits', type: 'n8n-nodes-base.code', typeVersion: 2, position: [220, 0], parameters: { jsCode: code } },
-    { id: 'send-reply', name: 'Send reply', type: 'n8n-nodes-base.gmail', typeVersion: 2.2, position: [440, 0], onError: 'continueRegularOutput',
+    { id: 'send-now', name: 'Send now?', type: 'n8n-nodes-base.if', typeVersion: 2.2, position: [440, 0],
+      parameters: { options: {}, conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'strict', version: 2 }, combinator: 'and',
+        conditions: [{ id: 'has-email', leftValue: '={{ !!$json.email && !$json.skipped }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }] } } },
+    { id: 'no-email', name: 'No new email', type: 'n8n-nodes-base.noOp', typeVersion: 1, position: [660, 100], parameters: {} },
+    { id: 'send-reply', name: 'Send reply', type: 'n8n-nodes-base.gmail', typeVersion: 2.2, position: [660, -100], onError: 'continueRegularOutput',
       parameters: { sendTo: '={{ $json.email }}', subject: '={{ $json.subject }}', message: '={{ $json.html }}', options: { appendAttribution: false, senderName: 'Trendy Studio' } } },
   ],
   connections: {
     'VIP request': { main: [[{ node: 'Check limits', type: 'main', index: 0 }]] },
-    'Check limits': { main: [[{ node: 'Send reply', type: 'main', index: 0 }]] },
+    'Check limits': { main: [[{ node: 'Send now?', type: 'main', index: 0 }]] },
+    'Send now?': { main: [[{ node: 'Send reply', type: 'main', index: 0 }], [{ node: 'No new email', type: 'main', index: 0 }]] },
   },
 };
 if (process.argv[1]?.endsWith('build-vip-auto-reply-workflow.mjs')) {

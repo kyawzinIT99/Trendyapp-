@@ -6,10 +6,16 @@ import { workflow } from '../n8n/build-vip-auto-reply-workflow.mjs';
 const code = workflow.nodes.find(n => n.name === 'Check limits').parameters.jsCode;
 const run = (json, data = {}) => new Function('$input', '$getWorkflowStaticData', code)({ first: () => ({ json }) }, () => data);
 
-test('a request gets one reply per address per day, without storing the address', () => {
+test('each choice gets one reply per address per day, without storing the address', () => {
   const data = {};
   assert.equal(run({ buyerEmail: ' Mum@Example.com ' }, data)[0].json.email, 'mum@example.com');
-  assert.deepEqual(run({ buyerEmail: 'mum@example.com' }, data), []);
+  const again = (interest) => run({ buyerEmail: 'mum@example.com', interest }, data)[0].json;
+  assert.deepEqual(again(), { skipped: 'repeat' });
+  assert.deepEqual(again('vip'), { skipped: 'repeat' });
+  for (const choice of ['book', 'question']) {
+    assert.equal(again(choice).email, 'mum@example.com');
+    assert.deepEqual(again(choice), { skipped: 'repeat' });
+  }
   assert.doesNotMatch(JSON.stringify(data), /mum|example/);
   for (const key of Object.keys(data.replied)) data.replied[key] -= 86400001;
   assert.equal(run({ buyerEmail: 'mum@example.com' }, data).length, 1);
@@ -18,8 +24,10 @@ test('a request gets one reply per address per day, without storing the address'
 test('the daily maximum stops a flood', () => {
   const data = {};
   let sent = 0;
-  for (let i = 0; i < 100; i++) sent += run({ buyerEmail: `a${i}@example.com` }, data).length;
+  for (let i = 0; i < 100; i++) sent += run({ buyerEmail: `a${i}@example.com` }, data)[0].json.email ? 1 : 0;
   assert.equal(sent, 30);
+  assert.deepEqual(run({ buyerEmail: 'new@example.com' }, data), [{ json: { skipped: 'full' } }]);
+  assert.deepEqual(workflow.connections['Send now?'].main.map(([to]) => to.node), ['Send reply', 'No new email']);
 });
 
 test('bad addresses send nothing and visitor text never reaches the email', () => {

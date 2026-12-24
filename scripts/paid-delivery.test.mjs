@@ -45,6 +45,7 @@ test('a repeated request is recognised after the email went out', () => {
 test('workflow answers before Telegram, keeps no history, and the saved file is current', async () => {
   const next = n => workflow.connections[n].main.map(o => o.map(t => t.node));
   assert.deepEqual(next('Email code to customer'), [['Remember it was sent'], ['Respond email failed']]);
+  assert.equal(workflow.nodes.find(n => n.name === 'Email code to customer').parameters.fromEmail, 'Trendy Studio <hello@trendyshop.app>');
   assert.deepEqual(next('Respond accepted'), [['Tell owner on Telegram']]);
   assert.equal(workflow.settings.saveDataSuccessExecution, 'none');
   assert.equal(workflow.settings.saveDataErrorExecution, 'none');

@@ -1,4 +1,4 @@
-// Builds n8n/trendy-vip-auto-reply.json. Logins are linked inside n8n and never stored here.
+// Builds n8n/trendy-vip-auto-reply.json. Logins and the reply-to address are set inside n8n and never stored here.
 // It runs only when "Receive Trendy VIP Registration Request" calls it, just before alerting the owner, so the alert can say whether the email was sent.
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -13,8 +13,8 @@ export const workflow = {
       parameters: { options: {}, conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'strict', version: 2 }, combinator: 'and',
         conditions: [{ id: 'has-email', leftValue: '={{ !!$json.email && !$json.skipped }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }] } } },
     { id: 'no-email', name: 'No new email', type: 'n8n-nodes-base.noOp', typeVersion: 1, position: [660, 100], parameters: {} },
-    { id: 'send-reply', name: 'Send reply', type: 'n8n-nodes-base.gmail', typeVersion: 2.2, position: [660, -100], onError: 'continueRegularOutput',
-      parameters: { sendTo: '={{ $json.email }}', subject: '={{ $json.subject }}', message: '={{ $json.html }}', options: { appendAttribution: false, senderName: 'Trendy Studio' } } },
+    { id: 'send-reply', name: 'Send reply', type: 'n8n-nodes-base.emailSend', typeVersion: 2.1, position: [660, -100], onError: 'continueRegularOutput',
+      parameters: { fromEmail: 'Trendy Studio <hello@trendyshop.app>', toEmail: '={{ $json.email }}', subject: '={{ $json.subject }}', emailFormat: 'html', html: '={{ $json.html }}', options: { appendAttribution: false } } },
   ],
   connections: {
     'VIP request': { main: [[{ node: 'Check limits', type: 'main', index: 0 }]] },

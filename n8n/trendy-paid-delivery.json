@@ -109,19 +109,20 @@
     {
       "id": "email-code-to-customer",
       "name": "Email code to customer",
-      "type": "n8n-nodes-base.gmail",
-      "typeVersion": 2.2,
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
       "position": [
         880,
         100
       ],
       "parameters": {
-        "sendTo": "={{ $('Prepare messages').first().json.email }}",
+        "fromEmail": "Trendy Studio <hello@trendyshop.app>",
+        "toEmail": "={{ $('Prepare messages').first().json.email }}",
         "subject": "={{ $('Prepare messages').first().json.subject }}",
-        "message": "={{ $('Prepare messages').first().json.html }}",
+        "emailFormat": "html",
+        "html": "={{ $('Prepare messages').first().json.html }}",
         "options": {
-          "appendAttribution": false,
-          "senderName": "Trendy Studio"
+          "appendAttribution": false
         }
       },
       "onError": "continueErrorOutput"

@@ -82,20 +82,21 @@
     {
       "id": "send-reply",
       "name": "Send reply",
-      "type": "n8n-nodes-base.gmail",
-      "typeVersion": 2.2,
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
       "position": [
         660,
         -100
       ],
       "onError": "continueRegularOutput",
       "parameters": {
-        "sendTo": "={{ $json.email }}",
+        "fromEmail": "Trendy Studio <hello@trendyshop.app>",
+        "toEmail": "={{ $json.email }}",
         "subject": "={{ $json.subject }}",
-        "message": "={{ $json.html }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
         "options": {
-          "appendAttribution": false,
-          "senderName": "Trendy Studio"
+          "appendAttribution": false
         }
       }
     }

@@ -253,6 +253,18 @@ export default function PaidPacksSection({ lang = 'en' }) {
         </div>
       </div>
 
+      {/* No price, link or mention of the website: the app stores do not allow pointing to outside payment. */}
+      {isNativeMobile && !isClub && (
+        <div className="studio-mobile-vip-info">
+          <ul>
+            {tr('vip_card_sub').split(' · ').slice(0, 3).map(text => <li key={text}><Check size={15} aria-hidden="true" />{text}</li>)}
+          </ul>
+          <ol>
+            {[1, 2, 3].map(n => <li key={n}>{tr('vip_step_' + n)}</li>)}
+          </ol>
+        </div>
+      )}
+
       {autoUnlockState?.status && autoUnlockState.status !== 'idle' && (
         <p className={autoUnlockState.status === 'error' ? 'studio-unlock-error' : 'studio-mobile-vip-status'} role="status">
           {autoUnlockState.status === 'unlocking' && (my ? 'VIP ဖွင့်နေပါသည်…' : 'Activating VIP…')}
@@ -406,8 +418,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
               setRegName('');
               setRegStatus({
                 ok: true,
-                text: my ? 'စုံစမ်းမှုကို လက်ခံရရှိပါပြီ။ ငွေပေးချေမှု အတည်ပြုချက် မဟုတ်ပါ။'
-                  : 'Request received. This is not a payment confirmation.',
+                text: my ? 'စုံစမ်းမှုကို လက်ခံရရှိပါပြီ။ အီးမေးလ်ဖြင့် ပြန်ကြားပါမည်။ ငွေပေးချေမှု အတည်ပြုချက် မဟုတ်ပါ။'
+                  : 'Request received. We will reply by email. This is not a payment confirmation.',
               });
             } catch (err) {
               setRegStatus({ ok: false, text: err.message });

@@ -105,6 +105,14 @@
   line-height: 1.38;
   color: #cce3db;
 }
+.studio-mobile-vip-info ul,
+.studio-mobile-vip-info ol { list-style: none; margin: 14px 0 0; padding: 0; color: #eef8f4; }
+.studio-mobile-vip-info ul { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; font-weight: 600; }
+.studio-mobile-vip-info ul li { display: inline-flex; align-items: center; gap: 6px; }
+.studio-mobile-vip-info ul svg { color: #f3c86d; flex: none; }
+.studio-mobile-vip-info ol { counter-reset: vip-step; display: grid; gap: 8px; margin-bottom: 14px; padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.07); font-size: 14px; }
+.studio-mobile-vip-info ol li { counter-increment: vip-step; display: flex; align-items: center; gap: 10px; }
+.studio-mobile-vip-info ol li::before { content: counter(vip-step); flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #f3c86d; color: #0d2b26; font-size: 13px; font-weight: 800; }
 .studio-mobile-vip-status {
   margin: 10px 0 0;
   font-size: 13px;

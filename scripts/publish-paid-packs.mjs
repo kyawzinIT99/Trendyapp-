@@ -35,7 +35,7 @@ const DELUXE_CURATED_PNGS = [
   'future-robo-puppy.png',
   'future-holo-sub.png',
   'char-astro-cat.png',
-  'char-mecha-robot.png',
+  'garden-robot.png',
   'char-gamer-pop.png',
 ];
 

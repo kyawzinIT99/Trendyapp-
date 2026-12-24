@@ -154,12 +154,12 @@ const ART_ITEMS = {
     en: 'Prehistoric Dino Valley',
     traceEn: 'DINOSAUR',
   },
-  'char-plush-monster': {
-    id: 'plush-monster',
-    artId: 'char-plush-monster',
-    my: 'ဘိုဘာ ယုန်နားရွက် အရုပ်လေး',
-    en: 'Boba Plush Monster',
-    traceEn: 'MONSTER',
+  'toy-teddy-shop': {
+    id: 'teddy-shop',
+    artId: 'toy-teddy-shop',
+    my: 'ဝက်ဝံရုပ်လေး အရုပ်ဆိုင်',
+    en: 'Teddy Toy Shop',
+    traceEn: 'TEDDY',
   },
   'char-claw-machine': {
     id: 'claw-machine',
@@ -168,11 +168,11 @@ const ART_ITEMS = {
     en: 'Kawaii Claw Machine',
     traceEn: 'TOY CLAW',
   },
-  'char-mecha-robot': {
-    id: 'mecha-robot',
-    artId: 'char-mecha-robot',
-    my: 'စက်ရုပ်သူရဲကောင်း',
-    en: 'Hero Mecha Robot',
+  'garden-robot': {
+    id: 'garden-robot',
+    artId: 'garden-robot',
+    my: 'ဥယျာဉ်စောင့် စက်ရုပ်',
+    en: 'Garden Robot',
     traceEn: 'ROBOT',
   },
   'char-skate-shiba': {
@@ -333,7 +333,7 @@ export const THEMES = [
     pages: pickArt(
       'fantasy-luna-squid', 'char-chill-capybara', 'cool-sneaker-pop', 'cozy-boba-panda',
       'fantasy-mermaid-reef', 'char-skate-shiba', 'char-bubble-axolotl', 'char-kpop-idol',
-      'char-gamer-pop', 'char-plush-monster', 'char-claw-machine', 'char-pocket-fox',
+      'char-gamer-pop', 'toy-teddy-shop', 'char-claw-machine', 'char-pocket-fox',
       'char-astro-cat', 'cozy-cloud-cafe', 'cozy-ramen-shop', 'cozy-cat-room',
       'bldg-tokyo-street', 'park-boba', 'party-balloons', 'festival-lantern-parade',
     ),
@@ -343,9 +343,9 @@ export const THEMES = [
     emoji: '🤖',
     ageTag: '20 Pages · 4–15',
     label: { en: 'Toys & Cartoons', my: 'အရုပ်နှင့် ကာတွန်းများ' },
-    coverArtId: 'char-plush-monster',
+    coverArtId: 'toy-teddy-shop',
     pages: pickArt(
-      'char-plush-monster', 'char-claw-machine', 'char-mecha-robot', 'char-skate-shiba',
+      'toy-teddy-shop', 'char-claw-machine', 'garden-robot', 'char-skate-shiba',
       'char-kpop-idol', 'char-astro-cat', 'char-pocket-fox', 'char-gamer-pop',
       'char-bubble-axolotl', 'char-chill-capybara', 'future-robo-puppy', 'future-hover-board',
       'park-bike', 'park-balloons', 'park-catch', 'park-jump',
@@ -361,7 +361,7 @@ export const THEMES = [
     pages: pickArt(
       'future-hover-board', 'future-robo-puppy', 'future-sky-train', 'future-crystal-train',
       'future-mech-dragon', 'future-space-cafe', 'future-holo-sub', 'bldg-future-city',
-      'char-mecha-robot', 'char-astro-cat', 'moon-rocket', 'moon-rover',
+      'garden-robot', 'char-astro-cat', 'moon-rocket', 'moon-rover',
       'moon-scope', 'moon-rings', 'moon-comet', 'moon-kite',
       'moon-ladder', 'moon-garden', 'moon-home', 'fantasy-luna-squid',
     ),
@@ -433,9 +433,9 @@ export const THEMES = [
     emoji: '🌟',
     ageTag: '36 Pages · 4–15',
     label: { en: 'Mega 36-Page Bestseller', my: 'စုစည်းမှု ၃၆ မျက်နှာ' },
-    coverArtId: 'char-plush-monster',
+    coverArtId: 'toy-teddy-shop',
     pages: pickArt(
-      'char-plush-monster', 'char-claw-machine', 'char-mecha-robot', 'char-chill-capybara',
+      'toy-teddy-shop', 'char-claw-machine', 'garden-robot', 'char-chill-capybara',
       'char-kpop-idol', 'char-gamer-pop', 'char-skate-shiba', 'char-bubble-axolotl',
       'char-pocket-fox', 'char-astro-cat', 'future-hover-board', 'future-robo-puppy',
       'future-sky-train', 'future-crystal-train', 'future-mech-dragon', 'future-space-cafe',

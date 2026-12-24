@@ -353,7 +353,7 @@ await buildBook({
     { file: 'future-mech-dragon.png', caption: 'Mech Dragon Skies' },
     { file: 'char-gamer-pop.png', caption: 'Arcade Gamer Hero' },
     { file: 'char-skate-shiba.png', caption: 'Skate Shiba Park' },
-    { file: 'char-mecha-robot.png', caption: 'Mecha Guardian Bot' },
+    { file: 'garden-robot.png', caption: 'Garden Robot' },
     { file: 'future-sky-train.png', caption: 'Cloud Monorail Line' },
     { file: 'future-crystal-train.png', caption: 'Aurora Sky Express' },
     { file: 'future-space-cafe.png', caption: 'Orbital Star Cafe' },

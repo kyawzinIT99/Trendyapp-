@@ -257,3 +257,8 @@ test('printable books are sold on the first page only; the coloring page sells j
   const shelf = await read('shop/BookShelf.jsx');
   for (const id of BOOKS_ON_SALE) assert.ok(id.startsWith('world-') ? books.some(b=>'world-'+b.slug===id) : shelf.includes("product:'"+id+"'"),id);
 });
+
+test('the bookshop has no shopping bag, even with old items saved in the browser', async () => {
+  const header = await readFile(new URL('../src/components/MobileHeader.jsx', import.meta.url), 'utf8');
+  assert.match(header, /const showBag = !bookShop;/);
+});

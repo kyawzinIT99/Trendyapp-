@@ -26,9 +26,9 @@ export function MobileHeader({
 
   const my = lang === 'my';
   const searchLabel = bookShop ? (my ? 'စာအုပ်ရှာရန်' : 'Search books and activities') : t('header.search');
-  // Books are bought one at a time with Buy, so the bookshop shows these only to someone who already has something in them.
+  // Books are bought one at a time with Buy, so the bookshop has no bag. Orders shows only to someone with an old order.
   const showOrders = !bookShop || ordersCount > 0;
-  const showBag = !bookShop || cartCount > 0;
+  const showBag = !bookShop;
   const navItems = [
     { id: 'home',     label: t('nav.home'),    Icon: Home,        badge: null },
     { id: 'trending', label: bookShop ? 'World Sketchbooks' : t('nav.trendy'), Icon: bookShop ? Palette : Sparkles,    badge: null },

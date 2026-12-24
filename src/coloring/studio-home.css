@@ -459,7 +459,10 @@
 .studio-stars button { width: 34px; height: 34px; border-radius: 8px; border: 1px solid #d2dfd9; background: white; color: #9ab0a9; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
 .studio-stars button[aria-pressed='true'] { background: #fff9e8; border-color: #d9a441; color: #d99115; }
 .studio-stars svg { width: 16px; height: 16px; fill: currentColor; }
-.studio-feedback-row { display: grid; grid-template-columns: 1.1fr 0.9fr 1.6fr auto; gap: 8px; }
+.studio-feedback-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.studio-feedback-chat { width: fit-content; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; color: var(--green); font-size: 13px; font-weight: 700; }
+.studio-app-books-help { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: #46605a; }
+.studio-app-books-help:lang(my) { line-height: 1.9; }
 .studio-feedback-row select, .studio-feedback-row input { min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; min-height: 40px; padding: 7px 10px; border-radius: 8px; border: 1px solid #b8cbc2; background: white; font: inherit; font-size: 13px; color: var(--ink); }
 .studio-feedback-row button { min-height: 40px; padding: 7px 14px; border-radius: 8px; border: 0; background: var(--green); color: white; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .studio-feedback-ok { margin: 0; font-size: 13px; font-weight: 700; color: #065f46; }

@@ -4,7 +4,7 @@ import books from '../shop/worldBooks.json';
 import { PRODUCTS } from '../shop/products.js';
 import { saveUrlFile } from '../services/nativeDownload.js';
 import { tStudio } from '../services/studioLocale.js';
-import { buildTelegramPrefillUrl } from './paidPacks.js';
+import { buildTelegramBookUrl } from './paidPacks.js';
 import BookPreviewModal from './BookPreviewModal.jsx';
 
 // Phone apps only. No price, Buy button or mention of the website: the app stores do not allow pointing to outside payment.
@@ -47,6 +47,11 @@ export default function AppBookShelf({ lang }) {
           <KeyRound /> {tStudio(lang, 'packs_have_code')}
         </button>
       </div>
+      <p className="studio-app-books-help">
+        {my
+          ? 'စာအုပ်လိုချင်ပါသလား။ "Telegram ဖြင့် မေးမည်" ကိုနှိပ်ပြီး Telegram တွင် START ကိုနှိပ်ပါ။ ထိုနေရာတွင် ပြန်လည်ဖြေကြားပါမည်။'
+          : 'Want a book? Tap Ask on Telegram, then press START in Telegram. We answer you there.'}
+      </p>
       <div className="studio-app-books">
         {books.map((book) => {
           const name = my ? PRODUCTS['world-' + book.slug].my : book.name;
@@ -61,7 +66,7 @@ export default function AppBookShelf({ lang }) {
               <button type="button" disabled={Boolean(saving)} onClick={() => saveSample(book.slug)}>
                 <Download size={14} /> {saving === book.slug ? tStudio(lang, 'saving') : tStudio(lang, 'packs_sample_pdf')}
               </button>
-              <a href={buildTelegramPrefillUrl(my ? `မင်္ဂလာပါ။ "${name}" စာအုပ်အကြောင်း သိချင်ပါသည်။` : `Hi Trendy! Please tell me about the book "${name}".`)} target="_blank" rel="noreferrer">
+              <a href={buildTelegramBookUrl(book.slug, lang)} target="_blank" rel="noreferrer">
                 <Send size={14} /> {my ? 'Telegram ဖြင့် မေးမည်' : 'Ask on Telegram'}
               </a>
               {notice?.slug === book.slug && <p role="status" className={notice.ok ? '' : 'studio-unlock-error'}>{notice.text}</p>}

@@ -10,6 +10,7 @@ import {
   adminIssuePackOrder,
   buildOwnerAdminUrl,
   buildServiceTelegramUrl,
+  buildTelegramBookUrl,
   buildVipMagicLink,
   formatServiceTelegramMessage,
   normalizeAdminSecret,
@@ -929,4 +930,14 @@ test('the return page keeps checking until the code is sent and stops on refusal
   assert.deepEqual(await run([err(403), 'sent']), ['error', ['error']]);
   assert.deepEqual(await run([err(502), err(502), err(502), err(502)]), ['error', ['error']]);
   assert.deepEqual(await run(['pending', 'pending', 'pending', 'pending']), ['pending', ['pending']]);
+});
+
+test('a book question opens the bot with the book chosen, even for a first-time customer', async () => {
+  const books = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../src/shop/worldBooks.json', import.meta.url)));
+  for (const { slug } of books) for (const lang of ['en', 'my']) {
+    const url = new URL(buildTelegramBookUrl(slug, lang));
+    assert.equal(url.origin + url.pathname, 'https://t.me/TrendyAppShop_bot');
+    assert.equal(url.searchParams.get('start'), `book_${slug}${lang === 'my' ? '_my' : ''}`);
+    assert.match(url.searchParams.get('start'), /^[\w-]{1,64}$/); // Telegram's limit
+  }
 });

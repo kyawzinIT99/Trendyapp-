@@ -18,6 +18,7 @@ import {
   redeemPackCode,
   STUDIO_SERVICES,
   submitStudioFeedback,
+  TELEGRAM_SHOP_URL,
   followStripeCheckout,
 } from './paidPacks.js';
 
@@ -54,6 +55,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const [fbService, setFbService] = useState('club_subscription');
   const [fbRating, setFbRating] = useState(5);
   const [fbName, setFbName] = useState('');
+  const [fbContact, setFbContact] = useState('');
   const [fbComment, setFbComment] = useState('');
   const [fbBusy, setFbBusy] = useState(false);
   const [fbStatus, setFbStatus] = useState(null);
@@ -157,6 +159,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
         serviceType: fbService,
         rating: fbRating,
         displayName: fbName.trim(),
+        contact: fbContact.trim(),
         comment: fbComment.trim(),
         lang,
       });
@@ -561,6 +564,14 @@ export default function PaidPacksSection({ lang = 'en' }) {
           />
           <input
             type="text"
+            value={fbContact}
+            onChange={e => setFbContact(e.target.value)}
+            placeholder={tr('fb_contact_ph')}
+            aria-label={tr('fb_contact_ph')}
+            maxLength={80}
+          />
+          <input
+            type="text"
             value={fbComment}
             onChange={e => setFbComment(e.target.value)}
             placeholder={tr('fb_comment_ph')}
@@ -570,6 +581,9 @@ export default function PaidPacksSection({ lang = 'en' }) {
             {fbBusy ? tr('fb_sending') : tr('fb_send')}
           </button>
         </div>
+        <a className="studio-feedback-chat" href={TELEGRAM_SHOP_URL + '?start=help'} target="_blank" rel="noreferrer">
+          <Send size={14} /> {tr('fb_chat')}
+        </a>
         {fbStatus && (
           <p className={fbStatus.ok ? 'studio-feedback-ok' : 'studio-unlock-error'} role="status">
             {fbStatus.text}

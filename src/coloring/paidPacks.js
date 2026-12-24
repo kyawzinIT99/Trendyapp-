@@ -218,6 +218,12 @@ export function buildTelegramPrefillUrl(orderSummary) {
   return `${TELEGRAM_SHOP_URL}?text=${encodeURIComponent(String(orderSummary || '').trim())}`;
 }
 
+// Opens the bot with the book already chosen. A new customer only has to press START;
+// a ?text= link loses the question, because Telegram sends a plain /start first.
+export function buildTelegramBookUrl(slug, lang = 'en') {
+  return `${TELEGRAM_SHOP_URL}?start=book_${slug}${lang === 'my' ? '_my' : ''}`;
+}
+
 export function buildServiceTelegramUrl(opts = {}) {
   return buildTelegramPrefillUrl(formatServiceTelegramMessage(opts));
 }
@@ -428,6 +434,7 @@ export async function submitStudioFeedback({
   serviceType = 'club_subscription',
   rating = 5,
   displayName = '',
+  contact = '',
   comment = '',
   lang = 'en',
 } = {}) {
@@ -446,6 +453,8 @@ export async function submitStudioFeedback({
     itemId: svc.id,
     itemTitle: `${Number(rating)}/5 ★ — ${svc.en}`,
     buyerName: String(displayName || '').trim() || 'Family Member',
+    // Only in the owner's alert, so they can answer. It is not stored with the rating.
+    buyerContact: String(contact || '').trim().slice(0, 80),
     customerDemand: String(comment || '').trim(),
     lang,
   }).catch(() => {});

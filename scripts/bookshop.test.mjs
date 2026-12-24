@@ -247,6 +247,8 @@ test('the phone apps show every Pip book without a price, Buy button or website 
 
 test('printable books are sold on the first page only; the coloring page sells just VIP',async()=>{
   const read = path => readFile(new URL('../src/'+path,import.meta.url),'utf8');
+  const showcase = await read('shop/StudioShowcase.jsx');
+  assert.doesNotMatch(showcase, /BOOKS_ON_SALE/, 'the first page sells each book once, on the shelf');
   const section = await read('coloring/PaidPacksSection.jsx');
   assert.deepEqual([...section.matchAll(/<BuyPanel[^>]*>/g)].map(m=>m[0]),['<BuyPanel products={CLUB_PRODUCTS} lang={uiLang} />']);
   assert.doesNotMatch(await read('coloring/StudioHome.jsx'),/BuyPanel|useCheckout|#print-packs/);

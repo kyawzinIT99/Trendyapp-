@@ -5,8 +5,8 @@ import { pictureCard } from '../coloring/painted.js';
 import { gifts, storyPath } from '../gift/offers.js';
 import { isPictureFree, isStoryFree, useClubAccess } from '../services/clubAccess.js';
 import BuyPanel from './BuyPanel.jsx';
-import { canBuy, CLUB_CHECKOUT } from './checkout.js';
-import { BOOKS_ON_SALE, CLUB_PRODUCTS } from './products.js';
+import { CLUB_CHECKOUT } from './checkout.js';
+import { CLUB_PRODUCTS } from './products.js';
 
 // Shown before "View all". Every picture stays reachable from the button.
 const FIRST = ['char-chill-capybara', 'future-space-cafe', 'town-bakery', 'fantasy-dragon-pagoda', 'ocean-turtle', 'cozy-cat-room',
@@ -54,8 +54,6 @@ export default function StudioShowcase({ my, query, filter }) {
     </section>}
     {CLUB_CHECKOUT && !isClub && !searching && ['all', 'painting', 'colour', 'stories'].includes(filter) &&
       <section className="bs-collection" id="shop-vip"><BuyPanel products={CLUB_PRODUCTS} lang={lang} /></section>}
-    {!isClub && !searching && ['all', 'colour'].includes(filter) && BOOKS_ON_SALE.filter(canBuy).map(id =>
-      <section key={id} className="bs-collection" id={'shop-' + id}><BuyPanel products={[id]} lang={lang} /></section>)}
     {foundStories.length > 0 && <section className="bs-collection" id="shop-stories">
       <div className="bs-collection-head">
         <h2>{my ? `ပုံပြင်စာအုပ် ${n(foundStories.length)} အုပ်` : `${foundStories.length} ${filter === 'free' ? 'free' : 'illustrated'} ${foundStories.length === 1 ? 'storybook' : 'storybooks'}`}</h2>

@@ -142,6 +142,7 @@ test('owner check is read-only, requires a verified webhook and never returns a 
 test('interrupted redirect: webhook alone delivers one code without using a download', async () => {
   const f=setup();
   assert.equal((await f.hook()).status,200);
+  assert.deepEqual([f.sent[0].idempotencyKey,f.sent[0].amount,f.sent[0].currency,f.sent[0].test],[f.sid,f.line.amount_total,f.line.currency,true]);
   assert.equal(f.order(),'paid:0');
   assert.equal(f.sent.length,1);
   assert.equal(f.sent[0].email,'test@example.invalid');

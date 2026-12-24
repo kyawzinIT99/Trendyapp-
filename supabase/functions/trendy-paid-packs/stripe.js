@@ -55,7 +55,7 @@ function id(value, prefix) {
 }
 
 export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
-  const { key, secret, prices, deliver } = config || {};
+  const { key, secret, prices, deliver, testCheckout } = config || {};
   function ready() {
     requireValue(/^(sk|rk)_test_\w+$/.test(key) && /^whsec_\w+$/.test(secret) &&
       prices && typeof deliver === 'function' && store.syncStripe, 503, 'Checkout disabled.');
@@ -75,6 +75,9 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
   // Only a local preview may start a sandbox checkout. No prices or redirect URLs from the client.
   async function startCheckout(body, origin) {
     ready();
+    // Origin can be faked outside a browser, and a sandbox payment issues a working code.
+    // The deployed server never sets this, so nobody can start a free test purchase there.
+    requireValue(testCheckout === true, 403, 'Checkout disabled.');
     requireValue(['http://127.0.0.1:5186','http://localhost:5173'].includes(origin), 403, 'Test checkout only.');
     requireValue(typeof body.product === 'string' && Object.hasOwn(CHECKOUT_PRODUCTS, body.product) &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(body.attempt), 400);
@@ -203,7 +206,8 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
     const job = await store.syncStripe(input);
     if (job?.send) {
       // A durable lease prevents concurrent sends; the receiver also deduplicates after timeouts.
-      await deliver({ email: job.email, code: job.code, product: rule.id, idempotencyKey: s.id });
+      await deliver({ email: job.email, code: job.code, product: rule.id, idempotencyKey: s.id,
+        amount: rule.amount, currency: rule.currency, until: input.until || '', test: true });
       await store.syncStripe({ op: 'sent', ref, session: s.id });
     }
   }

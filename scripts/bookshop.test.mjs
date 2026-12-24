@@ -27,7 +27,7 @@ const prices = Object.fromEntries(books.map(b => ['price_'+b.slug, {
   kind:'pack', id:'world-'+b.slug, currency:'usd', amount:200,
 }]));
 
-function setup(slug, overrides={}) {
+function setup(slug, overrides={}, testCheckout=true) {
   const requests=[];
   const signed=[];
   const store={
@@ -39,7 +39,7 @@ function setup(slug, overrides={}) {
   };
   const handler=createPaidPacksHandler({
     store,
-    stripeSandbox:{key:'sk_test_dummy',secret:'whsec_dummy',prices,deliver:()=>assert.fail('no email')},
+    stripeSandbox:{key:'sk_test_dummy',secret:'whsec_dummy',testCheckout,prices,deliver:()=>assert.fail('no email')},
     fetchFn:async (url,options)=>{
       if (url.endsWith('/prices/price_'+slug)) {
         return Response.json({id:'price_'+slug, active:true,type:'one_time',livemode:false,
@@ -106,12 +106,21 @@ test('public site, mobile, unknown title, wrong amount and live Price cannot sta
   }
 });
 
+test('the deployed server cannot start a test checkout, even with a faked local origin',async()=>{
+  const f=studio('club-monthly',{},undefined);
+  const off=studio('club-monthly',{},false);
+  assert.equal((await off.post()).status,403);
+  assert.equal(off.requests.length,0);
+  assert.equal((await f.post()).status,200);
+  assert.doesNotMatch(await readFile(new URL('../supabase/functions/trendy-paid-packs/index.ts',import.meta.url),'utf8'),/testCheckout/);
+});
+
 test('the Buy panel shows exactly the products, prices and periods the server will charge',()=>{
   const terms=list=>Object.fromEntries(Object.entries(list).map(([id,{kind,currency,amount,interval}])=>[id,{kind,currency,amount,interval}]));
   assert.deepEqual(terms(PRODUCTS),terms(CHECKOUT_PRODUCTS));
 });
 
-function studio(product, change={}) {
+function studio(product, change={}, testCheckout=true) {
   const {kind,currency,amount,interval,files}=CHECKOUT_PRODUCTS[product];
   const requests=[];
   const signed=[];
@@ -122,7 +131,7 @@ function studio(product, change={}) {
       getPackById:async id=>({id,active:true,storage_path:storage}),
       createSignedDownloadUrl:async path=>{if(!sign)throw new Error('missing file');signed.push(path);return 'https://storage.invalid/'+path;},
     },
-    stripeSandbox:{key:'sk_test_dummy',secret:'whsec_dummy',deliver:()=>assert.fail('no email'),
+    stripeSandbox:{key:'sk_test_dummy',secret:'whsec_dummy',testCheckout,deliver:()=>assert.fail('no email'),
       prices:{price_it:{kind,id:product,currency,amount}}},
     fetchFn:async(url,options)=>{
       if(url.endsWith('/prices/price_it')) return Response.json({id:'price_it',active:true,livemode:false,unit_amount:amount,currency,

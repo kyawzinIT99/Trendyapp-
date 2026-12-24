@@ -14,7 +14,8 @@ import { isPictureFree } from '../services/clubAccess.js';
 import { shareBlobFile } from '../services/nativeDownload.js';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
-import { artThumbnail, loadArtImage } from './pageRenderer.js';
+import { loadArtImage } from './pageRenderer.js';
+import { pictureCard } from './painted.js';
 import { loadImageFile, photoToColoringImage } from './photoToColoring.js';
 import { buildRegionMask, fill, initPaint, paintedImage, replay, replayStrokeInRegion, stroke } from './paint.js';
 import './art-joy.css';
@@ -862,7 +863,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
       <div className="paint-strip" ref={strip} aria-label="Choose a picture">
         {sequence.map((pic) => (
           <button type="button" key={pic.artId} title={pic.en} aria-pressed={artId === pic.artId} onClick={() => choosePicture(pic)}>
-            <img src={artThumbnail(pic.artId)} alt={pic.en} loading="lazy" fetchPriority="low" />
+            <img src={pictureCard(pic.artId)} alt={pic.en} loading="lazy" fetchPriority="low" />
             {!isClub && !isPictureFree(pic.artId) && <span className="paint-vip-pill">VIP</span>}
           </button>
         ))}
@@ -885,7 +886,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
           {filteredGallery.map((pic) => (
             <button type="button" key={pic.artId} aria-pressed={pic.artId === artId}
               onClick={() => { choosePicture(pic); if (isClub || isPictureFree(pic.artId)) gallery.current.close(); }}>
-              <img src={artThumbnail(pic.artId)} alt="" loading="lazy" />
+              <img src={pictureCard(pic.artId)} alt="" loading="lazy" />
               {!isClub && !isPictureFree(pic.artId) && <span className="paint-vip-pill">VIP</span>}
               {pic.en}
             </button>

@@ -1,3 +1,4 @@
+import { pictureCard } from './painted.js';
 import { useEffect, useState } from 'react';
 import {
   ArrowRight, BookOpen, BookPlus, CakeSlice, Download, Eye, Film, Globe, Languages,
@@ -28,7 +29,7 @@ const via = sources.includes(params.get('via')) ? params.get('via') : 'other';
 const isNativeMobile = import.meta.env.VITE_MOBILE_APP === '1';
 const storiesView = isNativeMobile && params.get('view') === 'stories';
 const pageFile = isNativeMobile ? './index.html' : './';
-const featured = ['future-hover-board', 'future-robo-puppy', 'char-pocket-fox', 'ocean-turtle', 'char-mecha-robot', 'cozy-boba-panda'];
+const featured = ['char-chill-capybara', 'town-bakery', 'cafe-books', 'char-bubble-axolotl', 'cafe-teapot', 'char-skate-shiba'];
 const day = () => new Date().toISOString().slice(0, 10);
 const pending = new Set();
 
@@ -663,7 +664,7 @@ export default function StudioHome() {
           {pics.map(pic => {
             const locked = !isClub && !isPictureFree(pic.artId);
             return <a key={pic.artId} data-activity="paint" href={pageFile + '?paint=1&lang=' + uiLang + '&theme=all-pictures&scene=' + (PICTURES.indexOf(pic) + 1)}>
-              <img loading="lazy" src={'/coloring-art/thumbs/' + pic.artId + '.webp'} alt="" width="160" height="160" />
+              <img loading="lazy" src={pictureCard(pic.artId)} alt="" width="160" height="160" />
               {locked && <span className="studio-pic-vip">VIP</span>}
               {uiLang === 'my' ? pic.my : pic.en}
             </a>;

@@ -5,7 +5,8 @@ import { buildModel, presetText, PRESET_GREETINGS, STAGE, validateInput } from '
 import { resolveStyle, hashSeed } from '../birthday/themes.js';
 import { computeLayout, drawFrame, loadFonts, PNG_TIME } from '../birthday/renderer.js';
 import { THEMES, validateColoringInput } from '../coloring/catalog.js';
-import { artThumbnail, loadColoringFonts } from '../coloring/pageRenderer.js';
+import { loadColoringFonts } from '../coloring/pageRenderer.js';
+import { pictureCard } from '../coloring/painted.js';
 import { gifts, giftLink, publicLink, sources, storyPath, telegramLink } from './offers.js';
 import { saveBlobFile } from '../services/nativeDownload.js';
 import { submitStudioFeedback } from '../coloring/paidPacks.js';
@@ -155,7 +156,7 @@ function Gift() {
         <div className="themes" role="group" aria-label="Choose birthday theme">
           {gifts.map((g, i) => <button key={g.id} disabled={busy} aria-pressed={g === gift}
             onClick={() => { setGift(g); setError(''); }}>
-            <img src={artThumbnail(g.art)} alt="" loading={i < 8 ? 'eager' : 'lazy'} decoding="async" />
+            <img src={pictureCard(g.art)} alt="" loading={i < 8 ? 'eager' : 'lazy'} decoding="async" />
             <span>{g[lang]}</span>
           </button>)}
         </div>

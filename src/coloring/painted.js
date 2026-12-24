@@ -4,5 +4,6 @@ export const PAINTED = new Set(['char-chill-capybara', 'town-bakery', 'cafe-book
   'ocean-submarine', 'fantasy-luna-squid', 'town-train', 'town-garden', 'town-bike', 'moon-comet', 'moon-rings', 'moon-scope', 'valley-lantern', 'valley-boat', 'reef-light', 'reef-ray', 'party-band', 'valley-key', 'moon-ladder', 'park-mango', 'toy-teddy-shop', 'garden-robot',
   'bldg-future-city', 'char-claw-machine', 'char-kpop-idol', 'char-pocket-fox', 'cool-sneaker-pop', 'cozy-boba-panda', 'cozy-picnic-bear', 'fantasy-mermaid-reef', 'fantasy-unicorn-castle', 'future-mech-dragon', 'future-robo-puppy', 'future-sky-train',
   'cozy-cloud-cafe', 'cozy-ramen-shop', 'fantasy-dino-jungle', 'future-hover-board', 'park-boba', 'park-catch', 'park-cheer', 'park-home', 'park-jump', 'party-balloons', 'valley-balloon', 'valley-bridge',
+  'bldg-tokyo-street', 'cafe-tent', 'char-gamer-pop', 'cozy-cat-room', 'fantasy-dragon-pagoda', 'festival-lantern-parade', 'future-holo-sub', 'future-space-cafe', 'moon-garden', 'party-letter', 'party-market', 'reef-bottle', 'valley-gate',
 ]);
 export const pictureCard = (artId) => new URL(PAINTED.has(artId) ? `../painted/${artId}.webp` : `../coloring-art/thumbs/${artId}.webp`, window.location.href).href;

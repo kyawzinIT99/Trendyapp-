@@ -1097,9 +1097,10 @@ body {
   padding: 2px 0 10px;
 }
 
+/* The general .paint button rule is more specific, so these sizes need !important. */
 .paint .gallery-filters button:not(.cs-btn) {
-  height: 32px;
-  padding: 0 12px;
+  height: 36px !important;
+  padding: 0 14px !important;
   font: 700 12px system-ui;
   flex: none;
   border-radius: 999px;
@@ -1112,11 +1113,12 @@ body {
 }
 
 .paint .gallery-grid button:not(.cs-btn) {
-  height: auto;
-  padding: 8px;
-  flex-direction: column;
-  justify-content: start;
-  font: 600 12px/1.35 system-ui;
+  height: auto !important;
+  padding: 8px !important;
+  display: flex;
+  flex-direction: column !important;
+  justify-content: start !important;
+  font: 600 12px/1.35 system-ui !important;
 }
 
 .gallery-grid img {

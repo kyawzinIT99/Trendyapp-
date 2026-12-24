@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Trash2, ShoppingBag, ArrowRight, Sparkles, LogIn, LogOut, User, Store, Truck } from 'lucide-react';
+import { X, Trash2, ShoppingBag, ArrowRight, Sparkles, LogOut, User, Store, Truck } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import { formatItemPrice, formatNativeMoney, summarizeNativeTotals } from '../services/currency';
 import { catalogPhotoFor } from '../services/catalogImages';
@@ -73,7 +73,6 @@ export function CartDrawer({
   onShowToast,
   onGoToCheckout,
   user,
-  onSignIn,
   onSignOut,
   catalog,
 }) {
@@ -103,8 +102,7 @@ export function CartDrawer({
         </div>
 
         {/* ── User account strip ── */}
-        <div className="cart-user-strip">
-          {user ? (
+        {user && <div className="cart-user-strip">
             <div className="cart-user-info">
               {user.picture
                 ? <img src={user.picture} alt={user.name} className="cart-user-avatar" />
@@ -118,14 +116,7 @@ export function CartDrawer({
                 <LogOut size={12} />
               </button>
             </div>
-          ) : (
-            <button className="cart-signin-prompt" onClick={() => { onClose(); onSignIn(); }}>
-              <LogIn size={13} />
-              <span>{t('cart.signIn')}</span>
-              <ArrowRight size={11} />
-            </button>
-          )}
-        </div>
+        </div>}
 
         {/* ── Items ── */}
         {cartItems.length === 0 ? (

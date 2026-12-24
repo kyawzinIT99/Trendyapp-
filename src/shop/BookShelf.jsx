@@ -6,6 +6,7 @@ import originals from './worldBooks.json';
 import './bookshop.css';
 import BuyPanel from './BuyPanel.jsx';
 import { TEST_CHECKOUT, useCheckout } from './checkout.js';
+import StudioShowcase, { findShowcase } from './StudioShowcase.jsx';
 import { isTelegramMiniApp, openExternalUrl } from '../services/telegramMiniApp.js';
 
 // Telegram webviews do not consistently support the HTML download attribute.
@@ -159,6 +160,8 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
     return query.toLowerCase().replaceAll('color','colour').split(/\s+/).every(term=>words.includes(term));
   });
   const showHero=tab==='home' && !query && (filter==='all'||filter==='painting');
+  const shown=tab==='home' ? findShowcase(query,filter) : null;
+  const nothing=!filtered.length && !shown?.foundPictures.length && !shown?.foundStories.length;
   const title={home:my?'ပန်းချီစာအုပ်ဆိုင်':'Creative bookshop',saved:my?'သိမ်းထားသော စာအုပ်များ':'Saved books',
     trending:'World Sketchbooks',promotions:my?'အခမဲ့ စာအုပ်များ':'Free books'}[tab];
   return <section className="bs">
@@ -177,7 +180,7 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
           <Icon size={17}/>{my?mm:en}
         </button>)}
     </div>
-    {!filtered.length && <div className="bs-empty">
+    {nothing && <div className="bs-empty">
       <BookOpen size={32}/><h2>{tab==='saved'?'No saved books here yet':'No matching books'}</h2>
       <button className="bs-action" onClick={()=>{setFilter('all');onHome()}}>Browse all books</button>
     </div>}
@@ -196,6 +199,7 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
       </div>
       <div className="bs-hero-art">{CAST.map(id=><img key={id} src={'/painted/'+id+'.webp'} alt="" width="720" height="720"/>)}</div>
     </section>}
+    {tab==='home' && <StudioShowcase my={my} query={query} filter={filter}/>}
     {[false,true].map(paid=>{
       const group=filtered.filter(b=>!!b.paid===paid && !(b.soon && showHero));
       if(!group.length)return null;

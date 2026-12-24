@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogIn, LogOut, User, Tag, Store, Gift, Cake, Palette, BookOpen
+  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogOut, User, Tag, Gift, Cake, Palette, BookOpen
 } from 'lucide-react';
 import { LANGS, useI18n } from '../services/i18n.jsx';
 
@@ -16,9 +16,7 @@ export function MobileHeader({
   onSelectTab,
   canOpenAdmin = false,
   onOpenAdminPanel,
-  onStartSelling,
   user,
-  onSignIn,
   onSignOut,
 }) {
   const { lang, setLang, t } = useI18n();
@@ -302,30 +300,7 @@ export function MobileHeader({
                 </button>
               )}
 
-              {!canOpenAdmin && typeof onStartSelling === 'function' && (
-                <button
-                  type="button"
-                  onClick={() => { setMenuOpen(false); onStartSelling(); }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '10px 12px',
-                    borderRadius: 12,
-                    border: 'none',
-                    background: '#a9dd35',
-                    color: '#171914',
-                    fontSize: '0.82rem',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Store size={15} />
-                  <span>Sell on Trendy (Free)</span>
-                </button>
-              )}
-
-              {user ? (
+              {user && (
                 <button
                   type="button"
                   onClick={() => { setMenuOpen(false); onSignOut?.(); }}
@@ -345,27 +320,6 @@ export function MobileHeader({
                 >
                   <LogOut size={15} />
                   <span>Sign Out</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => { setMenuOpen(false); onSignIn?.(); }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '10px 12px',
-                    borderRadius: 12,
-                    border: '1px solid rgba(28,25,23,0.14)',
-                    background: '#f6f3ee',
-                    color: '#171914',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <LogIn size={15} />
-                  <span>Sign In / Register</span>
                 </button>
               )}
 

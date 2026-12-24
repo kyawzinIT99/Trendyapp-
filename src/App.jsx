@@ -82,8 +82,8 @@ export default function App() {
   const { t, lang, currency } = useI18n();
   // ── Auth ────────────────────────────────────────────────────────────────────
   const [user, setUser]               = useState(() => getCurrentUser() || getTelegramProfile());
-  const [showSignIn, setShowSignIn]   = useState(false);
-  const [signInInitialTab, setSignInInitialTab] = useState('login');
+  // Customers have no accounts. The owner opens Seller Center sign-in with /?owner=1.
+  const [showSignIn, setShowSignIn]   = useState(() => new URLSearchParams(window.location.search).get('owner') === '1' && !isBusinessOwner(user));
   const activeUserId                  = getActiveUserId(user);
 
   // Device & Layout State
@@ -856,16 +856,13 @@ export default function App() {
           onSelectTab={(tab) => { if (!activeShopKey) setSearchQuery(''); hapticSelection(); setShowSignIn(false); setCheckoutView(null); setActiveTab(tab); }}
           canOpenAdmin={isBusinessOwner(user)}
           onOpenAdminPanel={openAdminPanel}
-          onStartSelling={() => { setSignInInitialTab('register'); setShowSignIn(true); }}
           user={user}
-          onSignIn={() => { setSignInInitialTab('login'); setShowSignIn(true); }}
           onSignOut={handleSignOut}
         />
 
         {/* ── Sign-In overlay (inside phone screen) ── */}
         {showSignIn && (
           <SignInScreen
-            initialTab={signInInitialTab}
             onSignIn={handleSignIn}
             onContinueAsGuest={handleContinueAsGuest}
           />
@@ -1375,7 +1372,6 @@ export default function App() {
         onGoToCheckout={handleGoToCheckout}
         user={user}
         catalog={items}
-        onSignIn={() => { setSignInInitialTab('login'); setShowSignIn(true); }}
         onSignOut={handleSignOut}
       />
 

@@ -162,3 +162,22 @@ body:has(.bs-dialog[open]) {overflow:hidden}
   .bs-grid {grid-template-columns:minmax(0,1fr)}
   .bs-stage {aspect-ratio:1.12}
 }
+.bs-collection-head {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
+.bs .bs-collection-head h2 {margin:0}
+.bs .bs-collection-head>:last-child:not(h2) {display:inline-flex;align-items:center;gap:6px;min-height:40px;color:var(--jade);font-weight:700;font-size:.92rem;white-space:nowrap}
+.bs-pictures {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px 14px}
+.bs .bs-pictures a {position:relative;display:block;color:var(--ink);text-align:center;font-size:.86rem;line-height:1.35}
+.bs-pictures img {display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;border:1px solid #e4ebec;border-radius:8px;background:#fff;margin-bottom:8px}
+.bs-pictures.bs-stories {grid-template-columns:repeat(4,minmax(0,1fr))}
+.bs-stories img {aspect-ratio:480/340;object-fit:cover}
+.bs-tier {position:absolute;top:8px;left:8px;padding:2px 9px;border-radius:20px;background:#e6f6ef;color:#00513f;font-size:.72rem;font-weight:800}
+.bs-tier.is-vip {background:#f0b440;color:#2b1c00}
+.bs-pictures a:focus-visible img {outline:3px solid var(--jade);outline-offset:2px}
+/* On phones the full gallery follows straight after, so the hero does not repeat it. */
+@media(max-width:680px) {.bs-hero-art {display:none}}
+@media(max-width:839px) {
+  .bs-pictures {grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px}
+  .bs-pictures.bs-stories {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bs .bs-pictures a {font-size:.78rem}
+  .bs .bs-tier {top:5px;left:5px;padding:1px 7px;font-size:.66rem}
+}

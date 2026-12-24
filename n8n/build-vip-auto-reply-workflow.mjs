@@ -1,0 +1,22 @@
+// Builds n8n/trendy-vip-auto-reply.json. Logins are linked inside n8n and never stored here.
+// It runs only when "Receive Trendy VIP Registration Request" calls it after alerting the owner.
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const code = readFileSync(new URL('./vip-auto-reply.js', import.meta.url), 'utf8');
+export const workflow = {
+  name: 'Trendy — VIP request auto reply',
+  settings: { executionOrder: 'v1', saveDataSuccessExecution: 'none', saveDataErrorExecution: 'none', saveManualExecutions: false, saveExecutionProgress: false },
+  nodes: [
+    { id: 'vip-request', name: 'VIP request', type: 'n8n-nodes-base.executeWorkflowTrigger', typeVersion: 1.1, position: [0, 0], parameters: { inputSource: 'passthrough' } },
+    { id: 'check-limits', name: 'Check limits', type: 'n8n-nodes-base.code', typeVersion: 2, position: [220, 0], parameters: { jsCode: code } },
+    { id: 'send-reply', name: 'Send reply', type: 'n8n-nodes-base.gmail', typeVersion: 2.2, position: [440, 0], onError: 'continueRegularOutput',
+      parameters: { sendTo: '={{ $json.email }}', subject: '={{ $json.subject }}', message: '={{ $json.html }}', options: { appendAttribution: false, senderName: 'Trendy Studio' } } },
+  ],
+  connections: {
+    'VIP request': { main: [[{ node: 'Check limits', type: 'main', index: 0 }]] },
+    'Check limits': { main: [[{ node: 'Send reply', type: 'main', index: 0 }]] },
+  },
+};
+if (process.argv[1]?.endsWith('build-vip-auto-reply-workflow.mjs')) {
+  writeFileSync(new URL('./trendy-vip-auto-reply.json', import.meta.url), JSON.stringify(workflow, null, 2) + '\n');
+}

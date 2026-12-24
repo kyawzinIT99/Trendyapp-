@@ -1,0 +1,82 @@
+{
+  "name": "Trendy — VIP request auto reply",
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "nodes": [
+    {
+      "id": "vip-request",
+      "name": "VIP request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "check-limits",
+      "name": "Check limits",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// n8n Code node \"Check limits\". Anyone can type any address into Register Email, so:\n// one reply per address per 24 hours, a daily maximum, and nothing the visitor typed appears in the email.\nconst DAY = 86400000, MAX_PER_DAY = 30;\nconst raw = $input.first().json;\nconst email = typeof raw.buyerEmail === 'string' ? raw.buyerEmail.trim().toLowerCase() : '';\nif (email.length > 254 || !/^[^\\s@,;:<>()\"\\\\]+@[^\\s@,;:<>()\"\\\\]+\\.[^\\s@,;:<>()\"\\\\]+$/.test(email)) return [];\n\n// Keeps a short fingerprint for 24 hours, not the address itself.\nlet a = 0xdeadbeef, b = 0x41c6ce57;\nfor (const ch of email) {\n  const c = ch.codePointAt(0);\n  a = Math.imul(a ^ c, 2654435761);\n  b = Math.imul(b ^ c, 1597334677);\n}\nconst key = (a >>> 0).toString(36) + (b >>> 0).toString(36);\n\nconst data = $getWorkflowStaticData('global');\nconst now = Date.now();\nconst recent = Object.fromEntries(Object.entries(data.replied || {}).filter(([, at]) => at > now - DAY));\nif (Object.hasOwn(recent, key) || Object.keys(recent).length >= MAX_PER_DAY) {\n  data.replied = recent;\n  return [];\n}\nrecent[key] = now;\ndata.replied = recent;\n\nconst link = 'https://trendyshop.app/coloring/#packs';\nconst button = text => '<p style=\"text-align:center;margin:18px 0\"><a href=\"' + link + '\" style=\"display:inline-block;background:#096b50;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:700\">' + text + '</a></p>';\nreturn [{ json: {\n  email,\n  subject: 'How to get Trendy Club VIP',\n  html: '<div style=\"font-family:system-ui,-apple-system,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#122624;line-height:1.6\">' +\n    '<h2 style=\"color:#096b50;margin:0 0 12px\">Thank you for asking about Trendy Club VIP</h2>' +\n    '<p><strong>149 THB a month</strong> or <strong>1,190 THB a year</strong>. It renews automatically until you cancel.</p>' +\n    '<ol><li>Open trendyshop.app and tap <strong>Buy</strong>.</li><li>Pay by card. Your code will arrive by email.</li>' +\n    '<li>Open the Trendy app, tap <strong>VIP</strong>, then <strong>Enter Code</strong>.</li></ol>' + button('See VIP plans') +\n    '<hr style=\"border:0;border-top:1px solid #dfe8e5;margin:22px 0\">' +\n    '<h2 style=\"color:#096b50;margin:0 0 12px\">Trendy Club VIP အကြောင်း မေးမြန်းသည့်အတွက် ကျေးဇူးတင်ပါသည်</h2>' +\n    '<p><strong>တစ်လ 149 THB</strong> သို့မဟုတ် <strong>တစ်နှစ် 1,190 THB</strong>။ မပယ်ဖျက်မချင်း အလိုအလျောက် သက်တမ်းတိုးပါသည်။</p>' +\n    '<ol><li>trendyshop.app ကိုဖွင့်ပြီး <strong>ဝယ်မည်</strong> ကိုနှိပ်ပါ။</li><li>ကတ်ဖြင့် ပေးချေပါ။ ကုဒ်ကို အီးမေးလ်ဖြင့် ရရှိပါမည်။</li>' +\n    '<li>Trendy app တွင် <strong>VIP</strong> ကိုနှိပ်ပြီး ကုဒ်ထည့်ပါ။</li></ol>' + button('VIP အစီအစဉ်များ ကြည့်ရန်') +\n    '<p style=\"font-size:13px;color:#4b635e\">For parents and guardians. You got this email because this address was entered in Trendy. If that was not you, please ignore it. Questions? Reply to this email.</p></div>',\n} }];\n"
+      }
+    },
+    {
+      "id": "send-reply",
+      "name": "Send reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Trendy Studio"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "VIP request": {
+      "main": [
+        [
+          {
+            "node": "Check limits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check limits": {
+      "main": [
+        [
+          {
+            "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

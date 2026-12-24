@@ -33,7 +33,7 @@ jobs:
       - name: Test checkout and entitlements before packaging
         run: |
           export PATH="$(pg_config --bindir):$PATH"
-          node --test scripts/stripe-sandbox.test.mjs scripts/paid-packs.test.mjs scripts/bookshop.test.mjs scripts/trendy-invoice.test.mjs scripts/paid-delivery.test.mjs
+          node --test scripts/stripe-sandbox.test.mjs scripts/paid-packs.test.mjs scripts/bookshop.test.mjs scripts/trendy-invoice.test.mjs scripts/paid-delivery.test.mjs scripts/vip-auto-reply.test.mjs
 
       - name: Build Trendy Mini App
         env:

@@ -52,6 +52,12 @@ test('the email follows the choice, always covers books and VIP, and ignores any
   assert.match(html('question').html, /received your question/);
 });
 
+test('the reply is English, with Burmese only for customers using Trendy in Burmese', () => {
+  const html = lang => run({ buyerEmail: 'mum@example.com', interest: 'question', lang })[0].json.html;
+  for (const lang of [undefined, 'en', 'th', '<script>', ['my', 'x']]) assert.doesNotMatch(html(lang), /[\u1000-\u109f]|<script>/);
+  assert.match(html('my'), /received your question[^]*[\u1000-\u109f][^]*For parents/);
+});
+
 test('the saved workflow file matches its source and holds no logins', async () => {
   const saved = JSON.parse(await readFile(new URL('../n8n/trendy-vip-auto-reply.json', import.meta.url), 'utf8'));
   assert.deepEqual(saved, workflow);

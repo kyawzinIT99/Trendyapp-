@@ -53,14 +53,16 @@ const parts = {
 };
 const order = lang => interest === 'book' ? parts[lang].book + parts[lang].vip : parts[lang].vip + parts[lang].book;
 const asked = interest === 'question';
+// English for everyone. Burmese is added only when the customer was using Trendy in Burmese.
+const burmese = raw.lang === 'my';
 return [{ json: {
   email,
   subject: interest === 'book' ? 'How to get your Trendy book' : asked ? 'We received your question' : 'How to get Trendy Club VIP or a book',
   html: '<div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#122624;line-height:1.6">' +
     '<h2 style="color:#096b50;margin:0 0 12px">Thank you for writing to Trendy</h2>' +
     (asked ? '<p>We received your question, and our owner can see it. You can also reply to this email.</p>' : '') + order('en') +
-    '<hr style="border:0;border-top:1px solid #dfe8e5;margin:22px 0">' +
+    (burmese ? '<hr style="border:0;border-top:1px solid #dfe8e5;margin:22px 0">' +
     '<h2 style="color:#096b50;margin:0 0 12px">Trendy ကို ဆက်သွယ်သည့်အတွက် ကျေးဇူးတင်ပါသည်</h2>' +
-    (asked ? '<p>သင့်မေးခွန်းကို လက်ခံရရှိပါပြီ။ ဤအီးမေးလ်ကိုလည်း ပြန်စာ ပို့နိုင်ပါသည်။</p>' : '') + order('my') +
+    (asked ? '<p>သင့်မေးခွန်းကို လက်ခံရရှိပါပြီ။ ဤအီးမေးလ်ကိုလည်း ပြန်စာ ပို့နိုင်ပါသည်။</p>' : '') + order('my') : '') +
     '<p style="font-size:13px;color:#4b635e">For parents and guardians. You got this email because this address was entered in Trendy. If that was not you, please ignore it. Questions? Reply to this email.</p></div>',
 } }];

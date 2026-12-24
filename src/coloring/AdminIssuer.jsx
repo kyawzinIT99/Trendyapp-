@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Check, Copy, Crown, Eye, EyeOff, FileText, KeyRound, Mail, RefreshCw, Search, Send, ShieldCheck, Trash2,
 } from 'lucide-react';
+import { buildCustomerReplyMessage } from './customerMessage.js';
 import SalesDashboard from './SalesDashboard.jsx';
 import TrendyInvoiceModal from '../components/TrendyInvoiceModal.jsx';
 import {
@@ -15,7 +16,6 @@ import {
   adminListSubscriptions,
   adminSetSubscriptionStatus,
   buildTelegramPrefillUrl,
-  buildVipMagicLink,
   normalizeAdminSecret,
 } from './paidPacks.js';
 
@@ -57,44 +57,6 @@ function saveStoredSecret(value, persistDevice = false) {
   } catch {
     // Ignore storage restriction errors in private browsing.
   }
-}
-
-function getPlanTitle(planId) {
-  return CLUB_PLANS.find((p) => p.id === planId)?.titleEn || 'Trendy Club VIP';
-}
-
-function buildCustomerReplyMessage({ code, isClubMode, planLabel, packLabel, renewsAt }) {
-  if (isClubMode) {
-    const magicLink = buildVipMagicLink(code);
-    return [
-      'Welcome to Trendy Studio Club VIP.',
-      `Plan: ${planLabel || 'Trendy Club VIP'}${renewsAt ? ` (Valid until ${renewsAt.slice(0, 10)})` : ''}`,
-      '',
-      `👉 1-Tap Auto-Unlock Link: ${magicLink}`,
-      `🔑 Backup VIP Code: ${code}`,
-      '',
-      'Unlocks ALL services, ALL new features & ALL paintings:',
-      '• Custom Book Full PDF & all Painting Scenes',
-      '• All 11 Bilingual Story Books',
-      '• Birthday Studio 30s MP4 + 6 Soundtracks & Themes',
-      '• Private Collector Edition Print PDFs',
-      '',
-      '💡 Pin this message in Telegram — tap the 1-tap link anytime if you clear your browser history or switch phones!',
-      '',
-      'မင်္ဂလာပါ — အောက်ပါ 1-Tap Link ကို နှိပ်ရုံဖြင့် ဝန်ဆောင်မှုအားလုံး၊ Feature အသစ်များနှင့် ဆေးခြယ်ပုံအားလုံး အလိုအလျောက် ဖွင့်ပေးပါမည် (Browser ဖျက်မိပါက ဤစာကို Pin လုပ်ထားပြီး ပြန်နှိပ်နိုင်ပါသည်):',
-      magicLink,
-    ].join('\n');
-  }
-
-  return [
-    'Your Trendy Collector Print Pack is ready.',
-    `Pack: ${packLabel}`,
-    `Unlock Code: ${code}`,
-    '',
-    'Open https://trendyshop.app/coloring/#packs -> tap "Unlock with code" -> enter your code to download the PDF.',
-    '',
-    `မင်္ဂလာပါ — ကုဒ် (${code}) ကို https://trendyshop.app/coloring/#packs တွင် ထည့်ပြီး PDF ဒေါင်းလုဒ်ဆွဲနိုင်ပါပြီ။`,
-  ].join('\n');
 }
 
 const DURATION_PRESETS = [
@@ -174,6 +136,13 @@ export default function AdminIssuer() {
   const [error, setError] = useState('');
   const [issued, setIssued] = useState(null);
   const [copiedField, setCopiedField] = useState('');
+  const [addBurmese, setAddBurmese] = useState(false);
+  const replyText = issued && (issued.reply ? buildCustomerReplyMessage({ ...issued.reply, my: addBurmese }) : issued.replyText);
+  const burmeseChoice = (
+    <label className="admin-note">
+      <input type="checkbox" checked={addBurmese} onChange={(e) => { setAddBurmese(e.target.checked); setCopiedField(''); }} /> Add Burmese to the message
+    </label>
+  );
 
   const [memberQuery, setMemberQuery] = useState('');
   const [lookupBusy, setLookupBusy] = useState(false);
@@ -216,17 +185,11 @@ export default function AdminIssuer() {
           durationDays,
         });
         const planObj = CLUB_PLANS.find((p) => p.id === planId) || CLUB_PLANS[0];
-        const replyText = buildCustomerReplyMessage({
-          code: res.memberCode,
-          isClubMode: true,
-          planLabel: planObj.titleEn,
-          renewsAt: res.renewsAt,
-        });
         setIssued({
           mode: 'club',
           code: res.memberCode,
           meta: `${planObj.titleEn} · Renews ${String(res.renewsAt || '').slice(0, 10)}`,
-          replyText,
+          reply: { code: res.memberCode, isClubMode: true, renewsAt: res.renewsAt },
         });
       } else if (mode === 'translate') {
         const endpoint = `${(import.meta.env.VITE_SUPABASE_URL || 'https://ieromrzmwnnhvxufjyqq.supabase.co').replace(/\/$/, '')}/functions/v1/trendy-translate`;
@@ -271,16 +234,11 @@ export default function AdminIssuer() {
           channel,
         });
         const packObj = FALLBACK_PAID_PACKS.find((p) => p.id === packId) || FALLBACK_PAID_PACKS[0];
-        const replyText = buildCustomerReplyMessage({
-          code: res.unlockCode,
-          isClubMode: false,
-          packLabel: packObj.title_en,
-        });
         setIssued({
           mode: 'pack',
           code: res.unlockCode,
           meta: `${packObj.title_en} · Up to ${res.maxDownloads || 15} downloads`,
-          replyText,
+          reply: { code: res.unlockCode, isClubMode: false, packLabel: packObj.title_en },
         });
       }
       setCopiedField('');
@@ -308,9 +266,7 @@ export default function AdminIssuer() {
         owner: true,
         code: res.memberCode,
         meta: `Free gift from owner · not paid · valid until ${until}`,
-        replyText: buildCustomerReplyMessage({
-          code: res.memberCode, isClubMode: true, planLabel: getPlanTitle(res.planId), renewsAt: res.renewsAt,
-        }),
+        reply: { code: res.memberCode, isClubMode: true, renewsAt: res.renewsAt },
       });
       setCopiedField('');
     } catch (err) {
@@ -696,7 +652,7 @@ export default function AdminIssuer() {
               <button
                 type="button"
                 className="cs-btn cs-btn-secondary"
-                onClick={() => copyText('reply', issued.replyText)}
+                onClick={() => copyText('reply', replyText)}
               >
                 {copiedField === 'reply' ? <Check size={15} /> : <Copy size={15} />}
                 {copiedField === 'reply' ? 'Reply Copied' : 'Copy 1-Tap Reply'}
@@ -739,7 +695,7 @@ export default function AdminIssuer() {
               </button>}
               <a
                 className="cs-btn cs-btn-telegram"
-                href={buildTelegramPrefillUrl(issued.replyText)}
+                href={buildTelegramPrefillUrl(replyText)}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -749,7 +705,7 @@ export default function AdminIssuer() {
               {issued.mode !== 'club' && isEmail(contact.trim()) && (
                 <a
                   className="cs-btn cs-btn-secondary"
-                  href={`mailto:${encodeURIComponent(contact.trim())}?subject=${encodeURIComponent('Your Trendy Club VIP Access Code')}&body=${encodeURIComponent(issued.replyText)}`}
+                  href={`mailto:${encodeURIComponent(contact.trim())}?subject=${encodeURIComponent('Your Trendy Club VIP Access Code')}&body=${encodeURIComponent(replyText)}`}
                 >
                   <Mail size={15} />
                   Send Email
@@ -759,11 +715,12 @@ export default function AdminIssuer() {
 
             {issued.mode === 'club' && <EmailCode key={issued.code} adminSecret={adminSecret} code={issued.code} contact={contact} />}
 
+            {issued.reply && burmeseChoice}
             <textarea
               className="admin-reply-preview"
               readOnly
-              rows={9}
-              value={issued.replyText}
+              rows={14}
+              value={replyText}
               aria-label="Customer confirmation message"
             />
           </section>
@@ -800,6 +757,7 @@ export default function AdminIssuer() {
 
           {Array.isArray(members) && (
             <div className="admin-member-list">
+              {members.length > 0 && burmeseChoice}
               {members.length === 0 ? (
                 <small className="admin-note">No matching VIP subscriptions found.</small>
               ) : (
@@ -807,8 +765,9 @@ export default function AdminIssuer() {
                   const recoveryMsg = buildCustomerReplyMessage({
                     code: sub.memberCode,
                     isClubMode: true,
-                    planLabel: getPlanTitle(sub.planId),
                     renewsAt: sub.renewsAt,
+                    renews: sub.channel === 'stripe',
+                    my: addBurmese,
                   });
                   const copyKey = `member-${sub.id}`;
                   return (

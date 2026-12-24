@@ -431,6 +431,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
                   requestType: 'inquiry',
                   interest: regWant,
                   note: regNote.trim(),
+                  lang: my ? 'my' : 'en',
                 }),
               });
               const data = await res.json().catch(() => ({}));

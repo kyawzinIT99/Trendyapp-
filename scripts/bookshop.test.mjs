@@ -39,7 +39,7 @@ function setup(slug, overrides={}, testCheckout=true) {
   };
   const handler=createPaidPacksHandler({
     store,
-    stripeSandbox:{key:'sk_test_dummy',secret:'whsec_dummy',testCheckout,prices,deliver:()=>assert.fail('no email')},
+    stripeConfig:{key:'sk_test_dummy',secret:'whsec_dummy',testCheckout,prices,deliver:()=>assert.fail('no email')},
     fetchFn:async (url,options)=>{
       if (url.endsWith('/prices/price_'+slug)) {
         return Response.json({id:'price_'+slug, active:true,type:'one_time',livemode:false,
@@ -131,7 +131,7 @@ function studio(product, change={}, testCheckout=true) {
       getPackById:async id=>({id,active:true,storage_path:storage}),
       createSignedDownloadUrl:async path=>{if(!sign)throw new Error('missing file');signed.push(path);return 'https://storage.invalid/'+path;},
     },
-    stripeSandbox:{key:'sk_test_dummy',secret:'whsec_dummy',testCheckout,deliver:()=>assert.fail('no email'),
+    stripeConfig:{key:'sk_test_dummy',secret:'whsec_dummy',testCheckout,deliver:()=>assert.fail('no email'),
       prices:{price_it:{kind,id:product,currency,amount}}},
     fetchFn:async(url,options)=>{
       if(url.endsWith('/prices/price_it')) return Response.json({id:'price_it',active:true,livemode:false,unit_amount:amount,currency,

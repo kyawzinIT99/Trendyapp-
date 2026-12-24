@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
@@ -33,29 +34,29 @@ const now = Math.floor(Date.now()/1000);
 const pack = 'future-worlds-deluxe';
 const currency = 'thb';
 let seq = 0;
-function setup(club = false) {
+function setup(club = false, live = false) {
   const n = ++seq;
-  const sid = 'cs_test_sandbox' + n;
+  const sid = (live ? 'cs_live_vip' : 'cs_test_sandbox') + n;
   const ref = 'sub_' + n;
   const email = 'test@example.invalid';
   const amount = club ? 14900 : 3500;
-  const price = { id: club ? 'price_club' : 'price_pack', unit_amount: amount, currency, livemode: false,
+  const price = { id: club ? 'price_club' : 'price_pack', unit_amount: amount, currency, livemode: live,
     type: club ? 'recurring' : 'one_time', recurring: club ? {interval:'month', interval_count:1} : null };
   const list = data => ({ object:'list', has_more:false, data:[data] });
   const line = { price, quantity:1, amount_total:amount, currency };
   const s = { object:'checkout.session', id:sid, customer_details:{email}, customer:'cus_test', status:'complete',
     payment_status:'paid', mode:club?'subscription':'payment', amount_total:amount, currency, line_items:list(line),
-    livemode:false, subscription:club?ref:null, payment_intent:'pi_' + n };
-  const sub = { id:ref, customer:s.customer, latest_invoice:'in_' + n, items:list(line), currency, livemode:false,
+    livemode:live, subscription:club?ref:null, payment_intent:'pi_' + n };
+  const sub = { id:ref, customer:s.customer, latest_invoice:'in_' + n, items:list(line), currency, livemode:live,
     current_period_end:now+2592000, status:'active' };
-  const charge = { id:'ch_' + n, livemode:false, paid:true, captured:true, currency, amount, amount_captured:amount,
+  const charge = { id:'ch_' + n, livemode:live, paid:true, captured:true, currency, amount, amount_captured:amount,
     payment_intent:s.payment_intent, invoice:sub.latest_invoice, amount_refunded:0, refunds:{data:[],has_more:false} };
   const invoice = { id:sub.latest_invoice, subscription:ref, currency, status:'paid', amount_paid:amount, customer:s.customer,
-    livemode:false, lines:list({...line,period:{end:sub.current_period_end}}), charge:charge.id };
+    livemode:live, lines:list({...line,period:{end:sub.current_period_end}}), charge:charge.id };
   const sent = [];
-  const config = { key:'sk_test_local',secret, prices:{
+  const config = { live, key:live?'rk_live_local':'sk_test_local',secret, prices:{
     price_club:{ kind:'club',id:'club-monthly',currency,amount:14900 },
-    price_pack:{ kind:'pack',id:pack,currency,amount:3500 },
+    ...(live ? {} : { price_pack:{ kind:'pack',id:pack,currency,amount:3500 } }),
   }, deliver: async job => { sent.push(job); } };
   const store = {
     getPackById: async id => id === pack ? {id,active:true,storage_path:'test.pdf'} : null,
@@ -73,17 +74,17 @@ function setup(club = false) {
     const row = {
       ['checkout/sessions/'+sid]:s,
       'checkout/sessions':list(s),
-      ['payment_intents/'+s.payment_intent]: { id:s.payment_intent,livemode:false,status:'succeeded',latest_charge:charge },
+      ['payment_intents/'+s.payment_intent]: { id:s.payment_intent,livemode:live,status:'succeeded',latest_charge:charge },
       ['subscriptions/'+ref]:sub, ['invoices/'+invoice.id]:invoice, ['charges/'+charge.id]:charge,
     }[path];
     return Response.json(row || {},{status:row?200:404});
   };
-  const handler = createPaidPacksHandler({store, stripeSandbox:{...config,deliver:job=>config.deliver(job)}, fetchFn});
+  const handler = createPaidPacksHandler({store, stripeConfig:{...config,deliver:job=>config.deliver(job)}, fetchFn});
   const post = (body, headers = {}, suffix='') => handler(new Request('https://test.invalid/trendy-paid-packs'+suffix,
     { method:'POST', headers, body }));
   const verify = (hints={}) => post(JSON.stringify({action:'verify_stripe',sessionId:sid,...hints}));
   function hook(type='checkout.session.completed', object=s, name='first', stamp=now, tamper=false) {
-    const raw = JSON.stringify({type,id:'evt_'+n+'_'+name,livemode:false,data:{object}});
+    const raw = JSON.stringify({type,id:'evt_'+n+'_'+name,livemode:live,data:{object}});
     const signature = createHmac('sha256',secret).update(stamp+'.'+raw).digest('hex');
     return post(raw+(tamper?' ':''),{'stripe-signature':'t='+stamp+',v1='+signature},'/stripe-webhook');
   }
@@ -114,7 +115,7 @@ test('a legacy n8n manual request cannot create access, even with an owner secre
 
 test('owner check is read-only, requires a verified webhook and never returns a code', async () => {
   const f = setup();
-  const handler = createPaidPacksHandler({store:f.store, adminSecret:'owner', stripeSandbox:f.config,
+  const handler = createPaidPacksHandler({store:f.store, adminSecret:'owner', stripeConfig:f.config,
     fetchFn: async url => Response.json(url.includes('/charges/') ? f.charge : f.s)});
   const check = (secret = 'owner') => handler(new Request('https://test.invalid', {
     method:'POST', headers:{ 'x-trendy-admin-secret':secret },
@@ -279,7 +280,7 @@ test('a live key cannot enable the sandbox or reach Stripe',async () => {
   let called = false;
   const handler = createPaidPacksHandler({
     store: { syncStripe:()=>{} },
-    stripeSandbox:{key:'sk_live_disabled',secret,prices:{},deliver:()=>{}},
+    stripeConfig:{key:'sk_live_disabled',secret,prices:{},deliver:()=>{}},
     fetchFn:()=>{called=true;},
   });
   const res=await handler(new Request('https://test.invalid/',{method:'POST',
@@ -291,4 +292,69 @@ test('a live key cannot enable the sandbox or reach Stripe',async () => {
 test('browser roles cannot call fulfillment or read legacy links',()=>{
   assert.equal(sql("select has_function_privilege('anon','trendy_sync_stripe(jsonb)','execute')"),'f');
   assert.equal(sql("select has_column_privilege('authenticated','paid_packs','stripe_payment_link','select')"),'f');
+});
+
+test('live VIP: payment sends one code, a refund stops it, and nothing is marked as a test', async () => {
+  const f = setup(true, true);
+  assert.equal((await f.hook()).status, 200);
+  assert.equal((await f.hook()).status, 200);
+  assert.equal(f.sent.length, 1);
+  assert.match(f.sent[0].code, /^CLUB-/);
+  assert.deepEqual([f.sent[0].test, f.sent[0].idempotencyKey, f.sent[0].amount], [false, f.sid, 14900]);
+  assert.match(f.member(), /^active:/);
+  assert.deepEqual(await (await f.verify()).json(), { status: 'sent' });
+  assert.equal((await f.refund(14900)).status, 200);
+  assert.doesNotMatch(f.member(), /^active:/);
+});
+
+test('test and live never mix: keys, events and sessions of the other mode are refused', async () => {
+  const flip = { true: 'sk_test_local', false: 'sk_live_local' };
+  for (const live of [true, false]) {
+    const f = setup(true, live);
+    f.s.livemode = !live;
+    assert.equal((await f.hook()).status, 400);
+    assert.equal((await f.post(JSON.stringify({ action: 'verify_stripe', sessionId: live ? 'cs_test_other' : 'cs_live_other' }))).status, 400);
+    const wrongKey = createPaidPacksHandler({ store: f.store, stripeConfig: { ...f.config, key: flip[live] }, fetchFn: () => assert.fail('no Stripe call') });
+    assert.equal((await wrongKey(new Request('https://test.invalid', { method: 'POST',
+      body: JSON.stringify({ action: 'verify_stripe', sessionId: f.sid }) }))).status, 503);
+    assert.equal(f.sent.length, 0);
+    assert.equal(f.member(), '');
+  }
+});
+
+test('live checkout needs its switch and the real website, and sells only VIP', async () => {
+  const attempt = '12345678-1234-4234-8234-123456789012';
+  const site = 'https://trendyshop.app';
+  const start = async ({ origin = site, product = 'club-monthly', ...change } = {}) => {
+    const calls = [];
+    const handler = createPaidPacksHandler({ store: { syncStripe: () => assert.fail('no access before payment') },
+      stripeConfig: { live: true, liveCheckout: true, key: 'rk_live_local', secret, deliver: () => assert.fail('no email'),
+        prices: { price_club: { kind: 'club', id: 'club-monthly', currency, amount: 14900 } }, ...change },
+      fetchFn: async (url, options) => {
+        if (url.endsWith('/prices/price_club')) return Response.json({ id: 'price_club', active: true, livemode: true, unit_amount: 14900,
+          currency, type: 'recurring', recurring: { interval: 'month', interval_count: 1 } });
+        calls.push(options.body);
+        return Response.json({ livemode: true, id: 'cs_live_123456', amount_total: 14900, currency, mode: 'subscription',
+          url: 'https://checkout.stripe.com/c/pay/cs_live_123456' });
+      } });
+    const res = await handler(new Request('https://test.invalid', { method: 'POST', headers: { origin },
+      body: JSON.stringify({ action: 'checkout', product, attempt }) }));
+    return { status: res.status, calls };
+  };
+  const ok = await start();
+  assert.equal(ok.status, 200);
+  assert.equal(ok.calls[0].get('success_url'), site + '/coloring/?session_id={CHECKOUT_SESSION_ID}');
+  const book = { price_book: { kind: 'pack', id: 'world-reef', currency: 'usd', amount: 200 } };
+  for (const [change, status] of [[{ liveCheckout: false }, 403], [{ liveCheckout: undefined, testCheckout: true }, 403],
+    [{ origin: 'capacitor://localhost' }, 403], [{ origin: 'http://127.0.0.1:5186' }, 403],
+    [{ product: 'world-reef' }, 503], [{ product: 'world-reef', prices: book }, 503]]) {
+    const no = await start(change);
+    assert.deepEqual([no.status, no.calls.length], [status, 0], JSON.stringify(change));
+  }
+});
+
+test('the public build keeps the Buy button off unless the owner sets the switch', async () => {
+  const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+  assert.match(await read('.github/workflows/deploy-pages.yml'), /VITE_TRENDY_LIVE_CHECKOUT: \$\{\{ vars\.VITE_TRENDY_LIVE_CHECKOUT \}\}/);
+  assert.match(await read('src/shop/checkout.js'), /VITE_TRENDY_LIVE_CHECKOUT === '1'/);
 });

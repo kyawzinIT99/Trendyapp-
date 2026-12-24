@@ -39,7 +39,7 @@ return [{ json: {
     '<p>' + esc(name) + '<br>Paid: <strong>' + esc(price) + '</strong></p><p>Your code:</p>' +
     '<div style="background:#0d2b26;color:#f3c86d;padding:18px;border-radius:14px;text-align:center;font-size:24px;font-weight:800;letter-spacing:2px">' + esc(code) + '</div>' +
     '<p style="text-align:center;margin:18px 0"><a href="' + esc(link) + '" style="display:inline-block;background:#096b50;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:700">Open Trendy</a></p>' +
-    '<p style="font-size:14px;color:#4b635e">' + how + '</p><p style="font-size:14px;color:#4b635e">Need help? Reply to this email.</p></div>',
+    '<p style="font-size:14px;color:#4b635e">' + how + '</p><p style="font-size:14px;color:#4b635e">' + (kind === 'club' ? 'Need help, or want to cancel? Reply to this email.' : 'Need help? Reply to this email.') + '</p></div>',
   // The code is left out on purpose: Find Members on the admin page can look it up.
   telegram: '✅ <b>' + tag + 'CUSTOMER HAS PAID</b>\n\n💰 ' + esc(price) + '\n🏷️ ' + esc(name) + '\n👤 ' + esc(email) +
     (kind === 'club' ? '\n📅 Renews ' + until : '') + '\n📧 Code emailed automatically. Nothing for you to do.',

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Check, Crown, ShoppingBag } from 'lucide-react';
-import { useCheckout } from './checkout.js';
+import { LIVE_CHECKOUT, useCheckout } from './checkout.js';
 import { formatPrice, PRODUCTS } from './products.js';
 import './buy-panel.css';
 
-// One Buy panel for every website route. Render it only behind TEST_CHECKOUT.
-// Public builds replace it with an empty component until live checkout is approved.
+// One Buy panel for every website route. Render it only behind TEST_CHECKOUT, or CLUB_CHECKOUT for VIP plans.
+// Public builds replace it with an empty component until live checkout is switched on.
 // `products` lists alternatives, such as monthly and yearly. `compact` drops details already on the page.
 function BuyPanel({ products, lang = 'en', compact = false }) {
   const my = lang === 'my';
@@ -32,10 +32,13 @@ function BuyPanel({ products, lang = 'en', compact = false }) {
         <ShoppingBag aria-hidden="true" />
         {pending ? (my ? 'ဖွင့်နေသည်…' : 'Opening…') : (my ? 'ဝယ်မည်' : 'Buy') + ' · ' + formatPrice(product, my)}
       </button>
-      <small>{my ? 'Stripe စမ်းသပ်မှုသာ · ငွေ မကောက်ခံပါ' : 'Stripe test mode · no real charge'}</small>
+      {LIVE_CHECKOUT
+        ? <small>{my ? 'Stripe ဖြင့် လုံခြုံစွာ ပေးချေပါ · ကုဒ်အီးမေးလ်ကို စာပြန်၍ အချိန်မရွေး ပယ်ဖျက်နိုင်သည် · ' : 'Secure payment by Stripe · Cancel any time by replying to your code email · '}
+          <a href="/privacy/" target="_blank" rel="noreferrer">{my ? 'စည်းမျဉ်းများ' : 'Terms and privacy'}</a></small>
+        : <small>{my ? 'Stripe စမ်းသပ်မှုသာ · ငွေ မကောက်ခံပါ' : 'Stripe test mode · no real charge'}</small>}
       {failure?.product === selected && <p role="alert">{failure.message}</p>}
     </section>
   );
 }
 
-export default import.meta.env.DEV ? BuyPanel : () => null;
+export default import.meta.env.DEV || import.meta.env.VITE_TRENDY_LIVE_CHECKOUT === '1' ? BuyPanel : () => null;

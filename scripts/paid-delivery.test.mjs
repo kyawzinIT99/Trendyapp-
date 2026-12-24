@@ -19,6 +19,7 @@ test('customer gets the code, owner gets the sale without the code', () => {
   assert.match(m.subject, /^\[TEST\] /);
   assert.match(m.html, /CLUB-ABCD-1234/);
   assert.match(m.html, /149 THB/);
+  assert.match(m.html, /want to cancel\? Reply to this email/);
   assert.match(m.telegram, /CUSTOMER HAS PAID[^]*149 THB[^]*mum@example\.com/);
   assert.doesNotMatch(m.telegram, /CLUB-/);
 });

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, Crown, LockOpen, X } from 'lucide-react';
 import { useClubAccess } from '../services/clubAccess.js';
 import BuyPanel from '../shop/BuyPanel.jsx';
-import { TEST_CHECKOUT } from '../shop/checkout.js';
+import { CLUB_CHECKOUT } from '../shop/checkout.js';
 import { CLUB_PRODUCTS } from '../shop/products.js';
 
 export default function ClubGateBanner({
@@ -193,7 +193,7 @@ export default function ClubGateBanner({
         </p>
       )}
 
-      {TEST_CHECKOUT ? <BuyPanel products={CLUB_PRODUCTS} lang={lang} /> : import.meta.env.VITE_MOBILE_APP !== '1' && (
+      {CLUB_CHECKOUT ? <BuyPanel products={CLUB_PRODUCTS} lang={lang} /> : import.meta.env.VITE_MOBILE_APP !== '1' && (
         <a
           href={plansHref}
           {...(openInNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}

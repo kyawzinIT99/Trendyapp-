@@ -42,6 +42,8 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_TRENDY_VERIFIED_SELLER_ACTIONS: ${{ vars.VITE_TRENDY_VERIFIED_SELLER_ACTIONS }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          # Unset keeps the Buy button off. Set to 1 only after the owner approves live sales.
+          VITE_TRENDY_LIVE_CHECKOUT: ${{ vars.VITE_TRENDY_LIVE_CHECKOUT }}
         run: npm run build
 
       - name: Upload Pages artifact

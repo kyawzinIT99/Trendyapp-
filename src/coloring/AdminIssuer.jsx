@@ -599,7 +599,7 @@ export default function AdminIssuer() {
                 setPaymentRef('');
               }}>
                 <option value="telegram">Telegram inquiry (unpaid)</option>
-                <option value="stripe">Stripe test payment</option>
+                <option value="stripe">Stripe payment</option>
                 {!inquiry && mode === 'translate' && <option value="qr">QR / Bank Transfer</option>}
                 {!inquiry && mode === 'translate' && <option value="manual">Manual Cash / Direct</option>}
               </select>
@@ -609,8 +609,8 @@ export default function AdminIssuer() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             {channel === 'stripe' ? (
               <button type="button" className="cs-btn cs-btn-secondary" onClick={checkPayment}
-                disabled={busy || !adminSecret || !paymentRef.trim().startsWith('cs_test_')}>
-                <Search size={16} /> Check test payment
+                disabled={busy || !adminSecret || !/^cs_(test|live)_/.test(paymentRef.trim())}>
+                <Search size={16} /> Check payment
               </button>
             ) : offline ? (
               <button type="submit" className="cs-btn cs-btn-primary" disabled={busy || !paymentRef.trim()}

@@ -2,17 +2,23 @@ import { createPaidPacksHandler } from './handler.js';
 
 const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').replace(/\/+$/, '');
 const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-// Never fall back to a production key or a public URL. Bad configuration disables only Stripe.
-function testStripeConfig() {
-  if (Deno.env.get('TRENDY_STRIPE_MODE') !== 'sandbox') return null;
+// TRENDY_STRIPE_MODE picks one mode, and neither mode falls back to the other's key.
+// Anything missing or malformed leaves only Stripe off.
+function stripePaymentsConfig() {
+  const mode = Deno.env.get('TRENDY_STRIPE_MODE');
+  if (mode !== 'sandbox' && mode !== 'live') return null;
+  const live = mode === 'live';
   try {
-    const prices = JSON.parse(Deno.env.get('STRIPE_TEST_PRICES') || '{}');
+    const prices = JSON.parse(Deno.env.get(live ? 'STRIPE_LIVE_PRICES' : 'STRIPE_TEST_PRICES') || '{}');
+    // Both modes use the same n8n workflow; each message says whether it is a test.
     const url = new URL(Deno.env.get('TRENDY_TEST_DELIVERY_URL') || '');
     const token = Deno.env.get('TRENDY_TEST_DELIVERY_TOKEN');
     if (!token || url.protocol !== 'https:' || !Object.keys(prices).length) return null;
     return {
-      key: Deno.env.get('STRIPE_TEST_SECRET_KEY'),
-      secret: Deno.env.get('STRIPE_TEST_WEBHOOK_SECRET'),
+      live,
+      liveCheckout: live && Deno.env.get('TRENDY_LIVE_CHECKOUT') === 'on',
+      key: Deno.env.get(live ? 'STRIPE_SECRET_KEY' : 'STRIPE_TEST_SECRET_KEY'),
+      secret: Deno.env.get(live ? 'STRIPE_LIVE_WEBHOOK_SECRET' : 'STRIPE_TEST_WEBHOOK_SECRET'),
       prices,
       async deliver(payload: { idempotencyKey: string }) {
         const res = await fetch(url, {
@@ -323,7 +329,7 @@ Deno.serve(createPaidPacksHandler({
   store,
   adminSecret,
   clubGroupCodes,
-  stripeSandbox: testStripeConfig(),
+  stripeConfig: stripePaymentsConfig(),
   geminiApiKey,
   voiceGlobalDailyLimit,
   onLaunchMilestone: (payload) => {

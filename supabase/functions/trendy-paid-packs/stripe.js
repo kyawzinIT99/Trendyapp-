@@ -1,7 +1,9 @@
-// Test-only integration. Pin object shapes for invoice.charge and subscription periods.
+// One server runs in one mode: Stripe test mode, or live for VIP plans only. Each mode refuses the other's keys,
+// sessions and events. Pin object shapes for invoice.charge and subscription periods.
 const version = '2024-06-20';
 const enc = new TextEncoder();
-const sessionPattern = /^cs_test_[A-Za-z0-9_]{4,160}$/;
+const LOCAL_ORIGINS = ['http://127.0.0.1:5186','http://localhost:5173'];
+const LIVE_ORIGINS = ['https://trendyshop.app','https://www.trendyshop.app'];
 
 const book = slug => ({ kind:'pack', currency:'usd', amount:200, page:'/',
   files:['world/' + slug + '-A4.pdf', 'world/' + slug + '-A5.pdf'] });
@@ -54,11 +56,15 @@ function id(value, prefix) {
   return value;
 }
 
-export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
-  const { key, secret, prices, deliver, testCheckout } = config || {};
+export function createStripePayments({ config, store, fetchFn, now, makeCode }) {
+  const { key, secret, prices, deliver, testCheckout, liveCheckout } = config || {};
+  const live = config?.live === true;
+  const sessionPattern = live ? /^cs_live_[A-Za-z0-9_]{4,160}$/ : /^cs_test_[A-Za-z0-9_]{4,160}$/;
   function ready() {
-    requireValue(/^(sk|rk)_test_\w+$/.test(key) && /^whsec_\w+$/.test(secret) &&
+    requireValue((live ? /^(sk|rk)_live_\w+$/ : /^(sk|rk)_test_\w+$/).test(key) && /^whsec_\w+$/.test(secret) &&
       prices && typeof deliver === 'function' && store.syncStripe, 503, 'Checkout disabled.');
+    // Live sales are approved for VIP plans only.
+    requireValue(!live || Object.values(prices).every(rule => rule.kind === 'club'), 503, 'Checkout disabled.');
   }
 
   async function get(path) {
@@ -68,17 +74,17 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
     });
     requireValue(res.ok, res.status === 404 ? 404 : 502, 'Stripe lookup failed.');
     const data = await res.json();
-    requireValue(data.object === 'list' || data.livemode === false);
+    requireValue(data.object === 'list' || data.livemode === live);
     return data;
   }
 
-  // Only a local preview may start a sandbox checkout. No prices or redirect URLs from the client.
+  // No prices or redirect URLs from the client.
   async function startCheckout(body, origin) {
     ready();
     // Origin can be faked outside a browser, and a sandbox payment issues a working code.
     // The deployed server never sets this, so nobody can start a free test purchase there.
-    requireValue(testCheckout === true, 403, 'Checkout disabled.');
-    requireValue(['http://127.0.0.1:5186','http://localhost:5173'].includes(origin), 403, 'Test checkout only.');
+    requireValue((live ? liveCheckout : testCheckout) === true, 403, 'Checkout disabled.');
+    requireValue((live ? LIVE_ORIGINS : LOCAL_ORIGINS).includes(origin), 403, 'Checkout disabled.');
     requireValue(typeof body.product === 'string' && Object.hasOwn(CHECKOUT_PRODUCTS, body.product) &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(body.attempt), 400);
     const product = body.product;
@@ -97,7 +103,7 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
     const price = await get('prices/' + priceId);
     requireValue(price.id === priceId && price.active && price.unit_amount === amount && price.currency === currency &&
       (club ? price.type === 'recurring' && price.recurring?.interval === interval && price.recurring.interval_count === 1
-        : price.type === 'one_time'), 503, 'Test price unavailable.');
+        : price.type === 'one_time'), 503, 'Price unavailable.');
     const mode = club ? 'subscription' : 'payment';
     const response = await fetchFn('https://api.stripe.com/v1/checkout/sessions', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
@@ -109,9 +115,9 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
         success_url:origin + page + '?session_id={CHECKOUT_SESSION_ID}', cancel_url:origin + page,
       }),
     });
-    requireValue(response.ok, 502, 'Test checkout unavailable.');
+    requireValue(response.ok, 502, 'Checkout unavailable.');
     const session = await response.json();
-    requireValue(session.livemode === false && sessionPattern.test(session.id) &&
+    requireValue(session.livemode === live && sessionPattern.test(session.id) &&
       session.amount_total === amount && session.currency === currency && session.mode === mode &&
       session.url && new URL(session.url).origin === 'https://checkout.stripe.com' &&
       ['/c/pay/', '/g/pay/'].some(p => new URL(session.url).pathname === p + session.id), 502);
@@ -119,7 +125,7 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
   }
 
   async function purchase(sid, hints = {}) {
-    requireValue(sessionPattern.test(sid), 400, 'Invalid test session.');
+    requireValue(sessionPattern.test(sid), 400, 'Invalid session.');
     const s = await get('checkout/sessions/' + sid + '?expand[]=line_items');
     requireValue(s.id === sid && s.object === 'checkout.session');
     requireValue(s.status === 'complete' && s.payment_status === 'paid', 402, 'Payment not complete.');
@@ -127,7 +133,7 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
     const price = line.price;
     const pid = id(price?.id, 'price_');
     const rule = Object.hasOwn(prices, pid) && prices[pid];
-    requireValue(rule && /^[a-z]{3}$/.test(rule.currency) && price.livemode === false &&
+    requireValue(rule && /^[a-z]{3}$/.test(rule.currency) && price.livemode === live &&
       Number.isSafeInteger(rule.amount) && rule.amount > 0 && line.quantity === 1 &&
       [s.currency, line.currency, price.currency].every(v => v === rule.currency) &&
       [s.amount_total, line.amount_total, price.unit_amount].every(v => v === rule.amount));
@@ -195,7 +201,7 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
       requireValue(pi.id === s.payment_intent && pi.status === 'succeeded' &&
         charge?.payment_intent === pi.id);
     }
-    requireValue(charge?.livemode === false && charge.paid === true && charge.captured === true &&
+    requireValue(charge?.livemode === live && charge.paid === true && charge.captured === true &&
       charge.currency === rule.currency && charge.amount === rule.amount && charge.amount_captured === rule.amount);
     input.charge = id(charge.id, 'ch_');
     if (charge.refunded || charge.amount_refunded >= charge.amount) {
@@ -207,7 +213,7 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
     if (job?.send) {
       // A durable lease prevents concurrent sends; the receiver also deduplicates after timeouts.
       await deliver({ email: job.email, code: job.code, product: rule.id, idempotencyKey: s.id,
-        amount: rule.amount, currency: rule.currency, until: input.until || '', test: true });
+        amount: rule.amount, currency: rule.currency, until: input.until || '', test: !live });
       await store.syncStripe({ op: 'sent', ref, session: s.id });
     }
   }
@@ -238,8 +244,8 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
     try { event = JSON.parse(raw); } catch { throw new StripeError(400, 'Bad event.'); }
     const obj = event?.data?.object;
     // Stripe refund objects carry no livemode of their own; the event's flag covers them.
-    requireValue(event?.livemode === false && !event.account && obj &&
-      (obj.livemode === false || (obj.object === 'refund' && obj.livemode === undefined)), 400);
+    requireValue(event?.livemode === live && !event.account && obj &&
+      (obj.livemode === live || (obj.object === 'refund' && obj.livemode === undefined)), 400);
     const eid = id(event.id, 'evt_');
     switch (event.type) {
       case 'checkout.session.completed':

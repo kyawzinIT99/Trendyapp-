@@ -1,4 +1,4 @@
-import { createStripeSandbox, StripeError } from './stripe.js';
+import { createStripePayments, StripeError } from './stripe.js';
 
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://trendyshop.app',
@@ -165,7 +165,7 @@ export function createPaidPacksHandler({
   // Codes allowed on CLUB_GROUP_MAX_DEVICES devices. Kept in a server secret, never in source.
   clubGroupCodes = [],
   allowOfflineIssue = false,
-  stripeSandbox = null,
+  stripeConfig = null,
   geminiApiKey = '',
   voiceGlobalDailyLimit = VOICE_GLOBAL_DAILY_LIMIT,
   onLaunchMilestone = null,
@@ -352,8 +352,8 @@ export function createPaidPacksHandler({
     );
   }
 
-  const stripe = createStripeSandbox({
-    config: stripeSandbox, store, now, fetchFn,
+  const stripe = createStripePayments({
+    config: stripeConfig, store, now, fetchFn,
     makeCode: club => club ? generateClubCode(randomBytesFn) : generateUnlockCode(randomBytesFn),
   });
 

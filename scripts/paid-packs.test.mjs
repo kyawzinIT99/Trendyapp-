@@ -706,7 +706,7 @@ test('iOS pass: native only, original expiry, no reset after expiry or revocatio
 test('payment metadata alone cannot activate Club', async () => {
   const handler = createPaidPacksHandler({
     store: { syncStripe: () => assert.fail('must not fulfill') },
-    stripeSandbox: { key:'sk_test_mock', secret:'whsec_test', prices:{}, deliver:()=>{} },
+    stripeConfig: { key:'sk_test_mock', secret:'whsec_test', prices:{}, deliver:()=>{} },
     fetchFn: async () => Response.json({ id:'cs_test_sample', object:'checkout.session', status:'complete',
       livemode:false, payment_status:'paid', metadata:{plan_id:'club-monthly'} }),
   });

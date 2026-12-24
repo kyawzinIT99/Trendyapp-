@@ -86,6 +86,18 @@ export function loadArtImage(artId) {
   return p;
 }
 
+// Vector outline of the same picture, for anything that is printed or saved.
+// The pixel picture stays the one people paint on, and the fallback here.
+export function loadPrintLines(artId) {
+  if (!artId) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(loadArtImage(artId));
+    img.src = new URL(`../coloring-lines/${artId}.svg`, window.location.href).href;
+  });
+}
+
 const fontStr = (weight, size) => `${weight} ${size}px ${FAMILY}`;
 
 const graphemeSegmenter = typeof Intl !== 'undefined' && Intl.Segmenter

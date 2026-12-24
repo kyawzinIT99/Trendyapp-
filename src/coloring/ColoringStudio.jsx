@@ -20,7 +20,7 @@ import {
   graphemeCount,
   validateColoringInput,
 } from './catalog.js';
-import { artThumbnail, loadArtImage, loadColoringFonts, loadCoverImage, renderColoringPage, themeCoverUrl } from './pageRenderer.js';
+import { artThumbnail, loadArtImage, loadColoringFonts, loadCoverImage, loadPrintLines, renderColoringPage, themeCoverUrl } from './pageRenderer.js';
 import { exportColoringPdf } from './pdfExporter.js';
 import './book-preview.css';
 
@@ -228,8 +228,8 @@ export default function ColoringStudio() {
     if (!validation.ok || !fontsReady || !activePage) return null;
     const artMap = new Map();
     if (activePage.artId) {
-      const img = await loadArtImage(activePage.artId);
-      if (img) artMap.set(activePage.artId, paintedImage(img, pagePaint));
+      const [img, lines] = await Promise.all([loadArtImage(activePage.artId), loadPrintLines(activePage.artId)]);
+      if (img) artMap.set(activePage.artId, paintedImage(img, pagePaint, lines || img));
     }
     if (colorCover && (activePage.kind === 'cover' || activePage.kind === 'back_cover')) {
       const cov = await loadCoverImage(themeId);

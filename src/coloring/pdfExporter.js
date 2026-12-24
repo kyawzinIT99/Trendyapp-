@@ -2,7 +2,7 @@
 // Supports Standard (200 DPI JPEG 0.96) and Pro Print (300 DPI lossless PNG) for sharp black outlines.
 import { PDFDocument } from 'pdf-lib';
 import { PAPER_SIZES, buildBookPages } from './catalog.js';
-import { loadArtImage, loadCoverImage, renderColoringPage } from './pageRenderer.js';
+import { loadArtImage, loadCoverImage, loadPrintLines, renderColoringPage } from './pageRenderer.js';
 import { paintedImage } from './paint.js';
 
 export async function exportColoringPdf(
@@ -37,10 +37,10 @@ export async function exportColoringPdf(
     if (signal?.aborted) throw new DOMException('PDF export cancelled', 'AbortError');
     const page = selected[i];
     for (const upcoming of selected.slice(i + 1, i + 4)) loadArtImage(upcoming.artId);
-    const source = await loadArtImage(page.artId);
+    const [source, lines] = await Promise.all([loadArtImage(page.artId), loadPrintLines(page.artId)]);
     if (signal?.aborted) throw new DOMException('PDF export cancelled', 'AbortError');
     if (page.artId && !source) throw new Error('Picture unavailable. Please retry.');
-    const picture = paintedImage(source, paintings[page.artId]);
+    const picture = paintedImage(source, paintings[page.artId], lines || source);
     const artMap = new Map([[page.artId, picture]]);
     if (fullColorCover) artMap.set(`cover:${model.themeId}`, fullColorCover);
     renderColoringPage(canvas, page, model, artMap);

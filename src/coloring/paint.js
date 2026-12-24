@@ -348,11 +348,22 @@ export function replay({ ctx, outline }, actions) {
   }
 }
 
-export function paintedImage(img, actions) {
-  if (!img || !actions?.length) return img;
+// `lines` is an optional sharper outline of the same picture, used for print.
+export function paintedImage(img, actions, lines = img) {
+  if (!img || !actions?.length) return lines;
   const canvas = document.createElement('canvas');
   const layer = initPaint(canvas, img);
   replay(layer, actions);
+  if (lines !== img && lines.naturalWidth > canvas.width) {
+    const print = document.createElement('canvas');
+    print.width = lines.naturalWidth;
+    print.height = lines.naturalHeight;
+    const ctx = print.getContext('2d');
+    ctx.drawImage(canvas, 0, 0, print.width, print.height);
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.drawImage(lines, 0, 0, print.width, print.height);
+    return print;
+  }
   layer.ctx.globalCompositeOperation = 'multiply';
   layer.ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   return canvas;

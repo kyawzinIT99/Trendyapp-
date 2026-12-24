@@ -26,6 +26,9 @@ export function MobileHeader({
 
   const my = lang === 'my';
   const searchLabel = bookShop ? (my ? 'စာအုပ်ရှာရန်' : 'Search books and activities') : t('header.search');
+  // Books are bought one at a time with Buy, so the bookshop shows these only to someone who already has something in them.
+  const showOrders = !bookShop || ordersCount > 0;
+  const showBag = !bookShop || cartCount > 0;
   const navItems = [
     { id: 'home',     label: t('nav.home'),    Icon: Home,        badge: null },
     { id: 'trending', label: bookShop ? 'World Sketchbooks' : t('nav.trendy'), Icon: bookShop ? Palette : Sparkles,    badge: null },
@@ -33,7 +36,7 @@ export function MobileHeader({
     { id: 'orders',   label: t('nav.orders'),  Icon: Package,     badge: ordersCount > 0 ? ordersCount : null },
     { id: 'saved',    label: t('nav.saved'),   Icon: Heart,       badge: favoritesCount > 0 ? favoritesCount : null },
     { id: 'bag',      label: t('nav.bag'),     Icon: ShoppingBag, badge: cartCount > 0 ? cartCount : null },
-  ];
+  ].filter(({ id }) => (id !== 'orders' || showOrders) && (id !== 'bag' || showBag));
 
   const studioLinks = [
     { href: './coloring/?draw=1&lang=' + (my ? 'my' : 'en'), label: my ? 'ပုံဆွဲနှင့် ရောင်စုံခြစ်ခန်း' : 'Drawing Studio', Icon: Pencil },
@@ -125,18 +128,20 @@ export function MobileHeader({
             ))}
           </div>
 
-          <button
-            className="icon-btn-round cart-btn-hdr"
-            onClick={onOpenCart}
-            type="button"
-            aria-label={t('header.bag')}
-            title={t('header.bag')}
-          >
-            <ShoppingBag size={19} />
-            {cartCount > 0 && (
-              <span className="badge-counter cart-badge" aria-hidden="true">{cartCount}</span>
-            )}
-          </button>
+          {showBag && (
+            <button
+              className="icon-btn-round cart-btn-hdr"
+              onClick={onOpenCart}
+              type="button"
+              aria-label={t('header.bag')}
+              title={t('header.bag')}
+            >
+              <ShoppingBag size={19} />
+              {cartCount > 0 && (
+                <span className="badge-counter cart-badge" aria-hidden="true">{cartCount}</span>
+              )}
+            </button>
+          )}
         </div>
       </header>
 

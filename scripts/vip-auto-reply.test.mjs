@@ -31,6 +31,19 @@ test('bad addresses send nothing and visitor text never reaches the email', () =
   assert.match(mail.html, /149 THB[^]*1,190 THB[^]*renews automatically/);
 });
 
+test('the email follows the choice, always covers books and VIP, and ignores anything not on our list', () => {
+  const html = (interest) => run({ buyerEmail: 'mum@example.com', interest, note: 'SECRET NOTE' })[0].json;
+  const first = (mail) => mail.html.indexOf('US$2') < mail.html.indexOf('149 THB') ? 'book' : 'vip';
+  assert.equal(first(html('book')), 'book');
+  for (const other of ['vip', 'question', undefined, '<script>', 'constructor']) assert.equal(first(html(other)), 'vip');
+  for (const i of ['book', 'vip', 'question', '<script>']) {
+    assert.match(html(i).html, /US\$2[^]*https:\/\/trendyshop\.app\/"|https:\/\/trendyshop\.app\/"[^]*US\$2/);
+    assert.match(html(i).html, /149 THB[^]*renews automatically/);
+    assert.doesNotMatch(JSON.stringify(html(i)), /SECRET NOTE|<script>/);
+  }
+  assert.match(html('question').html, /received your question/);
+});
+
 test('the saved workflow file matches its source and holds no logins', async () => {
   const saved = JSON.parse(await readFile(new URL('../n8n/trendy-vip-auto-reply.json', import.meta.url), 'utf8'));
   assert.deepEqual(saved, workflow);

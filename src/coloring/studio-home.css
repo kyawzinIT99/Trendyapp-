@@ -248,7 +248,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
-.studio-mobile-vip-register > input {
+.studio-mobile-vip-register > :is(input, select) {
   width: 100%;
   box-sizing: border-box;
   min-height: 40px;
@@ -259,6 +259,7 @@
   padding: 0 12px;
   font-size: 16px; /* iOS zooms the page on smaller inputs */
 }
+.studio-mobile-vip-register > select option { color: #122624; background: #fff; }
 .studio-mobile-vip-register > input::placeholder { color: rgba(220, 238, 232, 0.58); }
 .studio-mobile-vip-contact {
   margin-top: 14px;

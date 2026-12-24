@@ -1,5 +1,5 @@
 // Builds n8n/trendy-vip-auto-reply.json. Logins are linked inside n8n and never stored here.
-// It runs only when "Receive Trendy VIP Registration Request" calls it after alerting the owner.
+// It runs only when "Receive Trendy VIP Registration Request" calls it, just before alerting the owner, so the alert can say whether the email was sent.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const code = readFileSync(new URL('./vip-auto-reply.js', import.meta.url), 'utf8');

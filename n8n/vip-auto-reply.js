@@ -24,20 +24,43 @@ if (Object.hasOwn(recent, key) || Object.keys(recent).length >= MAX_PER_DAY) {
 recent[key] = now;
 data.replied = recent;
 
-const link = 'https://trendyshop.app/coloring/#packs';
-const button = text => '<p style="text-align:center;margin:18px 0"><a href="' + link + '" style="display:inline-block;background:#096b50;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:700">' + text + '</a></p>';
+// Only the choice from our own list changes the email: books first, or VIP first.
+const interest = ['vip', 'book', 'question'].includes(raw.interest) ? raw.interest : '';
+const button = (link, text) => '<p style="text-align:center;margin:18px 0"><a href="' + link + '" style="display:inline-block;background:#096b50;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:700">' + text + '</a></p>';
+const shop = 'https://trendyshop.app/', club = 'https://trendyshop.app/coloring/#packs';
+const h = text => '<h3 style="color:#096b50;margin:18px 0 6px">' + text + '</h3>';
+const parts = {
+  en: {
+    book: h('Printable books') +
+      '<p><strong>Pip’s World books: US$2 each.</strong> 24 pages to colour, draw and solve, as A4 and A5 PDF files to print at home. You pay once.</p>' +
+      '<ol><li>Open trendyshop.app, choose a book and tap <strong>Buy</strong>.</li><li>Pay by card. Your book code will arrive by email.</li>' +
+      '<li>Tap <strong>Redeem code</strong> on the website, or <strong>Have code?</strong> in the Trendy app.</li></ol>' + button(shop, 'See the books'),
+    vip: h('Trendy Club VIP') +
+      '<p><strong>149 THB a month</strong> or <strong>1,190 THB a year</strong>. It renews automatically until you cancel.</p>' +
+      '<ol><li>Open the VIP plans below and tap <strong>Buy</strong>.</li><li>Pay by card. Your code will arrive by email.</li>' +
+      '<li>Open the Trendy app, tap <strong>VIP</strong>, then <strong>Enter Code</strong>.</li></ol>' + button(club, 'See VIP plans'),
+  },
+  my: {
+    book: h('ပုံနှိပ်နိုင်သော စာအုပ်များ') +
+      '<p><strong>Pip’s World စာအုပ် တစ်အုပ် US$2။</strong> ၂၄ မျက်နှာ၊ အိမ်တွင် ပုံနှိပ်ရန် A4 နှင့် A5 PDF။ တစ်ကြိမ်သာ ပေးချေရပါသည်။</p>' +
+      '<ol><li>trendyshop.app ကိုဖွင့်ပြီး စာအုပ်ရွေးကာ <strong>ဝယ်မည်</strong> ကိုနှိပ်ပါ။</li><li>ကတ်ဖြင့် ပေးချေပါ။ ကုဒ်ကို အီးမေးလ်ဖြင့် ရရှိပါမည်။</li>' +
+      '<li>ဝဘ်ဆိုက် သို့မဟုတ် Trendy app တွင် စာအုပ်ကုဒ်ကို ထည့်ပါ။</li></ol>' + button(shop, 'စာအုပ်များ ကြည့်ရန်'),
+    vip: h('Trendy Club VIP') +
+      '<p><strong>တစ်လ 149 THB</strong> သို့မဟုတ် <strong>တစ်နှစ် 1,190 THB</strong>။ မပယ်ဖျက်မချင်း အလိုအလျောက် သက်တမ်းတိုးပါသည်။</p>' +
+      '<ol><li>အောက်ပါ VIP အစီအစဉ်များကိုဖွင့်ပြီး <strong>ဝယ်မည်</strong> ကိုနှိပ်ပါ။</li><li>ကတ်ဖြင့် ပေးချေပါ။ ကုဒ်ကို အီးမေးလ်ဖြင့် ရရှိပါမည်။</li>' +
+      '<li>Trendy app တွင် <strong>VIP</strong> ကိုနှိပ်ပြီး ကုဒ်ထည့်ပါ။</li></ol>' + button(club, 'VIP အစီအစဉ်များ ကြည့်ရန်'),
+  },
+};
+const order = lang => interest === 'book' ? parts[lang].book + parts[lang].vip : parts[lang].vip + parts[lang].book;
+const asked = interest === 'question';
 return [{ json: {
   email,
-  subject: 'How to get Trendy Club VIP',
+  subject: interest === 'book' ? 'How to get your Trendy book' : asked ? 'We received your question' : 'How to get Trendy Club VIP or a book',
   html: '<div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#122624;line-height:1.6">' +
-    '<h2 style="color:#096b50;margin:0 0 12px">Thank you for asking about Trendy Club VIP</h2>' +
-    '<p><strong>149 THB a month</strong> or <strong>1,190 THB a year</strong>. It renews automatically until you cancel.</p>' +
-    '<ol><li>Open trendyshop.app and tap <strong>Buy</strong>.</li><li>Pay by card. Your code will arrive by email.</li>' +
-    '<li>Open the Trendy app, tap <strong>VIP</strong>, then <strong>Enter Code</strong>.</li></ol>' + button('See VIP plans') +
+    '<h2 style="color:#096b50;margin:0 0 12px">Thank you for writing to Trendy</h2>' +
+    (asked ? '<p>We received your question, and our owner can see it. You can also reply to this email.</p>' : '') + order('en') +
     '<hr style="border:0;border-top:1px solid #dfe8e5;margin:22px 0">' +
-    '<h2 style="color:#096b50;margin:0 0 12px">Trendy Club VIP အကြောင်း မေးမြန်းသည့်အတွက် ကျေးဇူးတင်ပါသည်</h2>' +
-    '<p><strong>တစ်လ 149 THB</strong> သို့မဟုတ် <strong>တစ်နှစ် 1,190 THB</strong>။ မပယ်ဖျက်မချင်း အလိုအလျောက် သက်တမ်းတိုးပါသည်။</p>' +
-    '<ol><li>trendyshop.app ကိုဖွင့်ပြီး <strong>ဝယ်မည်</strong> ကိုနှိပ်ပါ။</li><li>ကတ်ဖြင့် ပေးချေပါ။ ကုဒ်ကို အီးမေးလ်ဖြင့် ရရှိပါမည်။</li>' +
-    '<li>Trendy app တွင် <strong>VIP</strong> ကိုနှိပ်ပြီး ကုဒ်ထည့်ပါ။</li></ol>' + button('VIP အစီအစဉ်များ ကြည့်ရန်') +
+    '<h2 style="color:#096b50;margin:0 0 12px">Trendy ကို ဆက်သွယ်သည့်အတွက် ကျေးဇူးတင်ပါသည်</h2>' +
+    (asked ? '<p>သင့်မေးခွန်းကို လက်ခံရရှိပါပြီ။ ဤအီးမေးလ်ကိုလည်း ပြန်စာ ပို့နိုင်ပါသည်။</p>' : '') + order('my') +
     '<p style="font-size:13px;color:#4b635e">For parents and guardians. You got this email because this address was entered in Trendy. If that was not you, please ignore it. Questions? Reply to this email.</p></div>',
 } }];

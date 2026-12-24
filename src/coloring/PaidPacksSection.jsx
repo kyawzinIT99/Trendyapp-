@@ -47,6 +47,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
   const [mobileTab, setMobileTab] = useState('code'); // 'code' | 'register'
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
+  const [regWant, setRegWant] = useState(''); // 'vip' | 'book' | 'question'
+  const [regNote, setRegNote] = useState('');
   const [regBusy, setRegBusy] = useState(false);
   const [regStatus, setRegStatus] = useState(null);
 
@@ -397,6 +399,12 @@ export default function PaidPacksSection({ lang = 'en' }) {
               setRegStatus({ ok: false, text: my ? 'မှန်ကန်သော အီးမေးလ် ထည့်ပါ။' : 'Please enter a valid email address.' });
               return;
             }
+            if (!regWant || (regWant === 'question' && !regNote.trim())) {
+              setRegStatus({ ok: false, text: regWant
+                ? (my ? 'မေးခွန်းကို ရေးပေးပါ။' : 'Please write your question.')
+                : (my ? 'ဘာလိုချင်သလဲ ရွေးပေးပါ။' : 'Please choose what you would like.') });
+              return;
+            }
             setRegBusy(true);
             setRegStatus(null);
             try {
@@ -408,6 +416,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
                   memberName: regName.trim() || 'Trendy Family',
                   platform: isNativeMobile ? (window.Capacitor?.getPlatform?.() || 'mobile') : 'web',
                   requestType: 'inquiry',
+                  interest: regWant,
+                  note: regNote.trim(),
                 }),
               });
               const data = await res.json().catch(() => ({}));
@@ -416,6 +426,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
               }
               setRegEmail('');
               setRegName('');
+              setRegWant('');
+              setRegNote('');
               setRegStatus({
                 ok: true,
                 text: my ? 'စုံစမ်းမှုကို လက်ခံရရှိပါပြီ။ အီးမေးလ်ဖြင့် ပြန်ကြားပါမည်။ ငွေပေးချေမှု အတည်ပြုချက် မဟုတ်ပါ။'
@@ -438,6 +450,32 @@ export default function PaidPacksSection({ lang = 'en' }) {
             autoComplete="name"
             aria-label="Your name"
           />
+          <select
+            required
+            value={regWant}
+            onChange={(e) => setRegWant(e.target.value)}
+            disabled={regBusy}
+            aria-label={my ? 'ဘာလိုချင်ပါသလဲ' : 'What would you like?'}
+          >
+            <option value="" disabled>{my ? 'ဘာလိုချင်ပါသလဲ' : 'What would you like?'}</option>
+            <option value="vip">Trendy Club VIP</option>
+            <option value="book">{my ? 'ပုံနှိပ်နိုင်သော စာအုပ်' : 'A printable book'}</option>
+            <option value="question">{my ? 'မေးခွန်း မေးလိုသည်' : 'I have a question'}</option>
+          </select>
+          {(regWant === 'book' || regWant === 'question') && (
+            <input
+              type="text"
+              value={regNote}
+              onChange={(e) => setRegNote(e.target.value)}
+              disabled={regBusy}
+              required={regWant === 'question'}
+              placeholder={regWant === 'book'
+                ? (my ? 'ဘယ်စာအုပ်လဲ (ထည့်လိုက)' : 'Which book? (optional)')
+                : (my ? 'သင့်မေးခွန်း' : 'Your question')}
+              maxLength={200}
+              aria-label={regWant === 'book' ? 'Which book' : 'Your question'}
+            />
+          )}
           <div className="studio-mobile-vip-input-row">
             <input
               type="email"

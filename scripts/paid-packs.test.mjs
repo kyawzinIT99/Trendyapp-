@@ -375,12 +375,12 @@ test('club subscription issuing, multi-pack CLUB redeem, expiry check, and feedb
   const issued = await issueRes.json();
   assert.match(issued.memberCode, /^CLUB-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
 
-  const redeemClub = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode } }));
+  const redeemClub = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode, deviceId: 'dev_club-test' } }));
   assert.equal(redeemClub.status, 200);
   const clubData = await redeemClub.json();
   assert.equal(clubData.membership.planId, 'club-monthly');
   assert.equal(clubData.packs.length, 2);
-  const status = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode, statusOnly: true } }));
+  const status = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode, statusOnly: true, deviceId: 'dev_club-test' } }));
   assert.deepEqual(await status.json(), { membership: clubData.membership });
 
   const listAll = await handler(makeReq({
@@ -397,7 +397,7 @@ test('club subscription issuing, multi-pack CLUB redeem, expiry check, and feedb
     body: { action: 'admin_set_subscription_status', subscriptionId: listed.subscriptions[0].id, status: 'paused' },
   }));
   assert.equal(pauseRes.status, 200);
-  const blockedRedeem = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode } }));
+  const blockedRedeem = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode, deviceId: 'dev_club-test' } }));
   assert.equal(blockedRedeem.status, 403);
 
   const reactivateRes = await handler(makeReq({
@@ -405,11 +405,11 @@ test('club subscription issuing, multi-pack CLUB redeem, expiry check, and feedb
     body: { action: 'admin_set_subscription_status', subscriptionId: listed.subscriptions[0].id, status: 'active' },
   }));
   assert.equal(reactivateRes.status, 200);
-  const restoredRedeem = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode } }));
+  const restoredRedeem = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode, deviceId: 'dev_club-test' } }));
   assert.equal(restoredRedeem.status, 200);
 
   fakeNow = new Date('2027-02-01T00:00:00Z');
-  const expiredClub = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode } }));
+  const expiredClub = await handler(makeReq({ body: { action: 'redeem', unlockCode: issued.memberCode, deviceId: 'dev_club-test' } }));
   assert.equal(expiredClub.status, 403);
 
   const badFb = await handler(makeReq({ body: { action: 'submit_feedback', serviceType: 'birthday_card', rating: 6, comment: 'Great' } }));
@@ -758,6 +758,23 @@ test('CLUB VIP enforces 3-device family limit and supports admin device reset', 
     headers: { 'Content-Type': 'application/json', Origin: 'https://trendyshop.app', ...headers },
     body: JSON.stringify(body),
   }));
+
+  // Leaving out the device ID must not skip the limit
+  for (const statusOnly of [false, true]) {
+    const r = await post({ action: 'redeem', unlockCode: 'CLUB-FAM1-2345', statusOnly });
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).membership, undefined);
+  }
+  assert.equal(devices.size, 0);
+
+  // A group code comes from server settings, not source
+  const groupHandler = createPaidPacksHandler({ store, clubGroupCodes: ['CLUB-FAM1-2345'], now: () => new Date('2026-12-19T08:00:00.000Z') });
+  const group = await groupHandler(new Request('https://example.supabase.co/functions/v1/trendy-paid-packs', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://trendyshop.app' },
+    body: JSON.stringify({ action: 'redeem', unlockCode: 'CLUB-FAM1-2345', deviceId: 'dev_1' }),
+  }));
+  assert.equal((await group.json()).membership.maxDevices, 10);
+  devices.clear();
 
   // Devices 1, 2, 3 succeed
   for (const [idx, id] of [[1, 'dev_1'], [2, 'dev_2'], [3, 'dev_3']]) {

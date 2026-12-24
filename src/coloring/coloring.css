@@ -396,6 +396,7 @@ body {
 
 .cs-pills {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -667,7 +668,7 @@ body {
   text-wrap: balance;
 }
 
-.paint button {
+.paint button:not(:where(.buy-panel *)) {
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -677,7 +678,7 @@ body {
   cursor: default;
 }
 
-.paint button:not(.cs-btn):not(.tl-btn):not(.joy-close):not(.joy-pill-btn):not(.joy-photo-action):not(.joy-challenge-swatch) {
+.paint button:not(.cs-btn):not(.tl-btn):not(.joy-close):not(.joy-pill-btn):not(.joy-photo-action):not(.joy-challenge-swatch):not(:where(.buy-panel *)) {
   border: 1px solid var(--cs-line);
   background: white;
   color: var(--cs-ink);
@@ -686,7 +687,7 @@ body {
   height: 40px;
 }
 
-.paint button[aria-pressed=true]:not(.paint-swatches button) {
+.paint button[aria-pressed=true]:not(.paint-swatches button):not(:where(.buy-panel *)) {
   background: #e3e5ff;
   border-color: var(--cs-indigo);
   color: var(--cs-indigo-dark);
@@ -1804,7 +1805,8 @@ body {
     top: max(12px, env(safe-area-inset-top));
     z-index: 4;
     background: #f5f3fa;
-    box-shadow: 0 -18px 0 0 #f5f3fa, 0 8px 20px rgba(15, 23, 42, 0.14);
+    /* 12px matches the workspace gap; more would cover the mode buttons above. */
+    box-shadow: 0 -12px 0 0 #f5f3fa, 0 8px 20px rgba(15, 23, 42, 0.14);
   }
 }
 .draw-stage {

@@ -350,9 +350,13 @@ export async function fetchPaidPacks() {
 
 export const DEVICE_ID_STORAGE_KEY = 'trendy_device_id_v1';
 
+// Browsers that block storage share one device slot instead of using a new one each visit.
+const NO_STORAGE_DEVICE_ID = 'dev_no-storage';
+
 export function getOrCreateClientDeviceId() {
-  if (typeof window === 'undefined' || !window.localStorage) return '';
+  if (typeof window === 'undefined') return '';
   try {
+    if (!window.localStorage) return NO_STORAGE_DEVICE_ID;
     const existing = String(window.localStorage.getItem(DEVICE_ID_STORAGE_KEY) || '').trim();
     if (existing && existing.length >= 10) return existing;
     const rand = typeof crypto !== 'undefined' && crypto.randomUUID
@@ -362,7 +366,7 @@ export function getOrCreateClientDeviceId() {
     window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, next);
     return next;
   } catch {
-    return '';
+    return NO_STORAGE_DEVICE_ID;
   }
 }
 

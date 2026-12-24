@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import sharp from 'sharp';
 import { PICTURES } from '../src/coloring/catalog.js';
 
@@ -16,7 +17,7 @@ export function tracingArt() {
       if (id !== '\0virtual:tracing-art') return;
       const entries = [];
       for (const { artId } of PICTURES) {
-        const path = 'public/coloring-art/' + artId + '.png';
+        const path = resolve('public/coloring-art', artId + '.png');
         this.addWatchFile(path);
         const key = JSON.stringify(artId);
         if (!build && entries.length) {

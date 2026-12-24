@@ -4,6 +4,8 @@ import { useI18n } from '../services/i18n.jsx';
 import { redeemPackCode, verifyStripePackSession } from '../coloring/paidPacks.js';
 import originals from './worldBooks.json';
 import './bookshop.css';
+import BuyPanel from './BuyPanel.jsx';
+import { TEST_CHECKOUT, useCheckout } from './checkout.js';
 import { isTelegramMiniApp, openExternalUrl } from '../services/telegramMiniApp.js';
 
 // Telegram webviews do not consistently support the HTML download attribute.
@@ -39,9 +41,6 @@ const filters = [
   ['stories','Stories','ပုံပြင်',BookOpen],
   ['free','Free PDFs','အခမဲ့ PDF',Download],
 ];
-const testMode = import.meta.env.DEV && import.meta.env.VITE_TRENDY_BOOK_SANDBOX === '1' &&
-  import.meta.env.VITE_MOBILE_APP !== '1' && !isTelegramMiniApp() && !location.hash.includes('tgWebApp');
-
 function Redeem({my}) {
   const [files,setFiles]=useState(null);
   const [busy,setBusy]=useState(false);
@@ -79,7 +78,7 @@ function Redeem({my}) {
   </div>
 }
 
-function Preview({book,onClose,my,checkout,pending,error}) {
+function Preview({book,onClose,my}) {
   const dialog=useRef(null);
   const [page,setPage]=useState(0);
   useEffect(()=>{
@@ -110,10 +109,7 @@ function Preview({book,onClose,my,checkout,pending,error}) {
           {book.paid ? <>
             <p>{my?'အိမ် သို့မဟုတ် စာသင်ခန်းတစ်ခန်းအတွက်':'Home or one classroom'} · US$2.00</p>
             <div className="bs-buy">
-              {testMode ? <button className="bs-action" disabled={pending} onClick={()=>checkout(book)}>
-                {pending?'Opening…':'Stripe test checkout · US$2.00'}
-              </button> : <strong>{my?'မကြာမီ ရောင်းချမည်':'Full book coming soon'}</strong>}
-              {error && <p role="alert">{error}</p>}
+              {TEST_CHECKOUT ? <BuyPanel compact products={['world-'+book.slug]} lang={my?'my':'en'}/> : <strong>{my?'မကြာမီ ရောင်းချမည်':'Full book coming soon'}</strong>}
               <p>{my?'အခမဲ့ လေ့ကျင့်ခန်း ၂ မျက်နှာ':'Free two-page sample'}</p>
               <div className="bs-sizes">{['A4','A5'].map(size=>
                 <a key={size} className="bs-action" href={'/shop-books/'+book.slug+'-sample-'+size+'.pdf'} onClick={openPdf} download>
@@ -133,38 +129,14 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
   const [filter,setFilter]=useState('all');
   const [selected,setSelected]=useState(null);
   const [notice,setNotice]=useState('');
-  const [pending,setPending]=useState(false);
-  const [error,setError]=useState('');
-  const attempts=useRef(new Map());
-  const opening=useRef(false);
-  async function checkout(book) {
-    if (!testMode || !book.paid || opening.current) return;
-    opening.current=true;
-    setPending(true);
-    setError('');
-    try {
-      const { startBookCheckout } = await import('./checkout.js');
-      const key=attempts.current.get(book.slug) || crypto.randomUUID();
-      attempts.current.set(book.slug,key);
-      window.location.assign(await startBookCheckout(book.slug,key));
-    } catch (err) {
-      opening.current=false;
-      setPending(false);
-      setError(err.message);
-    }
-  }
-  useEffect(()=>{
-    const reset=()=>{opening.current=false;setPending(false);};
-    window.addEventListener('pageshow',reset);
-    return ()=>window.removeEventListener('pageshow',reset);
-  },[]);
+  const {buy,pending,failure}=useCheckout();
   useEffect(()=>{
     const url=new URL(location.href);
     const sid=url.searchParams.get('session_id');
     if(!sid)return;
     url.searchParams.delete('session_id');
     history.replaceState(history.state,'',url.pathname+url.search+url.hash);
-    if(!testMode || !sid.startsWith('cs_test_'))return;
+    if(!TEST_CHECKOUT || !sid.startsWith('cs_test_'))return;
     verifyStripePackSession(sid).then(({status})=>setNotice(status==='sent'
       ?'Test checkout complete. Check the test inbox for your code.'
       :'Test payment pending. Please do not pay again.')).catch(()=>setNotice('Test checkout unconfirmed. Contact support before retrying.'));
@@ -182,7 +154,6 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
     trending:'World Sketchbooks',promotions:my?'အခမဲ့ စာအုပ်များ':'Free books'}[tab];
   return <section className="bs">
     {notice && <p role="status">{notice}</p>}
-    {error && !selected && <p role="alert">{error}</p>}
     <div className="bs-lead">
       <div>
         <h1>{title}</h1>
@@ -218,16 +189,17 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
                 className="bs-round bs-save" onClick={()=>onSave(b.id)}><Heart fill={saved?'currentColor':'none'}/></button>
             </div>
             <div className="bs-label"><button onClick={()=>setSelected(b)}>{b.name}</button><strong>{paid?'US$2.00':my?'အခမဲ့':'Free'}</strong></div>
-            <p>{b.size} PDF · {b.pages} {my?'မျက်နှာ':'pages'}{paid && !testMode ? my?' · မကြာမီ':' · Coming soon':''}</p>
+            <p>{b.size} PDF · {b.pages} {my?'မျက်နှာ':'pages'}{paid && !TEST_CHECKOUT ? my?' · မကြာမီ':' · Coming soon':''}</p>
             <div className="bs-links">
               <button onClick={()=>setSelected(b)}><BookOpen size={17}/>{my?'ဖတ်ကြည့်ရန်':'Look inside'}</button>
-              {paid ? <button disabled={pending} onClick={()=>testMode?checkout(b):setSelected(b)}>{testMode?<Check size={16}/>:<Download size={16}/>}{testMode?'Test checkout':my?'နမူနာ':'Free sample'}</button>
+              {paid ? <button disabled={pending} onClick={()=>TEST_CHECKOUT?buy('world-'+b.slug):setSelected(b)}>{TEST_CHECKOUT?<Check size={16}/>:<Download size={16}/>}{TEST_CHECKOUT?'Test checkout':my?'နမူနာ':'Free sample'}</button>
                 :<a href={b.href} onClick={openPdf} download><Download size={16}/>{my?'ဒေါင်းလုဒ်':'Download'}</a>}
             </div>
+            {!selected && failure?.product==='world-'+b.slug && <p role="alert">{failure.message}</p>}
           </article>
         })}</div>
       </section>
     })}
-    {selected && <Preview book={selected==='code'?null:selected} my={my} checkout={checkout} pending={pending} error={error} onClose={()=>{setSelected(null);setError('');}}/>}
+    {selected && <Preview book={selected==='code'?null:selected} my={my} onClose={()=>setSelected(null)}/>}
   </section>
 }

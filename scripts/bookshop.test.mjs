@@ -15,6 +15,9 @@ test('Telegram opens one shop at the existing root without replacing Studio rout
     assert.equal(telegramShopTarget({search:search+'&'+route+'=1',hash}),null);
   }
 });
+import { CHECKOUT_PRODUCTS } from '../supabase/functions/trendy-paid-packs/stripe.js';
+import { PRODUCTS } from '../src/shop/products.js';
+import { isInsideTelegram } from '../src/services/telegramMiniApp.js';
 import { createPaidPacksHandler } from '../supabase/functions/trendy-paid-packs/handler.js';
 
 const books = JSON.parse(await readFile(new URL('../src/shop/worldBooks.json',import.meta.url)));
@@ -57,7 +60,7 @@ function setup(slug, overrides={}) {
 for (const {slug} of books) {
   test(slug+' uses only its mapped test Price, ignores client amounts and binds the return URL',async()=>{
     const {post,requests,signed}=setup(slug);
-    const res=await post({action:'book_checkout',slug,attempt,amount:1,price:'price_other',success_url:'https://other.invalid/'});
+    const res=await post({action:'checkout',product:'world-'+slug,attempt,amount:1,price:'price_other',success_url:'https://other.invalid/'});
     assert.equal(res.status,200);
     assert.deepEqual(signed,['world/'+slug+'-A4.pdf','world/'+slug+'-A5.pdf']);
     const req=requests[0];
@@ -89,16 +92,100 @@ for (const {slug} of books) {
   });
 }
 test('public site, mobile, unknown title, wrong amount and live Price cannot start a session',async()=>{
-  const body={action:'book_checkout',slug:'reef',attempt};
+  const body={action:'checkout',product:'world-reef',attempt};
   const f=setup('reef');
   for(const origin of ['https://trendyshop.app','capacitor://localhost','https://localhost']) {
     assert.equal((await f.post(body,origin)).status,403);
   }
-  assert.equal((await f.post({...body,slug:'other'})).status,400);
+  assert.equal((await f.post({...body,product:'other'})).status,400);
   assert.equal(f.requests.length,0);
   for(const change of [{unit_amount:201},{livemode:true},{currency:'thb'}]){
     const bad=setup('reef',change);
     assert.ok(!(await bad.post(body)).ok);
     assert.equal(bad.requests.length,0);
   }
+});
+
+test('the Buy panel shows exactly the products, prices and periods the server will charge',()=>{
+  const terms=list=>Object.fromEntries(Object.entries(list).map(([id,{kind,currency,amount,interval}])=>[id,{kind,currency,amount,interval}]));
+  assert.deepEqual(terms(PRODUCTS),terms(CHECKOUT_PRODUCTS));
+});
+
+function studio(product, change={}) {
+  const {kind,currency,amount,interval,files}=CHECKOUT_PRODUCTS[product];
+  const requests=[];
+  const signed=[];
+  const {storage=files?.[0], sign=true, ...priceChange}=change;
+  const handler=createPaidPacksHandler({
+    store:{
+      syncStripe:()=>assert.fail('checkout cannot create entitlements'),
+      getPackById:async id=>({id,active:true,storage_path:storage}),
+      createSignedDownloadUrl:async path=>{if(!sign)throw new Error('missing file');signed.push(path);return 'https://storage.invalid/'+path;},
+    },
+    stripeSandbox:{key:'sk_test_dummy',secret:'whsec_dummy',deliver:()=>assert.fail('no email'),
+      prices:{price_it:{kind,id:product,currency,amount}}},
+    fetchFn:async(url,options)=>{
+      if(url.endsWith('/prices/price_it')) return Response.json({id:'price_it',active:true,livemode:false,unit_amount:amount,currency,
+        type:interval?'recurring':'one_time',recurring:interval?{interval,interval_count:1}:null,...priceChange});
+      requests.push(options);
+      return Response.json({livemode:false,id:'cs_test_123456',amount_total:amount,currency,
+        mode:interval?'subscription':'payment',url:'https://checkout.stripe.com/c/pay/cs_test_123456'});
+    },
+  });
+  return {requests,signed,post:(extra={},origin=local)=>handler(new Request('https://test.invalid/trendy-paid-packs',{
+    method:'POST',headers:{origin},body:JSON.stringify({action:'checkout',product,attempt,...extra})}))};
+}
+
+for (const product of ['cozy-cute-bold-easy','shop-school-commercial-pack']) {
+  test(product+' starts a one-time checkout only when its private file can be delivered',async()=>{
+    const f=studio(product);
+    assert.equal((await f.post({amount:1})).status,200);
+    assert.deepEqual(f.signed,['packs/'+product+'.pdf']);
+    assert.equal(f.requests[0].body.get('mode'),'payment');
+    assert.equal(f.requests[0].body.get('metadata[pack_id]'),product);
+    assert.equal(f.requests[0].body.get('success_url'),local+'/coloring/?session_id={CHECKOUT_SESSION_ID}');
+    for (const change of [{storage:'packs/other.pdf'},{sign:false},{unit_amount:1},{livemode:true}]) {
+      const bad=studio(product,change);
+      assert.ok(!(await bad.post()).ok);
+      assert.equal(bad.requests.length,0);
+    }
+  });
+}
+
+for (const [product,interval,wrong] of [['club-monthly','month','year'],['club-yearly','year','month']]) {
+  test(product+' starts a subscription only on its own billing period',async()=>{
+    const f=studio(product);
+    assert.equal((await f.post()).status,200);
+    assert.equal(f.requests[0].body.get('mode'),'subscription');
+    assert.equal(f.requests[0].body.get('metadata[plan_id]'),product);
+    assert.equal(f.requests[0].body.get('metadata[pack_id]'),null);
+    for (const change of [{recurring:{interval:wrong,interval_count:1}},{recurring:{interval,interval_count:2}},{type:'one_time',recurring:null}]) {
+      const bad=studio(product,change);
+      assert.equal((await bad.post()).status,503);
+      assert.equal(bad.requests.length,0);
+    }
+    const outside=studio(product);
+    assert.equal((await outside.post({},'https://trendyshop.app')).status,403);
+    assert.equal(outside.requests.length,0);
+  });
+}
+
+test('product names inherited from Object are not purchasable',async()=>{
+  for (const product of ['constructor','__proto__','toString',null,['world-reef']]) {
+    assert.equal((await studio('club-monthly').post({product})).status,400);
+  }
+});
+
+test('Telegram visits are recognised on routes without its script and remembered in the tab',()=>{
+  const page=(extra={},saved=new Map())=>({location:{search:'',hash:''},
+    sessionStorage:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)},...extra});
+  assert.equal(isInsideTelegram(page()),false);
+  assert.equal(isInsideTelegram(page({Telegram:{WebApp:{initData:'',platform:'unknown'}}})),false);
+  assert.equal(isInsideTelegram(page({TelegramWebviewProxy:{}})),true);
+  assert.equal(isInsideTelegram(page({Telegram:{WebApp:{platform:'ios'}}})),true);
+  const saved=new Map();
+  assert.equal(isInsideTelegram(page({location:{search:'',hash:'#tgWebAppData=x'}},saved)),true);
+  assert.equal(isInsideTelegram(page({},saved)),true);
+  const blocked=page({sessionStorage:{getItem(){throw new Error('blocked')},setItem(){throw new Error('blocked')}}});
+  assert.equal(isInsideTelegram(blocked),false);
 });

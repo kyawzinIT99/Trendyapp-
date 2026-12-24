@@ -888,7 +888,7 @@ export default function BirthdayStudio() {
             const inquiryOpts = {
               serviceType: 'birthday_card',
               itemId: activeScene.id,
-              itemTitle: `${activeScene.name} Birthday Card`,
+              itemTitle: `${activeScene.label.en} Birthday Card`,
               itemDetail: `Soundtrack: ${trackLabel}`,
               lang: language === 'my' ? 'my' : 'en',
             };

@@ -3,6 +3,19 @@ const version = '2024-06-20';
 const enc = new TextEncoder();
 const sessionPattern = /^cs_test_[A-Za-z0-9_]{4,160}$/;
 
+const book = slug => ({ kind:'pack', currency:'usd', amount:200, page:'/',
+  files:['world/' + slug + '-A4.pdf', 'world/' + slug + '-A5.pdf'] });
+// The only products a checkout can be started for. Amounts are in minor units.
+export const CHECKOUT_PRODUCTS = {
+  'world-lanterns': book('lanterns'),
+  'world-fuji': book('fuji'),
+  'world-reef': book('reef'),
+  'cozy-cute-bold-easy': { kind:'pack', currency:'thb', amount:6900, page:'/coloring/', files:['packs/cozy-cute-bold-easy.pdf'] },
+  'shop-school-commercial-pack': { kind:'pack', currency:'thb', amount:10000, page:'/coloring/', files:['packs/shop-school-commercial-pack.pdf'] },
+  'club-monthly': { kind:'club', currency:'thb', amount:14900, interval:'month', page:'/coloring/' },
+  'club-yearly': { kind:'club', currency:'thb', amount:119000, interval:'year', page:'/coloring/' },
+};
+
 export class StripeError extends Error {
   constructor(status, message) {
     super(message);
@@ -60,36 +73,43 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
   }
 
   // Only a local preview may start a sandbox checkout. No prices or redirect URLs from the client.
-  async function startBook(body, origin) {
+  async function startCheckout(body, origin) {
     ready();
     requireValue(['http://127.0.0.1:5186','http://localhost:5173'].includes(origin), 403, 'Test checkout only.');
-    requireValue(['lanterns','fuji','reef'].includes(body.slug) &&
+    requireValue(typeof body.product === 'string' && Object.hasOwn(CHECKOUT_PRODUCTS, body.product) &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(body.attempt), 400);
-    const product = 'world-' + body.slug;
+    const product = body.product;
+    const { kind, currency, amount, interval, files, page } = CHECKOUT_PRODUCTS[product];
     const matches = Object.entries(prices).filter(([,rule]) =>
-      rule.kind === 'pack' && rule.id === product && rule.currency === 'usd' && rule.amount === 200);
-    requireValue(matches.length === 1, 503, 'Book is unavailable.');
+      rule.kind === kind && rule.id === product && rule.currency === currency && rule.amount === amount);
+    requireValue(matches.length === 1, 503, 'Product is unavailable.');
     const priceId = id(matches[0][0], 'price_');
-    const pack = await store.getPackById(product);
-    requireValue(pack?.active && pack.id === product && pack.storage_path === 'world/' + body.slug + '-A4.pdf', 503);
-    await Promise.all(['A4','A5'].map(size => store.createSignedDownloadUrl('world/' + body.slug + '-' + size + '.pdf', 60)));
+    const club = kind === 'club';
+    if (!club) {
+      // Never take payment for a file that cannot be delivered.
+      const pack = await store.getPackById(product);
+      requireValue(pack?.active && pack.id === product && pack.storage_path === files[0], 503);
+      await Promise.all(files.map(file => store.createSignedDownloadUrl(file, 60)));
+    }
     const price = await get('prices/' + priceId);
-    requireValue(price.id === priceId && price.active && price.type === 'one_time' &&
-      price.unit_amount === 200 && price.currency === 'usd', 503, 'Test price unavailable.');
+    requireValue(price.id === priceId && price.active && price.unit_amount === amount && price.currency === currency &&
+      (club ? price.type === 'recurring' && price.recurring?.interval === interval && price.recurring.interval_count === 1
+        : price.type === 'one_time'), 503, 'Test price unavailable.');
+    const mode = club ? 'subscription' : 'payment';
     const response = await fetchFn('https://api.stripe.com/v1/checkout/sessions', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
       headers: { Authorization: 'Bearer ' + key, 'Stripe-Version': version,
         'Idempotency-Key': product + '-' + body.attempt },
       body: new URLSearchParams({
-        mode:'payment', 'line_items[0][price]':priceId, 'line_items[0][quantity]':'1',
-        'metadata[pack_id]':product, 'payment_method_types[0]':'card',
-        success_url:origin + '/?session_id={CHECKOUT_SESSION_ID}', cancel_url:origin + '/',
+        mode, 'line_items[0][price]':priceId, 'line_items[0][quantity]':'1',
+        [club ? 'metadata[plan_id]' : 'metadata[pack_id]']:product, 'payment_method_types[0]':'card',
+        success_url:origin + page + '?session_id={CHECKOUT_SESSION_ID}', cancel_url:origin + page,
       }),
     });
     requireValue(response.ok, 502, 'Test checkout unavailable.');
     const session = await response.json();
     requireValue(session.livemode === false && sessionPattern.test(session.id) &&
-      session.amount_total === 200 && session.currency === 'usd' && session.mode === 'payment' &&
+      session.amount_total === amount && session.currency === currency && session.mode === mode &&
       session.url && new URL(session.url).origin === 'https://checkout.stripe.com' &&
       new URL(session.url).pathname === '/c/pay/' + session.id, 502);
     return { url: session.url };
@@ -270,5 +290,5 @@ export function createStripeSandbox({ config, store, fetchFn, now, makeCode }) {
       delivery: receipt.state, currency: rule.currency, netAmount: rule.amount - refunded,
       method: method || 'unknown' };
   }
-  return { status, webhook, startBook, paymentStatus };
+  return { status, webhook, startCheckout, paymentStatus };
 }

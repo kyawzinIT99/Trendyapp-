@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import BuyPanel from '../shop/BuyPanel.jsx';
+import { TEST_CHECKOUT } from '../shop/checkout.js';
 import { BRUSH_TOOLS, drawPoint, readDrawing, replayDrawing, saveDrawing } from './drawing.js';
 import {
   BLEND_MODES,
@@ -3036,6 +3038,7 @@ export default function DrawStudio() {
           title={my ? currentPic?.my : currentPic?.en}
           language={lang}
         />
+        {TEST_CHECKOUT && <BuyPanel products={['world-fuji']} lang={my ? 'my' : 'en'} />}
       </main>
       <MobileTabBar active="draw" lang={lang} basePrefix="./" />
     </div>

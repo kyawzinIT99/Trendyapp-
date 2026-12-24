@@ -20,8 +20,14 @@ No native purchase UI. Do not use live keys or the production Supabase project.
      "price_example3":{"id":"world-reef","kind":"pack","currency":"usd","amount":200}
    }
    ```
+   The shared Buy panel also sells the two Studio packs and VIP. To test those, add test Prices for
+   `cozy-cute-bold-easy` (pack, thb, 6900), `shop-school-commercial-pack` (pack, thb, 10000),
+   `club-monthly` (club, thb, 14900, monthly) and `club-yearly` (club, thb, 119000, yearly), and upload
+   each pack PDF to `packs/<id>.pdf` in the private bucket. The allowlist is `CHECKOUT_PRODUCTS` in
+   `functions/trendy-paid-packs/stripe.js`; display details are in `src/shop/products.js`.
 4. Use a dedicated test environment with VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY for
-   that test project. Set VITE_TRENDY_BOOK_SANDBOX=1 and open `http://127.0.0.1:5186/`.
+   that test project. Set VITE_TRENDY_BOOK_SANDBOX=1, run `npm run dev -- --port 5186` and open `http://127.0.0.1:5186/`.
+   The default dev port 5174 is not an allowed checkout origin.
    Do not expose secret keys in the frontend. A successful return displays status, not codes.
 5. Verify each title with a Stripe test payment and test email receiver. Close one checkout
    after payment before redirect, redeem its TRN code at the shop, inspect both paper sizes,

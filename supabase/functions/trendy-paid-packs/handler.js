@@ -26,6 +26,7 @@ const ALLOWED_CLUB_PLANS = new Map([
   ['club-yearly', 365],
 ]);
 const CLUB_MAX_DEVICES = 3;
+const CLUB_GROUP_MAX_DEVICES = 10;
 const ALLOWED_VOICE_FEATURES = new Set(['birthday_helper', 'story_buddy']);
 const VOICE_MAX_SESSION_SECONDS = 180;
 const VOICE_SILENCE_TIMEOUT_SECONDS = 25;
@@ -160,6 +161,8 @@ export function createPaidPacksHandler({
   store,
   allowedOrigins = DEFAULT_ALLOWED_ORIGINS,
   adminSecret = '',
+  // Codes allowed on CLUB_GROUP_MAX_DEVICES devices. Kept in a server secret, never in source.
+  clubGroupCodes = [],
   allowOfflineIssue = false,
   stripeSandbox = null,
   geminiApiKey = '',
@@ -171,6 +174,8 @@ export function createPaidPacksHandler({
 }) {
   if (!store) throw new Error('store is required');
   const originSet = new Set(allowedOrigins);
+  const groupCodes = new Set(clubGroupCodes);
+  const maxDevicesFor = (code) => (groupCodes.has(code) ? CLUB_GROUP_MAX_DEVICES : CLUB_MAX_DEVICES);
 
   function buildHeaders(origin) {
     const allowedOrigin = origin && originSet.has(origin) ? origin : allowedOrigins[0];
@@ -231,9 +236,13 @@ export function createPaidPacksHandler({
       throw new RequestError(403, 'This Club membership has expired.');
     }
 
-    const codeMaxDevices = code === 'CLUB-GIRL-2027' ? 10 : CLUB_MAX_DEVICES;
+    const codeMaxDevices = maxDevicesFor(code);
     let devicesUsed = null;
-    if (deviceId && typeof store.listSubscriptionDevices === 'function' && typeof store.upsertSubscriptionDevice === 'function') {
+    if (!deviceId) {
+      // Without this, leaving the ID out would skip the device limit.
+      throw new RequestError(400, 'Please update or reload Trendy, then enter your code again.');
+    }
+    if (typeof store.listSubscriptionDevices === 'function' && typeof store.upsertSubscriptionDevice === 'function') {
       const devices = (await store.listSubscriptionDevices(code)) || [];
       const existing = devices.find((d) => String(d.device_id) === deviceId);
       if (!existing && devices.length >= codeMaxDevices) {
@@ -522,7 +531,7 @@ export function createPaidPacksHandler({
       throw new RequestError(501, 'Device reset is not configured.');
     }
     await store.clearSubscriptionDevices(memberCode);
-    return json(200, { ok: true, memberCode, devicesUsed: 0, maxDevices: CLUB_MAX_DEVICES }, origin);
+    return json(200, { ok: true, memberCode, devicesUsed: 0, maxDevices: maxDevicesFor(memberCode) }, origin);
   }
 
   async function handleLiveVoiceToken(body, origin) {
@@ -788,7 +797,7 @@ export function createPaidPacksHandler({
 
       if (action === 'catalog') return await handleCatalog(origin);
       if (action === 'redeem') return await handleRedeem(body, origin);
-      if (action === 'book_checkout') return json(200, await stripe.startBook(body, origin), origin);
+      if (action === 'checkout') return json(200, await stripe.startCheckout(body, origin), origin);
       if (action === 'verify_stripe') return json(200, await stripe.status(body), origin);
       if (action === 'admin_check_payment') {
         assertAdminSecret(request);

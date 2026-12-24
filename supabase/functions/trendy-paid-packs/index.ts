@@ -28,6 +28,8 @@ function testStripeConfig() {
   } catch { return null; }
 }
 const adminSecret = Deno.env.get('TRENDY_PACKS_ADMIN_SECRET') || '';
+const clubGroupCodes = (Deno.env.get('TRENDY_CLUB_GROUP_CODES') || '')
+  .split(',').map((code) => code.trim().toUpperCase()).filter(Boolean);
 const geminiApiKey = Deno.env.get('GEMINI_API_VOICE') || '';
 const rawVoiceGlobalLimit = Deno.env.get('VOICE_GLOBAL_DAILY_LIMIT');
 const voiceGlobalDailyLimit = rawVoiceGlobalLimit !== undefined && rawVoiceGlobalLimit !== ''
@@ -320,6 +322,7 @@ const store = {
 Deno.serve(createPaidPacksHandler({
   store,
   adminSecret,
+  clubGroupCodes,
   stripeSandbox: testStripeConfig(),
   geminiApiKey,
   voiceGlobalDailyLimit,

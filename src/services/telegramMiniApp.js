@@ -13,6 +13,23 @@ export function isTelegramMiniApp() {
   return Boolean(tg.initData || (tg.platform && tg.platform !== 'unknown'));
 }
 
+const TELEGRAM_VISIT_KEY = 'trendy_in_telegram';
+
+// Studio routes do not load Telegram's script, and the launch hash is lost on the first link,
+// so remember a Telegram visit for the life of the tab. Used to keep Stripe out of Telegram.
+export function isInsideTelegram(win = typeof window === 'undefined' ? null : window) {
+  if (!win) return false;
+  const app = win.Telegram?.WebApp;
+  const found = Boolean(app?.initData || (app?.platform && app.platform !== 'unknown') ||
+    win.TelegramWebviewProxy || (win.location.search + win.location.hash).includes('tgWebApp'));
+  try {
+    if (found) win.sessionStorage.setItem(TELEGRAM_VISIT_KEY, '1');
+    return found || win.sessionStorage.getItem(TELEGRAM_VISIT_KEY) === '1';
+  } catch {
+    return found;
+  }
+}
+
 export function getTelegramUser() {
   return getTelegramWebApp()?.initDataUnsafe?.user || null;
 }

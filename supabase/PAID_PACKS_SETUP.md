@@ -24,6 +24,8 @@ Set secrets on your Supabase project:
 
 ```bash
 supabase secrets set TRENDY_PACKS_ADMIN_SECRET="choose-a-long-random-secret"
+# Optional: comma-separated CLUB- codes allowed on 10 devices instead of 3. Never write them in source.
+supabase secrets set TRENDY_CLUB_GROUP_CODES="<private codes>"
 # Do not set live Stripe keys. The public checkout is intentionally unavailable.
 ```
 

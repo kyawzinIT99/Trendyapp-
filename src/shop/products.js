@@ -1,0 +1,40 @@
+// Display details for the shared Buy panel. The server owns the real prices and
+// scripts/bookshop.test.mjs fails if these ever differ from it.
+const book = (slug, en, my, place) => ({
+  kind: 'pack', currency: 'usd', amount: 200, en, my, image: `/shop-books/${slug}-1.jpg`,
+  includesEn: [`12 pages to draw and colour · ${place}`, 'A4 and A5 PDF', 'Home or one classroom'],
+  includesMy: ['ပုံဆွဲ ဆေးခြယ်ရန် ၁၂ မျက်နှာ', 'A4 နှင့် A5 PDF', 'အိမ် သို့မဟုတ် စာသင်ခန်းတစ်ခန်းအတွက်'],
+});
+const club = {
+  kind: 'club', currency: 'thb', image: '',
+  includesEn: ['All VIP paintings and stories', 'All birthday themes and music', 'Renews automatically until cancelled'],
+  includesMy: ['VIP ဆေးခြယ်ပုံနှင့် ပုံပြင်အားလုံး', 'မွေးနေ့ပုံစံနှင့် သီချင်းအားလုံး', 'မပယ်ဖျက်မချင်း အလိုအလျောက် သက်တမ်းတိုးသည်'],
+};
+
+export const PRODUCTS = {
+  'world-lanterns': book('lanterns', 'Lanterns on the Ping', 'ပင်းမြစ်ပေါ်က မီးပုံးများ', 'Chiang Mai'),
+  'world-fuji': book('fuji', 'Next Stop, Fuji', 'နောက်မှတ်တိုင် ဖူဂျီ', 'Mount Fuji'),
+  'world-reef': book('reef', 'Reef in Bloom', 'ရောင်စုံသန္တာကျောက်တန်း', 'Queensland'),
+  'cozy-cute-bold-easy': {
+    kind: 'pack', currency: 'thb', amount: 6900, image: '/previews/cozy-cute-bold-easy-1.webp',
+    en: 'Cozy & Cute Bold & Easy Pack', my: 'ချစ်စရာ Cozy & Cute ဆေးခြယ်စာအုပ်',
+    includesEn: ['36-page PDF', 'Personal use at home'],
+    includesMy: ['၃၆ မျက်နှာ PDF', 'အိမ်သုံးအတွက်သာ'],
+  },
+  'shop-school-commercial-pack': {
+    kind: 'pack', currency: 'thb', amount: 10000, image: '/previews/shop-school-commercial-pack-1.webp',
+    en: 'Shop & School Commercial Print License', my: 'ဆိုင်နှင့် ကျောင်းသုံး လိုင်စင်',
+    includesEn: ['109-page PDF', 'Sell printed copies, not the PDF'],
+    includesMy: ['၁၀၉ မျက်နှာ PDF', 'ပုံနှိပ်စာအုပ်သာ ရောင်းနိုင်ပြီး PDF ပြန်မရောင်းရပါ'],
+  },
+  'club-monthly': { ...club, amount: 14900, interval: 'month', en: 'Trendy Club VIP', my: 'Trendy Club VIP', planEn: 'Monthly', planMy: 'လစဉ်' },
+  'club-yearly': { ...club, amount: 119000, interval: 'year', en: 'Trendy Club VIP', my: 'Trendy Club VIP', planEn: 'Yearly', planMy: 'နှစ်စဉ်' },
+};
+export const CLUB_PRODUCTS = ['club-monthly', 'club-yearly'];
+
+export function formatPrice({ currency, amount, interval }, my = false) {
+  const value = amount / 100;
+  const price = currency === 'usd' ? 'US$' + value.toFixed(2) : value.toLocaleString('en-US') + ' THB';
+  if (!interval) return price;
+  return price + (interval === 'year' ? (my ? ' / နှစ်' : ' / year') : (my ? ' / လ' : ' / month'));
+}

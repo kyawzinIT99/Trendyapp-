@@ -1,0 +1,20 @@
+.buy-panel {display:grid;gap:12px;width:100%;box-sizing:border-box;padding:16px;border:1px solid #dfe7e3;border-radius:8px;background:#fff;color:#142637;text-align:left;font-size:.9rem;line-height:1.45}
+.buy-panel.is-compact {padding:0;border:0;gap:6px}
+.buy-panel * {box-sizing:border-box;letter-spacing:0}
+.buy-panel button {font:inherit;cursor:pointer}
+.buy-panel button:disabled {opacity:.6;cursor:default}
+.buy-panel-head {display:flex;gap:14px;align-items:flex-start}
+.buy-panel-head img {width:72px;aspect-ratio:5/7;object-fit:cover;border-radius:4px;flex:none}
+.buy-panel-icon {display:grid;place-items:center;width:44px;height:44px;border-radius:8px;background:#fff0bc;color:#7a5200;flex:none}
+.buy-panel-head strong {font-size:1.05rem;color:#142637}
+.buy-panel ul {list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;color:#46566a}
+.buy-panel li {display:flex;gap:6px;align-items:flex-start}
+.buy-panel li svg {width:15px;height:15px;flex:none;margin-top:3px;color:#006b59}
+.buy-panel-plans {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.buy-panel .buy-panel-plans button {display:grid;gap:2px;min-height:44px;padding:9px 12px;border:1px solid #c3cfca;border-radius:7px;background:#fff;color:#142637;text-align:left}
+.buy-panel .buy-panel-plans button[aria-pressed=true] {border-color:#006b59;box-shadow:inset 0 0 0 1px #006b59;background:#eef8f4}
+.buy-panel .buy-panel-action {display:flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:46px;padding:11px 16px;border:0;border-radius:7px;background:#006b59;color:#fff;font-weight:750}
+.buy-panel .buy-panel-action:hover:not(:disabled) {background:#15423b}
+.buy-panel .buy-panel-action svg {width:18px;height:18px}
+.buy-panel small {color:#596879;font-size:.78rem}
+.buy-panel [role=alert] {margin:0;color:#a51d35;font-size:.85rem}

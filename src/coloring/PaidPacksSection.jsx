@@ -3,6 +3,9 @@ import {
   Check, Copy, Crown, Download, Eye, KeyRound, LockOpen, Send, Star,
 } from 'lucide-react';
 import BookPreviewModal from './BookPreviewModal.jsx';
+import BuyPanel from '../shop/BuyPanel.jsx';
+import { TEST_CHECKOUT } from '../shop/checkout.js';
+import { CLUB_PRODUCTS, PRODUCTS } from '../shop/products.js';
 
 import { toMyanmarDigits } from './catalog.js';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
@@ -516,10 +519,11 @@ export default function PaidPacksSection({ lang = 'en' }) {
       <div className="studio-mobile-vip studio-web-vip">
         {vipCard}
       </div>
+      {TEST_CHECKOUT && !isClub && <BuyPanel products={CLUB_PRODUCTS} lang={uiLang} />}
       <div id="print-packs" className="studio-single-packs-heading">
         <h3>{tr('packs_title')}</h3>
         <p>{tr('packs_sub1')}</p>
-        <p>{my ? 'ငွေပေးချေမှု ခေတ္တပိတ်ထားပါသည်။ နမူနာများကို အခမဲ့ကြည့်နိုင်ပါသည်။' : 'Checkout is paused. Free samples and existing codes are available.'}</p>
+        {!TEST_CHECKOUT && <p>{my ? 'ငွေပေးချေမှု ခေတ္တပိတ်ထားပါသည်။ နမူနာများကို အခမဲ့ကြည့်နိုင်ပါသည်။' : 'Checkout is paused. Free samples and existing codes are available.'}</p>}
       </div>
 
       {packs.length === 0 && (
@@ -618,6 +622,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
                     {tr('packs_have_code')}
                   </button>
                 </div>
+                {TEST_CHECKOUT && PRODUCTS[pack.id] && <BuyPanel compact products={[pack.id]} lang={uiLang} />}
               </div>
             </article>
           );

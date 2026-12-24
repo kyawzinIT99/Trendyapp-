@@ -33,7 +33,7 @@ const CAST = ['char-chill-capybara','town-bakery','cafe-books','char-bubble-axol
 export const books = [
   COSY,
   ...originals.map(b => ({...b, paid:true, size:'A4 + A5', pages:24,
-    previews:[1,5,16,14].map(n=>'/shop-books/'+b.slug+'-'+n+'.jpg')})),
+    previews:(b.look||[1,5,16,14]).map(n=>'/shop-books/'+b.slug+'-'+n+'.jpg')})),
   ...editions.map(([slug,name,category_slug,size,pages,description,inside])=>({
     id:slug,slug,name,category_slug,size,pages,description,
     previews:[1,2,inside].map(n=>'/previews/'+slug+'-'+n+'.webp'),
@@ -208,13 +208,13 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
       if(!group.length)return pictures||null;
       return [pictures,<section className="bs-collection" key={String(paid)}>
         <h2>{paid ? (my?'ကမ္ဘာတစ်ဝန်း ပန်းချီခရီး':"Pip's World books") : (my?'အခမဲ့ စာအုပ်များ':'Free library')}</h2>
-        <div className="bs-grid">{group.map(b=>{
+        <div className="bs-grid">{group.map((b,i)=>{
           const saved=favorites.has(b.id);
           const action=saved?'Unsave':'Save';
           return <article className="bs-book" key={b.slug} data-book={b.slug}>
             <div className="bs-stage">
               <button className="bs-open" onClick={()=>setSelected(b)} aria-label={'Preview '+b.name}>
-                <span className={'bs-cover'+(paid?' bs-original':'')}><img src={b.previews[0]} alt={b.name} loading={paid?'eager':'lazy'}/></span>
+                <span className={'bs-cover'+(paid?' bs-original':'')}><img src={b.previews[0]} alt={b.name} loading={paid && i<5?'eager':'lazy'}/></span>
               </button>
               <button title={action} aria-label={action+' '+b.name} aria-pressed={saved}
                 className="bs-round bs-save" onClick={()=>onSave(b.id)}><Heart fill={saved?'currentColor':'none'}/></button>

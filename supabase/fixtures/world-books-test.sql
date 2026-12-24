@@ -7,7 +7,12 @@ values
   ('world-fuji','Next Stop, Fuji','နောက်မှတ်တိုင် ဖူဂျီ',24,'/shop-books/fuji-1.jpg','world/fuji-A4.pdf',true),
   ('world-reef','Reef in Bloom','ရောင်စုံသန္တာကျောက်တန်း',24,'/shop-books/reef-1.jpg','world/reef-A4.pdf',true),
   ('world-bagan','Balloons over Bagan','ပုဂံပေါ်က မိုးပျံပူဖောင်းများ',24,'/shop-books/bagan-1.jpg','world/bagan-A4.pdf',true),
-  ('world-moon','Goodnight, Moon Pip','လပေါ်က Pip',24,'/shop-books/moon-1.jpg','world/moon-A4.pdf',true);
+  ('world-moon','Goodnight, Moon Pip','လပေါ်က Pip',24,'/shop-books/moon-1.jpg','world/moon-A4.pdf',true),
+  ('world-penguins','Penguins on Ice','ရေခဲပေါ်က ပင်ဂွင်းများ',24,'/shop-books/penguins-1.jpg','world/penguins-A4.pdf',true),
+  ('world-safari','Giraffes at Sunrise','နေထွက်ချိန်က သစ်ကုလားအုတ်များ',24,'/shop-books/safari-1.jpg','world/safari-A4.pdf',true),
+  ('world-pyramids','Camels and Pyramids','ကုလားအုတ်နှင့် ပိရမစ်များ',24,'/shop-books/pyramids-1.jpg','world/pyramids-A4.pdf',true),
+  ('world-paris','Cupcakes in Paris','ပဲရစ်က ကပ်ကိတ်များ',24,'/shop-books/paris-1.jpg','world/paris-A4.pdf',true),
+  ('world-rainforest','Toucan Treetops','သစ်ပင်ထိပ်က တူးကန်ငှက်များ',24,'/shop-books/rainforest-1.jpg','world/rainforest-A4.pdf',true);
 
 insert into public.paid_packs
   (id, title_en, title_my, price_thb, page_count, cover_path, storage_path, active)

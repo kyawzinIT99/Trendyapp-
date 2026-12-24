@@ -3,5 +3,10 @@
   {"id":87004,"slug":"bagan","name":"Balloons over Bagan","place":"Bagan, Myanmar","category_slug":"creative","description":"Wake up early and watch the balloons rise. Colour a temple floor, copy a pagoda and take off with Pip."},
   {"id":87002,"slug":"fuji","name":"Next Stop, Fuji","place":"Mount Fuji, Japan","category_slug":"drawing","description":"Ride the train with Pip. Draw the mountain, visit a corner toy shop and solve the mountain path maze."},
   {"id":87003,"slug":"reef","name":"Reef in Bloom","place":"Queensland, Australia","category_slug":"painting","description":"Dive in a bubble with Pip. Decorate turtle shells, count fish and find the lost treasure."},
-  {"id":87005,"slug":"moon","name":"Goodnight, Moon Pip","place":"The Moon","category_slug":"creative","description":"One last stop for Pip. Design rockets, join the dots and explore the crater tunnels."}
+  {"id":87005,"slug":"moon","name":"Goodnight, Moon Pip","place":"The Moon","category_slug":"creative","description":"One last stop for Pip. Design rockets, join the dots and explore the crater tunnels."},
+  {"id":87006,"slug":"penguins","name":"Penguins on Ice","place":"Antarctica","category_slug":"creative","look":[1,10,16,5],"description":"Sing with the penguins and wave to the whales. Design six outfits and cross the ice tunnels with Pip."},
+  {"id":87007,"slug":"safari","name":"Giraffes at Sunrise","place":"The Mara, Kenya","category_slug":"drawing","look":[1,10,16,5],"description":"Take a sunrise drive with Pip. Draw a giraffe, count the elephants and splash at bath time."},
+  {"id":87008,"slug":"pyramids","name":"Camels and Pyramids","place":"Giza, Egypt","category_slug":"drawing","look":[1,10,16,5],"description":"Ride across the sand on Biscuit the camel. Explore the painted room and find the way inside a pyramid."},
+  {"id":87009,"slug":"paris","name":"Cupcakes in Paris","place":"Paris, France","category_slug":"creative","look":[1,10,16,5],"description":"Open a cake shop with Pip. Decorate six cupcakes, draw the tower and walk home in the rain."},
+  {"id":87010,"slug":"rainforest","name":"Toucan Treetops","place":"The Amazon, Brazil","category_slug":"painting","look":[1,10,16,5],"description":"Stay in a treehouse with Pip. Paint bright beaks, match butterfly wings and find the hidden waterfall."}
 ]

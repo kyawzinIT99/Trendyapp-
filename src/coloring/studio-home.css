@@ -464,6 +464,7 @@
 .studio-feedback-chat { width: fit-content; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; color: var(--green); font-size: 13px; font-weight: 700; }
 .studio-app-books-help { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: #46605a; }
 .studio-app-books-help:lang(my) { line-height: 1.9; }
+.studio-app-books-email { display: block; min-height: 44px; margin: -8px 0 14px; padding: 8px 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.6; text-align: left; text-decoration: underline; text-underline-offset: 3px; color: var(--green); cursor: pointer; }
 .studio-feedback-row select, .studio-feedback-row input { min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; min-height: 40px; padding: 7px 10px; border-radius: 8px; border: 1px solid #b8cbc2; background: white; font: inherit; font-size: 13px; color: var(--ink); }
 .studio-feedback-row button { min-height: 40px; padding: 7px 14px; border-radius: 8px; border: 0; background: var(--green); color: white; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .studio-feedback-ok { margin: 0; font-size: 13px; font-weight: 700; color: #065f46; }

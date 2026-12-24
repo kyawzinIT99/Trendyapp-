@@ -80,7 +80,20 @@ export default function PaidPacksSection({ lang = 'en' }) {
       setError('');
       focusCodeBox(100);
     };
+    // "No Telegram?" above the app's books: open Register Email with a book chosen.
+    const askForBook = () => {
+      setMobileTab('register');
+      setUnlockOpen(true);
+      setRegStatus(null);
+      setRegWant('book');
+      setTimeout(() => {
+        const form = document.querySelector('.studio-mobile-vip-register');
+        form?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        form?.querySelector('select')?.focus({ preventScroll: true });
+      }, 100);
+    };
     window.addEventListener('trendy-open-unlock', openUnlock);
+    window.addEventListener('trendy-ask-book', askForBook);
     const scrollToHash = () => {
       const targetId = window.location.hash.slice(1);
       // Printable books moved to the first page. Old links still arrive here.
@@ -99,6 +112,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
     window.addEventListener('hashchange', scrollToHash);
     return () => {
       window.removeEventListener('trendy-open-unlock', openUnlock);
+      window.removeEventListener('trendy-ask-book', askForBook);
       window.removeEventListener('hashchange', scrollToHash);
     };
   }, []);

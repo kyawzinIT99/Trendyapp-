@@ -52,6 +52,15 @@ export default function AppBookShelf({ lang }) {
           ? 'စာအုပ်လိုချင်ပါသလား။ "Telegram ဖြင့် မေးမည်" ကိုနှိပ်ပြီး Telegram တွင် START ကိုနှိပ်ပါ။ ထိုနေရာတွင် ပြန်လည်ဖြေကြားပါမည်။'
           : 'Want a book? Tap Ask on Telegram, then press START in Telegram. We answer you there.'}
       </p>
+      <button
+        type="button"
+        className="studio-app-books-email"
+        onClick={() => window.dispatchEvent(new Event('trendy-ask-book'))}
+      >
+        {my
+          ? 'Telegram မရှိဘူးလား။ အီးမေးလ် ချန်ထားရန် ဤနေရာကို နှိပ်ပါ။'
+          : 'No Telegram? Tap here to leave your email.'}
+      </button>
       <div className="studio-app-books">
         {books.map((book) => {
           const name = my ? PRODUCTS['world-' + book.slug].my : book.name;

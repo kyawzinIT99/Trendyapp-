@@ -227,13 +227,15 @@ private final class TrendyNativeHandler: NSObject, WKScriptMessageHandler {
 final class TrendyBridgeViewController: CAPBridgeViewController {
     private var nativeHandler: TrendyNativeHandler?
 
-    override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
-        let config = super.webViewConfiguration(for: instanceConfiguration)
+    // Capacitor swaps in its own userContentController after webViewConfiguration(for:),
+    // so a handler added there never reaches the page. Add it once the web view exists.
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        guard let controller = webView?.configuration.userContentController else { return }
         let handler = TrendyNativeHandler(host: self)
         nativeHandler = handler
-        config.userContentController.removeScriptMessageHandler(forName: "TrendyNative")
-        config.userContentController.add(handler, name: "TrendyNative")
-        return config
+        controller.removeScriptMessageHandler(forName: "TrendyNative")
+        controller.add(handler, name: "TrendyNative")
     }
 
     deinit {

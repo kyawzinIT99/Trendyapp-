@@ -785,7 +785,7 @@ export default function TranslateStudio() {
           </div>
         </div>
       )}
-      {!isAppEmbed && <MobileTabBar active="translate" lang="en" dark basePrefix="../" />}
+      {isNativeMobile && <MobileTabBar active="translate" lang="en" dark basePrefix="../" />}
     </div>
   );
 }

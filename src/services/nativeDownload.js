@@ -320,14 +320,7 @@ export function openNativeTranslateWeb(savedCode = '') {
       return false;
     }
   }
-  const iosHandler = getIosHandler();
-  if (iosHandler) {
-    try {
-      iosHandler.postMessage({ action: 'openTranslateWeb', url });
-      return true;
-    } catch {
-      return false;
-    }
-  }
+  // iPhone stays on the Translate page inside the app: the Safari window shows the website
+  // address and a button to the full site, which the App Store rules do not allow.
   return false;
 }

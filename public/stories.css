@@ -41,12 +41,19 @@ header {
   -webkit-backdrop-filter: blur(12px);
 }
 header nav, .actions { display: flex; align-items: center; gap: 8px; }
-header > a {
-  font-size: 22px;
-  font-weight: 850;
-  letter-spacing: -0.02em;
+header .home {
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--st-brand);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
   color: var(--st-brand);
 }
+header nav a { white-space: nowrap; }
 a {
   display: inline-flex;
   align-items: center;

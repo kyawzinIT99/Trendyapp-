@@ -9,6 +9,8 @@ button { cursor: pointer; }
 .ws-top select { min-height: 44px; padding: 0 10px; border: 1px solid #93a3a8; border-radius: 10px; background: #fff; font-weight: 650; }
 .ws { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 28px 56px; width: min(1160px, 100%); margin: 0 auto; padding: 34px 24px 70px; }
 .ws-title, .ws-types { grid-column: 1 / -1; }
+.ws-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.ws-title img { flex: none; width: clamp(84px, 11vw, 132px); height: auto; margin-bottom: -6px; }
 .ws h1 { margin: 0; font-size: 40px; font-weight: 850; line-height: 1.1; }
 .ws h1:lang(my) { font-size: 34px; line-height: 1.7; }
 .ws p { margin: 6px 0 0; color: var(--soft); }

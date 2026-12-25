@@ -16,8 +16,9 @@ export function text(ctx, value, x, y, size, { weight = 600, align = 'left', col
 }
 
 // Pip, the same chick as in Pip's World books, as an outline to colour. Drawn with y pointing up.
-// In colour he wears what he wears on the book covers, and smiles with his eyes shut.
-const DRESS = { body: '#fff4dc', beret: '#ee5a4a', scarf: '#4aa98a', bag: '#ffcf4a', pencil: '#ffcf4a', tip: '#f3d3a4', rubber: '#f79ac0', beak: '#f58a24' };
+// Pip as Trendy's own character: the logo's turquoise star, coral and gold brush, and deep green.
+// colour: false = outline to colour, 'open' = everyday face, 'happy' = eyes shut in a smile.
+const DRESS = { body: '#fff6e2', beret: '#17805f', scarf: '#27cbe0', bag: '#f4bd4a', beak: '#f59a3c', cheek: '#ffb9a8', star: '#27d3e6', brush: '#f0694f', gold: '#e9b44c', hair: '#f6c65b' };
 export function drawPip(ctx, x, y, scale, colour = false) {
   const c = part => colour ? DRESS[part] : '#fff';
   const turn = (dx, dy, deg, draw) => { ctx.save(); ctx.translate(dx, dy); ctx.rotate(deg * Math.PI / 180); draw(); ctx.restore(); };
@@ -33,15 +34,23 @@ export function drawPip(ctx, x, y, scale, colour = false) {
   oval(-22, -53, 18, 8, c('beak')); oval(22, -53, 18, 8, c('beak'));
   box(-69, -30, 50, 68, 13, 3.4, c('bag')); box(-74, -24, 20, 28, 5, 2.4, c('bag'));
   shape([[-48, -25], [-79, 62, -27, 79, 4, 72], [80, 81, 66, -30, 42, -44], [20, -63, -35, -58, -48, -25]], 3.6, true, c('body'));
-  if (colour) { ctx.fillStyle = '#ffb4b0'; for (const a of [-20, 47]) { ctx.beginPath(); ctx.ellipse(a, 12, 8, 5, 0, 0, 7); ctx.fill(); } }
-  if (colour) for (const a of [-6, 32]) shape([[a - 8, 23], [a - 4, 33, a + 4, 33, a + 8, 23]], 3.6, false);
+  if (colour) { ctx.fillStyle = DRESS.cheek; for (const a of [-20, 47]) { ctx.beginPath(); ctx.ellipse(a, 12, 8, 5, 0, 0, 7); ctx.fill(); } }
+  if (colour === 'happy') for (const a of [-6, 32]) shape([[a - 8, 23], [a - 4, 33, a + 4, 33, a + 8, 23]], 3.6, false);
   else for (const a of [-6, 32]) { oval(a, 25, 5, 8, INK); oval(a + 1, 28, 1.7, 1.7, '#fff', 0); }
   shape([[3, 15], [11, 22, 18, 22, 25, 15], [15, 5, 12, 5, 3, 15]], 2.5, true, c('beak'));
   shape([[-35, 53], [-72, 45, -88, 73, -37, 84], [7, 102, 58, 81, 53, 65], [32, 71, -9, 62, -35, 53]], 3.2, true, c('beret'));
   turn(-13, 87, 16, () => box(-5, -2, 11, 14, 5, 2.4, c('beret')));
   shape([[-56, 2], [-9, -14, 32, -12, 55, 2], [58, -9], [24, -27, -22, -26, -54, -13]], 2.5, true, c('scarf'));
   shape([[-41, -12], [-67, -37], [-47, -38], [-27, -20]], 2.5, true, c('scarf'));
-  turn(52, -12, -31, () => { box(-7, -38, 14, 92, 3, 2.4, c('pencil')); box(-7, -38, 14, 11, 3, 2.4, c('rubber')); shape([[-7, 54], [0, 73], [7, 54]], 2.5, true, c('tip')); shape([[-3, 66], [0, 73], [3, 66]], 2, true, INK); shape([[0, -26], [0, 51]], 2, false); });
+  if (colour) {
+    turn(-1, 76, 9, () => { ctx.scale(1, -1); star(ctx, 0, 0, 13, DRESS.star, 2.6); });
+    turn(52, -12, -31, () => {
+      shape([[-5, 32], [-9, 8, -4, -30, 0, -44], [4, -30, 9, 8, 5, 32]], 2.6, true, DRESS.brush);
+      shape([[-6, 32], [-8, 49], [8, 49], [6, 32]], 2.6, true, DRESS.gold);
+      shape([[-8, 49], [-15, 64, -4, 70, 3, 86], [6, 74, 17, 64, 8, 49]], 2.6, true, DRESS.hair);
+      shape([[0, 53], [-2, 62, 1, 68, 3, 73]], 1.8, false);
+    });
+  } else turn(52, -12, -31, () => { box(-7, -38, 14, 92, 3, 2.4, '#fff'); box(-7, -38, 14, 11, 3, 2.4, '#fff'); shape([[-7, 54], [0, 73], [7, 54]], 2.5, true, '#fff'); shape([[-3, 66], [0, 73], [3, 66]], 2, true, INK); shape([[0, -26], [0, 51]], 2, false); });
   oval(45, -16, 13, 10, c('body'));
   shape([[-46, -12], [-61, -36, -31, -53, -14, -25]], 2.5, true, c('body'));
   ctx.restore();

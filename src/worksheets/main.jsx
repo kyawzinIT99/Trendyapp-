@@ -118,7 +118,7 @@ function WorksheetMaker() {
     <header className="ws-top"><a href={APP ? '../coloring/index.html?lang=' + lang : '../'}><ArrowLeft size={18} aria-hidden="true" /> Trendy</a>
       <select aria-label={t('language')} data-testid="ws-lang" value={lang} onChange={e => { setLang(saveStudioLang(e.target.value)); reset(); }}>{STUDIO_LANGS.map(l => <option key={l.id} value={l.id}>{l.native}</option>)}</select></header>
     <main className="ws">
-      <div className="ws-title"><h1>{t('title')}</h1><p>{t('intro')}</p></div>
+      <div className="ws-title"><div><h1>{t('title')}</h1><p>{t('intro')}</p></div><img src="../pip.webp" alt="" width="404" height="374" /></div>
 
       <div className="ws-types" role="group" aria-label={t('kind')}>
         {TYPES.map(id => <button key={id} type="button" aria-pressed={type === id} data-testid={'ws-' + id} onClick={() => choose(id)}>

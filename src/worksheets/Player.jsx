@@ -40,7 +40,7 @@ function Picture({ art }) {
 const PETALS = ['#ffb4cc', '#ffd33e', '#8be8fd', '#c9a7f5', '#ff9d6b', '#a5e6cf'];
 function Flowers({ word }) {
   const pip = useRef(null);
-  useEffect(() => { drawPip(pip.current.getContext('2d'), 215, 260, 2.3, true); }, []);
+  useEffect(() => { drawPip(pip.current.getContext('2d'), 195, 262, 2.2, 'happy'); }, []);
   return <div className="party" aria-hidden="true" data-testid="play-party">
     {Array.from({ length: 30 }, (_, i) => { const spin = i * 137.5 % 100, petal = PETALS[i % PETALS.length]; return <svg key={i} viewBox="-50 -50 100 100" style={{ '--x': `${spin * 0.94 - 2}%`, '--h': `${38 + i * 53 % 58}vh`, '--w': `${i % 2 ? 1 : -1}${i * 7 % 9}vw`, '--r': `${i % 2 ? 70 : -70}deg`, '--s': `${46 + i * 29 % 50}px`, '--d': `${i % 10 * 0.07}s` }}>
       {[0, 60, 120, 180, 240, 300].map(a => <ellipse key={a} cx="0" cy="-27" rx="14.5" ry="19" transform={`rotate(${a})`} fill={petal} stroke="#16203f" strokeWidth="3" />)}

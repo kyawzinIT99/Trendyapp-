@@ -220,7 +220,7 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
       const pictures=!paid && tab==='home' && <StudioShowcase key="pictures" my={my} query={query} filter={filter}/>;
       if(!group.length)return pictures||null;
       return [pictures,<section className="bs-collection" key={String(paid)}>
-        <h2>{paid ? (my?'ကမ္ဘာတစ်ဝန်း ပန်းချီခရီး':"Pip's World books"+(group.some(b=>b.product)?' and Cozy & Cute':'')) : (my?'အခမဲ့ စာအုပ်များ':'Free library')}</h2>
+        <h2 className={paid?'bs-pip':undefined}>{paid && <img src="/pip.webp" alt="" width="404" height="374"/>}{paid ? (my?'ကမ္ဘာတစ်ဝန်း ပန်းချီခရီး':"Pip's World books"+(group.some(b=>b.product)?' and Cozy & Cute':'')) : (my?'အခမဲ့ စာအုပ်များ':'Free library')}</h2>
         <div className="bs-grid">{group.map((b,i)=>{
           const saved=favorites.has(b.id);
           const action=saved?'Unsave':'Save';

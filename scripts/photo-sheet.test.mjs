@@ -49,5 +49,7 @@ test('Big & small keeps the exact number of copies, in two sizes, without overla
 test('every design has a name in all six languages and saving never waits for an idle screen', async () => {
   for (const lang of ['en', 'my', 'zh', 'th', 'ko', 'ja']) for (const id of DESIGNS) assert.notEqual(tStudio(lang, `dup_d_${id}`), `dup_d_${id}`);
   const { readFile } = await import('node:fs/promises');
-  assert.doesNotMatch(await readFile(new URL('../src/coloring/photoSheet.js', import.meta.url), 'utf8'), /\.toBlob\(/);
+  for (const file of ['photoSheet.js', 'PaintStudio.jsx', 'DrawStudio.jsx']) {
+    assert.doesNotMatch(await readFile(new URL(`../src/coloring/${file}`, import.meta.url), 'utf8'), /\.toBlob\(/, file);
+  }
 });

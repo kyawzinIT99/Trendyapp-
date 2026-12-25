@@ -10,6 +10,7 @@ import ScratchFactsCard from './ScratchFactsCard.jsx';
 import TimeLapseModal from './TimeLapseModal.jsx';
 import ArtistGalleryModal from './ArtistGalleryModal.jsx';
 import PhotoSheetModal from './PhotoSheetModal.jsx';
+import { canvasBlob } from './photoSheet.js';
 import { pickRandomChallenge, recordArtistEvent } from './artistProgress.js';
 import { isPictureFree } from '../services/clubAccess.js';
 import { shareBlobFile } from '../services/nativeDownload.js';
@@ -463,10 +464,14 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     out.width = result.naturalWidth || result.width;
     out.height = result.naturalHeight || result.height;
     out.getContext('2d').drawImage(result, 0, 0);
-    out.toBlob((blob) => {
-      if (blob) cb(blob);
-      else setError('PNG export failed. Please try again.');
-    }, 'image/png');
+    let blob;
+    try {
+      blob = canvasBlob(out, 'image/png');
+    } catch {
+      setError('PNG export failed. Please try again.');
+      return;
+    }
+    cb(blob);
   }
 
   function savePng() {

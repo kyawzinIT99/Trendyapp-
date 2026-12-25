@@ -85,7 +85,7 @@ import { PICTURES } from './catalog.js';
 import ScratchFactsCard from './ScratchFactsCard.jsx';
 import TraceGuide from './TraceGuide.jsx';
 import PhotoSheetModal from './PhotoSheetModal.jsx';
-import { trimWhite } from './photoSheet.js';
+import { canvasBlob, trimWhite } from './photoSheet.js';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
@@ -1658,23 +1658,17 @@ export default function DrawStudio() {
     }
   }
 
-  function handleExportCmykPlates() {
+  async function handleExportCmykPlates() {
     try {
       const comp = renderCompositeCanvas(false);
       const sheet = renderCmykSeparationCanvas(comp);
-      sheet.toBlob(async (blob) => {
-        if (!blob) {
-          flashNote(my ? 'CMYK ဖိုင် ထုတ်မရပါ' : 'Could not generate CMYK plates.');
-          return;
-        }
-        const res = await saveBlobFile(blob, `trendy-cmyk-plates-${mode}.png`);
-        if (res?.ok) {
-          flashSaved();
-          flashNote(my ? '✓ CMYK 4-Plate Print Sheet သိမ်းပြီးပါပြီ' : '✓ Saved CMYK 4-Plate Separation Sheet!');
-        } else if (!res?.cancelled) {
-          flashNote(res?.error || (my ? 'CMYK သိမ်းမရပါ' : 'Could not save CMYK plates.'));
-        }
-      }, 'image/png');
+      const res = await saveBlobFile(canvasBlob(sheet, 'image/png'), `trendy-cmyk-plates-${mode}.png`);
+      if (res?.ok) {
+        flashSaved();
+        flashNote(my ? '✓ CMYK 4-Plate Print Sheet သိမ်းပြီးပါပြီ' : '✓ Saved CMYK 4-Plate Separation Sheet!');
+      } else if (!res?.cancelled) {
+        flashNote(res?.error || (my ? 'CMYK သိမ်းမရပါ' : 'Could not save CMYK plates.'));
+      }
     } catch {
       flashNote(my ? 'CMYK ဖိုင် ထုတ်မရပါ' : 'Could not generate CMYK plates.');
     }
@@ -1752,20 +1746,15 @@ export default function DrawStudio() {
       flashNote(my ? 'ခဏစောင့်ပါ — ပုံပြင်ဆင်နေဆဲပါ' : 'Please wait — still preparing image…');
       return;
     }
+    let blob;
     try {
-      const out = renderCompositeCanvas(false);
-      out.toBlob((blob) => {
-        if (!blob) {
-          setPhotoError(true);
-          flashNote(my ? 'PNG ထုတ်မရပါ' : 'Could not export PNG. Try again.');
-          return;
-        }
-        cb(blob);
-      }, 'image/png');
+      blob = canvasBlob(renderCompositeCanvas(false), 'image/png');
     } catch {
       setPhotoError(true);
       flashNote(my ? 'PNG ထုတ်မရပါ — ဓာတ်ပုံကို ပြန်ရွေးပါ' : 'Could not export PNG. Try re-uploading the photo.');
+      return;
     }
+    cb(blob);
   }
 
   function openDuplicate() {

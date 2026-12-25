@@ -387,12 +387,12 @@ test('live checkout needs its switch and the real website, and never sells unapp
     const calls = [];
     const handler = createPaidPacksHandler({ store: { syncStripe: () => assert.fail('no access before payment') },
       stripeConfig: { live: true, liveCheckout: true, key: 'rk_live_local', secret, deliver: () => assert.fail('no email'),
-        prices: { price_club: { kind: 'club', id: 'club-monthly', currency, amount: 14900 } }, ...change },
+        prices: { price_club: { kind: 'club', id: 'club-monthly', currency: 'usd', amount: 1000 } }, ...change },
       fetchFn: async (url, options) => {
-        if (url.endsWith('/prices/price_club')) return Response.json({ id: 'price_club', active: true, livemode: true, unit_amount: 14900,
-          currency, type: 'recurring', recurring: { interval: 'month', interval_count: 1 } });
+        if (url.endsWith('/prices/price_club')) return Response.json({ id: 'price_club', active: true, livemode: true, unit_amount: 1000,
+          currency: 'usd', type: 'recurring', recurring: { interval: 'month', interval_count: 1 } });
         calls.push(options.body);
-        return Response.json({ livemode: true, id: 'cs_live_123456', amount_total: 14900, currency, mode: 'subscription',
+        return Response.json({ livemode: true, id: 'cs_live_123456', amount_total: 1000, currency: 'usd', mode: 'subscription',
           url: 'https://checkout.stripe.com/c/pay/cs_live_123456' });
       } });
     const res = await handler(new Request('https://test.invalid', { method: 'POST', headers: { origin },

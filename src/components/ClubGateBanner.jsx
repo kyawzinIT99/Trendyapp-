@@ -208,7 +208,7 @@ export default function ClubGateBanner({
             textDecoration: 'underline',
           }}
         >
-          {my ? 'Trendy Club ဝင်ရန် (A$4.99/လ မှစ၍)' : 'Join Trendy Club (from A$4.99/mo)'}
+          {my ? 'Trendy Club ဝင်ရန် (US$10/လ မှစ၍)' : 'Join Trendy Club (from US$10/month)'}
           <ArrowRight size={14} />
         </a>
       )}

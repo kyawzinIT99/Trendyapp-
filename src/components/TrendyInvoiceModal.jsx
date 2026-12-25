@@ -56,7 +56,7 @@ export default function TrendyInvoiceModal({ open, initialInvoice = null, editab
   }
 
   function addPresetItem(preset) {
-    const price = preset.prices[invoice.currency] ?? preset.prices.MMK;
+    const price = preset.prices[invoice.currency] ?? 0; // not priced in this currency: the owner types it
     setInvoice((prev) => ({
       ...prev,
       items: [

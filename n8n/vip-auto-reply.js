@@ -36,7 +36,7 @@ const parts = {
       '<ol><li>Open trendyshop.app, choose a book and tap <strong>Buy</strong>.</li><li>Pay by card. Your book code will arrive by email.</li>' +
       '<li>Tap <strong>Redeem code</strong> on the website, or <strong>Have code?</strong> in the Trendy app.</li></ol>' + button(shop, 'See the books'),
     vip: h('Trendy Club VIP') +
-      '<p><strong>149 THB a month</strong> or <strong>1,190 THB a year</strong>. It renews automatically until you cancel.</p>' +
+      '<p><strong>US$10 a month</strong> or <strong>US$35 a year</strong>. It renews automatically until you cancel.</p>' +
       '<ol><li>Open the VIP plans below and tap <strong>Buy</strong>.</li><li>Pay by card. Your code will arrive by email.</li>' +
       '<li>Open the Trendy app, tap <strong>VIP</strong>, then <strong>Enter Code</strong>.</li></ol>' + button(club, 'See VIP plans'),
   },
@@ -46,7 +46,7 @@ const parts = {
       '<ol><li>trendyshop.app ကိုဖွင့်ပြီး စာအုပ်ရွေးကာ <strong>ဝယ်မည်</strong> ကိုနှိပ်ပါ။</li><li>ကတ်ဖြင့် ပေးချေပါ။ ကုဒ်ကို အီးမေးလ်ဖြင့် ရရှိပါမည်။</li>' +
       '<li>ဝဘ်ဆိုက် သို့မဟုတ် Trendy app တွင် စာအုပ်ကုဒ်ကို ထည့်ပါ။</li></ol>' + button(shop, 'စာအုပ်များ ကြည့်ရန်'),
     vip: h('Trendy Club VIP') +
-      '<p><strong>တစ်လ 149 THB</strong> သို့မဟုတ် <strong>တစ်နှစ် 1,190 THB</strong>။ မပယ်ဖျက်မချင်း အလိုအလျောက် သက်တမ်းတိုးပါသည်။</p>' +
+      '<p><strong>တစ်လ US$10</strong> သို့မဟုတ် <strong>တစ်နှစ် US$35</strong>။ မပယ်ဖျက်မချင်း အလိုအလျောက် သက်တမ်းတိုးပါသည်။</p>' +
       '<ol><li>အောက်ပါ VIP အစီအစဉ်များကိုဖွင့်ပြီး <strong>ဝယ်မည်</strong> ကိုနှိပ်ပါ။</li><li>ကတ်ဖြင့် ပေးချေပါ။ ကုဒ်ကို အီးမေးလ်ဖြင့် ရရှိပါမည်။</li>' +
       '<li>Trendy app တွင် <strong>VIP</strong> ကိုနှိပ်ပြီး ကုဒ်ထည့်ပါ။</li></ol>' + button(club, 'VIP အစီအစဉ်များ ကြည့်ရန်'),
   },

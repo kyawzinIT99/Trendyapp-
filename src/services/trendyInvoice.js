@@ -19,14 +19,14 @@ export const INVOICE_PRESETS = [
     label: 'Club Monthly',
     description: 'Trendy Studio Club VIP (Monthly Pass)',
     qty: 1,
-    prices: { MMK: 15000, THB: 149, AUD: 4.99, USD: 3.49 },
+    prices: { USD: 10 },
   },
   {
     id: 'club-yearly',
     label: 'Club Yearly',
     description: 'Trendy Studio Club VIP (12-Month Pass)',
     qty: 1,
-    prices: { MMK: 120000, THB: 1190, AUD: 39.9, USD: 26.9 },
+    prices: { USD: 35 },
   },
   {
     id: 'cozy-cute',
@@ -106,7 +106,7 @@ export function escapeHtml(str) {
 }
 
 export function createDefaultInvoice(overrides = {}) {
-  const currency = overrides.currency || 'MMK';
+  const currency = overrides.currency || 'USD';
   const preset = INVOICE_PRESETS[0];
   return {
     invoiceNumber: overrides.invoiceNumber || generateInvoiceNumber(),
@@ -132,7 +132,7 @@ export function createDefaultInvoice(overrides = {}) {
         id: 'item-1',
         description: preset.description,
         qty: 1,
-        unitPrice: preset.prices[currency] ?? preset.prices.MMK,
+        unitPrice: preset.prices[currency] ?? 0, // VIP is priced in USD only
       }],
   };
 }

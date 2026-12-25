@@ -22,7 +22,12 @@ values
   ('world-mermaids','Mermaids of Palawan','ပလာဝမ်က ရေသူမများ',32,'/shop-books/mermaids-1.jpg','world/mermaids-A4.pdf',true),
   ('world-koalas','Koalas Down Under','သြစတြေးလျက ကိုအာလာများ',32,'/shop-books/koalas-1.jpg','world/koalas-A4.pdf',true),
   ('world-cats','Cats of Istanbul','အစ္စတန်ဘူလ်က ကြောင်လေးများ',32,'/shop-books/cats-1.jpg','world/cats-A4.pdf',true),
-  ('world-alps','The Mountain Train','တောင်ပေါ်ရထား',32,'/shop-books/alps-1.jpg','world/alps-A4.pdf',true);
+  ('world-alps','The Mountain Train','တောင်ပေါ်ရထား',32,'/shop-books/alps-1.jpg','world/alps-A4.pdf',true),
+  ('world-llamas','Llamas of Peru','ပီရူးက လာမာလေးများ',32,'/shop-books/llamas-1.jpg','world/llamas-A4.pdf',true),
+  ('world-reindeer','Reindeer Lights','ဖင်လန်က သမင်လေးများ',32,'/shop-books/reindeer-1.jpg','world/reindeer-A4.pdf',true),
+  ('world-axolotls','Axolotl Fiesta','မက္ကဆီကို ပွဲတော်',32,'/shop-books/axolotls-1.jpg','world/axolotls-A4.pdf',true),
+  ('world-lemurs','Lemur Island','မာဒါဂတ်စကာ လီမာကျွန်း',32,'/shop-books/lemurs-1.jpg','world/lemurs-A4.pdf',true),
+  ('world-kiwis','Kiwis on Tour','ကီဝီငှက်လေးများ ခရီးသွားမယ်',32,'/shop-books/kiwis-1.jpg','world/kiwis-A4.pdf',true);
 
 insert into public.paid_packs
   (id, title_en, title_my, price_thb, page_count, cover_path, storage_path, active)

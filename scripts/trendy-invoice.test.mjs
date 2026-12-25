@@ -72,3 +72,8 @@ test('buildInvoiceText includes invoice number, code, and total', () => {
   assert.ok(text.includes('CLUB-ABCD-1234'));
   assert.ok(text.includes('฿149'));
 });
+
+test('VIP presets are priced in US dollars and never show a dollar figure in another currency', () => {
+  assert.deepEqual([createDefaultInvoice().currency, createDefaultInvoice().items[0].unitPrice], ['USD', 10]);
+  assert.equal(createDefaultInvoice({ currency: 'THB' }).items[0].unitPrice, 0);
+});

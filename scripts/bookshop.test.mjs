@@ -267,3 +267,12 @@ test('the colouring page on the website has a clear way back to the main page', 
   const page = await readFile(new URL('../src/coloring/StudioHome.jsx', import.meta.url), 'utf8');
   assert.match(page, /\{!isNativeMobile && <a className="studio-back" href="\/"[^]*?tStudio\(uiLang, 'main_page'\)\}<\/a>\}/);
 });
+
+test('VIP costs US$10 a month and US$35 a year everywhere customers see it',async()=>{
+  const read=f=>readFile(new URL('../'+f,import.meta.url),'utf8');
+  assert.deepEqual(['club-monthly','club-yearly'].map(p=>[CHECKOUT_PRODUCTS[p].currency,CHECKOUT_PRODUCTS[p].amount]),[['usd',1000],['usd',3500]]);
+  for(const f of ['src/coloring/paidPacks.js','n8n/vip-auto-reply.js','public/llms.txt']){
+    assert.match(await read(f),/US\$10[^]*US\$35/,f);
+    assert.doesNotMatch(await read(f),/A\$4\.99|A\$39\.90|149 (THB|฿)|1,190 (THB|฿)/,f);
+  }
+});

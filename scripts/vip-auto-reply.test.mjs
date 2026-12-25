@@ -36,17 +36,17 @@ test('bad addresses send nothing and visitor text never reaches the email', () =
   }
   const mail = run({ buyerEmail: 'mum@example.com', memberName: 'WIN MONEY http://bad.invalid' })[0].json;
   assert.doesNotMatch(JSON.stringify(mail), /WIN MONEY|bad\.invalid/);
-  assert.match(mail.html, /149 THB[^]*1,190 THB[^]*renews automatically/);
+  assert.match(mail.html, /US\$10 a month[^]*US\$35 a year[^]*renews automatically/);
 });
 
 test('the email follows the choice, always covers books and VIP, and ignores anything not on our list', () => {
   const html = (interest) => run({ buyerEmail: 'mum@example.com', interest, note: 'SECRET NOTE' })[0].json;
-  const first = (mail) => mail.html.indexOf('US$2') < mail.html.indexOf('149 THB') ? 'book' : 'vip';
+  const first = (mail) => mail.html.indexOf('US$2 each') < mail.html.indexOf('US$10') ? 'book' : 'vip';
   assert.equal(first(html('book')), 'book');
   for (const other of ['vip', 'question', undefined, '<script>', 'constructor']) assert.equal(first(html(other)), 'vip');
   for (const i of ['book', 'vip', 'question', '<script>']) {
     assert.match(html(i).html, /US\$2[^]*https:\/\/trendyshop\.app\/"|https:\/\/trendyshop\.app\/"[^]*US\$2/);
-    assert.match(html(i).html, /149 THB[^]*renews automatically/);
+    assert.match(html(i).html, /US\$10[^]*renews automatically/);
     assert.doesNotMatch(JSON.stringify(html(i)), /SECRET NOTE|<script>/);
   }
   assert.match(html('question').html, /received your question/);

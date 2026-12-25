@@ -22,7 +22,7 @@ No native purchase UI. Do not use live keys or the production Supabase project.
    ```
    The shared Buy panel also sells the two Studio packs and VIP. To test those, add test Prices for
    `cozy-cute-bold-easy` (pack, thb, 6900), `shop-school-commercial-pack` (pack, thb, 10000),
-   `club-monthly` (club, thb, 14900, monthly) and `club-yearly` (club, thb, 119000, yearly), and upload
+   `club-monthly` (club, usd, 1000, monthly) and `club-yearly` (club, usd, 3500, yearly), and upload
    each pack PDF to `packs/<id>.pdf` in the private bucket. The allowlist is `CHECKOUT_PRODUCTS` in
    `functions/trendy-paid-packs/stripe.js`; display details are in `src/shop/products.js`.
 4. Use a dedicated test environment with VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY for

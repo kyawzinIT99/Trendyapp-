@@ -26,6 +26,11 @@ const products = {
   'world-koalas': ['Koalas Down Under', 'book'],
   'world-cats': ['Cats of Istanbul', 'book'],
   'world-alps': ['The Mountain Train', 'book'],
+  'world-llamas': ['Llamas of Peru', 'book'],
+  'world-reindeer': ['Reindeer Lights', 'book'],
+  'world-axolotls': ['Axolotl Fiesta', 'book'],
+  'world-lemurs': ['Lemur Island', 'book'],
+  'world-kiwis': ['Kiwis on Tour', 'book'],
 };
 const text = v => typeof v === 'string' ? v.trim() : '';
 const esc = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');

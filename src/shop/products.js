@@ -7,7 +7,7 @@ const book = (slug, en, my, place, pages = 24) => ({
   includesMy: [`ပုံဆွဲ ဆေးခြယ်ရန် ${myDigits(pages)} မျက်နှာ`, 'A4 နှင့် A5 PDF', 'အိမ် သို့မဟုတ် စာသင်ခန်းတစ်ခန်းအတွက်'],
 });
 const club = {
-  kind: 'club', currency: 'thb', image: '',
+  kind: 'club', currency: 'usd', image: '',
   includesEn: ['All VIP paintings and stories', 'All birthday themes and music', 'Renews automatically until cancelled'],
   includesMy: ['VIP ဆေးခြယ်ပုံနှင့် ပုံပြင်အားလုံး', 'မွေးနေ့ပုံစံနှင့် သီချင်းအားလုံး', 'မပယ်ဖျက်မချင်း အလိုအလျောက် သက်တမ်းတိုးသည်'],
 };
@@ -33,6 +33,11 @@ export const PRODUCTS = {
   'world-koalas': book('koalas', 'Koalas Down Under', 'သြစတြေးလျက ကိုအာလာများ', 'Gum Tree Valley', 32),
   'world-cats': book('cats', 'Cats of Istanbul', 'အစ္စတန်ဘူလ်က ကြောင်လေးများ', 'Istanbul', 32),
   'world-alps': book('alps', 'The Mountain Train', 'တောင်ပေါ်ရထား', 'The Alps', 32),
+  'world-llamas': book('llamas', 'Llamas of Peru', 'ပီရူးက လာမာလေးများ', 'Machu Picchu, Peru', 32),
+  'world-reindeer': book('reindeer', 'Reindeer Lights', 'ဖင်လန်က သမင်လေးများ', 'Rovaniemi, Finland', 32),
+  'world-axolotls': book('axolotls', 'Axolotl Fiesta', 'မက္ကဆီကို ပွဲတော်', 'Xochimilco, Mexico City', 32),
+  'world-lemurs': book('lemurs', 'Lemur Island', 'မာဒါဂတ်စကာ လီမာကျွန်း', 'Morondava, Madagascar', 32),
+  'world-kiwis': book('kiwis', 'Kiwis on Tour', 'ကီဝီငှက်လေးများ ခရီးသွားမယ်', 'Waitomo, New Zealand', 32),
   'cozy-cute-bold-easy': {
     kind: 'pack', currency: 'thb', amount: 6900, image: '/previews/cozy-cute-bold-easy-1.webp',
     en: 'Cozy & Cute Bold & Easy Pack', my: 'ချစ်စရာ Cozy & Cute ဆေးခြယ်စာအုပ်',
@@ -45,14 +50,14 @@ export const PRODUCTS = {
     includesEn: ['109-page PDF', 'Sell printed copies, not the PDF'],
     includesMy: ['၁၀၉ မျက်နှာ PDF', 'ပုံနှိပ်စာအုပ်သာ ရောင်းနိုင်ပြီး PDF ပြန်မရောင်းရပါ'],
   },
-  'club-monthly': { ...club, amount: 14900, interval: 'month', en: 'Trendy Club VIP', my: 'Trendy Club VIP', planEn: 'Monthly', planMy: 'လစဉ်' },
-  'club-yearly': { ...club, amount: 119000, interval: 'year', en: 'Trendy Club VIP', my: 'Trendy Club VIP', planEn: 'Yearly', planMy: 'နှစ်စဉ်' },
+  'club-monthly': { ...club, amount: 1000, interval: 'month', en: 'Trendy Club VIP', my: 'Trendy Club VIP', planEn: 'Monthly', planMy: 'လစဉ်' },
+  'club-yearly': { ...club, amount: 3500, interval: 'year', en: 'Trendy Club VIP', my: 'Trendy Club VIP', planEn: 'Yearly', planMy: 'နှစ်စဉ်' },
 };
 export const CLUB_PRODUCTS = ['club-monthly', 'club-yearly'];
 // Printable books on real sale. The server keeps its own list and refuses anything else.
 export const BOOKS_ON_SALE = ['cozy-cute-bold-easy', 'world-lanterns', 'world-bagan', 'world-fuji', 'world-reef', 'world-moon',
   'world-penguins', 'world-safari', 'world-pyramids', 'world-paris', 'world-rainforest',
-  'world-dinosaurs', 'world-dragons', 'world-pandas', 'world-tulips', 'world-peacocks', 'world-unicorns', 'world-mermaids', 'world-koalas', 'world-cats', 'world-alps'];
+  'world-dinosaurs', 'world-dragons', 'world-pandas', 'world-tulips', 'world-peacocks', 'world-unicorns', 'world-mermaids', 'world-koalas', 'world-cats', 'world-alps', 'world-llamas', 'world-reindeer', 'world-axolotls', 'world-lemurs', 'world-kiwis'];
 
 export function formatPrice({ currency, amount, interval }, my = false) {
   const value = amount / 100;

@@ -10,7 +10,8 @@ const book = slug => ({ kind:'pack', currency:'usd', amount:200, page:'/',
 // Printable books approved for real sales. Each also needs its live Price in STRIPE_LIVE_PRICES.
 const LIVE_BOOKS = ['cozy-cute-bold-easy', 'world-lanterns', 'world-bagan', 'world-fuji', 'world-reef', 'world-moon',
   'world-penguins', 'world-safari', 'world-pyramids', 'world-paris', 'world-rainforest',
-  'world-dinosaurs', 'world-dragons', 'world-pandas', 'world-tulips', 'world-peacocks', 'world-unicorns', 'world-mermaids', 'world-koalas', 'world-cats', 'world-alps'];
+  'world-dinosaurs', 'world-dragons', 'world-pandas', 'world-tulips', 'world-peacocks', 'world-unicorns', 'world-mermaids', 'world-koalas', 'world-cats', 'world-alps',
+  'world-llamas', 'world-reindeer', 'world-axolotls', 'world-lemurs', 'world-kiwis'];
 // The only products a checkout can be started for. Amounts are in minor units.
 export const CHECKOUT_PRODUCTS = {
   'world-lanterns': book('lanterns'),
@@ -33,15 +34,20 @@ export const CHECKOUT_PRODUCTS = {
   'world-koalas': book('koalas'),
   'world-cats': book('cats'),
   'world-alps': book('alps'),
+  'world-llamas': book('llamas'),
+  'world-reindeer': book('reindeer'),
+  'world-axolotls': book('axolotls'),
+  'world-lemurs': book('lemurs'),
+  'world-kiwis': book('kiwis'),
   'cozy-cute-bold-easy': { kind:'pack', currency:'thb', amount:6900, page:'/coloring/', file:'packs/cozy-cute-bold-easy.pdf' },
   'shop-school-commercial-pack': { kind:'pack', currency:'thb', amount:10000, page:'/coloring/', file:'packs/shop-school-commercial-pack.pdf' },
-  'club-monthly': { kind:'club', currency:'thb', amount:14900, interval:'month', page:'/coloring/' },
-  'club-yearly': { kind:'club', currency:'thb', amount:119000, interval:'year', page:'/coloring/' },
+  'club-monthly': { kind:'club', currency:'usd', amount:1000, interval:'month', page:'/coloring/' },
+  'club-yearly': { kind:'club', currency:'usd', amount:3500, interval:'year', page:'/coloring/' },
 };
 
 // Books that come as two files: A4 is the pack's own file, A5 sits beside it.
 export function a5PathFor(pack) {
-  const world = /^world-(lanterns|bagan|fuji|reef|moon|penguins|safari|pyramids|paris|rainforest|dinosaurs|dragons|pandas|tulips|peacocks|unicorns|mermaids|koalas|cats|alps)$/.exec(pack.id);
+  const world = /^world-(lanterns|bagan|fuji|reef|moon|penguins|safari|pyramids|paris|rainforest|dinosaurs|dragons|pandas|tulips|peacocks|unicorns|mermaids|koalas|cats|alps|llamas|reindeer|axolotls|lemurs|kiwis)$/.exec(pack.id);
   if (world && pack.storage_path.replace(/-\d{8}(?=\.pdf$)/, '') === 'world/' + world[1] + '-A4.pdf') return pack.storage_path.replace('-A4', '-A5');
   return pack.id === 'cozy-cute-bold-easy' && /^packs\/cozy-cute-bold-easy(-\d{8})?\.pdf$/.test(pack.storage_path)
     ? pack.storage_path.replace(/\.pdf$/, '-A5.pdf') : null;

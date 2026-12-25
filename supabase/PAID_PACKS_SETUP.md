@@ -53,7 +53,7 @@ Server secrets only (never VITE variables):
 - `TRENDY_STRIPE_MODE=sandbox`, `STRIPE_TEST_SECRET_KEY` (test or restricted test key),
   `STRIPE_TEST_WEBHOOK_SECRET` (test endpoint signing secret).
 - `STRIPE_TEST_PRICES`: JSON object keyed by exact test Price ID. Example only:
-  `{"price_testBook":{"kind":"pack","id":"cozy-cute-bold-easy","currency":"thb","amount":6900},"price_testMonthly":{"kind":"club","id":"club-monthly","currency":"thb","amount":14900}}`.
+  `{"price_testBook":{"kind":"pack","id":"cozy-cute-bold-easy","currency":"thb","amount":6900},"price_testMonthly":{"kind":"club","id":"club-monthly","currency":"usd","amount":1000}}`.
   Use integer minor units. Only one line, one unit, no discounts, taxes, trials, prorations,
   currencies converted at checkout or plan switching. Allowlist each supported currency/price.
   Club must use a recurring monthly or yearly Price matching the plan. Use dedicated test Prices.

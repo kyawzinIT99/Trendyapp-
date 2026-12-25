@@ -2,6 +2,7 @@ import { THEMES } from '../src/coloring/catalog.js';
 import { activities } from './activities.js';
 import { gifts, giftLink, sources, storyPath, telegramLink } from '../src/gift/offers.js';
 import { FREE_STORY_IDS } from '../src/services/clubAccess.js';
+import { STORY_PLOTS } from '../src/worksheets/puzzles.js';
 import { protectPage } from './page-protection.js';
 
 const origin = 'https://trendyshop.app';
@@ -108,6 +109,7 @@ function render(gift, lang) {
         <div class="actions">
           <a class="primary" href="${escape(paint)}&amp;scene=${activity.scene}">${my ? 'ဒီပုံကို ဆေးခြယ်မယ်' : 'Paint this scene'}</a>
           <button id="print">${my ? 'စာရွက်ထုတ်မယ်' : 'Print activity'}</button>
+          <a data-worksheet href="/worksheets/${isMobile ? 'index.html' : ''}?type=${STORY_PLOTS[gift.id] ? 'story&amp;story=' + gift.id : 'book'}&amp;lang=${lang}">${STORY_PLOTS[gift.id] ? (my ? 'ပုံပြင် အစဉ်စီမယ်' : 'Put this story in order') : (my ? 'အခမဲ့ လေ့ကျင့်ခန်းများ' : 'Free activities')}</a>
         </div>
       </div>
       <img loading="lazy" width="480" height="480" src="/coloring-art/${scene.artId}.png" alt="${escape(scene[lang])}">

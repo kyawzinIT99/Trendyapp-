@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { counting, findAll, maze, MAZE_SIZES, splitLetters, wordSearch } from '../src/worksheets/puzzles.js';
+import { counting, DOT_ART, DOTS, dotToDot, findAll, matching, maze, MAZE_SIZES, splitLetters, STORY_PLOTS, STORY_SCENES, storyOrder, WORD_ART, wordSearch } from '../src/worksheets/puzzles.js';
+import { buildSheets } from '../src/worksheets/build.js';
+import { done, foundWord, letterLine, mazeMove } from '../src/worksheets/play.js';
+import { ART_NAMES, KEYS, LANGUAGES, rowOf, say } from '../src/worksheets/words.js';
+import { isStoryFree } from '../src/services/clubAccess.js';
 import { LETTERS, startOf, writeText } from '../src/worksheets/letters.js';
 
 const WORDS = ['tiger', 'elephant', 'monkey', 'parrot', 'turtle', 'panda', 'koala', 'zebra'];
@@ -68,4 +72,68 @@ test('the same seed gives the same puzzle, so the answer page matches', () => {
   assert.deepEqual(wordSearch(WORDS, 'hard', 5), wordSearch(WORDS, 'hard', 5));
   assert.deepEqual(maze('hard', 5), maze('hard', 5));
   assert.notDeepEqual(maze('hard', 5).open, maze('hard', 6).open);
+});
+test('dot-to-dot keeps the shape, with dots a child can tell apart', () => {
+  for (const art of DOT_ART) for (const level of ['easy', 'medium', 'hard']) {
+    const { points, labels } = dotToDot(level, 1, art);
+    assert.ok(points.length >= 10 && points.length <= DOTS[level], `${art} ${level} ${points.length}`);
+    assert.equal(labels.length, points.length);
+    points.forEach((p, i) => { const q = points[(i + 1) % points.length]; assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) >= 6.5); });
+  }
+});
+test('matching has one partner each and never straight across', () => {
+  for (const level of ['easy', 'medium', 'hard']) for (let seed = 1; seed <= 100; seed += 1) {
+    const { left, right, numbers } = matching(level, seed);
+    assert.equal(new Set(left).size, 5); assert.deepEqual([...right].sort(), [0, 1, 2, 3, 4]); assert.ok(right.every((v, i) => v !== i));
+    assert.equal(new Set(numbers).size, 5);
+  }
+  for (const a of WORD_ART) for (const l of LANGUAGES) assert.ok(ART_NAMES[a][l], a + l);
+  for (const l of LANGUAGES) assert.equal(new Set(WORD_ART.map(a => ART_NAMES[a][l])).size, WORD_ART.length);
+});
+test('story pages use only free stories and list their scenes in story order', () => {
+  const story = { chapters: Array.from({ length: 10 }, (_, i) => ({ n: i + 1 })) };
+  for (const id of Object.keys(STORY_PLOTS)) for (const level of ['easy', 'medium', 'hard']) {
+    assert.ok(isStoryFree(id));
+    const scenes = storyOrder({ ...story, id }, level, 5);
+    assert.equal(scenes.length, STORY_SCENES[level]); assert.ok(scenes.every((s, i) => s.place !== i + 1));
+    const sorted = [...scenes].sort((a, b) => a.place - b.place).map(s => s.n);
+    assert.deepEqual(sorted, [...sorted].sort((a, b) => a - b)); assert.equal(sorted[0], 1); assert.equal(sorted.at(-1), 10);
+  }
+});
+test('every word is there in all six languages, with the same blanks to fill', () => {
+  for (const key of KEYS) {
+    const row = rowOf(key); assert.equal(row.length, 6, key);
+    const blanks = v => (v.match(/\{\w+\}/g) || []).sort().join();
+    for (const v of row) { if (key !== 'story_en') assert.ok(v.trim(), key); assert.equal(blanks(v), key === 'trace_t' ? '{word}' : blanks(row[0]), key); }
+  }
+});
+test('the activity book is made for the child, in every language', () => {
+  const story = { id: 'stars', name: {}, chapters: Array.from({ length: 10 }, (_, i) => ({ n: i })) };
+  for (const lang of LANGUAGES) for (const level of ['easy', 'medium', 'hard']) {
+    const child = say(lang, 'd_names').split('\n')[0];
+    const book = buildSheets({ type: 'book', lang, child, age: 5, level, story, seed: 9, answers: true });
+    assert.equal(book.filter(p => !p.answers).length, 11);
+    const words = book.find(p => p.type === 'words').puzzle;
+    assert.ok(words.answers.some(a => a.label === child), lang + ' name is hidden in the word search'); assert.deepEqual(words.skipped, []);
+  }
+  assert.deepEqual(buildSheets({ type: 'book', lang: 'en', child: '  ', level: 'easy', story, seed: 1 }), []);
+});
+test('playing a maze follows open paths only, and going back shortens the line', () => {
+  for (let seed = 1; seed <= 20; seed += 1) {
+    const puzzle = maze('medium', seed), sheet = { type: 'maze', puzzle };
+    let path = []; for (const i of puzzle.route) path = mazeMove(puzzle, path, i);
+    assert.deepEqual(path, puzzle.route); assert.ok(done(sheet, path));
+    let quick = []; puzzle.route.forEach((i, n) => { if (n % 3 === 0 || n === puzzle.route.length - 1) quick = mazeMove(puzzle, quick, i); });
+    assert.deepEqual(quick, puzzle.route);
+    assert.deepEqual(mazeMove(puzzle, path, puzzle.route[2]), puzzle.route.slice(0, 3));
+    assert.deepEqual(mazeMove(puzzle, [0], puzzle.w * puzzle.h - 1), [0], 'no jumping to the star');
+  }
+});
+test('playing a word search finds words from either end', () => {
+  const puzzle = wordSearch(WORDS, 'hard', 4), n = puzzle.grid.length;
+  puzzle.answers.forEach((a, i) => {
+    const from = [a.x, a.y], to = [a.x + a.dx * (a.length - 1), a.y + a.dy * (a.length - 1)];
+    assert.equal(foundWord(puzzle, letterLine(from, to, n)), i); assert.equal(foundWord(puzzle, letterLine(to, from, n)), i);
+  });
+  assert.equal(foundWord(puzzle, [[0, 0]]), -1);
 });

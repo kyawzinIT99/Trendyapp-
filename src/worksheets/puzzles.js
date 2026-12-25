@@ -1,4 +1,6 @@
 // The puzzles themselves, as plain data. The same seed always makes the same puzzle.
+import { OUTLINES, outline } from './outlines.js';
+
 export function random(seed) {
   let a = seed >>> 0;
   return () => {
@@ -130,4 +132,66 @@ export function counting(level, seed, art = COUNT_ART) {
     sums.push({ art: pictures[(4 + sums.length) % pictures.length], a, b });
   }
   return { count, sums };
+}
+
+export const DOTS = { easy: 15, medium: 30, hard: 50 };
+// The butterfly's feelers put too many dots in one place.
+export const DOT_ART = Object.keys(OUTLINES).filter(a => a !== 'butterfly');
+const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const inside = ([x, y], poly) => poly.reduce((on, [ax, ay], i) => { const [bx, by] = poly[(i + 1) % poly.length]; return (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !on : on; }, false);
+// Keeps the points that matter most to the shape, never two too close to tell apart. Labels go where nothing else is.
+export function dotToDot(level, seed, art = pick(random(seed), DOT_ART)) {
+  const all = outline(art), dots = [...all], n = DOTS[level], gap = level === 'hard' ? 6.5 : 9;
+  const at = i => dots[(i + dots.length) % dots.length];
+  while (dots.length > n || dots.some((d, i) => far(d, at(i + 1)) < gap)) {
+    let worst = 0, least = Infinity;
+    dots.forEach((b, i) => {
+      const a = at(i - 1), c = at(i + 1), change = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]));
+      const crowded = Math.min(far(a, b), far(b, c)) < gap;
+      if (dots.length <= n && !crowded) return;
+      if (change < least) { least = change; worst = i; }
+    });
+    dots.splice(worst, 1);
+  }
+  const top = dots.reduce((best, d, i) => d[1] < dots[best][1] ? i : best, 0);
+  const points = [...dots.slice(top), ...dots.slice(0, top)], labels = [];
+  points.forEach(([x, y], i) => {
+    let best, least = Infinity;
+    for (const r of [6.4, 8, 10]) for (let k = 0; k < 24; k += 1) {
+      const p = [x + Math.cos(k * Math.PI / 12) * r, y + Math.sin(k * Math.PI / 12) * r];
+      let cost = (r - 6.4) * 0.6 + (inside(p, points) ? 3 : 0) + (Math.abs(p[0]) > 108 || Math.abs(p[1]) > 108 ? 40 : 0);
+      points.forEach((d, j) => { if (j !== i) cost += Math.max(0, 6.6 - far(d, p)) * 9 + (far(d, p) < r ? 4 : 0); });
+      labels.forEach(l => { cost += Math.max(0, 7.4 - far(l, p)) * 12; });
+      if (cost < least) { least = cost; best = p; }
+    }
+    labels.push(best);
+  });
+  return { art, points, labels };
+}
+
+export const WORD_ART = ['fish', 'turtle', 'rocket', 'house', 'car', 'cupcake', 'icecream', 'apple', 'cat', 'bunny', 'butterfly', 'elephant', 'balloons', 'owl', 'panda', 'boat', 'train', 'cake', 'flower', 'rainbow'];
+// Five on the left, the same five mixed on the right, and never one straight across from its partner.
+export function matching(level, seed) {
+  const r = random(seed), left = shuffle(r, level === 'hard' ? WORD_ART : level === 'medium' ? COUNT_ART : Object.keys(OUTLINES)).slice(0, 5);
+  let right = left.map((_, i) => i);
+  while (right.some((v, i) => v === i)) right = shuffle(r, right);
+  return { kind: { easy: 'shadow', medium: 'number', hard: 'word' }[level], left, right, numbers: shuffle(r, [1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 5) };
+}
+
+export const MIRROR_ART = ['butterfly', 'owl', 'panda', 'trophy', 'icecream', 'astronaut', 'ufo'];
+export const mirror = (level, seed) => ({ art: pick(random(seed), MIRROR_ART), help: { easy: 'trace', medium: 'grid', hard: 'none' }[level] });
+
+export const STORY_SCENES = { easy: 4, medium: 6, hard: 9 };
+// Stories with a plot, and the scenes whose order a child can work out. In the others the scenes could go in any order.
+export const STORY_PLOTS = {
+  stars: { easy: [1, 4, 8, 10], medium: [1, 3, 4, 5, 6, 10], hard: [1, 2, 3, 4, 5, 6, 8, 9, 10] },
+  sea: { easy: [1, 2, 7, 10], medium: [1, 2, 4, 7, 9, 10], hard: [1, 2, 3, 4, 5, 6, 7, 9, 10] },
+  cake: { easy: [1, 2, 4, 10], medium: [1, 2, 4, 5, 6, 10], hard: [1, 2, 3, 4, 5, 6, 7, 9, 10] },
+  valley: { easy: [1, 4, 6, 10], medium: [1, 4, 5, 6, 7, 10], hard: [1, 2, 3, 4, 5, 6, 7, 8, 10] },
+};
+export function storyOrder(story, level, seed) {
+  const r = random(seed), chosen = STORY_PLOTS[story.id][level].map(n => story.chapters[n - 1]);
+  let order = chosen.map((_, i) => i);
+  while (order.some((v, i) => v === i)) order = shuffle(r, order);
+  return order.map(i => ({ ...chosen[i], place: i + 1 }));
 }

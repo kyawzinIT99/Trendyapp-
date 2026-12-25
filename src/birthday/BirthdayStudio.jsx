@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Film, Send } from 'lucide-react';
+import { Film, PencilLine, Send } from 'lucide-react';
 import VideoJoinerModal from '../video/VideoJoinerModal.jsx';
 import ClubGateBanner from '../components/ClubGateBanner.jsx';
 import { isBirthdaySceneFree, useClubAccess } from '../services/clubAccess.js';
@@ -897,6 +897,16 @@ export default function BirthdayStudio() {
               ? (language === 'my' ? 'နောက်ထပ် ဗီဒီယို ၁ ခုနဲ့ ဆက်မည်' : 'Join this card with another video')
               : (language === 'my' ? 'ဗီဒီယို ၂ ခု ဆက်မည်' : 'Join 2 videos into 1 MP4')}
           </button>
+
+          {/* The name and age go along in this tab only, never in the address. */}
+          <a
+            className="bs-btn bs-btn-secondary"
+            data-testid="bs-worksheet-link"
+            href={'../worksheets/' + (import.meta.env.VITE_MOBILE_APP === '1' ? 'index.html' : '') + '?type=birthday&lang=' + readStudioLang('en')}
+            onClick={() => { try { sessionStorage.setItem('trendy_ws_child', JSON.stringify({ name: name.trim(), age: Number(age) || 0 })); } catch { /* private mode */ } }}
+          >
+            <PencilLine size={16} /> {tr('ws_birthday')}
+          </a>
 
           {(() => {
             const activeScene = SCENES.find((s) => s.id === sceneId) || SCENES[0];

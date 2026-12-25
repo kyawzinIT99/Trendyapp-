@@ -16,7 +16,10 @@ const Page = admin
       : lazy(() => import('./StudioHome.jsx'));
 
 const shopTarget = import.meta.env.VITE_MOBILE_APP !== '1' && telegramShopTarget(location);
-if (shopTarget) {
+if (admin && window.top !== window.self) {
+  // A page that frames this one could trick the owner into pressing its buttons.
+  document.getElementById('root').textContent = 'Open the owner page directly at trendyshop.app.';
+} else if (shopTarget) {
   location.replace(shopTarget);
 } else {
   createRoot(document.getElementById('root')).render(

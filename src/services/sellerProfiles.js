@@ -2,7 +2,7 @@
  * Per-Seller Payout & Direct Contact Profiles (Non-Custodial Direct Settlement).
  *
  * Each Business Owner / Seller manages their own payout instructions (Australia PayID/BSB,
- * Thailand PromptPay) and messaging apps (WhatsApp, LINE, Viber, Telegram).
+ * Thailand PromptPay) and messaging apps (Telegram).
  * Checkout and Order Confirmation group purchased items by seller so buyers know
  * exactly who owns each item, how much to transfer to each seller, and how to contact them.
  */
@@ -11,7 +11,7 @@ import { saveSellerProfileRemote, fetchSellerProfilesRemote } from './n8nService
 import { requiresSellerVerification } from './sellerVerification';
 
 const PROFILES_KEY = 'trendy_seller_profiles_v1';
-const PRIMARY_OWNER_KEY = 'kyawzin.ccna@gmail.com';
+const PRIMARY_OWNER_KEY = 'hello@trendyshop.app';
 
 export function looksLikeCardNumber(value) {
   const digits = String(value || '').replace(/\D/g, '');
@@ -248,23 +248,10 @@ function normalizeIntlDigits(value) {
 }
 
 /**
- * Builds direct deep-links for common Australia / Thailand / Myanmar messaging apps.
+ * Builds direct deep-links for the seller's Telegram.
  */
-export function sellerContactLinks(profile, prefillText = '') {
+export function sellerContactLinks(profile) {
   const links = [];
-  const waDigits = normalizeIntlDigits(profile?.whatsapp);
-  if (waDigits.length >= 7) {
-    const query = prefillText ? `?text=${encodeURIComponent(prefillText)}` : '';
-    links.push({ id: 'whatsapp', label: 'WhatsApp', display: `+${waDigits}`, url: `https://wa.me/${waDigits}${query}`, color: '#16a34a' });
-  }
-  const lineHandle = String(profile?.lineId || '').trim().replace(/^@/, '');
-  if (lineHandle) {
-    links.push({ id: 'line', label: 'LINE', display: lineHandle, url: `https://line.me/ti/p/~${encodeURIComponent(lineHandle)}`, color: '#059669' });
-  }
-  const viberDigits = normalizeIntlDigits(profile?.viber);
-  if (viberDigits.length >= 7) {
-    links.push({ id: 'viber', label: 'Viber', display: `+${viberDigits}`, url: `viber://chat?number=%2B${viberDigits}`, color: '#7c3aed' });
-  }
   const tgHandle = String(profile?.telegram || '').trim().replace(/^@/, '');
   if (tgHandle) {
     links.push({ id: 'telegram', label: 'Telegram', display: `@${tgHandle}`, url: `https://t.me/${encodeURIComponent(tgHandle)}`, color: '#0284c7' });
@@ -279,8 +266,6 @@ export function buyerContactLinks({ phone = '', contact = '' } = {}) {
   const links = [];
   const intl = normalizeIntlDigits(phone);
   if (intl.length >= 7) {
-    links.push({ id: 'whatsapp', label: 'WhatsApp', display: `+${intl}`, url: `https://wa.me/${intl}`, color: '#16a34a' });
-    links.push({ id: 'viber', label: 'Viber', display: `+${intl}`, url: `viber://chat?number=%2B${intl}`, color: '#7c3aed' });
     links.push({ id: 'call', label: 'Call', display: `+${intl}`, url: `tel:+${intl}`, color: '#1c1917' });
   }
   const extra = String(contact || '').trim();
@@ -290,14 +275,6 @@ export function buyerContactLinks({ phone = '', contact = '' } = {}) {
       if (handle) {
         links.push({ id: 'telegram', label: 'Telegram', display: `@${handle}`, url: `https://t.me/${encodeURIComponent(handle)}`, color: '#0284c7' });
       }
-    } else if (/^line\s*:/i.test(extra)) {
-      const handle = extra.replace(/^line\s*:/i, '').trim().replace(/^@/, '');
-      if (handle) {
-        links.push({ id: 'line', label: 'LINE', display: handle, url: `https://line.me/ti/p/~${encodeURIComponent(handle)}`, color: '#059669' });
-      }
-    } else if (!/\d{7,}/.test(extra)) {
-      const handle = extra.replace(/^@/, '');
-      links.push({ id: 'line', label: 'LINE', display: handle, url: `https://line.me/ti/p/~${encodeURIComponent(handle)}`, color: '#059669' });
     }
   }
   return links;
@@ -384,14 +361,11 @@ export function readStorefrontDeepLink() {
 }
 
 /**
- * Builds 1-tap social share URLs (WhatsApp, Telegram, Facebook, Viber) for a seller's HTTPS shop link.
+ * Builds 1-tap social share URLs (Telegram, Facebook) for a seller's HTTPS shop link.
  */
 export function buildSocialShareLinks({ url, title, summary }) {
-  const text = [title, summary, url].filter(Boolean).join('\n');
   return [
-    { id: 'whatsapp', label: 'WhatsApp', color: '#16a34a', url: `https://wa.me/?text=${encodeURIComponent(text)}` },
     { id: 'telegram', label: 'Telegram', color: '#0284c7', url: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent([title, summary].filter(Boolean).join(' — '))}` },
     { id: 'facebook', label: 'Facebook', color: '#1877f2', url: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}` },
-    { id: 'viber', label: 'Viber', color: '#7c3aed', url: `viber://forward?text=${encodeURIComponent(text)}` },
   ];
 }

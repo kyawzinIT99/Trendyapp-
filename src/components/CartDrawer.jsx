@@ -5,7 +5,7 @@ import { formatItemPrice, formatNativeMoney, summarizeNativeTotals } from '../se
 import { catalogPhotoFor } from '../services/catalogImages';
 
 function sellerGroupName(item) {
-  if (item?.ownerName && String(item?.ownerEmail || '').toLowerCase() !== 'kyawzin.ccna@gmail.com') {
+  if (item?.ownerName && String(item?.ownerEmail || '').toLowerCase() !== 'hello@trendyshop.app') {
     return item.ownerName;
   }
   return 'Trendy Official Store';

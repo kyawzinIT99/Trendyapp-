@@ -30,6 +30,9 @@ export const PRODUCTS = {
   'world-peacocks': book('peacocks', 'Peacocks in Jaipur', 'ဂျိုင်ပူရ်က ဥဒေါင်းများ', 'Jaipur'),
   'world-unicorns': book('unicorns', 'Unicorn Island', 'ယူနီကွန်းကျွန်း', 'Isle of Skye', 32),
   'world-mermaids': book('mermaids', 'Mermaids of Palawan', 'ပလာဝမ်က ရေသူမများ', 'Palawan', 32),
+  'world-koalas': book('koalas', 'Koalas Down Under', 'သြစတြေးလျက ကိုအာလာများ', 'Gum Tree Valley', 32),
+  'world-cats': book('cats', 'Cats of Istanbul', 'အစ္စတန်ဘူလ်က ကြောင်လေးများ', 'Istanbul', 32),
+  'world-alps': book('alps', 'The Mountain Train', 'တောင်ပေါ်ရထား', 'The Alps', 32),
   'cozy-cute-bold-easy': {
     kind: 'pack', currency: 'thb', amount: 6900, image: '/previews/cozy-cute-bold-easy-1.webp',
     en: 'Cozy & Cute Bold & Easy Pack', my: 'ချစ်စရာ Cozy & Cute ဆေးခြယ်စာအုပ်',
@@ -49,7 +52,7 @@ export const CLUB_PRODUCTS = ['club-monthly', 'club-yearly'];
 // Printable books on real sale. The server keeps its own list and refuses anything else.
 export const BOOKS_ON_SALE = ['cozy-cute-bold-easy', 'world-lanterns', 'world-bagan', 'world-fuji', 'world-reef', 'world-moon',
   'world-penguins', 'world-safari', 'world-pyramids', 'world-paris', 'world-rainforest',
-  'world-dinosaurs', 'world-dragons', 'world-pandas', 'world-tulips', 'world-peacocks', 'world-unicorns', 'world-mermaids'];
+  'world-dinosaurs', 'world-dragons', 'world-pandas', 'world-tulips', 'world-peacocks', 'world-unicorns', 'world-mermaids', 'world-koalas', 'world-cats', 'world-alps'];
 
 export function formatPrice({ currency, amount, interval }, my = false) {
   const value = amount / 100;

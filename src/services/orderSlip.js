@@ -1,7 +1,7 @@
 /**
  * Printable & Portable Order Slip Generator (58mm / 80mm Thermal, A4 Print, PNG Export & Contact App Sharing).
  * Owners can print directly, send the slip PNG to any mobile thermal printer / share sheet app,
- * or share the portable slip through WhatsApp, Telegram, Viber, or LINE.
+ * or share the portable slip through Telegram.
  */
 
 import { formatItemPrice, formatNativeMoney, summarizeNativeTotals } from './currency.js';
@@ -158,28 +158,10 @@ export function buildSlipContactLinks(slip) {
   const text = buildPortableSlipText(slip);
   return [
     {
-      id: 'whatsapp',
-      label: 'WhatsApp',
-      color: '#16a34a',
-      url: `https://wa.me/?text=${encodeURIComponent(text)}`,
-    },
-    {
       id: 'telegram',
       label: 'Telegram',
       color: '#0284c7',
       url: `https://t.me/share/url?url=${encodeURIComponent('https://trendyshop.app/')}&text=${encodeURIComponent(text)}`,
-    },
-    {
-      id: 'viber',
-      label: 'Viber',
-      color: '#7c3aed',
-      url: `viber://forward?text=${encodeURIComponent(text)}`,
-    },
-    {
-      id: 'line',
-      label: 'LINE',
-      color: '#059669',
-      url: `https://line.me/R/msg/text/?${encodeURIComponent(text)}`,
     },
   ];
 }

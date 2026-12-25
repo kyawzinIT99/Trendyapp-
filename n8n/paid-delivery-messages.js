@@ -23,6 +23,9 @@ const products = {
   'world-peacocks': ['Peacocks in Jaipur', 'book'],
   'world-unicorns': ['Unicorn Island', 'book'],
   'world-mermaids': ['Mermaids of Palawan', 'book'],
+  'world-koalas': ['Koalas Down Under', 'book'],
+  'world-cats': ['Cats of Istanbul', 'book'],
+  'world-alps': ['The Mountain Train', 'book'],
 };
 const text = v => typeof v === 'string' ? v.trim() : '';
 const esc = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');

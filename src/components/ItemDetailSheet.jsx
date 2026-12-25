@@ -65,7 +65,7 @@ export function ItemDetailSheet({
   if (!item) return null;
 
   const ratingSummary = summarizeItemRating(item, reviews);
-  const sellerLabel = item.ownerName && String(item.ownerEmail || '').toLowerCase() !== 'kyawzin.ccna@gmail.com'
+  const sellerLabel = item.ownerName && String(item.ownerEmail || '').toLowerCase() !== 'hello@trendyshop.app'
     ? item.ownerName
     : 'Trendy Official Store';
   const isOfficialStore = sellerLabel === 'Trendy Official Store';

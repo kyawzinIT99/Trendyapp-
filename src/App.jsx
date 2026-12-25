@@ -11,7 +11,6 @@ import { AdminPanelModal } from './components/AdminPanelModal';
 import { CheckoutScreen } from './components/CheckoutScreen';
 import { OrderConfirmation } from './components/OrderConfirmation';
 import { OrdersTab } from './components/OrdersTab';
-import { SignInScreen } from './components/SignInScreen';
 import { FloatingCustomerBot } from './components/SupportBotWidget';
 import InAppBrowserBanner from './components/InAppBrowserBanner.jsx';
 import { useCatalogSearch } from './services/useCatalogSearch';
@@ -20,7 +19,7 @@ import { hydrateCatalog, catalogNeedsRewrite, isUploadedImageRef } from './servi
 import { fetchCatalogFromSupabase } from './services/supabaseClient';
 import { dispatchBackendN8NEvent, lookupOrdersTracking, lookupOrderTracking, lookupCourierTracking, bookCourierShipment, reportCourierPickup, reportCourierStep, dispatchOrderSubmitted, registerTelegramUser, requestTelegramInvoice, fetchSellerCatalogRemote, withTrackingToken, TRACKING_POLL_MS } from './services/n8nService';
 import {
-  getCurrentUser, saveUser, signOut, getActiveUserId,
+  getCurrentUser, signOut, getActiveUserId,
   getUserCart, saveUserCart,
   getUserOrders, saveUserOrders,
   getUserFavorites, saveUserFavorites,
@@ -82,8 +81,6 @@ export default function App() {
   const { t, lang, currency } = useI18n();
   // ── Auth ────────────────────────────────────────────────────────────────────
   const [user, setUser]               = useState(() => getCurrentUser() || getTelegramProfile());
-  // Customers have no accounts. The owner opens Seller Center sign-in with /?owner=1.
-  const [showSignIn, setShowSignIn]   = useState(() => new URLSearchParams(window.location.search).get('owner') === '1' && !isBusinessOwner(user));
   const activeUserId                  = getActiveUserId(user);
 
   // Device & Layout State
@@ -665,31 +662,6 @@ export default function App() {
   }, [activeTab, refreshTracking]);
 
   // ── Auth handlers ─────────────────────────────────────────────────────────
-  const handleSignIn = (signedInUser) => {
-    saveUser(signedInUser);
-    setUser(signedInUser);
-    setShowSignIn(false);
-    showToast(t('toast.welcome', { name: signedInUser.name }));
-    logActivity({
-      actorEmail: signedInUser.email,
-      actorName: signedInUser.name,
-      actorPhone: signedInUser.phone,
-      actorRole: signedInUser.role,
-      eventType: 'user.sign_in',
-      severity: 'info',
-      summary: `${signedInUser.name || signedInUser.email || 'User'} signed in (${signedInUser.role || 'Shopper'})`,
-    });
-    if (isSheetOwner(signedInUser)) {
-      dispatchBackendN8NEvent('user.account_saved', {
-        name: signedInUser.name,
-        phone: signedInUser.phone,
-        email: signedInUser.email || '',
-        role: signedInUser.role,
-        active: signedInUser.active || 'Yes',
-      });
-    }
-  };
-
   const openAdminPanel = () => {
     if (!isBusinessOwner(user)) {
       showToast(t('signin.adminDenied'));
@@ -704,13 +676,8 @@ export default function App() {
     setUser(null);
     setIsAdminOpen(false);
     setCheckoutView(null);
-    setShowSignIn(false);
     setActiveTab('home');
     showToast(t('toast.signedOut'));
-  };
-
-  const handleContinueAsGuest = () => {
-    setShowSignIn(false);
   };
 
   const handleTrackOrder = () => {
@@ -745,7 +712,6 @@ export default function App() {
         if (selectedItem) { setSelectedItem(null); return; }
         if (isCartOpen) { setIsCartOpen(false); return; }
         if (isAdminOpen) { setIsAdminOpen(false); return; }
-        if (showSignIn) { setShowSignIn(false); return; }
         return;
       }
 
@@ -798,24 +764,23 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedItem, isCartOpen, isAdminOpen, showSignIn]);
+  }, [selectedItem, isCartOpen, isAdminOpen]);
 
   // Native Telegram BackButton — closes overlays or returns to Home smoothly
   useEffect(() => {
-    const hasOverlay = Boolean(isAdminOpen || showSignIn || checkoutView || isCartOpen || selectedItem || activeTab !== 'home');
+    const hasOverlay = Boolean(isAdminOpen || checkoutView || isCartOpen || selectedItem || activeTab !== 'home');
     return syncTelegramBackButton(hasOverlay, () => {
       if (isAdminOpen) { setIsAdminOpen(false); return; }
-      if (showSignIn) { setShowSignIn(false); return; }
       if (checkoutView) { setCheckoutView(null); return; }
       if (isCartOpen) { setIsCartOpen(false); return; }
       if (selectedItem) { setSelectedItem(null); return; }
       if (activeTab !== 'home') { setActiveTab('home'); }
     });
-  }, [isAdminOpen, showSignIn, checkoutView, isCartOpen, selectedItem, activeTab]);
+  }, [isAdminOpen, checkoutView, isCartOpen, selectedItem, activeTab]);
 
   // Native Telegram MainButton — Add to Bag on product detail, View Bag while browsing
   useEffect(() => {
-    if (isAdminOpen || showSignIn || checkoutView || isCartOpen) {
+    if (isAdminOpen || checkoutView || isCartOpen) {
       return syncTelegramMainButton({ visible: false });
     }
     if (selectedItem) {
@@ -837,7 +802,7 @@ export default function App() {
       });
     }
     return syncTelegramMainButton({ visible: false });
-  }, [isAdminOpen, showSignIn, checkoutView, isCartOpen, selectedItem, totalCartCount, totalCartNativeDisplay, activeTab, bookView, t, lang]);
+  }, [isAdminOpen, checkoutView, isCartOpen, selectedItem, totalCartCount, totalCartNativeDisplay, activeTab, bookView, t, lang]);
 
   return (
     <DeviceFrame>
@@ -853,20 +818,12 @@ export default function App() {
           favoritesCount={bookView ? books.filter(book => favorites.has(book.id)).length : favorites.size}
           ordersCount={orders.length}
           activeTab={activeTab}
-          onSelectTab={(tab) => { if (!activeShopKey) setSearchQuery(''); hapticSelection(); setShowSignIn(false); setCheckoutView(null); setActiveTab(tab); }}
+          onSelectTab={(tab) => { if (!activeShopKey) setSearchQuery(''); hapticSelection(); setCheckoutView(null); setActiveTab(tab); }}
           canOpenAdmin={isBusinessOwner(user)}
           onOpenAdminPanel={openAdminPanel}
           user={user}
           onSignOut={handleSignOut}
         />
-
-        {/* ── Sign-In overlay (inside phone screen) ── */}
-        {showSignIn && (
-          <SignInScreen
-            onSignIn={handleSignIn}
-            onContinueAsGuest={handleContinueAsGuest}
-          />
-        )}
 
         {/* ── Checkout Flow (full-screen overlays inside device) ── */}
         {checkoutView === 'checkout' && (
@@ -1314,6 +1271,17 @@ export default function App() {
           </>
         )}
 
+        {bookView && import.meta.env.VITE_MOBILE_APP !== '1' && (
+          <footer className="shop-footer" data-testid="shop-footer">
+            <strong>{lang === 'my' ? 'အကူအညီ လိုပါသလား?' : 'Need help?'}</strong>
+            <nav>
+              <a href="https://t.me/TrendyAppShop_bot?start=help" target="_blank" rel="noreferrer">Telegram</a>
+              <a href="./coloring/#email">{lang === 'my' ? 'အီးမေးလ်' : 'Email'}</a>
+              <a href="./privacy/">{lang === 'my' ? 'ကိုယ်ရေးအချက်အလက်နှင့် ငွေပြန်အမ်းခြင်း' : 'Privacy & refunds'}</a>
+            </nav>
+          </footer>
+        )}
+
         {!bookView && <footer
           style={{
             marginTop: 24,
@@ -1343,7 +1311,6 @@ export default function App() {
             const ownerKey = emailKey || (phoneDigits ? `phone:${phoneDigits}` : '');
             if (!ownerKey) return;
             setSelectedItem(null);
-            setShowSignIn(false);
             setCheckoutView(null);
             setActiveTab('home');
             setActiveShopKey(ownerKey);

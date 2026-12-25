@@ -4,6 +4,7 @@ import { defineConfig, loadEnv } from 'vite'
 import { createCatalogSearch } from './server/catalog-search.js'
 import { storyPages } from './server/story-pages.js'
 import { tracingArt } from './server/tracing-art.js'
+import { pageProtection } from './server/page-protection.js'
 
 export default defineConfig(({ mode }) => {
   const isMobile = process.env.VITE_MOBILE_APP === '1'
@@ -23,7 +24,7 @@ export default defineConfig(({ mode }) => {
   }
   return {
     base: './',
-    plugins: [react(), storyPages(), tracingArt(), {
+    plugins: [react(), storyPages(), tracingArt(), ...(isMobile ? [] : [pageProtection()]), {
       name: 'trendy-catalog-search',
       configureServer(server) {
         server.middlewares.use(catalogSearch)

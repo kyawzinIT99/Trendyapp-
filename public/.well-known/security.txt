@@ -1,5 +1,5 @@
 Contact: https://t.me/TrendyAppShop_bot
-Contact: https://wa.me/66825674570
+Contact: https://trendyshop.app/coloring/#email
 Canonical: https://trendyshop.app/.well-known/security.txt
 Policy: https://trendyshop.app/privacy/
 Preferred-Languages: en, my

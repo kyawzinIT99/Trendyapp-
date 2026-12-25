@@ -348,7 +348,7 @@ export function OrderSlipModal({ source, sellerProfile = null, onClose, onToast 
           </button>
         </div>
 
-        {/* Contact App Sharing (WhatsApp / Telegram / Viber / LINE) */}
+        {/* Share on Telegram */}
         <div style={{ padding: '10px 12px', borderRadius: 12, background: '#ffffff', border: '1px solid rgba(28,25,23,0.1)' }}>
           <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#44403c', marginBottom: 8 }}>
             📲 {t('slip.sendViaApp')}

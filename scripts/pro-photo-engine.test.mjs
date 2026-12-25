@@ -132,7 +132,7 @@ test('encodePsdBuffer outputs valid 8BPS v1 8-bit RGBA PSD binary', () => {
 
 test('getCssClipPath supports circle, rounded, heart, and star masks', () => {
   assert.equal(getCssClipPath('none'), undefined);
-  assert.match(getCssClipPath('circle'), /circle/);
+  assert.equal(getCssClipPath('circle', 200, 100), 'ellipse(25% 50% at 50% 50%)');
   assert.match(getCssClipPath('rounded'), /round/);
   assert.match(getCssClipPath('heart'), /polygon/);
   assert.match(getCssClipPath('star'), /polygon/);

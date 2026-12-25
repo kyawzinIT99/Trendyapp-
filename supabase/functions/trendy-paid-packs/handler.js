@@ -250,7 +250,7 @@ export function createPaidPacksHandler({
       if (!existing && devices.length >= codeMaxDevices) {
         throw new RequestError(
           403,
-          `This CLUB- VIP code has reached its ${codeMaxDevices}-device limit. Contact Trendy on Telegram or WhatsApp to reset devices.`,
+          `This CLUB- VIP code has reached its ${codeMaxDevices}-device limit. Contact Trendy on Telegram to reset devices.`,
         );
       }
       await store.upsertSubscriptionDevice(code, deviceId, deviceLabel, now().toISOString());

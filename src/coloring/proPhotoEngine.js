@@ -643,6 +643,34 @@ export function applyHealingSpot(ctx, cx, cy, radius = 22) {
   return true;
 }
 
+// One outline for the screen and for the saved picture, so both always match.
+function maskOutline(mask, w, h) {
+  const cx = w / 2;
+  const cy = h / 2;
+  if (mask === 'star') {
+    const outer = Math.min(w, h) / 2;
+    return Array.from({ length: 10 }, (_, i) => {
+      const r = i % 2 === 0 ? outer : outer * 0.44;
+      const a = (i * Math.PI) / 5 - Math.PI / 2;
+      return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+    });
+  }
+  if (mask === 'heart') {
+    const half = [
+      [[0.5, 1], [0, 0.68], [0, 0], [0.3, 0]],
+      [[0.3, 0], [0.44, 0], [0.5, 0.154], [0.5, 0.28]],
+    ].flatMap((c) => Array.from({ length: 16 }, (_, i) => {
+      const t = i / 16;
+      const u = 1 - t;
+      const at = (k) => u ** 3 * c[0][k] + 3 * u * u * t * c[1][k] + 3 * u * t * t * c[2][k] + t ** 3 * c[3][k];
+      return [at(0), at(1)];
+    }));
+    const right = half.slice(1).reverse().map(([x, y]) => [1 - x, y]);
+    return [...half, [0.5, 0.28], ...right].map(([x, y]) => [x * w, y * h]);
+  }
+  return null;
+}
+
 export function applyMaskClipPath(ctx, mask, x, y, w, h) {
   if (!mask || mask === 'none') return;
   ctx.beginPath();
@@ -652,35 +680,20 @@ export function applyMaskClipPath(ctx, mask, x, y, w, h) {
     const r = Math.min(w, h) * 0.16;
     if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, h, r);
     else ctx.rect(x, y, w, h);
-  } else if (mask === 'heart') {
-    const topY = y + h * 0.28;
-    ctx.moveTo(x + w / 2, y + h);
-    ctx.bezierCurveTo(x, y + h * 0.68, x, y, x + w * 0.3, y);
-    ctx.bezierCurveTo(x + w * 0.44, y, x + w / 2, topY * 0.55 + y * 0.45, x + w / 2, topY);
-    ctx.bezierCurveTo(x + w / 2, topY * 0.55 + y * 0.45, x + w * 0.56, y, x + w * 0.7, y);
-    ctx.bezierCurveTo(x + w, y, x + w, y + h * 0.68, x + w / 2, y + h);
-  } else if (mask === 'star') {
-    const cx = x + w / 2;
-    const cy = y + h / 2;
-    const outerR = Math.min(w, h) / 2;
-    const innerR = outerR * 0.44;
-    for (let i = 0; i < 10; i += 1) {
-      const r = i % 2 === 0 ? outerR : innerR;
-      const a = (i * Math.PI) / 5 - Math.PI / 2;
-      if (i === 0) ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-      else ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-    }
+  } else {
+    maskOutline(mask, w, h)?.forEach(([px, py], i) => (i ? ctx.lineTo(x + px, y + py) : ctx.moveTo(x + px, y + py)));
   }
   ctx.closePath();
   ctx.clip();
 }
 
-export function getCssClipPath(mask) {
-  if (mask === 'circle') return 'circle(50% at 50% 50%)';
-  if (mask === 'rounded') return 'inset(0 round 16%)';
-  if (mask === 'star') return 'polygon(50% 2%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)';
-  if (mask === 'heart') return 'polygon(50% 94%, 14% 62%, 5% 36%, 12% 16%, 28% 10%, 42% 16%, 50% 28%, 58% 16%, 72% 10%, 88% 16%, 95% 36%, 86% 62%)';
-  return undefined;
+export function getCssClipPath(mask, w = 1, h = 1) {
+  const pct = (n) => `${Number((n * 100).toFixed(2))}%`;
+  const side = Math.min(w, h);
+  if (mask === 'circle') return `ellipse(${pct(side / 2 / w)} ${pct(side / 2 / h)} at 50% 50%)`;
+  if (mask === 'rounded') return `inset(0 round ${pct((side * 0.16) / w)} / ${pct((side * 0.16) / h)})`;
+  const points = maskOutline(mask, w, h);
+  return points ? `polygon(${points.map(([x, y]) => `${pct(x / w)} ${pct(y / h)}`).join(', ')})` : undefined;
 }
 
 /**

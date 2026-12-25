@@ -3,7 +3,7 @@ import { Film, Send } from 'lucide-react';
 import VideoJoinerModal from '../video/VideoJoinerModal.jsx';
 import ClubGateBanner from '../components/ClubGateBanner.jsx';
 import { isBirthdaySceneFree, useClubAccess } from '../services/clubAccess.js';
-import { buildServiceTelegramUrl, buildServiceWhatsAppUrl, submitServiceTelegramAlert } from '../coloring/paidPacks.js';
+import { buildServiceTelegramUrl, submitServiceTelegramAlert } from '../coloring/paidPacks.js';
 import {
   LIMITS,
   PRESET_GREETINGS,
@@ -907,16 +907,6 @@ export default function BirthdayStudio() {
                       {language === 'my'
                         ? 'Telegram မှ မွေးနေ့ကတ် မေး/မှာမည် · Birthday Card'
                         : 'Order / Ask Birthday Card on Telegram'}
-                    </a>
-                    <a
-                      className="bs-btn bs-btn-whatsapp"
-                      href={buildServiceWhatsAppUrl(inquiryOpts)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {language === 'my'
-                        ? '💬 WhatsApp Business မှ ဆက်သွယ်မည်'
-                        : '💬 Optional: Order / Ask on WhatsApp Business'}
                     </a>
                   </>
                 )}

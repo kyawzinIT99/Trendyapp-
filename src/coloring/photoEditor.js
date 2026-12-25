@@ -352,6 +352,49 @@ export function applyAdjustmentsToImageData(data, raw = {}) {
   return data;
 }
 
+// Three box passes come close to a Gaussian blur. Canvas filters are missing in many Safari versions.
+export function blurPixels(data, w, h, sigma) {
+  const radius = Math.round((Math.sqrt(4 * sigma * sigma + 1) - 1) / 2);
+  if (!(radius > 0)) return data;
+  let from = new Float32Array(data.length);
+  let to = new Float32Array(data.length);
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3] / 255;
+    from[i] = data[i] * a;
+    from[i + 1] = data[i + 1] * a;
+    from[i + 2] = data[i + 2] * a;
+    from[i + 3] = data[i + 3];
+  }
+  const size = radius * 2 + 1;
+  const pass = (lines, count, lineStep, step) => {
+    for (let line = 0; line < lines; line += 1) {
+      for (let c = 0; c < 4; c += 1) {
+        const start = line * lineStep + c;
+        const at = (n) => from[start + Math.min(count - 1, Math.max(0, n)) * step];
+        let sum = 0;
+        for (let n = -radius; n <= radius; n += 1) sum += at(n);
+        for (let n = 0; n < count; n += 1) {
+          to[start + n * step] = sum / size;
+          sum += at(n + radius + 1) - at(n - radius);
+        }
+      }
+    }
+    [from, to] = [to, from];
+  };
+  for (let k = 0; k < 3; k += 1) {
+    pass(h, w, w * 4, 4);
+    pass(w, h, 4, w * 4);
+  }
+  for (let i = 0; i < data.length; i += 4) {
+    const a = from[i + 3] / 255;
+    data[i] = a ? from[i] / a : 0;
+    data[i + 1] = a ? from[i + 1] / a : 0;
+    data[i + 2] = a ? from[i + 2] / a : 0;
+    data[i + 3] = from[i + 3];
+  }
+  return data;
+}
+
 export function getCssBottomFadeMask(fadePercent = 0) {
   const f = clampNum(fadePercent, 0, 60, 0);
   if (f <= 0) return undefined;
@@ -414,12 +457,9 @@ export function renderPhotoLayer(ctx, img, width, height, {
     off.width = Math.max(1, Math.round(rect.w));
     off.height = Math.max(1, Math.round(rect.h));
     const octx = off.getContext('2d', { willReadFrequently: true });
-    if (normAdj.blur > 0 && 'filter' in octx) {
-      octx.filter = `blur(${normAdj.blur}px)`;
-    }
     octx.drawImage(img, 0, 0, off.width, off.height);
-    octx.filter = 'none';
     const imgData = octx.getImageData(0, 0, off.width, off.height);
+    blurPixels(imgData.data, off.width, off.height, normAdj.blur);
     if (!isDefaultAdjustments(normAdj)) applyAdjustmentsToImageData(imgData.data, normAdj);
     if (hasPro) {
       applyLevelsAndCurves(imgData.data, pc);

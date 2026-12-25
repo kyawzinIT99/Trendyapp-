@@ -5,6 +5,7 @@ import {
   DEFAULT_ADJUSTMENTS,
   FILTER_PRESETS,
   applyAdjustmentsToImageData,
+  blurPixels,
   buildCssFilter,
   clampTransform,
   computeAutoEnhance,
@@ -111,4 +112,17 @@ test('getCssBottomFadeMask returns undefined at 0 and clamped linear gradient fo
   assert.equal(getCssBottomFadeMask(-10), undefined);
   assert.equal(getCssBottomFadeMask(25), 'linear-gradient(to bottom, #000 0%, #000 75%, transparent 100%)');
   assert.equal(getCssBottomFadeMask(95), 'linear-gradient(to bottom, #000 0%, #000 40%, transparent 100%)');
+});
+
+test('blurPixels softens an edge, keeps flat colour and does not bleed hidden colour', () => {
+  const row = (...px) => new Uint8ClampedArray(px.flat());
+  const black = [0, 0, 0, 255];
+  const white = [255, 255, 255, 255];
+  const edge = blurPixels(row(black, black, black, white, white, white), 6, 1, 2);
+  assert.ok(edge[8] > 40 && edge[12] < 215 && edge[8] < edge[12]);
+  const flat = row(white, white, white, white);
+  assert.deepEqual(blurPixels(row(white, white, white, white), 2, 2, 5), flat);
+  assert.deepEqual(blurPixels(row(black, white), 2, 1, 0), row(black, white));
+  const cut = blurPixels(row([0, 0, 255, 0], [255, 0, 0, 255], [255, 0, 0, 255]), 3, 1, 1.5);
+  assert.ok(cut[2] === 0 && cut[0] === 255 && cut[3] > 0 && cut[3] < 255);
 });

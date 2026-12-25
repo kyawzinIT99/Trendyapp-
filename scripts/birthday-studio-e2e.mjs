@@ -31,6 +31,7 @@ async function launch() {
     });
     proc.on('exit', (code) => reject(new Error(`Chrome exited ${code}: ${buf.slice(-400)}`)));
   });
+  process.on('exit', () => proc.kill()); // never leave a browser running after a failed test
   return { proc, wsUrl, profile };
 }
 
@@ -74,11 +75,17 @@ async function main() {
   const consoleErrors = [];
   cdp.on((msg) => {
     if (msg.sessionId !== sessionId) return;
+    if (msg.method === 'Log.entryAdded' && /Content Security Policy/.test(msg.params.entry.text)) consoleErrors.push(msg.params.entry.text);
     if (msg.method === 'Runtime.exceptionThrown') consoleErrors.push(msg.params.exceptionDetails.text);
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') consoleErrors.push(msg.params.args.map((a) => a.value).join(' '));
   });
   await s('Runtime.enable');
+  await s('Log.enable');
   await s('Page.enable');
+  // The published build has no preview switch, so ?clubPreview=1 gets a short local VIP pass here instead.
+  await s('Page.addScriptToEvaluateOnNewDocument', { source: `
+    if (location.search.includes('clubPreview=1')) localStorage.setItem('trendy_club_member_v1', JSON.stringify({ memberCode: 'E2E-PREVIEW', planId: 'club-monthly', status: 'active', renewsAt: new Date(Date.now() + 3600000).toISOString() }));
+    else if ((localStorage.getItem('trendy_club_member_v1') || '').includes('E2E-PREVIEW')) localStorage.removeItem('trendy_club_member_v1');` });
   await s('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
   await s('Emulation.setTouchEmulationEnabled', { enabled: true });
   const dl = path.join(OUT, 'downloads');
@@ -108,7 +115,7 @@ async function main() {
   const screenshot = async (file) => {
     await evaluate('window.scrollTo(0, 0)');
     await sleep(100);
-    const { data } = await s('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+    const { data } = await s('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
     writeFileSync(path.join(OUT, file), Buffer.from(data, 'base64'));
   };
   const waitDownload = async (ext, renameTo) => {
@@ -133,10 +140,10 @@ async function main() {
   };
 
   const scenarios = [
-    { id: 'mm', name: 'မောင်ဇော်ဝင်း', age: '7', lang: 'မြန်မာ', preset: 'Preset 1', scene: 'lanterns', palette: 'royal-gold', frame: 'ornate', track: 'golden-lanterns', mp4: true },
-    { id: 'en', name: 'Mia Thompson', age: '5', lang: 'English', preset: 'Preset 2', scene: 'balloons', palette: 'sunset-coral', frame: 'scallop', track: 'pop-party', mp4: true },
-    { id: 'both-long-noage', name: 'Aung Kyaw Zin Htet Naing Oo Lwin', age: '', lang: 'Both', preset: 'Preset 6', scene: 'fireworks', palette: 'emerald-jade', frame: 'ribbon', mp4: true },
-    { id: 'blossom-elder', name: 'ဒေါ်ခင်မေ', age: '60', lang: 'မြန်မာ', preset: 'Preset 4', scene: 'blossom', palette: 'rose-blush', frame: 'minimal', mp4: false },
+    { id: 'mm', name: 'မောင်ဇော်ဝင်း', age: '7', lang: 'မြန်မာ', preset: 'Wish 1', scene: 'lanterns', palette: 'royal-gold', frame: 'ornate', track: 'golden-lanterns', mp4: true },
+    { id: 'en', name: 'Mia Thompson', age: '5', lang: 'English', preset: 'Wish 2', scene: 'balloons', palette: 'sunset-coral', frame: 'scallop', track: 'pop-party', mp4: true },
+    { id: 'both-long-noage', name: 'Aung Kyaw Zin Htet Naing Oo Lwin', age: '', lang: 'EN + မြန်မာ', preset: 'Wish 6', scene: 'fireworks', palette: 'emerald-jade', frame: 'ribbon', mp4: true },
+    { id: 'blossom-elder', name: 'ဒေါ်ခင်မေ', age: '60', lang: 'မြန်မာ', preset: 'Wish 4', scene: 'blossom', palette: 'rose-blush', frame: 'minimal', mp4: false },
   ];
 
   await s('Page.navigate', { url: BASE });
@@ -151,7 +158,7 @@ async function main() {
   await waitFor(`document.querySelector('.bs-preview')?.dataset.layoutIssues !== 'pending'`, 20000, 'demo fonts');
   await typeInto('.bs-field input[type=text]', 'Nilar');
   await waitFor(`!!document.querySelector('.bs-actions .bs-btn-primary') && !document.querySelector('.bs-actions .bs-btn-primary').disabled`, 20000, 'demo mp4 button');
-  await clickText('Create MP4');
+  await evaluate(`document.querySelector('.bs-actions .bs-btn-primary').click()`);
   await waitFor(`!!document.querySelector('[data-testid=club-gate]') && document.documentElement.scrollWidth <= window.innerWidth`, 5000, 'birthday demo club gate');
   check('[demo-gate] Create MP4 opens Club VIP gate and keeps Free PNG enabled', await evaluate(`!!document.querySelector('[data-testid=club-gate]') && !document.querySelector('.bs-btn-secondary').disabled`));
 
@@ -181,7 +188,7 @@ async function main() {
 
     // Preview phases
     for (const [label, file] of [['Name', 'reveal'], ['Greeting', 'greeting'], ['Final', 'hold']]) {
-      await clickText(`· ${label}`);
+      await evaluate(`[...document.querySelectorAll('.bs-transport .bs-chip')].find((b) => b.textContent.trim() === ${JSON.stringify(label)}).click()`);
       await sleep(250);
       const { data } = await s('Runtime.evaluate', { expression: `document.querySelector('.bs-canvas').toDataURL('image/png')`, returnByValue: true }).then((r) => ({ data: r.result.value }));
       writeFileSync(path.join(OUT, `${sc.id}-preview-${file}.png`), Buffer.from(data.split(',')[1], 'base64'));
@@ -194,7 +201,7 @@ async function main() {
 
     if (!sc.mp4 || !supported) continue;
     const t0 = Date.now();
-    await clickText('Create MP4');
+    await evaluate(`document.querySelector('.bs-actions .bs-btn-primary').click()`);
     await waitFor(`!!document.querySelector('[data-testid=bs-video]') || !!document.querySelector('.bs-failed')`, 200000, 'mp4 ready');
     const wallMs = Date.now() - t0;
     const failed = await evaluate(`!!document.querySelector('.bs-failed')`);
@@ -228,7 +235,7 @@ async function main() {
     await waitFor(`location.search.includes('testFail=1') && document.readyState === 'complete' && document.querySelector('.bs-preview')?.dataset.layoutIssues !== 'pending'`, 20000, 'layout');
     await typeInto('.bs-field input[type=text]', 'Nilar');
     await waitFor(`!!document.querySelector('.bs-btn-primary') && !document.querySelector('.bs-btn-primary').disabled`, 10000, 'mp4 button');
-    await clickText('Create MP4');
+    await evaluate(`document.querySelector('.bs-actions .bs-btn-primary').click()`);
     await waitFor(`!!document.querySelector('.bs-failed')`, 60000, 'simulated failure');
     check('[recovery] failure shown with retry', await evaluate(`document.querySelector('.bs-failed').textContent.includes('Retry')`));
     await screenshot('recovery-failed-390.png');

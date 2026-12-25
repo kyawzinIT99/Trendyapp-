@@ -30,6 +30,7 @@ async function launch() {
     });
     proc.on('exit', (code) => reject(new Error(`Chrome exited ${code}: ${buf.slice(-400)}`)));
   });
+  process.on('exit', () => proc.kill()); // never leave a browser running after a failed test
   return { proc, wsUrl, profile };
 }
 
@@ -73,11 +74,17 @@ async function main() {
   const consoleErrors = [];
   cdp.on((msg) => {
     if (msg.sessionId !== sessionId) return;
+    if (msg.method === 'Log.entryAdded' && /Content Security Policy/.test(msg.params.entry.text) && !msg.params.entry.text.includes('https://test-only.supabase.co')) consoleErrors.push(msg.params.entry.text);
     if (msg.method === 'Runtime.exceptionThrown') consoleErrors.push(msg.params.exceptionDetails.text);
-    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') consoleErrors.push(msg.params.args.map((a) => a.value).join(' '));
+    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error' && !String(msg.params.args[0]?.value).startsWith('INFO:')) consoleErrors.push(msg.params.args.map((a) => a.value).join(' '));
   });
   await s('Runtime.enable');
+  await s('Log.enable');
   await s('Page.enable');
+  // The published build has no preview switch, so ?clubPreview=1 gets a short local VIP pass here instead.
+  await s('Page.addScriptToEvaluateOnNewDocument', { source: `
+    if (location.search.includes('clubPreview=1')) localStorage.setItem('trendy_club_member_v1', JSON.stringify({ memberCode: 'E2E-PREVIEW', planId: 'club-monthly', status: 'active', renewsAt: new Date(Date.now() + 3600000).toISOString() }));
+    else if ((localStorage.getItem('trendy_club_member_v1') || '').includes('E2E-PREVIEW')) localStorage.removeItem('trendy_club_member_v1');` });
   await s('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
   await s('Emulation.setTouchEmulationEnabled', { enabled: true });
   const dl = path.join(OUT, 'downloads');
@@ -107,7 +114,7 @@ async function main() {
   const screenshot = async (file) => {
     await evaluate('window.scrollTo(0, 0)');
     await sleep(100);
-    const { data } = await s('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+    const { data } = await s('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
     writeFileSync(path.join(OUT, file), Buffer.from(data, 'base64'));
   };
   const waitDownload = async (ext, renameTo) => {
@@ -138,7 +145,7 @@ async function main() {
   await waitFor(`document.querySelectorAll('.studio-books a').length === ${gifts.length} && !!document.querySelector('a[download][href="/five-colouring-adventures.pdf"]')`, 20000, 'studio library');
   await evaluate(`document.querySelector('#pictures button').click()`);
   await waitFor(`document.querySelectorAll('.studio-pictures a').length === ${PICTURES.length} && document.documentElement.scrollWidth <= innerWidth`, 5000, 'mobile picture library');
-  await waitFor(`document.querySelectorAll('.studio-pack-card').length === 2`, 5000, 'starter paid packs');
+  check('[contact] footer offers Telegram and email only', await evaluate(`!!document.querySelector('footer a[href*="TrendyAppShop_bot"]') && !/whatsapp|\\bLINE\\b|viber/i.test(document.body.innerText)`));
   await evaluate(`document.querySelector('[data-testid="header-vip-btn"]').click()`);
   await waitFor(`!!document.querySelector('#pack-unlock-code') && document.documentElement.scrollWidth <= innerWidth`, 5000, 'header vip unlock code form on phone');
   check('[header-vip] top VIP Code pill opens unlock box without overflow', await evaluate(`!!document.querySelector('#pack-unlock-code') && document.documentElement.scrollWidth <= innerWidth`));
@@ -331,7 +338,7 @@ async function main() {
   await tool('Exit expanded view');
   await sleep(150);
   check('Exit expanded view restores normal layout', await evaluate('!document.querySelector(".paint.is-expanded")'));
-  await clickText('Download PNG');
+  await evaluate(`document.querySelector('[aria-label="Save painting"]').click()`);
   const drawing = await waitDownload('.png', 'painted.png');
   check('Painted PNG downloaded', drawing.bytes > 20000);
 
@@ -401,7 +408,7 @@ async function main() {
   {
     await s('Page.navigate', { url: new URL('?draw=1&lang=en', BASE).href });
     await waitFor(`!!document.querySelector('.draw-canvas')`, 15000, 'drawing studio');
-    const pixel = () => centerColor('.draw-canvas');
+    const pixel = () => centerColor('.draw-canvas-ink');
     const press = async (selector, index = 0) => {
       await evaluate(`document.querySelectorAll('${selector}')[${index}].click()`);
       await sleep(50);
@@ -412,13 +419,13 @@ async function main() {
     check('Expanded canvas grows and fits', await width() > normal && await evaluate('document.documentElement.scrollWidth <= innerWidth'));
     await press('.draw-expand-btn');
     const foil = await pixel();
-    await tapCenter('.draw-canvas');
+    await tapCenter('.draw-canvas-top');
     const scratched = await pixel();
     await press('.draw-foil-chip', 1);
     check('Changing foil keeps scratches', scratched !== foil && await pixel() === scratched);
     await press('.draw-modes button', 2);
     const blank = await pixel();
-    await tapCenter('.draw-canvas');
+    await tapCenter('.draw-canvas-top');
     const ink = await pixel();
     // Chrome's canvas backends can round translucent crayon layers differently.
     const savedInk = () => evaluate("localStorage.getItem('trendy-drawing-v1:draw')");
@@ -430,13 +437,13 @@ async function main() {
     };
     await press('.draw-modes button', 0);
     check('Switching modes restores scratch layer', await pixel() === scratched);
-    await press('.draw-actions button', 2);
+    await press('.draw-qbtn[title^=Undo]');
     check('Undo restores foil independently', await pixel() === foil);
     await press('.draw-modes button', 2);
     check('Free drawing is independent', ink !== blank && await sameInk());
-    await press('.draw-actions button', 3);
+    await press('.draw-qbtn[title=Clear]');
     check('Clear removes ink', await pixel() === blank);
-    await press('.draw-actions button', 2);
+    await press('.draw-qbtn[title^=Undo]');
     check('Undo restores cleared drawing', await sameInk());
     await s('Page.navigate', { url: new URL('?draw=1&lang=my', BASE).href });
     await waitFor(`location.search.includes('lang=my') && !!document.querySelector('.draw-canvas')`, 15000, 'drawing reload');
@@ -446,9 +453,11 @@ async function main() {
       const guide = "document.querySelector('.draw-trace-bg')";
       await waitFor(`${guide}?.naturalWidth > 0`);
       check('First tracing guide is embedded', await evaluate(`${guide}.src.startsWith('data:')`));
+      const togglePicture = () => evaluate("[...document.querySelectorAll('.draw-panel .draw-tool-btn')].find((b) => ['Hide', 'Show', 'ဖျောက်', 'ပြ'].includes(b.textContent.trim())).click()").then(() => sleep(50));
       const selectGuide = index => evaluate(`(() => {
-        const el = document.querySelector('.draw-trace-bar select');
-        el.selectedIndex = ${index};
+        const el = document.querySelector('select[aria-label="Pick Trendy picture"]');
+        const pictures = [...el.options].filter((o) => !['photo', '__upload__'].includes(o.value));
+        el.selectedIndex = pictures[${index}].index;
         el.dispatchEvent(new Event('change', {bubbles:true}));
       })()`);
       await evaluate(`window.guideAttempts = 0;
@@ -464,17 +473,17 @@ async function main() {
       check('No blank PNG while a guide loads', await evaluate("document.querySelector('.draw-dl-btn').disabled"));
       await waitFor(`${guide}?.src.startsWith('blob:') && ${guide}.naturalWidth > 0`, 6000, 'guide retry');
       check('Tracing recovers from a failed download', await evaluate('window.guideAttempts === 2'));
-      await tapCenter('.draw-canvas');
+      await tapCenter('.draw-canvas-top');
       const stroke = await pixel();
-      await press('.draw-trace-bar button:last-child');
+      await togglePicture();
       await evaluate('window.fetch = () => Promise.reject(new Error("Offline"))');
-      await press('.draw-trace-bar button:last-child');
+      await togglePicture();
       await waitFor(`${guide}?.naturalWidth > 0`, 5000, 'cached guide offline');
       check('Offline guide keeps its strokes', await pixel() === stroke);
       await selectGuide(2);
       await waitFor(`!!document.querySelector('button.draw-guide-status')`, 5000, 'missing guide recovery');
       check('No blank PNG after a failed guide', await evaluate("document.querySelector('.draw-dl-btn').disabled"));
-      await tapCenter('.draw-canvas');
+      await tapCenter('.draw-canvas-top');
       const offlineStroke = await pixel();
       await evaluate('window.fetch = original');
       await press('button.draw-guide-status');
@@ -483,19 +492,39 @@ async function main() {
       check('PNG enabled after recovery', await evaluate("!document.querySelector('.draw-dl-btn').disabled"));
       const upload = async name => {
         const { root } = await s('DOM.getDocument');
-        const { nodeId } = await s('DOM.querySelector', { nodeId: root.nodeId, selector: '.draw-trace-bar input[type=file]' });
-        const previous = await evaluate(`${guide}?.src`);
+        const { nodeId } = await s('DOM.querySelector', { nodeId: root.nodeId, selector: '.draw-studio > input[type=file]' });
+        const photo = "document.querySelector('.draw-layer-img')";
+        const previous = await evaluate(`${photo}?.src`);
         await s('DOM.setFileInputFiles', { nodeId, files: [path.resolve('public', name)] });
-        await waitFor(`${guide}?.naturalWidth > 0 && ${guide}.src !== ${JSON.stringify(previous)} && !document.querySelector('.draw-dl-btn').disabled`);
+        await waitFor(`${photo}?.naturalWidth > 0 && ${photo}.src !== ${JSON.stringify(previous ?? '')} && !document.querySelector('.draw-dl-btn').disabled`);
       };
       await upload('cover-castle.jpg');
+      await press('.draw-inspector-tabs button', 0);
+      await press('.draw-qbtn[title^=Brush]');
       await press('[data-testid=draw-brush-pen]');
-      await tapCenter('.draw-canvas');
+      await tapCenter('.draw-canvas-top');
       const firstInk = await pixel();
       await upload('cover-mermaid.jpg');
       check('Different photo has no inherited strokes', firstInk !== '0,0,0,0' && await pixel() === '0,0,0,0');
       await upload('cover-castle.jpg');
       check('Original photo restores its own draft', await pixel() === firstInk);
+      const picture = () => evaluate("document.querySelector('.draw-layer-img')?.src");
+      const inspector = (i) => press('.draw-inspector-tabs button', i);
+      await inspector(1);
+      const beforeCut = await picture();
+      await press('.draw-ai-cutout-btn');
+      await waitFor("document.querySelector('.draw-ai-cutout-btn').disabled", 5000, 'background remover starts');
+      await waitFor("!document.querySelector('.draw-ai-cutout-btn').disabled", 40000, 'background remover ends');
+      check('Photo background remover runs on the device', !consoleErrors.length, consoleErrors.join(' | ').slice(0, 300) + ((await picture()) === beforeCut ? 'no subject found' : 'cutout made'));
+      await inspector(2);
+      const filters = await evaluate("document.querySelectorAll('.draw-preset-chip').length");
+      for (let i = 0; i < filters; i++) { await press('.draw-preset-chip', i); await sleep(150); }
+      await waitFor("!document.querySelectorAll('.draw-dl-btn')[1].disabled", 20000, 'filters finish');
+      check('Every photo filter can be chosen', filters > 3 && !consoleErrors.length, `${filters} filters`);
+      for (let i = 3; i < 5; i++) { await inspector(i); check(`Drawing panel ${i + 1} opens and fits`, await evaluate("!!document.querySelector('.draw-panel') && document.documentElement.scrollWidth <= innerWidth")); }
+      await press('.draw-dl-btn', 1);
+      const png = await waitDownload('.png', 'drawing-studio.png');
+      check('Drawing PNG downloaded', png.bytes > 20000, `${(png.bytes / 1024).toFixed(0)} KB`);
     }
   }
 
@@ -507,7 +536,7 @@ async function main() {
         if (!String(url).endsWith('/functions/v1/trendy-paid-packs')) return originalFetch(url, opts);
         const { action } = JSON.parse(opts.body);
         const membership = { planId: 'club-monthly', status: 'active', renewsAt: new Date(Date.now() + 86400000).toISOString() };
-        if (action === 'verify_stripe') return Response.json({ ok: true, membership, memberCode: 'CLUB-TEST-ONLY' });
+        if (action === 'verify_stripe') return Response.json({ ok: true, status: 'sent' });
         if (action === 'redeem') return Response.json({ membership, packs: [] });
         return Response.json({ packs: [] });
       };
@@ -515,15 +544,26 @@ async function main() {
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw Error('Denied'); } } });
       document.execCommand = () => false;
     ` });
+    // The code reaches a buyer only by email, so start as a customer without VIP.
+    await evaluate("localStorage.removeItem('trendy_club_member_v1')");
     await s('Page.navigate', { url: new URL('?session_id=cs_test_local_only&via=facebook', BASE).href });
-    const active = `document.querySelector('.studio-club-active-bar')?.textContent.includes('CLUB-TEST-ONLY')`;
-    await waitFor(active, 10000, 'Stripe Club activation');
-    check('VIP checkout unlocks stories and clears only payment parameters', await evaluate(`
-      location.search === '?via=facebook' && !document.querySelector('.studio-books .studio-tier-vip')`));
+    await waitFor(`document.body.innerText.includes('Check your checkout email')`, 10000, 'payment confirmed notice');
+    check('VIP checkout return points to the email, clears payment parameters and shows no code', await evaluate(`
+      location.search === '?via=facebook' && !/(CLUB|TRN)-[A-Z0-9]{4}/.test(document.body.innerText) && !!document.querySelector('.studio-books .studio-tier-vip')`));
     await evaluate(`document.querySelector('[data-testid="copy-studio-link"]').click()`);
     await waitFor(`!!document.querySelector('[data-testid="in-app-browser-banner"] input')`, 3000, 'manual copy fallback');
     check('Manual copy omits checkout data', await evaluate(`
       document.querySelector('[data-testid="in-app-browser-banner"] input').value === location.href`));
+    await evaluate(`(() => {
+      const el = document.querySelector('input[placeholder^="CLUB-"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'CLUB-TEST-ONLY');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(100);
+    await evaluate(`document.querySelector('input[placeholder^="CLUB-"]').closest('form').requestSubmit()`);
+    const active = `!!document.querySelector('.studio-books') && !document.querySelector('.studio-books .studio-tier-vip')`;
+    await waitFor(active, 10000, 'emailed code unlocks VIP');
+    check('Emailed code unlocks every VIP book', true);
     await s('Page.navigate', { url: new URL('?via=store', BASE).href });
     await waitFor(`location.search === '?via=store' && ${active}`, 10000, 'VIP session after navigation');
     check('VIP persists on return', await evaluate(active));

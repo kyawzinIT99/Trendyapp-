@@ -2,6 +2,7 @@ import { THEMES } from '../src/coloring/catalog.js';
 import { activities } from './activities.js';
 import { gifts, giftLink, sources, storyPath, telegramLink } from '../src/gift/offers.js';
 import { FREE_STORY_IDS } from '../src/services/clubAccess.js';
+import { protectPage } from './page-protection.js';
 
 const origin = 'https://trendyshop.app';
 const escape = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
@@ -26,25 +27,20 @@ function render(gift, lang) {
   const paint = (isMobile ? '/coloring/index.html' : '/coloring/') + '?paint=1&theme=story-' + gift.id + '&lang=' + lang;
   const orderSummary = `[Trendy Studio · 📚 Story Books]\nService: ${my ? 'ပုံပြင်စာအုပ် (Story Books)' : 'Story Books'}\nItem / Theme: ${label[lang]} (story-${gift.id})\nDetails: Bilingual Story Book (${lang.toUpperCase()})\nCustomer Demand: ${my ? 'ပုံပြင်စာအုပ် ဝန်ဆောင်မှု စုံစမ်း/မှာယူလိုပါသည်' : 'Interested in Story Books'}`;
   const orderTgUrl = 'https://t.me/TrendyAppShop_bot?text=' + encodeURIComponent(orderSummary);
-  const whatsappUrl = 'https://wa.me/66825674570?text=' + encodeURIComponent(
-    my
-      ? `မင်္ဂလာပါ Trendy Studio! "${label.en}" အခမဲ့ပုံပြင်မှတဆင့် A4/A5 အဆင်သင့်ထုတ်နိုင်သော Paid Print Books / ဆိုင်လိုင်စင် အကြောင်း စုံစမ်းလိုပါသည်။`
-      : `Hi Trendy Studio! I read the free "${label.en}" story and would like to ask about the Paid Print Books (A4/A5 & Shop License).`,
-  );
   const isFree = FREE_STORY_IDS.has(gift.id);
   const promoBanner = isMobile ? '' : `<div class="paid-promo${isFree ? '' : ' is-vip'}">
     <p class="paid-promo-copy">
       ${isFree
         ? (my
-          ? '🖨️ <strong>အခမဲ့</strong> ကိုယ်တိုင်သုံးရန်သာ · ဆိုင်/ကျောင်းသုံး A4/A5 စာအုပ်အစုံနှင့် အစမ်း PDF ၄ အုပ်ကို ကြည့်ပါ'
-          : '🖨️ <strong>Free</strong> for home use · Need print-ready A4/A5 books, Shop License & 4 sample PDFs?')
+          ? '🖨️ <strong>အခမဲ့</strong> ကိုယ်တိုင်သုံးရန်သာ · ပုံနှိပ်နိုင်သော A4/A5 စာအုပ်များကို ကြည့်ပါ'
+          : '🖨️ <strong>Free</strong> for home use · See our printable A4/A5 books')
         : (my
           ? '🌟 <strong>VIP Story Preview</strong> · ပုံပြင် PDF အပြည့်နှင့် ဆေးခြယ်ပုံအားလုံးအတွက် Trendy Studio Club'
           : '🌟 <strong>VIP Story Preview</strong> · Full Collector PDF & all painting scenes in Trendy Studio Club')}
     </p>
     <div class="paid-promo-links">
-      <a class="promo-packs" href="/coloring/#packs">${my ? 'Paid Books & နမူနာကြည့်မယ် →' : 'Paid Books & Samples →'}</a>
-      <a class="promo-wa" href="${escape(whatsappUrl)}" target="_blank" rel="noreferrer">WhatsApp</a>
+      <a class="promo-packs" href="${isFree ? '/' : '/coloring/#packs'}">${isFree ? (my ? 'စာအုပ်များ ကြည့်မယ် →' : 'See the books →') : (my ? 'VIP ကြည့်မယ် →' : 'See VIP →')}</a>
+      <a class="promo-mail" href="/coloring/#email">${my ? 'အီးမေးလ်' : 'Email'}</a>
       <a class="promo-tg order-tg-top" href="${escape(orderTgUrl)}" target="_blank" rel="noreferrer">Telegram</a>
     </div>
   </div>`;
@@ -63,7 +59,7 @@ function render(gift, lang) {
       <span class="translation" lang="${second}">${escape(p.story[second])}</span>
     </figcaption>
   </figure>`);
-  return `<!doctype html>
+  const page = `<!doctype html>
 <html lang="${lang}">
 <head>
   <meta charset="utf-8">
@@ -116,7 +112,7 @@ function render(gift, lang) {
       <div class="print-footer">
         ${isMobile
           ? '<strong>Trendy Studio</strong> · Free home-use copy'
-          : '<strong>Trendy Studio</strong> · Free home-use copy · Print-ready Paid Books (A4/A5, 36p–109p Shop License) &amp; 4 Free Samples: <span>trendyshop.app/coloring/#packs</span> · WhatsApp: <span>+66 82 567 4570</span> · Telegram: <span>@TrendyAppShop_bot</span>'}
+          : '<strong>Trendy Studio</strong> · Free home-use copy · Printable books: <span>trendyshop.app</span> · Telegram: <span>@TrendyAppShop_bot</span>'}
       </div>
     </section>
     <aside id="parent-poll" hidden data-thanks="${my ? 'ကျေးဇူးတင်ပါတယ်။' : 'Thank you for your feedback.'}"
@@ -145,7 +141,7 @@ function render(gift, lang) {
           ${my ? 'မိဘများအတွက် · Facebook' : 'Parents: follow on Facebook'}
         </a>
         <a class="send" href="${escape(telegramLink(url + '?via=telegram', lang))}">${my ? 'Telegram ဖြင့် မျှဝေမယ်' : 'Share on Telegram'}</a>
-        <a class="promo-wa-link" href="${escape(whatsappUrl)}" target="_blank" rel="noreferrer">${my ? 'WhatsApp မှ မေး/မှာမည်' : 'WhatsApp Business'}</a>
+        <a class="promo-mail-link" href="/coloring/#email">${my ? 'အီးမေးလ်ဖြင့် မေးမည်' : 'Ask by email'}</a>
         <a class="order-tg send" href="${escape(orderTgUrl)}" target="_blank" rel="noreferrer">${my ? 'Telegram မှ ပုံပြင်စာအုပ် မှာ/မေးမည်' : 'Ask / Order Story Book on Telegram'}</a>`}
         <a data-editor href="${escape(isMobile ? '/gift/index.html' + editor.slice('/gift/'.length) : editor)}">${my ? 'မွေးနေ့လက်ဆောင် ဖန်တီးမယ်' : 'Personalise a birthday gift'}</a>
         <button hidden type="button" id="share">${my ? 'မျှဝေမယ်' : 'Share story'}</button>
@@ -220,6 +216,7 @@ function render(gift, lang) {
   </script>
 </body>
 </html>`;
+  return isMobile ? page : protectPage(page);
 }
 
 export function storyPages() {

@@ -331,7 +331,6 @@ export function buildInvoicePrintHtml(invoice, logoUrl = '/trendy-logo.png') {
       <span>trendyshop.app</span>
     </footer>
   </article>
-  <script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 250); });</script>
 </body>
 </html>`;
 }
@@ -344,6 +343,9 @@ export function openPrintableInvoice(invoice) {
   win.document.open();
   win.document.write(buildInvoicePrintHtml(invoice, logoAbs));
   win.document.close();
+  setTimeout(() => {
+    try { win.focus(); win.print(); } catch { /* The customer closed it. */ }
+  }, 400);
   return true;
 }
 

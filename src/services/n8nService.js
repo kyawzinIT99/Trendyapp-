@@ -373,54 +373,6 @@ async function postStaffEvent(eventType, data) {
   }
 }
 
-async function hashPasswordClient(password) {
-  const clean = String(password || '');
-  if (!clean) return '';
-  if (globalThis.crypto?.subtle) {
-    const buf = await globalThis.crypto.subtle.digest(
-      'SHA-256',
-      new TextEncoder().encode(`trendy-auth-v1:${clean}`),
-    );
-    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
-  }
-  return '';
-}
-
-export async function requestOwnerOtp({ name, phone, email, purpose } = {}) {
-  return postStaffEvent('user.otp_request', { name, phone, email, purpose });
-}
-
-export async function verifyOwnerOtp({ name, phone, email, code, purpose, password, role, socialContact } = {}) {
-  const passwordDigest = password ? await hashPasswordClient(password) : '';
-  const cleanSocial = socialContact ? String(socialContact).trim().slice(0, 80) : '';
-  const payload = await postStaffEvent('user.otp_verify', {
-    name,
-    phone,
-    email,
-    code,
-    purpose,
-    role,
-    ...(cleanSocial ? { socialContact: cleanSocial } : {}),
-    ...(passwordDigest ? { passwordDigest } : {}),
-  });
-  if (!payload.connected) return payload;
-  if (payload.verified == null) return { connected: false, errorCode: 'invalid_response' };
-  return payload;
-}
-
-export async function loginWithPassword({ identifier, password } = {}) {
-  const raw = String(identifier || '').trim();
-  const isEmail = raw.includes('@');
-  const passwordDigest = await hashPasswordClient(password);
-  const payload = await postStaffEvent('user.role_lookup', {
-    mode: 'password_login',
-    email: isEmail ? raw.toLowerCase() : '',
-    phone: isEmail ? '' : raw,
-    passwordDigest,
-  });
-  return payload;
-}
-
 export async function listSheetUsers(viewer) {
   const payload = await postStaffEvent('user.list', {
     actorPhone: viewer?.phone || '',
@@ -513,42 +465,6 @@ export async function deleteSheetUser({ phone, actorPhone, actorEmail } = {}) {
   const payload = await postStaffEvent('user.account_deleted', { phone, actorPhone, actorEmail });
   if (!payload.connected) return { connected: false, deleted: false };
   return payload;
-}
-
-export async function joinOrdersSheet({ name, phone, email } = {}) {
-  const payload = await postStaffEvent('user.sheet_join', { name, phone, email });
-  if (!payload.connected) return { connected: false, joined: false };
-  return payload;
-}
-
-export async function lookupStaffOnSheet({ phone, name } = {}) {
-  const config = getBackendN8NConfig();
-  if (!config.enabled || !config.webhookUrl) {
-    return { connected: false };
-  }
-  try {
-    const response = await fetch(config.webhookUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Trendy-Backend-Secret': ENV_N8N_WEBHOOK_TOKEN || config.secretToken || '',
-      },
-      body: JSON.stringify({
-        eventId: `ev_user_${Math.random().toString(36).slice(2, 10)}`,
-        eventType: 'user.role_lookup',
-        timestamp: new Date().toISOString(),
-        app: 'Trendy Mobile Engine',
-        environment: 'production',
-        data: { phone, name },
-      }),
-    });
-    if (!response.ok) return { connected: false };
-    const payload = await response.json();
-    if (payload?.logged === 'event' || payload?.found == null) return { connected: false };
-    return { connected: true, ...payload };
-  } catch {
-    return { connected: false };
-  }
 }
 
 async function readTrackingGroup(orders, sheetId, signal) {
@@ -788,8 +704,7 @@ export async function bookCourierShipment(order) {
     if (email) sellerEmails.add(email);
     if (phone) sellerPhones.add(phone);
     if (!email && !phone) {
-      sellerEmails.add('kyawzin.ccna@gmail.com');
-      sellerPhones.add('95043252');
+      sellerEmails.add('hello@trendyshop.app');
     }
   });
   const itemSummary = items

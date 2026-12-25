@@ -171,9 +171,9 @@ p { max-width: 42ch; margin: 12px 0 18px; font-size: 18px; color: var(--st-muted
 .paid-promo-links a:hover { transform: translateY(-1px); }
 .promo-packs { background: var(--st-brand); color: #fff; }
 .promo-packs:hover { background: var(--st-brand-dark); }
-.promo-wa, .promo-wa-link { background: #16a34a; color: #fff; }
-.promo-wa:hover, .promo-wa-link:hover { background: #15803d; }
-.promo-wa-link { min-height: 38px; padding: 6px 14px; border-radius: 999px; font-weight: 750; }
+.promo-mail, .promo-mail-link { background: #096b50; color: #fff; }
+.promo-mail:hover, .promo-mail-link:hover { background: #07573f; }
+.promo-mail-link { min-height: 38px; padding: 6px 14px; border-radius: 999px; font-weight: 750; }
 .promo-tg { background: #0284c7; color: #fff; }
 .promo-tg:hover { background: #0369a1; }
 .print-footer { display: none; }

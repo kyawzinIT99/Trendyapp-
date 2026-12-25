@@ -11,6 +11,7 @@ import {
   FONT_OPTIONS,
   SHAPE_TOOLS,
   applyAdjustmentsToImageData,
+  blurPixels,
   buildCssFilter,
   clampTransform,
   computeAutoEnhance,
@@ -325,6 +326,8 @@ export default function DrawStudio() {
   const effectiveGuide = needsEdge && edgeCache.src === guideImage && edgeCache.style === presetObj.edgeStyle
     ? edgeCache.img
     : (activeCutout || guideImage);
+  // Saving now would leave the tracing picture out of the PNG.
+  const guideMissing = mode === 'trace' && hasPhoto && !tracingPhoto && !guideImage;
 
   // Compute live preview URL when Pro Color (Levels/Curves/HSL/CMYK) is active
   const hasProColorActive = useMemo(() => (
@@ -337,10 +340,14 @@ export default function DrawStudio() {
     hasActiveHsl(proColor.hsl)
   ), [proColor]);
 
-  // Live WYSIWYG pixel preview when Pro Color (Levels/Curves/HSL/CMYK) is active.
+  // CSS filters cannot match the saved picture for warmth and blur, so those use the pixel preview too.
+  const needsPixelPreview = hasProColorActive || Number(photoAdjust.warmth) !== 0 || Number(photoAdjust.blur) > 0;
+  const photoFit = photoTransform.fit;
+
+  // Live WYSIWYG pixel preview when Pro Color (Levels/Curves/HSL/CMYK), warmth or blur is active.
   // Applies photoAdjust FIRST, then Levels/Curves -> HSL -> CMYK (exact same order as export!).
   useEffect(() => {
-    if (!hasProColorActive || !effectiveGuide?.naturalWidth) {
+    if (!needsPixelPreview || !effectiveGuide?.naturalWidth) {
       setProPreviewUrl('');
       return undefined;
     }
@@ -355,12 +362,10 @@ export default function DrawStudio() {
         off.width = cw;
         off.height = ch;
         const ctx = off.getContext('2d', { willReadFrequently: true });
-        if (Number(photoAdjust.blur) > 0 && 'filter' in ctx) {
-          ctx.filter = `blur(${photoAdjust.blur}px)`;
-        }
         ctx.drawImage(effectiveGuide, 0, 0, cw, ch);
-        ctx.filter = 'none';
         const imgData = ctx.getImageData(0, 0, cw, ch);
+        const shown = fitImageRect(effectiveGuide.naturalWidth, effectiveGuide.naturalHeight, CANVAS_W, CANVAS_H, photoFit);
+        blurPixels(imgData.data, cw, ch, Number(photoAdjust.blur) * (cw / shown.w));
         if (!isDefaultAdjustments(photoAdjust)) applyAdjustmentsToImageData(imgData.data, photoAdjust);
         applyLevelsAndCurves(imgData.data, proColor);
         applyHslMixer(imgData.data, proColor.hsl);
@@ -375,7 +380,7 @@ export default function DrawStudio() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [hasProColorActive, effectiveGuide, photoAdjust, proColor]);
+  }, [needsPixelPreview, effectiveGuide, photoAdjust, photoFit, proColor, CANVAS_W, CANVAS_H]);
 
   useEffect(() => {
     if (!needsEdge || !guideImage?.naturalWidth) return undefined;
@@ -1740,7 +1745,7 @@ export default function DrawStudio() {
   }
 
   function exportDrawingBlob(cb) {
-    if (photoPending || edgeBusy) {
+    if (photoPending || edgeBusy || guideMissing) {
       flashNote(my ? 'ခဏစောင့်ပါ — ပုံပြင်ဆင်နေဆဲပါ' : 'Please wait — still preparing image…');
       return;
     }
@@ -1822,7 +1827,7 @@ export default function DrawStudio() {
     transformOrigin: 'center center',
     opacity: traceOpacity,
     mixBlendMode: getBlendInfo(photoBlend).css,
-    clipPath: getCssClipPath(photoMask),
+    clipPath: getCssClipPath(photoMask, photoCssRect.w, photoCssRect.h),
     zIndex: photoAboveInk ? 2 : 1,
     pointerEvents: 'none',
     userSelect: 'none',
@@ -1895,7 +1900,7 @@ export default function DrawStudio() {
             type="button"
             className="draw-dl-btn"
             onClick={handleShare}
-            disabled={photoPending || edgeBusy}
+            disabled={photoPending || edgeBusy || guideMissing}
             data-testid="draw-share-btn"
             aria-label="Share drawing"
           >
@@ -1905,7 +1910,7 @@ export default function DrawStudio() {
             type="button"
             className="draw-dl-btn"
             onClick={handleDownload}
-            disabled={photoPending || edgeBusy}
+            disabled={photoPending || edgeBusy || guideMissing}
           >
             <Download size={16} /> {tStudio(readStudioLang(lang), 'save_png')}
           </button>

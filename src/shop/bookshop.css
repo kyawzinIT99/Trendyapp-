@@ -185,3 +185,7 @@ body:has(.bs-dialog[open]) {overflow:hidden}
   .bs .bs-pictures a {font-size:.78rem}
   .bs .bs-tier {top:5px;left:5px;padding:1px 7px;font-size:.66rem}
 }
+
+.shop-footer{margin:28px 16px 0;padding:18px 0 96px;border-top:1px solid rgba(20,33,30,.14);display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:.9rem}
+.shop-footer nav{display:flex;flex-wrap:wrap;gap:0 18px}
+.shop-footer a{color:inherit;display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:3px}

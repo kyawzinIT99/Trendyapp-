@@ -28,12 +28,8 @@ export function isBusinessOwner(user) {
   return user?.role === ROLE_OWNER && user?.active !== 'No';
 }
 
-const BACKEND_OWNER_EMAIL = 'kyawzin.ccna@gmail.com';
-const BACKEND_OWNER_PHONE = '095043252';
-
-function compactName(value) {
-  return String(value || '').replace(/\s+/g, '').toLowerCase();
-}
+// The shop's public address. No private email, phone or name belongs in website code.
+const BACKEND_OWNER_EMAIL = 'hello@trendyshop.app';
 
 function samePhone(left, right) {
   const a = digitsOnly(left);
@@ -45,15 +41,13 @@ function samePhone(left, right) {
 /** The shop account stored on the main sheet. Other owners must not see it. */
 export function isSheetOwner(user) {
   const email = String(user?.email || '').trim().toLowerCase();
-  if (email === BACKEND_OWNER_EMAIL) return true;
-  if (samePhone(user?.phone, BACKEND_OWNER_PHONE)) return true;
-  return compactName(user?.name) === 'kyawzin' && email === BACKEND_OWNER_EMAIL;
+  return email === BACKEND_OWNER_EMAIL;
 }
 
 /** Only this account may revise the backend automation settings. */
 export function canReviseBackend(user) {
   const email = String(user?.email || '').trim().toLowerCase();
-  return email === BACKEND_OWNER_EMAIL && compactName(user?.name) === 'kyawzin';
+  return email === BACKEND_OWNER_EMAIL;
 }
 
 export function accountVisibleTo(viewer, account) {

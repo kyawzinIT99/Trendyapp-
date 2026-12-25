@@ -80,12 +80,12 @@ export default function PaidPacksSection({ lang = 'en' }) {
       setError('');
       focusCodeBox(100);
     };
-    // "No Telegram?" above the app's books: open Register Email with a book chosen.
-    const askForBook = () => {
+    // Open Register Email with a book chosen, or a question from the website's footer.
+    const askForBook = (event) => {
       setMobileTab('register');
       setUnlockOpen(true);
       setRegStatus(null);
-      setRegWant('book');
+      setRegWant(event?.detail === 'question' ? 'question' : 'book');
       setTimeout(() => {
         // No focus here: on iPhone, focusing the select opens its menu.
         document.querySelector('.studio-mobile-vip-register')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -100,6 +100,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
         window.location.replace('/');
         return;
       }
+      if (targetId === 'email') { askForBook({ detail: 'question' }); return; }
       if (targetId === 'packs' || targetId === 'vip-unlock') {
         setMobileTab('code');
         setUnlockOpen(true);

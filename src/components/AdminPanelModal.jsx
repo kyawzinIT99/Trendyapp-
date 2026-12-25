@@ -2712,9 +2712,6 @@ export function AdminPanelModal({
                 { key: 'auBsbAccount', label: '🇦🇺 Australia BSB & Account #',     placeholder: 'e.g. BSB 062-000 · Acc 1234 5678 (Name)' },
                 { key: 'thPromptPay',  label: '🇹🇭 Thailand PromptPay',            placeholder: 'e.g. 081-234-5678 (Account Name)' },
                 { key: 'qrPayLabel',   label: '📱 QR Pay / Wallet Name (LINE Pay, Viber Pay, PromptPay, KBZPay)', placeholder: 'e.g. LINE Pay · Viber Pay · PromptPay QR' },
-                { key: 'whatsapp',     label: 'WhatsApp (Common in Australia)',   placeholder: 'e.g. +61 412 345 678' },
-                { key: 'lineId',       label: 'LINE ID (Common in Thailand)',     placeholder: 'e.g. myshop_th' },
-                { key: 'viber',        label: 'Viber Number',                     placeholder: 'e.g. +95 9 504 3252 or +61...' },
                 { key: 'telegram',     label: 'Telegram Username',                placeholder: 'e.g. @myshop_support' },
                 { key: 'note',         label: 'Buyer Transfer Instruction Note',  placeholder: 'e.g. Include Order ID (TRN-...) as reference' },
               ].map((f) => (
@@ -2834,7 +2831,7 @@ export function AdminPanelModal({
               <p className="admin-settings-desc">Shown on order confirmation and receipts.</p>
               {[
                 { key: 'storeName',    label: 'Store Name',     placeholder: 'e.g. Trendy Commerce' },
-                { key: 'supportEmail', label: 'Support Email',  placeholder: 'e.g. support@trendy.com' },
+                { key: 'supportEmail', label: 'Support Email',  placeholder: 'e.g. hello@trendyshop.app' },
                 { key: 'supportPhone', label: 'Support Phone',  placeholder: 'e.g. +61 4XX XXX XXX' },
               ].map(f => (
                 <div key={f.key} className="admin-settings-field">

@@ -51,6 +51,9 @@
           }
         }, true);
         window.addEventListener('vite:preloadError', recover);
+        document.addEventListener('click', event => {
+          if (event.target?.id === 'studio-retry-button') fetch(location.href, { cache: 'reload' }).catch(() => {}).finally(() => location.reload());
+        });
         window.addEventListener('unhandledrejection', event => {
           if (isChunkFailure(event.reason) && !hasActiveWork()) recover();
         });
@@ -94,7 +97,7 @@
     <div id="studio-retry" hidden role="alert" style="max-width:420px;margin:14vh auto 0;padding:24px;text-align:center;font-family:system-ui,sans-serif;background:#fff;border:1px solid #d6e4df;border-radius:18px;box-shadow:0 12px 32px rgba(18,38,36,.08)">
       <p style="margin:0 0 8px;font-size:17px;font-weight:700;color:#122624">Studio could not load. / စတူဒီယို ဖွင့်မရပါ။</p>
       <p style="margin:0 0 18px;font-size:13.5px;color:#4b635e">A new update or brief connection drop may have interrupted loading.</p>
-      <button type="button" onclick="fetch(location.href,{cache:'reload'}).catch(()=>{}).finally(()=>location.reload())" style="padding:12px 24px;border:0;border-radius:12px;background:#0e6f53;color:#fff;font-size:15px;font-weight:700;cursor:pointer">Retry / ပြန်ကြိုးစားပါ</button>
+      <button type="button" id="studio-retry-button" style="padding:12px 24px;border:0;border-radius:12px;background:#0e6f53;color:#fff;font-size:15px;font-weight:700;cursor:pointer">Retry / ပြန်ကြိုးစားပါ</button>
     </div>
     <script type="module" src="/src/coloring/main.jsx"></script>
   </body>

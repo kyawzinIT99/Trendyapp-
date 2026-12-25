@@ -562,9 +562,14 @@ export default function StudioHome() {
               Facebook <ArrowRight />
             </a>
             {' · '}
-            <a href="https://wa.me/66825674570" target="_blank" rel="noreferrer">
-              WhatsApp
+            <a href={TELEGRAM_SHOP_URL + '?start=help'} target="_blank" rel="noreferrer">
+              Telegram
             </a>
+            {' · '}
+            <button type="button" className="studio-footer-link" data-testid="footer-email"
+              onClick={() => window.dispatchEvent(new CustomEvent('trendy-ask-book', { detail: 'question' }))}>
+              {my ? 'အီးမေးလ်' : 'Email'}
+            </button>
             {' · '}
           </>
         )}
@@ -579,8 +584,8 @@ export default function StudioHome() {
         {!isNativeMobile && (
           <p className="studio-verify-note" style={{ margin: '10px auto 0', maxWidth: 680, fontSize: 12, lineHeight: 1.5, color: '#4b635e' }}>
             🛡️ {my
-              ? 'တရားဝင် Trendy ချန်နယ်များသာ အသုံးပြုပါ — trendyshop.app · Telegram @TrendyAppShop_bot · WhatsApp +66 82 567 4570။ လိုဂိုတု/အတုအပ ပေ့ချ်များထံမှ ကုဒ်နှင့် PDF များ မဝယ်ယူပါနှင့်။'
-              : 'Official Trendy channels ONLY: trendyshop.app · Telegram @TrendyAppShop_bot · WhatsApp +66 82 567 4570. All unlock codes are server-verified — never buy from fake pages copying our logo.'}
+              ? 'တရားဝင် Trendy ချန်နယ်များသာ အသုံးပြုပါ — trendyshop.app · Telegram @TrendyAppShop_bot · အီးမေးလ် hello@trendyshop.app။ လိုဂိုတု/အတုအပ ပေ့ချ်များထံမှ ကုဒ်နှင့် PDF များ မဝယ်ယူပါနှင့်။'
+              : 'Official Trendy channels ONLY: trendyshop.app · Telegram @TrendyAppShop_bot · emails from hello@trendyshop.app. All unlock codes are server-verified — never buy from fake pages copying our logo.'}
           </p>
         )}
       </footer>

@@ -265,7 +265,7 @@ export function SellerPaymentCard({ order, onMarkPaymentSent }) {
             : money(singleSellerTotal && order.total != null ? order.total : group.subtotal));
         const amount = nativeAmount;
         const receiptMsg = `Hi ${group.shopName}, I placed Order ${order.orderId} (${amount}). Sending my payment receipt to confirm delivery.`;
-        const contacts = sellerContactLinks(p, receiptMsg);
+        const contacts = sellerContactLinks(p);
         const hasBank = Boolean(p.auPayId || p.auBsbAccount || p.thPromptPay || p.qrPayLabel || p.paymentQr);
         return (
           <div

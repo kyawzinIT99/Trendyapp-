@@ -18,7 +18,6 @@ export function GiftDesk() {
         onChange={(e) => { setSource(e.target.value); setCopied(''); }}>
         <option value="seller">Seller link</option>
         <option value="facebook">Facebook link</option>
-        <option value="whatsapp">WhatsApp link</option>
       </select>
       {gifts.map((gift) => {
         const url = publicLink(gift, lang, 'story', source);

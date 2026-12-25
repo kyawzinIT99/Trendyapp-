@@ -68,6 +68,8 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>Trendy Studio uses the camera when you take a photo for a birthday card, a colouring page, a drawing or a sticker sheet. The photo stays on your device.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Trendy Studio uses the microphone for Live Translate AI and the optional AI Voice Story Buddy.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

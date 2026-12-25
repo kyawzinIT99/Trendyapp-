@@ -58,6 +58,7 @@ import {
   FileCode2,
   FlipHorizontal2,
   FlipVertical2,
+  Camera,
   Image as ImageIcon,
   Layers,
   Lock,
@@ -89,6 +90,7 @@ import { canvasBlob, trimWhite } from './photoSheet.js';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
+import { takePhoto } from '../services/takePhoto.js';
 import { saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
 
 const MODES = [
@@ -2274,6 +2276,15 @@ export default function DrawStudio() {
                   <div className="draw-btn-grid">
                     <button type="button" className="draw-primary-wide" onClick={() => fileInputRef.current?.click()}>
                       <ImageIcon size={16} /> {my ? 'ဓာတ်ပုံ တင်မယ်' : 'Upload Photo'}
+                    </button>
+                    <button
+                      type="button"
+                      className="draw-primary-wide"
+                      disabled={photoPending}
+                      onClick={() => takePhoto((file) => void handleUploadPhoto({ target: { files: [file] } }))}
+                      data-testid="draw-take-photo-btn"
+                    >
+                      <Camera size={16} /> {tStudio(readStudioLang(lang), 'cam_take')}
                     </button>
                     <button type="button" className="draw-primary-wide" disabled={photoPending} onClick={openDuplicate} data-testid="draw-duplicate-btn">
                       <Copy size={16} /> {tStudio(readStudioLang(lang), 'dup_title')}

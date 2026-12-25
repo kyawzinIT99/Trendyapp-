@@ -22,6 +22,7 @@ import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
+import { takePhoto } from '../services/takePhoto.js';
 import { findSoundtrack, loadSoundtrack, mixVoiceWithMusic } from './soundtracks.js';
 import { canExportMp4, exportMp4, voiceCodec } from './encoder.js';
 
@@ -208,7 +209,7 @@ export default function BirthdayStudio() {
           if (!cancelled && track?.url) audio.src = track.url;
         }
       } catch {
-        // Silent fallback if browser audio synthesis fails
+        if (!cancelled) setPlayError(true);
       }
     }
     syncPreviewAudio();
@@ -305,7 +306,10 @@ export default function BirthdayStudio() {
   const handlePhotoPick = (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file) return;
+    if (file) usePhoto(file);
+  };
+
+  const usePhoto = (file) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
@@ -631,14 +635,25 @@ export default function BirthdayStudio() {
                 <button type="button" className="bs-link" onClick={clearPhoto} disabled={editsLocked}>Remove</button>
               </div>
             ) : (
-              <button
-                type="button"
-                className="bs-photo-btn"
-                onClick={() => photoInputRef.current?.click()}
-                disabled={editsLocked}
-              >
-                📷 {tr('bd_photo_add')}
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="bs-photo-btn"
+                  onClick={() => takePhoto(usePhoto)}
+                  disabled={editsLocked}
+                  data-testid="birthday-take-photo"
+                >
+                  📷 {tr('cam_take')}
+                </button>
+                <button
+                  type="button"
+                  className="bs-photo-btn"
+                  onClick={() => photoInputRef.current?.click()}
+                  disabled={editsLocked}
+                >
+                  🖼️ {tr('bd_photo_add')}
+                </button>
+              </>
             )}
           </div>
         </section>

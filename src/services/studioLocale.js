@@ -42,6 +42,7 @@ export function saveStudioLang(lang) {
 const DICT = {
   en: {
     dup_design: 'Design', dup_d_rounded: 'Rounded', dup_d_circle: 'Circle', dup_d_heart: 'Heart', dup_d_star: 'Star', dup_d_card: 'Photo card', dup_d_box: 'Square', dup_mixed: 'Big & small', dup_colorful: 'Colorful frames',
+    cam_take: 'Take photo', cam_error: 'The camera is not available. Allow the camera, or choose a photo instead.',
     dup: 'Duplicate', dup_title: 'Duplicate on one page', dup_current: 'My picture', dup_choose: 'Choose a photo', dup_empty: 'Choose a photo to fill the page', dup_copies: 'Copies', dup_count: '{n} copies on one page', dup_look: 'Look', dup_photo: 'Photo', dup_fill: 'Fill boxes', dup_cut: 'Cut lines', dup_paper: 'Paper', dup_name: 'Name under each copy (optional)', dup_pdf: 'Save PDF', dup_png: 'Save picture', dup_paint: 'Paint this page', dup_saved: 'Page saved', dup_error: 'Something went wrong. Please try another photo.', dup_private: 'Made on your device. Your photo is never uploaded.', dup_close: 'Close',
     tab_studio: 'Studio', tab_paint: 'Paint', tab_draw: 'Draw', tab_stories: 'Stories', tab_birthday: 'Birthday', tab_translate: 'Translate',
     hero_title: 'Coloring Studio', hero_sub: '{pics} pictures, 80 colours & {books} illustrated stories.',
@@ -134,6 +135,7 @@ const DICT = {
   },
   my: {
     dup_design: 'ဒီဇိုင်း', dup_d_rounded: 'ထောင့်ဝိုင်း', dup_d_circle: 'စက်ဝိုင်း', dup_d_heart: 'အသည်း', dup_d_star: 'ကြယ်', dup_d_card: 'ဓာတ်ပုံကတ်', dup_d_box: 'လေးထောင့်', dup_mixed: 'အကြီးအသေး ရော', dup_colorful: 'ရောင်စုံဘောင်',
+    cam_take: 'ဓာတ်ပုံ ရိုက်မယ်', cam_error: 'ကင်မရာ ဖွင့်လို့မရပါ။ ကင်မရာ ခွင့်ပြုပါ၊ ဒါမှမဟုတ် ဓာတ်ပုံ ရွေးပါ။',
     dup: 'ပုံပွားမယ်', dup_title: 'ပုံတစ်ပုံကို စာမျက်နှာအပြည့် ပွားမယ်', dup_current: 'ကိုယ့်ပုံ', dup_choose: 'ဓာတ်ပုံ ရွေးမယ်', dup_empty: 'စာမျက်နှာဖြည့်ဖို့ ဓာတ်ပုံ ရွေးပါ', dup_copies: 'အရေအတွက်', dup_count: 'တစ်မျက်နှာမှာ {n} ပုံ', dup_look: 'ပုံစံ', dup_photo: 'ဓာတ်ပုံ', dup_fill: 'အကွက်အပြည့်', dup_cut: 'ဖြတ်မျဉ်း', dup_paper: 'စာရွက်', dup_name: 'ပုံအောက်က နာမည် (မထည့်လည်းရ)', dup_pdf: 'PDF သိမ်းမယ်', dup_png: 'ပုံ သိမ်းမယ်', dup_paint: 'ဒီစာမျက်နှာ ဆေးခြယ်မယ်', dup_saved: 'သိမ်းပြီးပါပြီ', dup_error: 'အဆင်မပြေပါ။ တခြားဓာတ်ပုံနဲ့ စမ်းကြည့်ပါ။', dup_private: 'ဖုန်း/ကွန်ပျူတာထဲမှာပဲ လုပ်ပါတယ်။ ဓာတ်ပုံကို အွန်လိုင်း မတင်ပါ။', dup_close: 'ပိတ်မယ်',
     tab_studio: 'စတူဒီယို', tab_paint: 'ဆေးခြယ်', tab_draw: 'ခြစ်ဆွဲ', tab_stories: 'ပုံပြင်', tab_birthday: 'မွေးနေ့', tab_translate: 'ဘာသာပြန်',
     hero_title: 'ဆေးရောင်ခြယ်ခန်း', hero_sub: 'ပုံ {pics} · အရောင် ၈၀ ရောင် · ပုံပြင် {books} ပုဒ်',
@@ -224,6 +226,7 @@ const DICT = {
   },
   zh: {
     dup_design: '设计', dup_d_rounded: '圆角', dup_d_circle: '圆形', dup_d_heart: '爱心', dup_d_star: '星星', dup_d_card: '照片卡', dup_d_box: '方形', dup_mixed: '大小混排', dup_colorful: '彩色边框',
+    cam_take: '拍照', cam_error: '无法使用相机。请允许使用相机，或选择一张照片。',
     dup: '复制排版', dup_title: '一页多张', dup_current: '我的图片', dup_choose: '选择照片', dup_empty: '选择照片来排满一页', dup_copies: '张数', dup_count: '一页 {n} 张', dup_look: '样式', dup_photo: '照片', dup_fill: '填满格子', dup_cut: '裁剪线', dup_paper: '纸张', dup_name: '每张下方的名字（可选）', dup_pdf: '保存 PDF', dup_png: '保存图片', dup_paint: '给这一页上色', dup_saved: '已保存', dup_error: '出了点问题，请换一张照片。', dup_private: '在您的设备上制作，照片不会上传。', dup_close: '关闭',
     tab_studio: '工作室', tab_paint: '涂色', tab_draw: '画板', tab_stories: '故事', tab_birthday: '生日卡', tab_translate: '翻译',
     hero_title: '创意涂色工作室', hero_sub: '{pics} 幅插画、80 种颜色与 {books} 本绘本故事。',
@@ -314,6 +317,7 @@ const DICT = {
   },
   th: {
     dup_design: 'ดีไซน์', dup_d_rounded: 'มุมมน', dup_d_circle: 'วงกลม', dup_d_heart: 'หัวใจ', dup_d_star: 'ดาว', dup_d_card: 'การ์ดรูป', dup_d_box: 'สี่เหลี่ยม', dup_mixed: 'ใหญ่และเล็ก', dup_colorful: 'กรอบสีสัน',
+    cam_take: 'ถ่ายรูป', cam_error: 'ใช้กล้องไม่ได้ โปรดอนุญาตให้ใช้กล้อง หรือเลือกรูปแทน',
     dup: 'ทำซ้ำ', dup_title: 'ทำซ้ำเต็มหน้า', dup_current: 'ภาพของฉัน', dup_choose: 'เลือกรูป', dup_empty: 'เลือกรูปเพื่อเติมเต็มหน้า', dup_copies: 'จำนวน', dup_count: '{n} รูปในหน้าเดียว', dup_look: 'รูปแบบ', dup_photo: 'ภาพถ่าย', dup_fill: 'เต็มช่อง', dup_cut: 'เส้นตัด', dup_paper: 'กระดาษ', dup_name: 'ชื่อใต้รูป (ไม่บังคับ)', dup_pdf: 'บันทึก PDF', dup_png: 'บันทึกรูป', dup_paint: 'ระบายสีหน้านี้', dup_saved: 'บันทึกแล้ว', dup_error: 'เกิดข้อผิดพลาด ลองใช้รูปอื่น', dup_private: 'ทำบนเครื่องของคุณ ไม่มีการอัปโหลดรูป', dup_close: 'ปิด',
     tab_studio: 'สตูดิโอ', tab_paint: 'ระบายสี', tab_draw: 'วาดรูป', tab_stories: 'นิทาน', tab_birthday: 'วันเกิด', tab_translate: 'แปลภาษา',
     hero_title: 'สตูดิโอระบายสี', hero_sub: '{pics} ภาพวาด · 80 สี · นิทาน {books} เรื่อง',
@@ -404,6 +408,7 @@ const DICT = {
   },
   ko: {
     dup_design: '디자인', dup_d_rounded: '둥근 모서리', dup_d_circle: '원', dup_d_heart: '하트', dup_d_star: '별', dup_d_card: '사진 카드', dup_d_box: '네모', dup_mixed: '크고 작게', dup_colorful: '알록달록 테두리',
+    cam_take: '사진 찍기', cam_error: '카메라를 사용할 수 없습니다. 카메라를 허용하거나 사진을 선택하세요.',
     dup: '복제', dup_title: '한 페이지에 복제', dup_current: '내 그림', dup_choose: '사진 선택', dup_empty: '페이지를 채울 사진을 선택하세요', dup_copies: '개수', dup_count: '한 페이지에 {n}장', dup_look: '모양', dup_photo: '사진', dup_fill: '칸 채우기', dup_cut: '자르는 선', dup_paper: '용지', dup_name: '사진 아래 이름 (선택)', dup_pdf: 'PDF 저장', dup_png: '그림 저장', dup_paint: '이 페이지 색칠하기', dup_saved: '저장했어요', dup_error: '문제가 생겼어요. 다른 사진으로 해 보세요.', dup_private: '기기에서만 만들며 사진은 업로드되지 않아요.', dup_close: '닫기',
     tab_studio: '스튜디오', tab_paint: '색칠', tab_draw: '그리기', tab_stories: '동화', tab_birthday: '생일카드', tab_translate: '번역',
     hero_title: '컬러링 스튜디오', hero_sub: '그림 {pics}장 · 80가지 색상 · 동화책 {books}권',
@@ -494,6 +499,7 @@ const DICT = {
   },
   ja: {
     dup_design: 'デザイン', dup_d_rounded: '角丸', dup_d_circle: '円', dup_d_heart: 'ハート', dup_d_star: '星', dup_d_card: 'フォトカード', dup_d_box: '四角', dup_mixed: '大小ミックス', dup_colorful: 'カラフルな枠',
+    cam_take: '写真を撮る', cam_error: 'カメラを使えません。カメラを許可するか、写真を選んでください。',
     dup: '複製', dup_title: '1ページに複製', dup_current: 'いまの絵', dup_choose: '写真を選ぶ', dup_empty: 'ページに並べる写真を選んでください', dup_copies: '枚数', dup_count: '1ページに{n}枚', dup_look: 'スタイル', dup_photo: '写真', dup_fill: '枠いっぱい', dup_cut: '切り取り線', dup_paper: '用紙', dup_name: '写真の下の名前（任意）', dup_pdf: 'PDFを保存', dup_png: '画像を保存', dup_paint: 'このページをぬる', dup_saved: '保存しました', dup_error: 'うまくいきませんでした。別の写真をお試しください。', dup_private: 'お使いの端末で作成します。写真は送信されません。', dup_close: '閉じる',
     tab_studio: 'スタジオ', tab_paint: 'ぬりえ', tab_draw: 'おえかき', tab_stories: 'えほん', tab_birthday: '誕生日', tab_translate: '翻訳',
     hero_title: 'ぬりえスタジオ', hero_sub: 'イラスト {pics}枚・80色・えほん {books}冊',

@@ -1,6 +1,5 @@
-import birthdayTune from './birthday-chimes.mp3';
 import { TIMELINE } from './template.js';
-import { decodeTrack } from './voice.js';
+import { loadBirthdaySong } from './voice.js';
 
 const RATE = 48000;
 const DURATION = TIMELINE.duration;
@@ -362,10 +361,9 @@ export async function loadSoundtrack(trackId) {
   if (cache.has(trackId)) return cache.get(trackId);
   const track = findSoundtrack(trackId);
   if (track.bundled) {
-    const response = await fetch(birthdayTune);
-    if (!response.ok) throw new Error('The birthday song failed to load. Retry or turn off music.');
-    const buffer = (await decodeTrack(await response.blob(), false)).buffer;
-    const entry = { buffer, url: birthdayTune, track };
+    const { blob, buffer } = await loadBirthdaySong();
+    // Played from memory, so it keeps working when the connection drops.
+    const entry = { buffer, blob, url: URL.createObjectURL(blob), track };
     cache.set(trackId, entry);
     return entry;
   }

@@ -25,6 +25,7 @@ export async function decodeTrack(blob, recorded) {
 
 export async function loadBirthdaySong() {
   const response = await fetch(birthdayTune);
-  if (!response.ok) throw new Error('The birthday song failed to load. Retry or turn off music.');
-  return (await decodeTrack(await response.blob(), false)).buffer;
+  // The iPhone app serves its own music files without a status, which reads as 0, not 200.
+  if (!response.ok && response.status !== 0) throw new Error('The birthday song failed to load. Retry or turn off music.');
+  return decodeTrack(await response.blob(), false);
 }

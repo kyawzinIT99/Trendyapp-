@@ -5,6 +5,7 @@ import { PAPER_SIZES } from './catalog.js';
 import { loadImageFile, photoToColoringImage } from './photoToColoring.js';
 import { COPY_COUNTS, DESIGNS, alwaysFills, drawPhotoSheet, photoSheetFile } from './photoSheet.js';
 import { saveBlobFile } from '../services/nativeDownload.js';
+import { takePhoto } from '../services/takePhoto.js';
 import { tStudio } from '../services/studioLocale.js';
 import './art-joy.css';
 
@@ -142,13 +143,16 @@ export default function PhotoSheetModal({ picture = null, lang = 'en', onPaint =
         <div className="dup-row" role="group" aria-label={tr('dup_title')}>
           {picture && pill(source === 'picture', () => { setSource('picture'); setAsLines(false); }, tr('dup_current'))}
           <button type="button" className={`joy-photo-pill ${source === 'photo' ? 'is-active' : ''}`} disabled={busy} onClick={() => input.current?.click()} data-testid="duplicate-choose">
-            <Camera size={15} aria-hidden="true" /> {photo ? tr('photo_change') : tr('dup_choose')}
+            <ImageIcon size={15} aria-hidden="true" /> {photo ? tr('photo_change') : tr('dup_choose')}
+          </button>
+          <button type="button" className="joy-photo-pill" disabled={busy} onClick={() => takePhoto((file) => void choosePhoto(file))} data-testid="duplicate-take-photo">
+            <Camera size={15} aria-hidden="true" /> {tr('cam_take')}
           </button>
         </div>
         <div className={`dup-stage ${img ? '' : 'is-empty'}`} aria-busy={busy}>
           {img
             ? <canvas ref={preview} role="img" aria-label={tr('dup_count', { n: count })} />
-            : <button type="button" className="dup-drop" disabled={busy} onClick={() => input.current?.click()}><Camera size={30} aria-hidden="true" /><span>{tr('dup_empty')}</span></button>}
+            : <button type="button" className="dup-drop" disabled={busy} onClick={() => input.current?.click()}><ImageIcon size={30} aria-hidden="true" /><span>{tr('dup_empty')}</span></button>}
         </div>
         <div className="dup-field">
           <span>{tr('dup_design')}</span>

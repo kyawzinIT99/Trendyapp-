@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award, Brush, Camera, Check, ChevronLeft, ChevronRight, Copy, Dices, Download, Eraser, Film,
-  FlipHorizontal2, Hand, LayoutGrid, Maximize2, Minimize2, PaintBucket, Pipette,
+  FlipHorizontal2, Hand, Image as ImageIcon, LayoutGrid, Maximize2, Minimize2, PaintBucket, Pipette,
   Rainbow, Redo2, RotateCcw, Send, Share2, Sparkles, SprayCan, Undo2, X, Zap, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { PICTURES, THEMES } from './catalog.js';
@@ -14,6 +14,7 @@ import { canvasBlob } from './photoSheet.js';
 import { pickRandomChallenge, recordArtistEvent } from './artistProgress.js';
 import { isPictureFree } from '../services/clubAccess.js';
 import { shareBlobFile } from '../services/nativeDownload.js';
+import { takePhoto } from '../services/takePhoto.js';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { loadArtImage } from './pageRenderer.js';
@@ -675,8 +676,18 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
                 onClick={() => photoInputRef.current?.click()}
                 data-testid="paint-my-photo-btn"
               >
-                <Camera size={16} aria-hidden="true" />
+                <ImageIcon size={16} aria-hidden="true" />
                 <span>{photoBusy ? '…' : tr('photo_trace')}</span>
+              </button>
+              <button
+                type="button"
+                className="joy-pill-btn"
+                disabled={photoBusy}
+                onClick={() => takePhoto((file) => void handlePhotoFile(file))}
+                data-testid="paint-take-photo-btn"
+              >
+                <Camera size={16} aria-hidden="true" />
+                <span>{tr('cam_take')}</span>
               </button>
             </>
           )}

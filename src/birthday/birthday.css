@@ -224,7 +224,7 @@ html, body {
   border-color: var(--bs-ink);
   color: #fff;
 }
-.bs-photo-row { display: grid; }
+.bs-photo-row { display: grid; gap: 8px; }
 .bs-photo-btn {
   min-height: 40px;
   border-radius: 12px;

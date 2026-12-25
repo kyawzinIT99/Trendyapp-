@@ -275,7 +275,8 @@ export function createPaidPacksHandler({
 
     const membership = {
       planId: sub.plan_id,
-      ...(sub.channel === 'stripe' ? { stripeManaged: true } : {}),
+      // Apps recheck these codes once a minute, so a pause or freed place reaches phones already inside.
+      ...(sub.channel === 'stripe' || sub.max_devices ? { stripeManaged: true } : {}),
       memberName: String(sub.member_name || ''),
       renewsAt: sub.renews_at,
       status: sub.status,

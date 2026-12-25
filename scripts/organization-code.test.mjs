@@ -48,6 +48,7 @@ for (const size of [10, 20, 100]) {
       const r = await join(made.memberCode, 'phone-' + i);
       assert.equal(r.status, 200);
       assert.deepEqual([r.membership.devicesUsed, r.membership.maxDevices], [i, size]);
+      assert.equal(r.membership.stripeManaged, true, 'apps must recheck an organization code');
     }
     const late = await join(made.memberCode, 'phone-late');
     assert.equal(late.status, 403);
@@ -85,13 +86,16 @@ test('pausing the one code stops everyone, and freed places can be used again', 
   const reset = await post({ action: 'admin_reset_subscription_devices', memberCode });
   assert.deepEqual([reset.devicesUsed, reset.maxDevices], [0, 10]);
   assert.equal((await join(memberCode, 'phone-new')).membership.devicesUsed, 1);
+  // Phones still inside take their place back at their next check.
+  assert.equal((await join(memberCode, 'phone-3', true)).membership.devicesUsed, 2);
 });
 
 test('a normal code keeps three devices and saves no organization size', async () => {
   const { subs, issue, join, mails, post } = setup();
   const made = await issue();
   assert.equal('max_devices' in subs[0], false);
-  assert.equal((await join(made.memberCode, 'phone-1')).membership.maxDevices, 3);
+  const own = (await join(made.memberCode, 'phone-1')).membership;
+  assert.deepEqual([own.maxDevices, own.stripeManaged], [3, undefined]);
   const { memberCode } = await issue({ maxDevices: 100, contact: 'other@example.com' });
   await post({ action: 'owner_email_club_code', memberCode, email: 'other@example.com' });
   assert.equal(mails[0].devices, 100);

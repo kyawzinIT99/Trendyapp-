@@ -1,4 +1,5 @@
 import { createStripePayments, StripeError, a5PathFor } from './stripe.js';
+import { createVisitorLimit, limitGroup } from './visitorLimit.js';
 
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://trendyshop.app',
@@ -177,6 +178,7 @@ export function createPaidPacksHandler({
   if (!store) throw new Error('store is required');
   const originSet = new Set(allowedOrigins);
   const groupCodes = new Set(clubGroupCodes);
+  const secondsToWait = createVisitorLimit({ count: store.countVisitor, salt: adminSecret, nowMs: () => now().getTime() });
   const maxDevicesFor = (code) => (groupCodes.has(code) ? CLUB_GROUP_MAX_DEVICES : CLUB_MAX_DEVICES);
 
   function buildHeaders(origin) {
@@ -196,6 +198,13 @@ export function createPaidPacksHandler({
       status,
       headers: buildHeaders(origin),
     });
+  }
+
+  async function limitVisitor(request, group) {
+    const wait = await secondsToWait(request, group);
+    if (!wait) return;
+    const minutes = Math.ceil(wait / 60);
+    throw Object.assign(new RequestError(429, `Too many tries. Please wait ${minutes} minute${minutes === 1 ? '' : 's'}, then try again.`), { retryAfter: wait });
   }
 
   function assertAdminSecret(request) {
@@ -866,6 +875,7 @@ export function createPaidPacksHandler({
         if (action !== 'catalog') {
           throw new RequestError(405, 'Use POST for unlock and verification actions.');
         }
+        await limitVisitor(request, 'catalog');
         return await handleCatalog(origin);
       }
 
@@ -880,6 +890,7 @@ export function createPaidPacksHandler({
       }
       const body = await readJsonBody(request);
       const action = cleanText(body.action, 40);
+      await limitVisitor(request, limitGroup(action, body.statusOnly === true));
 
       if (action === 'catalog') return await handleCatalog(origin);
       if (action === 'redeem') return await handleRedeem(body, origin);
@@ -912,7 +923,9 @@ export function createPaidPacksHandler({
       throw new RequestError(400, 'Unknown action.');
     } catch (err) {
       if (err instanceof RequestError || err instanceof StripeError) {
-        return json(err.status, { error: err.message }, origin);
+        const response = json(err.status, { error: err.message }, origin);
+        if (err.retryAfter) response.headers.set('Retry-After', String(err.retryAfter));
+        return response;
       }
       return json(500, { error: 'Internal server error.' }, origin);
     }

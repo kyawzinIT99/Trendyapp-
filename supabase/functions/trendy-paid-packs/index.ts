@@ -80,6 +80,11 @@ async function restFetch(path, init = {}) {
 }
 
 const store = {
+  async countVisitor(bucket, windowStart) {
+    return restFetch('rpc/trendy_count_visitor', {
+      method: 'POST', body: JSON.stringify({ p_bucket: bucket, p_window: windowStart }),
+    });
+  },
   async syncStripe(payload) {
     return restFetch('rpc/trendy_sync_stripe', {
       method: 'POST', body: JSON.stringify({ p: payload }),

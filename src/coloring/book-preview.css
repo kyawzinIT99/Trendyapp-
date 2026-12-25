@@ -5,14 +5,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 14px;
+  padding: max(14px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) max(14px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
   background: rgba(11, 24, 28, 0.72);
   backdrop-filter: blur(4px);
 }
 
 .bp-modal {
   width: min(760px, 100%);
-  max-height: 92dvh;
+  max-height: min(92dvh, 100%);
   overflow-y: auto;
   display: grid;
   gap: 12px;
@@ -343,11 +343,11 @@
 
 @media (max-width: 520px) {
   .bp-backdrop {
-    padding: 8px;
+    padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
   }
   .bp-modal {
     padding: 12px;
-    max-height: 94dvh;
+    max-height: min(94dvh, 100%);
   }
   .bp-nav {
     width: 32px;

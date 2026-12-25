@@ -21,6 +21,9 @@ execSync('npx vite build --outDir dist-mobile', {
   env: { ...process.env, VITE_MOBILE_APP: '1' },
 });
 
+// The Facebook film shows book prices, which the store apps must not carry.
+fs.rmSync(path.join(OUT_DIR, 'film'), { recursive: true, force: true });
+
 // Landing entry redirects straight into Coloring Studio (no e-commerce storefront).
 // The apps also serve this file for any address without a file name, such as /privacy/,
 // so it must open that page's own index.html.

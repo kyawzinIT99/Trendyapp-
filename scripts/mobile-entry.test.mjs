@@ -17,3 +17,9 @@ test('an app address without a file name opens that page, not an error', async (
   assert.equal(open('/stories/en/stars'), '/stories/en/stars/index.html');
   assert.equal(open('/coloring/?paint=1#vip-unlock'), '/coloring/index.html?paint=1#vip-unlock');
 });
+
+test('the Facebook film with book prices stays out of the phone apps', async () => {
+  const source = await readFile(new URL('./build-mobile.mjs', import.meta.url), 'utf8');
+  assert.match(source, /rmSync\(path\.join\(OUT_DIR, 'film'\), \{ recursive: true, force: true \}\)/);
+  assert.ok(source.indexOf("'film'") < source.indexOf('npx cap sync'));
+});

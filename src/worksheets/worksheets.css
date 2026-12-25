@@ -4,7 +4,7 @@ body { margin: 0; background: #fff; color: var(--ink); font-family: 'TCS Latin',
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :is(button, a, input, select, textarea):focus-visible { outline: 3px solid #6bbcae; outline-offset: 2px; }
-.ws-top { padding: max(6px, env(safe-area-inset-top)) 24px 6px; border-bottom: 1px solid #e8eeeb; }
+.ws-top { position: sticky; top: 0; z-index: 5; background: #fff; padding: max(6px, env(safe-area-inset-top)) 24px 6px; border-bottom: 1px solid #e8eeeb; }
 .ws-top a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); font-weight: 750; text-decoration: none; }
 .ws { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 28px 56px; width: min(1160px, 100%); margin: 0 auto; padding: 34px 24px 70px; }
 .ws-title, .ws-types { grid-column: 1 / -1; }

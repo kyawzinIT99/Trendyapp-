@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogOut, User, Tag, Gift, Cake, Palette, BookOpen, Pencil, Globe
+  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogOut, User, Tag, Gift, Cake, Palette, BookOpen, Pencil, FileText
 } from 'lucide-react';
 import trendyMark from '../assets/trendy-mark.png';
 import { LANGS, useI18n } from '../services/i18n.jsx';
@@ -41,7 +41,7 @@ export function MobileHeader({
 
   const studioLinks = [
     { href: './coloring/?draw=1&lang=' + (my ? 'my' : 'en'), label: my ? 'ပုံဆွဲနှင့် ရောင်စုံခြစ်ခန်း' : 'Drawing Studio', Icon: Pencil },
-    { href: './translate/', label: my ? 'တိုက်ရိုက်ဘာသာပြန် AI' : 'Live Translate AI', Icon: Globe },
+    { href: './worksheets/', label: my ? 'အခမဲ့ လေ့ကျင့်ခန်းစာရွက်များ' : 'Free Worksheet Maker', Icon: FileText },
   ];
 
   const handleNavPick = (tabId) => {

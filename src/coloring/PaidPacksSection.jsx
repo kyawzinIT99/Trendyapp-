@@ -330,14 +330,15 @@ export default function PaidPacksSection({ lang = 'en' }) {
           </button>
           <a
             className="studio-mobile-vip-trans"
-            href={(isNativeMobile ? '../translate/index.html' : '../translate/') + '?lang=' + uiLang}
+            href={(isNativeMobile ? '../translate/index.html' : '../worksheets/') + '?lang=' + uiLang}
             onClick={(e) => {
               if (isNativeMobile && openNativeTranslateWeb(readSavedTranslateCode())) {
                 e.preventDefault();
               }
             }}
           >
-            {tr('vip_need_translate')}
+            {/* The worksheets are a tab in the apps, so this spot stays for people with Translate minutes left. */}
+            {tr(isNativeMobile ? 'vip_need_translate' : 'vip_worksheets')}
           </a>
         </div>
       ) : (

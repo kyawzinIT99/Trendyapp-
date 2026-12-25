@@ -17,7 +17,7 @@ test('only our own scripts can run on a page', () => {
 });
 
 test('pages keep no script in a button, which the rules would block', () => {
-  for (const path of ['index.html', 'coloring/index.html', 'birthday/index.html', 'gift/index.html', 'translate/index.html', 'server/story-pages.js']) {
+  for (const path of ['index.html', 'coloring/index.html', 'birthday/index.html', 'gift/index.html', 'translate/index.html', 'worksheets/index.html', 'server/story-pages.js']) {
     assert.doesNotMatch(read(path), /<[a-z][^>]*\son[a-z]+="/i, path);
   }
   assert.doesNotMatch(read('src/services/trendyInvoice.js'), /<script/);

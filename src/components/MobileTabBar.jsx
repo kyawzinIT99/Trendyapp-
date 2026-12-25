@@ -1,6 +1,4 @@
 import './mobile-tab-bar.css';
-import { openNativeTranslateWeb } from '../services/nativeDownload.js';
-import { readSavedTranslateCode } from '../translate/translateApi.js';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
 
 function haptic() {
@@ -110,20 +108,12 @@ function VividTabIcon({ id }) {
         </svg>
       );
 
-    case 'translate':
+    case 'worksheets':
       return (
         <svg viewBox="0 0 28 28" width="24" height="24" aria-hidden="true">
-          <path
-            d="M4.5 9.2A3.2 3.2 0 0 1 7.7 6h8.1A3.2 3.2 0 0 1 19 9.2v4.9a3.2 3.2 0 0 1-3.2 3.2h-4.7l-3.9 2.75a.65.65 0 0 1-1.03-.53v-2.22A3.2 3.2 0 0 1 4.5 14.1V9.2Z"
-            fill="#ffffff"
-          />
-          <path
-            d="M12.6 13.8a2.8 2.8 0 0 1 2.8-2.8h5.3a2.8 2.8 0 0 1 2.8 2.8v3.9a2.8 2.8 0 0 1-2.8 2.8v1.95a.6.6 0 0 1-.95.48l-3.35-2.43h-1.1a2.8 2.8 0 0 1-2.8-2.8v-3.9Z"
-            fill="#fef08a"
-          />
-          <path d="M9 11.7h5.4M10.4 9.7v4" stroke="#0284c7" strokeWidth="1.65" strokeLinecap="round" />
-          <circle cx="16.4" cy="15.8" r="1.05" fill="#0e7490" />
-          <circle cx="19.6" cy="15.8" r="1.05" fill="#0e7490" />
+          <path d="M7.4 4.6h9.2l5 5v11.6a2.2 2.2 0 0 1-2.2 2.2h-12a2.2 2.2 0 0 1-2.2-2.2V6.8a2.2 2.2 0 0 1 2.2-2.2Z" fill="#ffffff" />
+          <path d="M16.6 4.6v3.6c0 .8.6 1.4 1.4 1.4h3.6Z" fill="#fef08a" />
+          <path d="M8.8 13.2h9M8.8 16.4h9M8.8 19.6h5.4" stroke="#0284c7" strokeWidth="1.65" strokeLinecap="round" strokeDasharray="1.6 2.5" />
         </svg>
       );
 
@@ -148,7 +138,7 @@ export default function MobileTabBar({ active = 'studio', lang = 'en', dark = fa
     { id: 'draw', label: tStudio(activeLang, 'tab_draw'), href: `${coloringBase}?draw=1&lang=${activeLang}` },
     { id: 'stories', label: tStudio(activeLang, 'tab_stories'), href: `${coloringBase}?view=stories&lang=${activeLang}` },
     { id: 'birthday', label: tStudio(activeLang, 'tab_birthday'), href: `${siblingBase}birthday/index.html?lang=${activeLang}` },
-    { id: 'translate', label: tStudio(activeLang, 'tab_translate'), href: `${siblingBase}translate/index.html?lang=${activeLang}` },
+    { id: 'worksheets', label: tStudio(activeLang, 'tab_worksheets'), href: `${siblingBase}worksheets/index.html?lang=${activeLang}` },
   ];
 
   return (
@@ -166,14 +156,7 @@ export default function MobileTabBar({ active = 'studio', lang = 'en', dark = fa
             href={href}
             className={`mobile-tab is-tab-${id}${isActive ? ' is-active' : ''}`}
             aria-current={isActive ? 'page' : undefined}
-            onClick={(e) => {
-              haptic();
-              if (id === 'translate' && import.meta.env.VITE_MOBILE_APP === '1') {
-                if (openNativeTranslateWeb(readSavedTranslateCode())) {
-                  e.preventDefault();
-                }
-              }
-            }}
+            onClick={() => haptic()}
           >
             <span className="mobile-tab-icon">
               <VividTabIcon id={id} />

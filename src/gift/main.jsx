@@ -167,7 +167,7 @@ function Gift() {
           </button>)}
         </div>
         <div className="book-name">{theme.label[lang]} · {theme.pages.length} {my ? 'ပုံ' : 'illustrations'}
-          {edition === 'story' && <a href={storyPath(gift, lang)} target="_blank" rel="noreferrer">
+          {edition === 'story' && <a href={storyPath(gift, lang)} target={import.meta.env.VITE_MOBILE_APP === '1' ? undefined : '_blank'} rel="noreferrer">
             <BookOpen size={16} />{my ? 'ဖတ်မယ်' : 'Read story'}
           </a>}
         </div>

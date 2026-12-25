@@ -22,6 +22,8 @@ execSync('npx vite build --outDir dist-mobile', {
 });
 
 // Landing entry redirects straight into Coloring Studio (no e-commerce storefront).
+// The apps also serve this file for any address without a file name, such as /privacy/,
+// so it must open that page's own index.html.
 fs.writeFileSync(
   path.join(OUT_DIR, 'index.html'),
   `<!doctype html>
@@ -29,9 +31,9 @@ fs.writeFileSync(
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta http-equiv="refresh" content="0;url=./coloring/index.html" />
+    <noscript><meta http-equiv="refresh" content="0;url=/coloring/index.html" /></noscript>
     <title>Trendy Studio</title>
-    <script>location.replace('./coloring/index.html');</script>
+    <script>location.replace((location.pathname.replace(/^\\/+|\\/+$|\\/?index\\.html$/g, '') ? location.pathname.replace(/\\/*$/, '') : '/coloring') + '/index.html' + location.search + location.hash);</script>
   </head>
   <body style="margin:0;display:grid;place-items:center;min-height:100dvh;font-family:system-ui,sans-serif;background:#fffefa;color:#0e6f53;font-weight:700">
     Opening Trendy Studio…

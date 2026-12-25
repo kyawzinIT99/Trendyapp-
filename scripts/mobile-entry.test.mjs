@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+test('an app address without a file name opens that page, not an error', async () => {
+  const source = await readFile(new URL('./build-mobile.mjs', import.meta.url), 'utf8');
+  const script = /<script>(location\.replace\(.*?)<\/script>/.exec(source)[1].replaceAll('\\\\', '\\');
+  const open = (url) => {
+    let to = '';
+    const { pathname, search, hash } = new URL(url, 'https://localhost');
+    new Function('location', script)({ pathname, search, hash, replace: (next) => { to = next; } });
+    return to;
+  };
+  assert.equal(open('/'), '/coloring/index.html');
+  assert.equal(open('/index.html?lang=my'), '/coloring/index.html?lang=my');
+  assert.equal(open('/privacy/'), '/privacy/index.html');
+  assert.equal(open('/stories/en/stars'), '/stories/en/stars/index.html');
+  assert.equal(open('/coloring/?paint=1#vip-unlock'), '/coloring/index.html?paint=1#vip-unlock');
+});

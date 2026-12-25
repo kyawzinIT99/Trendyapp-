@@ -361,16 +361,29 @@ export function drawSheet(canvas, sheet, paperId, width) {
   return layout;
 }
 
+// The page's colours without the see-through channel, zipped by the browser.
+async function packed(canvas) {
+  const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height), rgb = new Uint8Array(data.length / 4 * 3);
+  for (let from = 0, to = 0; from < data.length; from += 4, to += 3) { rgb[to] = data[from]; rgb[to + 1] = data[from + 1]; rgb[to + 2] = data[from + 2]; }
+  return new Uint8Array(await new Response(new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+}
+
 export async function sheetsToPdf(sheets, paperId, onProgress = () => {}) {
-  const { PDFDocument } = await import('pdf-lib');
+  const { PDFDocument, concatTransformationMatrix, drawObject, popGraphicsState, pushGraphicsState } = await import('pdf-lib');
   const paper = PAPER_SIZES[paperId], pdf = await PDFDocument.create(), canvas = document.createElement('canvas');
   pdf.setTitle('Trendy worksheets'); pdf.setAuthor('Trendy Studio');
   for (const [i, sheet] of sheets.entries()) {
     await loadPictures(sheet);
     drawSheet(canvas, sheet, paperId, paper.pxW);
-    const blob = await new Promise((yes, no) => canvas.toBlob(b => b ? yes(b) : no(new Error('Could not draw the page')), 'image/png'));
-    const image = await pdf.embedPng(await blob.arrayBuffer());
-    pdf.addPage([paper.ptW, paper.ptH]).drawImage(image, { x: 0, y: 0, width: paper.ptW, height: paper.ptH });
+    const page = pdf.addPage([paper.ptW, paper.ptH]);
+    if (typeof CompressionStream === 'function') {
+      // The device packs the picture itself. pdf-lib would unpack and pack every PNG again, which is slow on phones.
+      const image = pdf.context.register(pdf.context.stream(await packed(canvas), { Type: 'XObject', Subtype: 'Image', Width: canvas.width, Height: canvas.height, ColorSpace: 'DeviceRGB', BitsPerComponent: 8, Filter: 'FlateDecode' }));
+      page.pushOperators(pushGraphicsState(), concatTransformationMatrix(paper.ptW, 0, 0, paper.ptH, 0, 0), drawObject(page.node.newXObject('Sheet', image)), popGraphicsState());
+    } else {
+      const blob = await new Promise((yes, no) => canvas.toBlob(b => b ? yes(b) : no(new Error('Could not draw the page')), 'image/png'));
+      page.drawImage(await pdf.embedPng(await blob.arrayBuffer()), { x: 0, y: 0, width: paper.ptW, height: paper.ptH });
+    }
     onProgress((i + 1) / sheets.length);
   }
   return new Blob([await pdf.save()], { type: 'application/pdf' });

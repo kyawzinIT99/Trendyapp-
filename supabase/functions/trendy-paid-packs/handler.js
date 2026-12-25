@@ -29,6 +29,8 @@ const ALLOWED_CLUB_PLANS = new Map([
 ]);
 const CLUB_MAX_DEVICES = 3;
 const CLUB_GROUP_MAX_DEVICES = 10;
+// One code shared by a whole organization.
+const ORGANIZATION_SIZES = new Set([10, 20, 100]);
 const ALLOWED_VOICE_FEATURES = new Set(['birthday_helper', 'story_buddy']);
 const VOICE_MAX_SESSION_SECONDS = 180;
 const VOICE_SILENCE_TIMEOUT_SECONDS = 25;
@@ -179,7 +181,7 @@ export function createPaidPacksHandler({
   const originSet = new Set(allowedOrigins);
   const groupCodes = new Set(clubGroupCodes);
   const secondsToWait = createVisitorLimit({ count: store.countVisitor, salt: adminSecret, nowMs: () => now().getTime() });
-  const maxDevicesFor = (code) => (groupCodes.has(code) ? CLUB_GROUP_MAX_DEVICES : CLUB_MAX_DEVICES);
+  const maxDevicesFor = (code, sub) => sub?.max_devices || (groupCodes.has(code) ? CLUB_GROUP_MAX_DEVICES : CLUB_MAX_DEVICES);
 
   function buildHeaders(origin) {
     const allowedOrigin = origin && originSet.has(origin) ? origin : allowedOrigins[0];
@@ -247,13 +249,18 @@ export function createPaidPacksHandler({
       throw new RequestError(403, 'This Club membership has expired.');
     }
 
-    const codeMaxDevices = maxDevicesFor(code);
+    const codeMaxDevices = maxDevicesFor(code, sub);
     let devicesUsed = null;
     if (!deviceId) {
       // Without this, leaving the ID out would skip the device limit.
       throw new RequestError(400, 'Please update or reload Trendy, then enter your code again.');
     }
-    if (typeof store.listSubscriptionDevices === 'function' && typeof store.upsertSubscriptionDevice === 'function') {
+    if (sub.max_devices) {
+      devicesUsed = await store.joinOrganizationCode(code, deviceId, deviceLabel);
+      if (devicesUsed < 0) {
+        throw new RequestError(403, `All ${codeMaxDevices} places on this code are in use. Please tell your organization, so they can ask Trendy for help.`);
+      }
+    } else if (typeof store.listSubscriptionDevices === 'function' && typeof store.upsertSubscriptionDevice === 'function') {
       const devices = (await store.listSubscriptionDevices(code)) || [];
       const existing = devices.find((d) => String(d.device_id) === deviceId);
       if (!existing && devices.length >= codeMaxDevices) {
@@ -470,6 +477,9 @@ export function createPaidPacksHandler({
     if (!OWNER_KEY_DAYS.has(days)) throw new RequestError(400, 'Choose one of the listed durations.');
     const contact = cleanText(body.contact, 80);
     if (!contact) throw new RequestError(400, 'Enter the customer contact.');
+    const maxDevices = body.maxDevices == null ? null : Number(body.maxDevices);
+    if (maxDevices !== null && !ORGANIZATION_SIZES.has(maxDevices)) throw new RequestError(400, 'Choose 10, 20 or 100 people.');
+    if (maxDevices && !cleanText(body.memberName, 80)) throw new RequestError(400, "Enter the organization's name.");
     const startedAt = now();
     const rows = (await store.listSubscriptions(200)) || [];
     if (rows.some((row) => row.status === 'active' && new Date(row.renews_at) > startedAt &&
@@ -491,9 +501,10 @@ export function createPaidPacksHandler({
       started_at: startedAt.toISOString(),
       renews_at: new Date(startedAt.getTime() + days * 86400000).toISOString(),
       last_unlocked_at: null,
+      ...(maxDevices ? { max_devices: maxDevices } : {}),
     });
     return json(201, { ok: true, issuedBy: 'owner', stripePaid: false, planId: sub.plan_id,
-      memberCode: sub.member_code, renewsAt: sub.renews_at }, origin);
+      memberCode: sub.member_code, renewsAt: sub.renews_at, ...(maxDevices ? { maxDevices } : {}) }, origin);
   }
 
   // Emails a code the owner gave away. Stripe customers get theirs from the paid flow only.
@@ -514,7 +525,7 @@ export function createPaidPacksHandler({
     try {
       await sendGiftEmail({
         email, code: sub.member_code, name: sub.member_name || '', until: sub.renews_at,
-        devices: maxDevicesFor(sub.member_code), idempotencyKey: `gift_${sub.id}_${now().getTime()}`,
+        devices: maxDevicesFor(sub.member_code, sub), idempotencyKey: `gift_${sub.id}_${now().getTime()}`,
       });
     } catch {
       throw new RequestError(502, 'We could not confirm that the email was sent. Ask the customer to check before you try again.');
@@ -544,7 +555,7 @@ export function createPaidPacksHandler({
     }, origin);
   }
 
-  function sanitizeSubscription(row) {
+  function sanitizeSubscription(row, used) {
     return {
       id: String(row.id || ''),
       memberCode: String(row.member_code || ''),
@@ -557,6 +568,8 @@ export function createPaidPacksHandler({
       startedAt: row.started_at || null,
       renewsAt: row.renews_at || null,
       lastUnlockedAt: row.last_unlocked_at || null,
+      ...(row.max_devices ? { maxDevices: row.max_devices } : {}),
+      ...(row.max_devices && used ? { devicesUsed: used.get(row.member_code) || 0 } : {}),
     };
   }
 
@@ -577,11 +590,14 @@ export function createPaidPacksHandler({
         ].some((field) => String(field || '').toLowerCase().includes(query)))
       : (rows || []);
 
+    const shown = filtered.slice(0, 25);
+    const shared = shown.filter((row) => row.max_devices).map((row) => row.member_code);
+    const used = shared.length ? await store.countOrganizationPlaces(shared) : new Map();
     return json(
       200,
       {
         ok: true,
-        subscriptions: filtered.slice(0, 25).map(sanitizeSubscription),
+        subscriptions: shown.map((row) => sanitizeSubscription(row, used)),
       },
       origin,
     );
@@ -625,8 +641,9 @@ export function createPaidPacksHandler({
     if (typeof store.clearSubscriptionDevices !== 'function') {
       throw new RequestError(501, 'Device reset is not configured.');
     }
+    const sub = typeof store.findSubscriptionByCode === 'function' ? await store.findSubscriptionByCode(memberCode) : null;
     await store.clearSubscriptionDevices(memberCode);
-    return json(200, { ok: true, memberCode, devicesUsed: 0, maxDevices: maxDevicesFor(memberCode) }, origin);
+    return json(200, { ok: true, memberCode, devicesUsed: 0, maxDevices: maxDevicesFor(memberCode, sub) }, origin);
   }
 
   async function handleLiveVoiceToken(body, origin) {

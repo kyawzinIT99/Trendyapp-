@@ -505,7 +505,7 @@ export function adminIssueClubSubscription({
   return callPaidPacksFunction(payload, { 'x-trendy-admin-secret': secret });
 }
 
-export function ownerIssueClubKey({ adminSecret = '', memberName = '', contact = '', durationDays, confirmNotStripe = false, confirmFreeGift = false } = {}) {
+export function ownerIssueClubKey({ adminSecret = '', memberName = '', contact = '', durationDays, maxDevices, confirmNotStripe = false, confirmFreeGift = false } = {}) {
   const secret = normalizeAdminSecret(adminSecret);
   if (!secret) throw new Error('Admin secret is required.');
   return callPaidPacksFunction({
@@ -513,6 +513,7 @@ export function ownerIssueClubKey({ adminSecret = '', memberName = '', contact =
     memberName: String(memberName).trim(),
     contact: String(contact).trim(),
     durationDays: Number(durationDays),
+    ...(maxDevices ? { maxDevices: Number(maxDevices) } : {}),
     confirmNotStripe: confirmNotStripe === true,
     confirmFreeGift: confirmFreeGift === true,
   }, { 'x-trendy-admin-secret': secret });
@@ -575,6 +576,12 @@ export function adminSetSubscriptionStatus({
     { action: 'admin_set_subscription_status', subscriptionId, status },
     { 'x-trendy-admin-secret': secret },
   );
+}
+
+export function adminClearDevices({ adminSecret = '', memberCode = '' } = {}) {
+  const secret = normalizeAdminSecret(adminSecret);
+  if (!secret) throw new Error('Admin secret is required.');
+  return callPaidPacksFunction({ action: 'admin_reset_subscription_devices', memberCode }, { 'x-trendy-admin-secret': secret });
 }
 
 export function requestLiveVoiceToken({ memberCode = '', feature = 'birthday_helper' } = {}) {

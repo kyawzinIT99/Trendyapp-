@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
-import { adminListSubscriptions, adminSetSubscriptionStatus } from './paidPacks.js';
+import { adminClearDevices, adminListSubscriptions, adminSetSubscriptionStatus } from './paidPacks.js';
 import { buildCustomerReplyMessage } from './customerMessage.js';
 import { Contact, CopyButton, day, EmailCode, explain, Tag } from './ownerParts.jsx';
 
@@ -29,7 +29,18 @@ export default function MemberSearch({ adminSecret, onWrongPassword }) {
     setError('');
     try {
       const res = await adminSetSubscriptionStatus({ adminSecret, subscriptionId: sub.id, status: sub.status === 'active' ? 'paused' : 'active' });
-      if (res?.subscription) setMembers(rows => rows.map(row => row.id === sub.id ? res.subscription : row));
+      if (res?.subscription) setMembers(rows => rows.map(row => row.id === sub.id ? { ...row, ...res.subscription } : row));
+    } catch (err) { setError(explain(err, onWrongPassword)); }
+    finally { setBusy(''); }
+  }
+
+  async function clearPlaces(sub) {
+    if (!window.confirm(`Free all places on the code for ${sub.memberName}? People still using it join again by themselves.`)) return;
+    setBusy(sub.id);
+    setError('');
+    try {
+      await adminClearDevices({ adminSecret, memberCode: sub.memberCode });
+      setMembers(rows => rows.map(row => row.id === sub.id ? { ...row, devicesUsed: 0 } : row));
     } catch (err) { setError(explain(err, onWrongPassword)); }
     finally { setBusy(''); }
   }
@@ -54,10 +65,12 @@ export default function MemberSearch({ adminSecret, onWrongPassword }) {
           return <li key={sub.id}>
             <div className="own-member">
               <div><strong>{sub.memberName || 'No name'}</strong><small><Contact value={paid ? sub.buyerEmail : sub.contact || sub.buyerEmail} empty="No contact" /></small></div>
-              <div><code>{sub.memberCode}</code><small>{paid ? 'Paid with Stripe, renews' : 'Free from you, ends'} {day(sub.renewsAt)}</small></div>
+              <div><code>{sub.memberCode}</code><small>{paid ? 'Paid with Stripe, renews' : 'Free from you, ends'} {day(sub.renewsAt)}</small>
+                {sub.maxDevices > 0 && <small data-testid="admin-places">Organization: {sub.devicesUsed} of {sub.maxDevices} places used</small>}</div>
               <Tag tone={tone}>{label}</Tag>
               <div className="own-actions">
-                <CopyButton text={buildCustomerReplyMessage({ code: sub.memberCode, isClubMode: true, renewsAt: sub.renewsAt, renews: paid, my })}>Copy message</CopyButton>
+                <CopyButton text={buildCustomerReplyMessage({ code: sub.memberCode, isClubMode: true, renewsAt: sub.renewsAt, renews: paid, people: sub.maxDevices, my })}>Copy message</CopyButton>
+                {sub.maxDevices > 0 && sub.devicesUsed > 0 && <button type="button" className="own-btn is-quiet" disabled={busy === sub.id} onClick={() => clearPlaces(sub)}>Free up places</button>}
                 {!paid && <button type="button" className="own-btn is-quiet" disabled={busy === sub.id} onClick={() => toggle(sub)}>
                   {busy === sub.id ? 'Saving…' : sub.status === 'active' ? 'Pause' : 'Turn on'}</button>}
               </div>

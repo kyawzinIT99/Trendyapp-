@@ -5,12 +5,13 @@ import { buildVipMagicLink } from './paidPacks.js';
 const day = value => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 // What the owner copies to a customer. English for everyone; `my` adds Burmese below it.
-export function buildCustomerReplyMessage({ code, isClubMode, packLabel, renewsAt, renews = false, my = false }) {
+export function buildCustomerReplyMessage({ code, isClubMode, packLabel, renewsAt, renews = false, people = 0, my = false }) {
   if (isClubMode) {
     const link = buildVipMagicLink(code);
     return [
       'Welcome to Trendy Club VIP.',
       ...(renewsAt ? [`It ${renews ? 'renews on' : 'works until'} ${day(renewsAt)}.`] : []),
+      ...(people ? [`One code for your whole organization, on up to ${people} phones or computers. Please share it only with your own people.`] : []),
       '',
       `Open your VIP: ${link}`,
       `Your code: ${code}`,

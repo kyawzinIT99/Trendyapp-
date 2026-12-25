@@ -4,7 +4,8 @@ export const WINDOW_SECONDS = 300;
 export const VISITOR_LIMITS = {
   catalog: 300,
   checkout: 20,
-  redeem: 60,
+  // An organization of 100 may type its shared code together on one Wi-Fi.
+  redeem: 250,
   // Every open VIP page rechecks once a minute, and a long refusal would lock a paid membership.
   redeem_status: 1000,
   // One buyer asks 20 times in the minute after paying.

@@ -218,6 +218,20 @@ const store = {
     });
   },
 
+  // Returns the places in use, or -1 when the organization's code is full.
+  async joinOrganizationCode(memberCode, deviceId, deviceLabel) {
+    const used = await restFetch('rpc/trendy_join_club', {
+      method: 'POST', body: JSON.stringify({ p_code: memberCode, p_device: deviceId, p_label: deviceLabel || '' }),
+    });
+    if (!Number.isInteger(used)) throw new Error('Organization code check failed');
+    return used;
+  },
+
+  async countOrganizationPlaces(memberCodes) {
+    const rows = await restFetch('rpc/trendy_club_places', { method: 'POST', body: JSON.stringify({ p_codes: memberCodes }) });
+    return new Map((rows || []).map((row) => [row.member_code, Number(row.used)]));
+  },
+
   async clearSubscriptionDevices(memberCode) {
     await restFetch(
       `studio_subscription_devices?member_code=eq.${encodeURIComponent(memberCode)}`,

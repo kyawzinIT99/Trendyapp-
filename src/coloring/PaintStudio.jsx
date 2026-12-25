@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Award, Brush, Camera, Check, ChevronLeft, ChevronRight, Dices, Download, Eraser, Film,
+  Award, Brush, Camera, Check, ChevronLeft, ChevronRight, Copy, Dices, Download, Eraser, Film,
   FlipHorizontal2, Hand, LayoutGrid, Maximize2, Minimize2, PaintBucket, Pipette,
   Rainbow, Redo2, RotateCcw, Send, Share2, Sparkles, SprayCan, Undo2, X, Zap, ZoomIn, ZoomOut,
 } from 'lucide-react';
@@ -9,6 +9,7 @@ import ClubGateBanner from '../components/ClubGateBanner.jsx';
 import ScratchFactsCard from './ScratchFactsCard.jsx';
 import TimeLapseModal from './TimeLapseModal.jsx';
 import ArtistGalleryModal from './ArtistGalleryModal.jsx';
+import PhotoSheetModal from './PhotoSheetModal.jsx';
 import { pickRandomChallenge, recordArtistEvent } from './artistProgress.js';
 import { isPictureFree } from '../services/clubAccess.js';
 import { shareBlobFile } from '../services/nativeDownload.js';
@@ -127,6 +128,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   const [challenge, setChallenge] = useState(null);
   const [replayOpen, setReplayOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [duplicateOf, setDuplicateOf] = useState(null);
   const [confettiKey, setConfettiKey] = useState(0);
   const [toast, setToast] = useState('');
 
@@ -675,6 +677,16 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
           )}
           <button
             type="button"
+            className="joy-pill-btn"
+            disabled={!ready}
+            onClick={() => setDuplicateOf(actions.length ? paintedImage(loaded.img, actions) : (isCustomPhoto && customPhoto.sourceImg) || loaded.img)}
+            data-testid="paint-duplicate-btn"
+          >
+            <Copy size={16} aria-hidden="true" />
+            <span>{tr('dup')}</span>
+          </button>
+          <button
+            type="button"
             className={`joy-pill-btn ${challenge ? 'is-active' : ''}`}
             onClick={spinChallenge}
           >
@@ -699,7 +711,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
             <span>{tStudio(readStudioLang(language), 'my_badges')}</span>
           </button>
         </div>
-        {isCustomPhoto && (
+        {isCustomPhoto && customPhoto.style !== 'page' && (
           <div className="joy-photo-bar" role="region" aria-label="Custom photo outline controls">
             <div className="joy-photo-head">
               <div className="joy-photo-title">
@@ -913,6 +925,17 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
         onClose={() => setGalleryOpen(false)}
         onSelectPicture={(pic) => choosePicture(pic)}
       />
+      {duplicateOf && (
+        <PhotoSheetModal
+          picture={duplicateOf}
+          lang={uiLang}
+          onClose={() => setDuplicateOf(null)}
+          onPaint={onCustomPhoto ? (page, name) => {
+            setDuplicateOf(null);
+            onCustomPhoto({ sourceImg: page, img: page, style: 'page', detail: 52, name });
+          } : null}
+        />
+      )}
       {confettiKey > 0 && toast && (
         <div key={confettiKey} className="joy-confetti" aria-hidden="true">
           {CONFETTI_PIECES.map((p) => (

@@ -84,6 +84,8 @@ import {
 import { PICTURES } from './catalog.js';
 import ScratchFactsCard from './ScratchFactsCard.jsx';
 import TraceGuide from './TraceGuide.jsx';
+import PhotoSheetModal from './PhotoSheetModal.jsx';
+import { trimWhite } from './photoSheet.js';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
@@ -263,6 +265,7 @@ export default function DrawStudio() {
   }));
   const [activeHslBand, setActiveHslBand] = useState('red');
   const [proPreviewUrl, setProPreviewUrl] = useState('');
+  const [duplicate, setDuplicate] = useState(null);
 
   // Design objects (editable shapes & text layers)
   const [objects, setObjects] = useState([]);
@@ -1765,6 +1768,16 @@ export default function DrawStudio() {
     }
   }
 
+  function openDuplicate() {
+    finishInteraction();
+    let picture = null;
+    // An empty board, or a picture still loading, opens the window ready to choose a photo.
+    if (!edgeBusy && !guideMissing) {
+      try { picture = trimWhite(renderCompositeCanvas(false)); } catch { picture = null; }
+    }
+    setDuplicate({ picture });
+  }
+
   function handleDownload() {
     exportDrawingBlob(async (blob) => {
       const res = await saveBlobFile(blob, `trendy-studio-${mode}.png`);
@@ -2272,6 +2285,9 @@ export default function DrawStudio() {
                   <div className="draw-btn-grid">
                     <button type="button" className="draw-primary-wide" onClick={() => fileInputRef.current?.click()}>
                       <ImageIcon size={16} /> {my ? 'ဓာတ်ပုံ တင်မယ်' : 'Upload Photo'}
+                    </button>
+                    <button type="button" className="draw-primary-wide" disabled={photoPending} onClick={openDuplicate} data-testid="draw-duplicate-btn">
+                      <Copy size={16} /> {tStudio(readStudioLang(lang), 'dup_title')}
                     </button>
                   </div>
                   <select
@@ -3046,6 +3062,7 @@ export default function DrawStudio() {
         {TEST_CHECKOUT && <BuyPanel products={['world-fuji']} lang={my ? 'my' : 'en'} />}
       </main>
       <MobileTabBar active="draw" lang={lang} basePrefix="./" />
+      {duplicate && <PhotoSheetModal picture={duplicate.picture} lang={readStudioLang(lang)} onClose={() => setDuplicate(null)} />}
     </div>
   );
 }

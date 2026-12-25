@@ -177,12 +177,7 @@ export function MobileHeader({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12, borderBottom: '1px solid rgba(28,25,23,0.08)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <img className="trendy-mark" src={trendyMark} width="36" height="36" alt="" />
-                <div>
-                  <div style={{ fontSize: '0.98rem', fontWeight: 900, letterSpacing: '-0.03em', color: '#1c1917' }}>Trendy</div>
-                  <div style={{ fontSize: '0.68rem', color: '#57534e' }}>
-                    {user ? `${user.name} · ${user.role || 'Shopper'}` : 'Guest Shopper'}
-                  </div>
-                </div>
+                <div style={{ fontSize: '0.98rem', fontWeight: 900, letterSpacing: '-0.03em', color: '#1c1917' }}>Trendy</div>
               </div>
               <button
                 type="button"

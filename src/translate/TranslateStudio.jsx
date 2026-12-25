@@ -6,7 +6,7 @@ import {
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import trendyMark from '../assets/trendy-mark.png';
-import { LANGUAGES, REFILL_PACKS, getLanguage, searchLanguages } from './languages.js';
+import { LANGUAGES, getLanguage, searchLanguages } from './languages.js';
 import { createLiveTranslateSession } from './translateClient.js';
 import { openNativeTranslateWeb } from '../services/nativeDownload.js';
 import {
@@ -16,7 +16,6 @@ import {
   reportTranslateUsage,
   requestTranslateToken,
   saveTranslateCode,
-  submitTranslateOrderAlert,
 } from './translateApi.js';
 import './translate.css';
 
@@ -126,12 +125,6 @@ export default function TranslateStudio() {
   const [balance, setBalance] = useState(null); // { remainingSeconds, totalSeconds, expiresAt }
   const [walletBusy, setWalletBusy] = useState(false);
   const [walletError, setWalletError] = useState('');
-  const [refillMode, setRefillMode] = useState('same'); // 'same' | 'new'
-  const [orderContact, setOrderContact] = useState('');
-  const [reqMinutes, setReqMinutes] = useState(60);
-  const [reqBusy, setReqBusy] = useState(false);
-  const [orderNotice, setOrderNotice] = useState(null); // { ok, text }
-  const noticeRef = useRef(null);
 
   const [status, setStatus] = useState('idle'); // idle | connecting | listening | speaking | paused | error
   const [muted, setMuted] = useState(false);
@@ -408,7 +401,7 @@ export default function TranslateStudio() {
           data-testid="translate-wallet-btn"
         >
           <Wallet size={15} />
-          <span>{remainingSecLabel || (creditCode ? 'Wallet' : isAppEmbed ? 'Enter code' : 'Refill / Code')}</span>
+          <span>{remainingSecLabel || (creditCode ? 'Wallet' : 'Enter code')}</span>
         </button>
       </header>
 
@@ -631,7 +624,7 @@ export default function TranslateStudio() {
         onClose={() => setPickerSide(null)}
       />
 
-      {/* Dedicated TRANS- Refill & Wallet Sheet */}
+      {/* TRANS- code and minutes sheet */}
       {walletOpen && (
         <div className="tr-modal-backdrop" role="dialog" aria-modal="true" aria-label="Translate Credit Wallet" onClick={() => setWalletOpen(false)}>
           <div className="tr-modal" onClick={(e) => e.stopPropagation()}>
@@ -658,30 +651,7 @@ export default function TranslateStudio() {
               </div>
             )}
 
-            {!isAppEmbed && creditCode && (
-              <div className="tr-refill-mode" role="group" aria-label="Refill option">
-                <button
-                  type="button"
-                  className={refillMode === 'same' ? 'is-active' : ''}
-                  onClick={() => { setRefillMode('same'); setOrderNotice(null); }}
-                >
-                  Same code (add minutes)
-                </button>
-                <button
-                  type="button"
-                  className={refillMode === 'new' ? 'is-active' : ''}
-                  onClick={() => { setRefillMode('new'); setOrderNotice(null); }}
-                >
-                  New separate code
-                </button>
-              </div>
-            )}
-
-            {!isAppEmbed && <p className="tr-refill-hint">
-              {creditCode && refillMode === 'same'
-                ? `Refill adds minutes to your SAME code (${creditCode}). Confirmation is sent back by email.`
-                : 'Requesting a new code gives you a DIFFERENT separate TRANS- code (for another phone or gift), sent back by email.'}
-            </p>}
+            <p className="tr-refill-hint">Trendy no longer gives new Translate codes. A code you already have works until its minutes or date run out.</p>
 
             <form className="tr-code-form" onSubmit={applyCreditCode}>
               <label htmlFor="trans-code-input">
@@ -702,87 +672,6 @@ export default function TranslateStudio() {
               </div>
               {walletError && <p className="tr-error" role="alert">{walletError}</p>}
             </form>
-
-            {!isAppEmbed && <div className="tr-packs">
-              <strong>
-                {creditCode && refillMode === 'same'
-                  ? `Top up ${creditCode}`
-                  : 'Request a separate TRANS- code'}
-              </strong>
-
-              <form
-                className="tr-code-form"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const email = orderContact.trim();
-                  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-                    setOrderNotice({ ok: false, text: 'Enter a valid email address to receive your TRANS- code.' });
-                    return;
-                  }
-                  const selectedPack = REFILL_PACKS.find((p) => p.minutes === reqMinutes) || REFILL_PACKS[1];
-                  setReqBusy(true);
-                  setOrderNotice(null);
-                  const res = await submitTranslateOrderAlert({
-                    packLabel: selectedPack.label,
-                    minutes: selectedPack.minutes,
-                    price: selectedPack.price,
-                    code: creditCode,
-                    refillMode: creditCode ? refillMode : 'new',
-                    buyerContact: email,
-                  });
-                  setReqBusy(false);
-                  const same = res.isSameCode;
-                  setOrderNotice({
-                    ok: res.ok,
-                    text: res.ok
-                      ? (same
-                        ? `✅ Request sent (${res.orderRef}). Once confirmed, +${selectedPack.minutes} min will be added to your SAME code (${creditCode}) and emailed to ${email}.`
-                        : `✅ Request sent (${res.orderRef}). Once confirmed, your NEW separate TRANS- code (${selectedPack.minutes} min) will be emailed to ${email}.`)
-                      : 'Could not send request right now. Please try again in a moment.',
-                  });
-                  if (res.ok) setOrderContact('');
-                  setTimeout(() => noticeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
-                }}
-              >
-                <div className="tr-refill-mode is-packs" role="group" aria-label="Minutes">
-                  {REFILL_PACKS.map((pack) => (
-                    <button
-                      key={pack.id}
-                      type="button"
-                      className={reqMinutes === pack.minutes ? 'is-active' : ''}
-                      onClick={() => setReqMinutes(pack.minutes)}
-                    >
-                      <strong>{pack.minutes} min</strong>
-                      <small>{pack.price}</small>
-                    </button>
-                  ))}
-                </div>
-                <div className="tr-code-row">
-                  <input
-                    type="email"
-                    required
-                    value={orderContact}
-                    onChange={(e) => setOrderContact(e.target.value)}
-                    placeholder="your@gmail.com"
-                    maxLength={80}
-                    autoComplete="email"
-                  />
-                  <button type="submit" className="tr-primary-btn" disabled={reqBusy}>
-                    {reqBusy ? '…' : 'Request'}
-                  </button>
-                </div>
-              </form>
-
-              {orderNotice && (
-                <p
-                  ref={noticeRef}
-                  className={orderNotice.ok ? 'tr-order-ok' : 'tr-error'}
-                  role="status"
-                >
-                  {orderNotice.text}
-                </p>
-              )}
-            </div>}
           </div>
         </div>
       )}

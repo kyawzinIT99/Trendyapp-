@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LANGUAGES, REFILL_PACKS, searchLanguages } from '../src/translate/languages.js';
+import { LANGUAGES, searchLanguages } from '../src/translate/languages.js';
 import { createTranslateHandler, generateTranslateCode } from '../supabase/functions/trendy-translate/handler.js';
 
 function makeMemoryStore(subs = new Map()) {
@@ -45,7 +45,6 @@ test('global language registry supports 70+ unique languages with search & RTL',
   assert.equal(LANGUAGES.find((l) => l.code === 'ar')?.rtl, true);
   assert.ok(searchLanguages('myanmar').some((l) => l.code === 'my'));
   assert.ok(searchLanguages('Español').some((l) => l.code === 'es'));
-  assert.equal(REFILL_PACKS.length, 3);
 });
 
 test('rejects CLUB- VIP codes, supports TRANS- wallet issue, token, usage, refill & daily cap', async () => {

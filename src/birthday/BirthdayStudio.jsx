@@ -881,20 +881,22 @@ export default function BirthdayStudio() {
                   {tr('share')}
                 </button>
               </div>
-              <button
-                type="button"
-                className="bs-btn bs-btn-secondary"
-                style={{ width: '100%', justifyContent: 'center', gap: 7, marginTop: 6 }}
-                data-testid="bs-join-video-btn"
-                disabled={voiceBusy}
-                onClick={() => setJoinerOpen(true)}
-              >
-                <Film size={16} />
-                {language === 'my' ? 'နောက်ထပ် ဗီဒီယို ၁ ခုနဲ့ ဆက်မည်' : 'Join with Another Video Clip'}
-              </button>
               <button type="button" className="bs-link" onClick={startExport} disabled={!canExport}>Render again after edits</button>
             </div>
           )}
+
+          <button
+            type="button"
+            className="bs-btn bs-btn-secondary"
+            data-testid="bs-join-video-btn"
+            disabled={voiceBusy || rendering}
+            onClick={() => setJoinerOpen(true)}
+          >
+            <Film size={16} />
+            {exportState.status === 'ready' && exportState.blob
+              ? (language === 'my' ? 'နောက်ထပ် ဗီဒီယို ၁ ခုနဲ့ ဆက်မည်' : 'Join this card with another video')
+              : (language === 'my' ? 'ဗီဒီယို ၂ ခု ဆက်မည်' : 'Join 2 videos into 1 MP4')}
+          </button>
 
           {(() => {
             const activeScene = SCENES.find((s) => s.id === sceneId) || SCENES[0];

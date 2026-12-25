@@ -403,13 +403,11 @@ async function main() {
       && document.documentElement.scrollWidth <= window.innerWidth
       && !document.querySelector('[data-testid="admin-issue-submit"]'))()`);
     check('[owner-page] locked until the password, pre-fills the code form & fits phone', adminOk);
-    await evaluate(`document.querySelector('[data-testid="admin-mode-translate"]').click()`);
-    await sleep(100);
-    const noGift = await evaluate(`!document.querySelector('[data-testid="admin-gift-translate"], [data-testid="admin-issue-submit"]')`);
     await evaluate(`document.querySelector('[data-testid="admin-free-gift"]').click()`);
     await sleep(100);
-    check('[owner-page] Translate minutes need the free gift tick, then a code can be made', noGift
-      && await evaluate(`document.querySelector('[data-testid="admin-gift-translate"]')?.disabled === false`));
+    check('[owner-page] a free VIP code needs a contact and the gift tick, and Translate is gone', await evaluate(`
+      document.querySelector('[data-testid="admin-owner-issue"]').disabled === true && !document.querySelector('[data-testid="admin-mode-translate"]')
+      && !document.querySelector('.own-form').textContent.includes('Translate')`));
   }
 
   {

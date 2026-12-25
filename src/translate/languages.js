@@ -94,9 +94,3 @@ export function searchLanguages(query = '') {
       || l.code.toLowerCase().includes(q),
   );
 }
-
-export const REFILL_PACKS = [
-  { id: 'trans-15', minutes: 15, label: 'Starter · 15 min', price: '$1.49 · 49 THB · 5,000 MMK' },
-  { id: 'trans-60', minutes: 60, label: 'Popular · 60 min', price: '$4.49 · 149 THB · 15,000 MMK' },
-  { id: 'trans-180', minutes: 180, label: 'Pro · 180 min', price: '$11.99 · 399 THB · 40,000 MMK' },
-];

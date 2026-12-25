@@ -328,18 +328,16 @@ export default function PaidPacksSection({ lang = 'en' }) {
           >
             {tr('vip_sign_out')}
           </button>
-          <a
+          {/* The apps have a Worksheets tab, so this spot shows Translate only to someone who already has a code for it. */}
+          {isNativeMobile ? readSavedTranslateCode() && <a
             className="studio-mobile-vip-trans"
-            href={(isNativeMobile ? '../translate/index.html' : '../worksheets/') + '?lang=' + uiLang}
+            href={'../translate/index.html?lang=' + uiLang}
             onClick={(e) => {
-              if (isNativeMobile && openNativeTranslateWeb(readSavedTranslateCode())) {
-                e.preventDefault();
-              }
+              if (openNativeTranslateWeb(readSavedTranslateCode())) e.preventDefault();
             }}
           >
-            {/* The worksheets are a tab in the apps, so this spot stays for people with Translate minutes left. */}
-            {tr(isNativeMobile ? 'vip_need_translate' : 'vip_worksheets')}
-          </a>
+            {tr('vip_translate')}
+          </a> : <a className="studio-mobile-vip-trans" href={'../worksheets/?lang=' + uiLang}>{tr('vip_worksheets')}</a>}
         </div>
       ) : (
         <div className="studio-mobile-vip-tabs" role="tablist" aria-label={my ? 'VIP ရွေးချယ်မှု' : 'VIP options'}>

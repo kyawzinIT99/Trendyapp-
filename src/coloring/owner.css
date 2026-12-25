@@ -102,9 +102,6 @@
 .own-signin > img { border-radius: 18px; }
 .own-signin > p:first-of-type { margin-top: -8px; color: var(--soft); }
 
-.own-kinds { display: inline-flex; gap: 4px; margin-bottom: 16px; padding: 4px; border-radius: 12px; background: #dfe8e4; }
-.own-kinds button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 7px; background: none; color: var(--soft); font: inherit; font-weight: 650; cursor: pointer; }
-.own-kinds button[aria-pressed=true] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgb(20 33 30 / .18); }
 .own-give { display: grid; grid-template-columns: 1fr 340px; align-items: start; gap: 28px; }
 .own-form { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 16px; padding: 24px; }
 .own-form > .own-hint { grid-column: 1 / -1; }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BarChart3, Gift, LogOut, ShieldCheck, Users } from 'lucide-react';
+import { BarChart3, Gift, LogOut, Users } from 'lucide-react';
 import GiveCode from './GiveCode.jsx';
 import MemberSearch from './MemberSearch.jsx';
 import SalesDashboard from './SalesDashboard.jsx';
@@ -30,7 +30,7 @@ function SignIn({ failed, onSignIn }) {
   const length = value.length;
   return (
     <form className="own-signin" onSubmit={(e) => { e.preventDefault(); if (length === 64) onSignIn(value, remember); }}>
-      <ShieldCheck size={26} aria-hidden="true" />
+      <img src="/icon-192.png" alt="" width="72" height="72" />
       <h1>Sign in</h1>
       <p>Your sales and customer details are private.</p>
       <label className="own-field">Admin password
@@ -70,22 +70,21 @@ export default function AdminIssuer() {
   return (
     <div className="own">
       <header className="own-top">
-        <a href="/" className="own-brand">Trendy <span>Owner</span></a>
-        {signedIn && <button type="button" className="own-btn is-quiet" onClick={() => signOut()}><LogOut size={16} aria-hidden="true" /> Sign out</button>}
-      </header>
-      {!signedIn ? <main><SignIn failed={failed} onSignIn={signIn} /></main> : <>
-        <nav className="own-tabs" aria-label="Owner page">
+        <a href="/" className="own-brand"><img src="/icon-192.png" alt="" width="36" height="36" /> Trendy <span>Owner</span></a>
+        {signedIn && <nav className="own-tabs" aria-label="Owner page">
           {TABS.map(([id, label, Icon]) => (
             <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} data-testid={'owner-tab-' + id} onClick={() => setTab(id)}>
-              <Icon size={17} aria-hidden="true" /> {label}
+              <Icon size={18} aria-hidden="true" /> {label}
             </button>))}
-        </nav>
+        </nav>}
+        {signedIn && <button type="button" className="own-btn is-quiet" onClick={() => signOut()}><LogOut size={16} aria-hidden="true" /> Sign out</button>}
+      </header>
+      {!signedIn ? <main><SignIn failed={failed} onSignIn={signIn} /></main> :
         <main>
           {tab === 'sales' && <SalesDashboard adminSecret={secret} onWrongPassword={() => signOut(true)} />}
           {tab === 'give' && <GiveCode adminSecret={secret} onWrongPassword={() => signOut(true)} />}
           {tab === 'members' && <MemberSearch adminSecret={secret} onWrongPassword={() => signOut(true)} />}
-        </main>
-      </>}
+        </main>}
     </div>
   );
 }

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { RefreshCw, Search } from 'lucide-react';
+import { RefreshCw, Search, Star } from 'lucide-react';
 import { adminCheckPayment, ownerSales } from './paidPacks.js';
 import { Contact, day, explain, Tag } from './ownerParts.jsx';
-import { needsHelp, summarizeSales } from './salesSummary.js';
+import { bestBooks, needsHelp, paymentsByDay, summarizeSales } from './salesSummary.js';
 import { formatPrice, PRODUCTS } from '../shop/products.js';
 
 const when = value => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -23,6 +23,32 @@ const use = p => p.product.startsWith('club-')
   : p.downloads ? `Downloaded ${p.downloads} ${p.downloads === 1 ? 'time' : 'times'}` : 'Not downloaded yet';
 
 const Money = ({ list }) => list.length ? list.map(([currency, amount]) => <span key={currency}>{formatPrice({ currency, amount })}</span>) : <span>0</span>;
+
+const Cover = ({ id }) => PRODUCTS[id]?.image
+  ? <img className="own-cover" src={PRODUCTS[id].image} alt="" width="44" height="62" loading="lazy" />
+  : <span className="own-cover is-vip" aria-hidden="true"><Star size={20} /></span>;
+
+const shortDay = date => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+function DayChart({ payments }) {
+  const [picked, setPicked] = useState(null);
+  const days = paymentsByDay(payments);
+  const top = Math.max(...days.map(d => d.count));
+  const total = days.reduce((sum, d) => sum + d.count, 0);
+  const shown = days[picked];
+  return (
+    <figure className="own-chart">
+      <figcaption>Payments, last 30 days
+        <strong>{shown ? `${shown.count} on ${shortDay(shown.date)}` : total ? `${total} in total` : 'None yet'}</strong></figcaption>
+      <div className="own-bars" onMouseLeave={() => setPicked(null)}>
+        {days.map((d, i) => <button key={i} type="button" aria-label={`${shortDay(d.date)}: ${d.count} ${d.count === 1 ? 'payment' : 'payments'}`}
+          onMouseEnter={() => setPicked(i)} onFocus={() => setPicked(i)} onBlur={() => setPicked(null)} onClick={() => setPicked(i)}>
+          {d.count > 0 && <span style={{ height: d.count / top * 100 + '%' }} />}</button>)}
+      </div>
+      <p aria-hidden="true"><span>{shortDay(days[0].date)}</span><span>Today</span></p>
+    </figure>
+  );
+}
 
 function PaymentLookup({ adminSecret, onWrongPassword }) {
   const [ref, setRef] = useState('');
@@ -72,11 +98,22 @@ export default function SalesDashboard({ adminSecret, onWrongPassword }) {
   useEffect(() => { load(); }, [adminSecret]);
 
   const sum = data && summarizeSales(data);
+  const best = data ? bestBooks(data.payments) : [];
   return (
     <section data-testid="admin-sales" aria-label="Sales">
       <div className="own-head">
         <div><h1>Sales</h1>{data && <p>Updated {data.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p>}</div>
         <button type="button" className="own-btn" onClick={load} disabled={busy}><RefreshCw size={16} aria-hidden="true" /> {busy ? 'Loading…' : 'Refresh'}</button>
+        {data && <div className="own-hero">
+          <dl className="own-figures">
+            <div className="is-lead"><dt>Money this month</dt><dd><Money list={sum.month} /></dd></div>
+            <div><dt>All time</dt><dd><Money list={sum.all} /></dd></div>
+            <div><dt>Books sold</dt><dd>{sum.books}</dd></div>
+            <div><dt>Paying VIPs now</dt><dd>{sum.vips}</dd></div>
+          </dl>
+          <DayChart payments={data.payments} />
+          <p className="own-hint">Money from Stripe after refunds, before Stripe fees. Free codes are not counted.</p>
+        </div>}
       </div>
       {error && <p className="own-alert" role="alert">{error}</p>}
       {!data && busy && <p className="own-empty">Loading your sales…</p>}
@@ -84,13 +121,10 @@ export default function SalesDashboard({ adminSecret, onWrongPassword }) {
         {data.testMode && <p className="own-alert">Test mode. These are not real sales.</p>}
         {sum.attention > 0 && <p className="own-alert" role="alert"><strong>Please check:</strong> {sum.attention} paid {sum.attention === 1 ? 'order has' : 'orders have'} a problem, marked in red below.</p>}
         {!data.complete && <p className="own-hint">Only the latest payments are shown, so older ones are not in these totals.</p>}
-        <dl className="own-figures">
-          <div className="is-lead"><dt>This month</dt><dd><Money list={sum.month} /></dd></div>
-          <div><dt>All time</dt><dd><Money list={sum.all} /></dd></div>
-          <div><dt>Books sold</dt><dd>{sum.books}</dd></div>
-          <div><dt>Paying VIPs now</dt><dd>{sum.vips}</dd></div>
-        </dl>
-        <p className="own-hint">Money from Stripe after refunds, before Stripe fees. Free codes are not counted.</p>
+        {best.length > 0 && <>
+          <h2>Best-selling books</h2>
+          <ol className="own-best">{best.map(b => <li key={b.product}><Cover id={b.product} /><div><strong>{nameOf(b.product)}</strong><small>{b.count} sold</small></div></li>)}</ol>
+        </>}
 
         <h2>Paid by customers</h2>
         {data.payments.length === 0 ? <p className="own-empty">No one has paid yet. The first payment will show here.</p> :
@@ -99,7 +133,7 @@ export default function SalesDashboard({ adminSecret, onWrongPassword }) {
             <tbody>{data.payments.map((p, i) => {
               const [label, tone] = status(p);
               return <tr key={p.paidAt + i}>
-                <td data-label="Bought"><strong>{nameOf(p.product)}{p.renewal && ' (renewal)'}</strong><small>{when(p.paidAt)}</small></td>
+                <td data-label="Bought"><div className="own-item"><Cover id={p.product} /><div><strong>{nameOf(p.product)}{p.renewal && ' (renewal)'}</strong><small>{when(p.paidAt)}</small></div></div></td>
                 <td data-label="Customer">{p.name || 'No name given'}<small><Contact value={p.email} empty="No email" /></small></td>
                 <td data-label="Telegram"><Contact value={p.telegram && /^[a-z]/i.test(p.telegram) && !/[./:]/.test(p.telegram) ? '@' + p.telegram : p.telegram} /></td>
                 <td data-label="Paid by">Stripe{p.method && ', ' + (METHODS[p.method] || p.method.replaceAll('_', ' '))}</td>

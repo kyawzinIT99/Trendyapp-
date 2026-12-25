@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPaidPacksHandler } from '../supabase/functions/trendy-paid-packs/handler.js';
-import { summarizeSales } from '../src/coloring/salesSummary.js';
+import { bestBooks, paymentsByDay, summarizeSales } from '../src/coloring/salesSummary.js';
 
 const NOW = new Date('2026-12-25T05:00:00Z');
 const at = iso => Date.parse(iso) / 1000;
@@ -85,4 +85,16 @@ test('long lists are read in pages and a cut list says so', async () => {
 
 test('test-mode payments are refused, not shown as sales', async () => {
   assert.equal((await make({ livemode: false }).call('owner')).status, 502);
+});
+
+test('the 30-day chart and best sellers count only what was paid for', () => {
+  const now = new Date(2026, 11, 25, 12);
+  const pay = (product, daysAgo, refunded = 0) => ({ product, amount: 200, refunded, paidAt: new Date(2026, 11, 25 - daysAgo, 23, 30).toISOString() });
+  const payments = [pay('world-fuji', 0), pay('world-moon', 0), pay('world-fuji', 29), pay('world-fuji', 30), pay('club-monthly', 1), pay('world-reef', 2, 200)];
+  const days = paymentsByDay(payments, now);
+  assert.equal(days.length, 30);
+  assert.deepEqual([days[29].count, days[28].count, days[27].count, days[0].count], [2, 1, 1, 1]);
+  assert.equal(days.reduce((sum, d) => sum + d.count, 0), 5);
+  assert.deepEqual(bestBooks(payments), [{ product: 'world-fuji', count: 3 }, { product: 'world-moon', count: 1 }]);
+  assert.deepEqual(bestBooks([]), []);
 });

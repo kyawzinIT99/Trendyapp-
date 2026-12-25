@@ -48,7 +48,7 @@ export default function MemberSearch({ adminSecret, onWrongPassword }) {
   return (
     <section aria-label="Members">
       <div className="own-head"><div><h1>Members</h1><p>Find a lost VIP code, send it again or pause it.</p></div></div>
-      <form data-testid="admin-member-lookup" onSubmit={(e) => { e.preventDefault(); find(query); }}>
+      <form className="own-find" data-testid="admin-member-lookup" onSubmit={(e) => { e.preventDefault(); find(query); }}>
         <label className="own-field">Name, email, Telegram, phone or code
           <span className="own-row">
             <input data-testid="admin-lookup-input" value={query} maxLength={80} onChange={(e) => setQuery(e.target.value)} />
@@ -58,6 +58,7 @@ export default function MemberSearch({ adminSecret, onWrongPassword }) {
       </form>
       {error && <p className="own-alert" role="alert">{error}</p>}
       {members && (members.length === 0 ? <p className="own-empty">No VIP member found.</p> : <>
+        <h2>{members.length} {members.length === 1 ? 'member' : 'members'} <span>{members.filter(working).length} working now</span></h2>
         <label className="own-check"><input type="checkbox" checked={my} onChange={(e) => setMy(e.target.checked)} /> Add Burmese to the copied message</label>
         <ul className="own-members">{members.map(sub => {
           const paid = sub.channel === 'stripe';
@@ -66,7 +67,8 @@ export default function MemberSearch({ adminSecret, onWrongPassword }) {
             <div className="own-member">
               <div><strong>{sub.memberName || 'No name'}</strong><small><Contact value={paid ? sub.buyerEmail : sub.contact || sub.buyerEmail} empty="No contact" /></small></div>
               <div><code>{sub.memberCode}</code><small>{paid ? 'Paid with Stripe, renews' : 'Free from you, ends'} {day(sub.renewsAt)}</small>
-                {sub.maxDevices > 0 && <small data-testid="admin-places">Organization: {sub.devicesUsed} of {sub.maxDevices} places used</small>}</div>
+                {sub.maxDevices > 0 && <div className="own-places"><small data-testid="admin-places">Organization: {sub.devicesUsed} of {sub.maxDevices} places used</small>
+                  <i aria-hidden="true"><b style={{ width: Math.min(100, sub.devicesUsed / sub.maxDevices * 100) + '%' }} /></i></div>}</div>
               <Tag tone={tone}>{label}</Tag>
               <div className="own-actions">
                 <CopyButton text={buildCustomerReplyMessage({ code: sub.memberCode, isClubMode: true, renewsAt: sub.renewsAt, renews: paid, people: sub.maxDevices, my })}>Copy message</CopyButton>

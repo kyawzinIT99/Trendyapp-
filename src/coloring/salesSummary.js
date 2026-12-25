@@ -15,3 +15,22 @@ export function summarizeSales({ payments, given }, now = new Date()) {
     givenActive: given.filter(g => g.active).length,
   };
 }
+
+const dayKey = d => d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate();
+
+// How many payments arrived on each of the last days, oldest first, in the owner's own time zone.
+export function paymentsByDay(payments, now = new Date(), days = 30) {
+  const counts = new Map();
+  for (const p of payments) counts.set(dayKey(new Date(p.paidAt)), (counts.get(dayKey(new Date(p.paidAt))) || 0) + 1);
+  return Array.from({ length: days }, (_, i) => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1 + i);
+    return { date, count: counts.get(dayKey(date)) || 0 };
+  });
+}
+
+// Books by copies sold. Fully refunded copies do not count.
+export function bestBooks(payments, limit = 5) {
+  const sold = new Map();
+  for (const p of payments) if (!p.product.startsWith('club-') && p.refunded < p.amount) sold.set(p.product, (sold.get(p.product) || 0) + 1);
+  return [...sold].map(([product, count]) => ({ product, count })).sort((a, b) => b.count - a.count).slice(0, limit);
+}

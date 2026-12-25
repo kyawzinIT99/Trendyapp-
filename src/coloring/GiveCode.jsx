@@ -51,6 +51,8 @@ export default function GiveCode({ adminSecret, onWrongPassword }) {
   const [my, setMy] = useState(false);
   const [invoice, setInvoice] = useState(null);
   const club = kind === 'club';
+  // The card drops the code once the form is changed for the next person.
+  const filled = [kind, name, contact, days, people, minutes].join('|');
   const text = issued && (issued.reply ? buildCustomerReplyMessage({ ...issued.reply, my }) : issued.text);
 
   async function create(event) {
@@ -62,10 +64,10 @@ export default function GiveCode({ adminSecret, onWrongPassword }) {
     try {
       if (club) {
         const res = await ownerIssueClubKey({ adminSecret, memberName: name, contact, durationDays: days, maxDevices: people || undefined, confirmNotStripe: true, confirmFreeGift: free });
-        setIssued({ kind, code: res.memberCode, note: `Free VIP${res.maxDevices ? ` for up to ${res.maxDevices} people` : ''}, works until ${day(res.renewsAt)}`, reply: { code: res.memberCode, isClubMode: true, renewsAt: res.renewsAt, people: res.maxDevices } });
+        setIssued({ kind, filled, code: res.memberCode, note: `Free VIP${res.maxDevices ? ` for up to ${res.maxDevices} people` : ''}, works until ${day(res.renewsAt)}`, reply: { code: res.memberCode, isClubMode: true, renewsAt: res.renewsAt, people: res.maxDevices } });
         setFree(false);
       } else {
-        setIssued({ ...await issueTranslate({ secret: adminSecret, minutes, refill, label: name }), gift: free });
+        setIssued({ ...await issueTranslate({ secret: adminSecret, minutes, refill, label: name }), filled, gift: free });
         setFree(false);
       }
     } catch (err) {
@@ -87,6 +89,7 @@ export default function GiveCode({ adminSecret, onWrongPassword }) {
           onClick={() => { setKind(id); setFree(false); setIssued(null); setError(''); }}>{label}</button>)}
       </div>
 
+      <div className="own-give">
       <form className="own-form" onSubmit={create}>
         {club && <label className="own-field">Who is it for
           <select data-testid="admin-people-select" value={people} onChange={(e) => { setPeople(Number(e.target.value)); setFree(false); }}>
@@ -125,6 +128,13 @@ export default function GiveCode({ adminSecret, onWrongPassword }) {
         </div>
         {error && <p className="own-alert" role="alert">{error}</p>}
       </form>
+      <div className="own-pass" aria-hidden="true">
+        <p><img src="/icon-192.png" alt="" width="40" height="40" /> {club ? 'Trendy VIP' : 'Live Translate'}</p>
+        <strong>{name.trim() || (club && people ? 'Organization name' : 'Their name')}</strong>
+        <code>{(issued?.filled === filled && issued.code) || (club ? 'CLUB-••••-••••' : 'TRANS-••••')}</code>
+        <p><span>{club ? DURATIONS.find(([d]) => d === days)[1] : `${minutes} minutes`}</span><span>{club ? `Up to ${people || 3} ${people ? 'people' : 'devices'}` : ''}</span></p>
+      </div>
+      </div>
 
       {issued && <div className="own-result" data-testid="admin-issued-result" aria-live="polite">
         <p>{issued.note}</p>

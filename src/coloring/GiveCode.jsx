@@ -63,7 +63,8 @@ export default function GiveCode({ adminSecret, onWrongPassword }) {
         setIssued({ kind, code: res.memberCode, note: `Free VIP, works until ${day(res.renewsAt)}`, reply: { code: res.memberCode, isClubMode: true, renewsAt: res.renewsAt } });
         setFree(false);
       } else {
-        setIssued(await issueTranslate({ secret: adminSecret, minutes, refill, label: name }));
+        setIssued({ ...await issueTranslate({ secret: adminSecret, minutes, refill, label: name }), gift: free });
+        setFree(false);
       }
     } catch (err) {
       setError(explain(err, onWrongPassword));
@@ -81,7 +82,7 @@ export default function GiveCode({ adminSecret, onWrongPassword }) {
       {mode === 'pack' && <p className="own-note">Books are sold only through Stripe. The customer pays on trendyshop.app and gets the book code by email.</p>}
       <div className="own-kinds" role="group" aria-label="Kind of code">
         {KINDS.map(([id, label]) => <button key={id} type="button" aria-pressed={kind === id} data-testid={'admin-mode-' + id} disabled={busy}
-          onClick={() => { setKind(id); setIssued(null); setError(''); }}>{label}</button>)}
+          onClick={() => { setKind(id); setFree(false); setIssued(null); setError(''); }}>{label}</button>)}
       </div>
 
       <form className="own-form" onSubmit={create}>
@@ -100,7 +101,7 @@ export default function GiveCode({ adminSecret, onWrongPassword }) {
         </label>
         {!club && <>
           <label className="own-field">Add to an old code (optional) <input value={refill} maxLength={20} placeholder="TRANS-…" onChange={(e) => setRefill(e.target.value)} /></label>
-          {!asked && <>
+          {!asked && !free && <>
             <label className="own-field">How they paid
               <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}><option value="">Choose one</option><option value="qr">QR or bank transfer</option><option value="manual">Cash</option></select>
             </label>
@@ -108,10 +109,10 @@ export default function GiveCode({ adminSecret, onWrongPassword }) {
           </>}
         </>}
         <div className="own-send">
-          {club ? <>
-            <label className="own-check"><input type="checkbox" data-testid="admin-free-gift" checked={free} disabled={busy} onChange={(e) => setFree(e.target.checked)} /> This is a free gift. The person has not paid.</label>
-            <button type="submit" className="own-btn is-main" data-testid="admin-owner-issue" disabled={busy || !free || !contact.trim()}><KeyRound size={16} aria-hidden="true" /> {busy ? 'Making the code…' : 'Make free VIP code'}</button>
-          </> : asked ? <p className="own-hint">No payment is confirmed for this request, so no code can be made here.</p>
+          <label className="own-check"><input type="checkbox" data-testid="admin-free-gift" checked={free} disabled={busy} onChange={(e) => setFree(e.target.checked)} /> This is a free gift. The person has not paid.</label>
+          {club ? <button type="submit" className="own-btn is-main" data-testid="admin-owner-issue" disabled={busy || !free || !contact.trim()}><KeyRound size={16} aria-hidden="true" /> {busy ? 'Making the code…' : 'Make free VIP code'}</button>
+            : free ? <button type="submit" className="own-btn is-main" data-testid="admin-gift-translate" disabled={busy}><KeyRound size={16} aria-hidden="true" /> {busy ? 'Making the code…' : 'Make free Translate code'}</button>
+            : asked ? <p className="own-hint">This person has not paid. Tick the free gift box if you want to give the minutes free.</p>
             : <button type="submit" className="own-btn is-main" data-testid="admin-issue-submit" disabled={busy || !paidBy || !ref.trim()}><KeyRound size={16} aria-hidden="true" /> {busy ? 'Making the code…' : 'Payment received, make the code'}</button>}
         </div>
         {error && <p className="own-alert" role="alert">{error}</p>}
@@ -121,7 +122,7 @@ export default function GiveCode({ adminSecret, onWrongPassword }) {
         <p>{issued.note}</p>
         <code>{issued.code}</code>
         {issued.kind === 'club' && <EmailCode key={issued.code} adminSecret={adminSecret} code={issued.code} contact={contact} />}
-        <h2>Or send this message yourself</h2>
+        <h2>{issued.kind === 'club' ? 'Or send this message yourself' : 'Send this message to the person'}</h2>
         {issued.reply && <label className="own-check"><input type="checkbox" checked={my} onChange={(e) => setMy(e.target.checked)} /> Add Burmese to the message</label>}
         <textarea className="admin-reply-preview" readOnly rows={14} value={text} aria-label="Message for the customer" />
         <div className="own-actions">
@@ -129,9 +130,9 @@ export default function GiveCode({ adminSecret, onWrongPassword }) {
           <CopyButton text={issued.code}>Copy code only</CopyButton>
           <a className="own-btn" href={buildTelegramPrefillUrl(text)} target="_blank" rel="noopener noreferrer"><Send size={16} aria-hidden="true" /> Open Telegram</a>
           {issued.kind === 'translate' && <>
-            <button type="button" className="own-btn" data-testid="admin-create-invoice-btn" onClick={() => setInvoice({ open: true, data: {
+            {!issued.gift && <button type="button" className="own-btn" data-testid="admin-create-invoice-btn" onClick={() => setInvoice({ open: true, data: {
               status: 'pending', currency: 'MMK', customerName: name, customerContact: contact, paymentMethod: paidBy === 'manual' ? 'Cash' : 'QR / Bank transfer', referenceCode: ref.trim(),
-              items: [{ id: 'item-1', description: `Trendy Live Translate AI (${minutes} min)`, qty: 1, unitPrice: Math.round(minutes * (10000 / 60)) }] } })}><FileText size={16} aria-hidden="true" /> Create invoice</button>
+              items: [{ id: 'item-1', description: `Trendy Live Translate AI (${minutes} min)`, qty: 1, unitPrice: Math.round(minutes * (10000 / 60)) }] } })}><FileText size={16} aria-hidden="true" /> Create invoice</button>}
             {isEmail(contact.trim()) && <a className="own-btn" href={`mailto:${encodeURIComponent(contact.trim())}?subject=${encodeURIComponent('Your Trendy Live Translate code')}&body=${encodeURIComponent(text)}`}><Mail size={16} aria-hidden="true" /> Open email</a>}
           </>}
         </div>

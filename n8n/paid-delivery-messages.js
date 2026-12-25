@@ -31,6 +31,11 @@ const products = {
   'world-axolotls': ['Axolotl Fiesta', 'book'],
   'world-lemurs': ['Lemur Island', 'book'],
   'world-kiwis': ['Kiwis on Tour', 'book'],
+  'world-capybaras': ['Capybara Spa Day', 'book'],
+  'world-hedgehogs': ['Hedgehog Wood', 'book'],
+  'world-otters': ['Otter Bay', 'book'],
+  'world-sloths': ['The Slow Sloth Club', 'book'],
+  'world-redpandas': ['Red Panda Peak', 'book'],
 };
 const text = v => typeof v === 'string' ? v.trim() : '';
 const esc = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');

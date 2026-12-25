@@ -75,6 +75,8 @@ function render(gift, lang) {
   <meta property="og:type" content="article">
   <meta property="og:image" content="${origin}/cover-${gift.id}.jpg">
   <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/stories.css">
 </head>
 <body data-story="${gift.id}" data-paired="${paired}">

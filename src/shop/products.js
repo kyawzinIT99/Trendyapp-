@@ -38,6 +38,11 @@ export const PRODUCTS = {
   'world-axolotls': book('axolotls', 'Axolotl Fiesta', 'မက္ကဆီကို ပွဲတော်', 'Xochimilco, Mexico City', 32),
   'world-lemurs': book('lemurs', 'Lemur Island', 'မာဒါဂတ်စကာ လီမာကျွန်း', 'Morondava, Madagascar', 32),
   'world-kiwis': book('kiwis', 'Kiwis on Tour', 'ကီဝီငှက်လေးများ ခရီးသွားမယ်', 'Waitomo, New Zealand', 32),
+  'world-capybaras': book('capybaras', 'Capybara Spa Day', 'ကာပီဘာရာ ရေပူစမ်း', 'The Pantanal, Brazil', 32),
+  'world-hedgehogs': book('hedgehogs', 'Hedgehog Wood', 'ဖြူကောင်လေးများရဲ့ တောအုပ်', 'The New Forest, England', 32),
+  'world-otters': book('otters', 'Otter Bay', 'ဖျံလေးများရဲ့ ပင်လယ်အော်', 'Vancouver Island, Canada', 32),
+  'world-sloths': book('sloths', 'The Slow Sloth Club', 'ဖြည်းဖြည်းလေး စလော့ကလပ်', 'Monteverde, Costa Rica', 32),
+  'world-redpandas': book('redpandas', 'Red Panda Peak', 'ပန်ဒါနီလေးများရဲ့ တောင်ထိပ်', 'The Himalaya, Nepal', 32),
   'cozy-cute-bold-easy': {
     kind: 'pack', currency: 'thb', amount: 6900, image: '/previews/cozy-cute-bold-easy-1.webp',
     en: 'Cozy & Cute Bold & Easy Pack', my: 'ချစ်စရာ Cozy & Cute ဆေးခြယ်စာအုပ်',
@@ -57,7 +62,7 @@ export const CLUB_PRODUCTS = ['club-monthly', 'club-yearly'];
 // Printable books on real sale. The server keeps its own list and refuses anything else.
 export const BOOKS_ON_SALE = ['cozy-cute-bold-easy', 'world-lanterns', 'world-bagan', 'world-fuji', 'world-reef', 'world-moon',
   'world-penguins', 'world-safari', 'world-pyramids', 'world-paris', 'world-rainforest',
-  'world-dinosaurs', 'world-dragons', 'world-pandas', 'world-tulips', 'world-peacocks', 'world-unicorns', 'world-mermaids', 'world-koalas', 'world-cats', 'world-alps', 'world-llamas', 'world-reindeer', 'world-axolotls', 'world-lemurs', 'world-kiwis'];
+  'world-dinosaurs', 'world-dragons', 'world-pandas', 'world-tulips', 'world-peacocks', 'world-unicorns', 'world-mermaids', 'world-koalas', 'world-cats', 'world-alps', 'world-llamas', 'world-reindeer', 'world-axolotls', 'world-lemurs', 'world-kiwis', 'world-capybaras', 'world-hedgehogs', 'world-otters', 'world-sloths', 'world-redpandas'];
 
 export function formatPrice({ currency, amount, interval }, my = false) {
   const value = amount / 100;

@@ -36,9 +36,9 @@
   min-height: 44px; font-weight: 600;
 }
 .studio-home svg { flex: none; }
-.studio-home svg:not(.studio-brand svg) { width: 19px; height: 19px; }
+.studio-home svg { width: 19px; height: 19px; }
 .studio-home .studio-brand { font-size: 29px; font-weight: 800; gap: 7px; }
-.studio-brand svg { color: var(--green); }
+.trendy-mark { display: block; flex: none; }
 .studio-top nav { gap: 32px; }
 .studio-top nav a:nth-child(1) svg { color: var(--green); }
 .studio-top nav a:nth-child(2) svg { color: #356eb6; }
@@ -1392,7 +1392,9 @@ html, body {
   .studio-top .studio-back { padding: 0 11px 0 8px; font-size: 14px; gap: 5px; }
   .studio-back + .studio-brand span { display: none; }
 }
-@media (max-width: 400px) { .studio-back + .studio-brand { display: none; } }
+/* No room beside the back button on the narrowest phones. Burmese words are longer. */
+@media (max-width: 350px) { .studio-back + .studio-brand { display: none; } }
+@media (max-width: 385px) { html[lang=my] .studio-back + .studio-brand { display: none; } }
 
 /* ── Clean Storybooks Section (Filter Pills + Accordion + Phone/Tablet Grid) ── */
 .studio-buddy-accordion {

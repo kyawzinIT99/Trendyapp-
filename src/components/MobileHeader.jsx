@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogOut, User, Tag, Gift, Cake, Palette, BookOpen, Pencil, Globe
 } from 'lucide-react';
+import trendyMark from '../assets/trendy-mark.png';
 import { LANGS, useI18n } from '../services/i18n.jsx';
 
 export function MobileHeader({
@@ -66,7 +67,7 @@ export function MobileHeader({
             <Menu size={21} />
           </button>
           <button className="store-brand" type="button" onClick={() => onSelectTab?.('home')} aria-label="Trendy Home">
-            <span className="trendy-brand-orb">{bookShop ? <Palette size={31} strokeWidth={2.4}/> : <Sparkles size={19} />}</span>
+            <img className="trendy-mark" src={trendyMark} width="36" height="36" alt="" />
             <span className="user-name">{user && !bookShop ? t('header.hello', { name: displayName }) : 'Trendy'}</span>
           </button>
         </div>
@@ -175,9 +176,7 @@ export function MobileHeader({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12, borderBottom: '1px solid rgba(28,25,23,0.08)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <div className="trendy-brand-orb" style={{ width: 34, height: 34, borderRadius: 10 }}>
-                  {bookShop ? <Palette size={21} /> : <Sparkles size={17} color="#6366f1" />}
-                </div>
+                <img className="trendy-mark" src={trendyMark} width="36" height="36" alt="" />
                 <div>
                   <div style={{ fontSize: '0.98rem', fontWeight: 900, letterSpacing: '-0.03em', color: '#1c1917' }}>Trendy</div>
                   <div style={{ fontSize: '0.68rem', color: '#57534e' }}>

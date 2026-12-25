@@ -8,8 +8,7 @@
 }
 .book-store .header-user {gap:14px}
 .book-store .store-menu,.book-store .user-name {color:var(--ink);letter-spacing:0}
-.book-store .store-brand .trendy-brand-orb {background:none;width:auto}
-.book-store .store-brand .trendy-brand-orb svg {color:var(--jade)}
+.trendy-mark {display:block;flex:none}
 .book-store .editorial-header .search-input-box {background:#f4f6f7 !important;border:1px solid #e3e8ea !important}
 .book-store .search-input-box input::placeholder {color:#637080}
 .book-store .lang-switch-btn.on {background:var(--jade)}
@@ -161,7 +160,7 @@ body:has(.bs-dialog[open]) {overflow:hidden}
   .bs-label {font-size:1rem}
 }
 @media(max-width:374px) {
-  .book-store .store-brand .trendy-brand-orb {display:none}
+  .book-store .store-brand .trendy-mark {width:30px;height:30px}
   .book-store .editorial-header .header-actions .icon-btn-round {width:32px;height:32px}
   .bs-grid {grid-template-columns:minmax(0,1fr)}
   .bs-stage {aspect-ratio:1.12}

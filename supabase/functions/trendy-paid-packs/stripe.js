@@ -11,7 +11,8 @@ const book = slug => ({ kind:'pack', currency:'usd', amount:200, page:'/',
 const LIVE_BOOKS = ['cozy-cute-bold-easy', 'world-lanterns', 'world-bagan', 'world-fuji', 'world-reef', 'world-moon',
   'world-penguins', 'world-safari', 'world-pyramids', 'world-paris', 'world-rainforest',
   'world-dinosaurs', 'world-dragons', 'world-pandas', 'world-tulips', 'world-peacocks', 'world-unicorns', 'world-mermaids', 'world-koalas', 'world-cats', 'world-alps',
-  'world-llamas', 'world-reindeer', 'world-axolotls', 'world-lemurs', 'world-kiwis'];
+  'world-llamas', 'world-reindeer', 'world-axolotls', 'world-lemurs', 'world-kiwis',
+  'world-capybaras', 'world-hedgehogs', 'world-otters', 'world-sloths', 'world-redpandas'];
 // The only products a checkout can be started for. Amounts are in minor units.
 export const CHECKOUT_PRODUCTS = {
   'world-lanterns': book('lanterns'),
@@ -39,6 +40,11 @@ export const CHECKOUT_PRODUCTS = {
   'world-axolotls': book('axolotls'),
   'world-lemurs': book('lemurs'),
   'world-kiwis': book('kiwis'),
+  'world-capybaras': book('capybaras'),
+  'world-hedgehogs': book('hedgehogs'),
+  'world-otters': book('otters'),
+  'world-sloths': book('sloths'),
+  'world-redpandas': book('redpandas'),
   'cozy-cute-bold-easy': { kind:'pack', currency:'thb', amount:6900, page:'/coloring/', file:'packs/cozy-cute-bold-easy.pdf' },
   'shop-school-commercial-pack': { kind:'pack', currency:'thb', amount:10000, page:'/coloring/', file:'packs/shop-school-commercial-pack.pdf' },
   'club-monthly': { kind:'club', currency:'usd', amount:1000, interval:'month', page:'/coloring/' },
@@ -47,7 +53,7 @@ export const CHECKOUT_PRODUCTS = {
 
 // Books that come as two files: A4 is the pack's own file, A5 sits beside it.
 export function a5PathFor(pack) {
-  const world = /^world-(lanterns|bagan|fuji|reef|moon|penguins|safari|pyramids|paris|rainforest|dinosaurs|dragons|pandas|tulips|peacocks|unicorns|mermaids|koalas|cats|alps|llamas|reindeer|axolotls|lemurs|kiwis)$/.exec(pack.id);
+  const world = /^world-(lanterns|bagan|fuji|reef|moon|penguins|safari|pyramids|paris|rainforest|dinosaurs|dragons|pandas|tulips|peacocks|unicorns|mermaids|koalas|cats|alps|llamas|reindeer|axolotls|lemurs|kiwis|capybaras|hedgehogs|otters|sloths|redpandas)$/.exec(pack.id);
   if (world && pack.storage_path.replace(/-\d{8}(?=\.pdf$)/, '') === 'world/' + world[1] + '-A4.pdf') return pack.storage_path.replace('-A4', '-A5');
   return pack.id === 'cozy-cute-bold-easy' && /^packs\/cozy-cute-bold-easy(-\d{8})?\.pdf$/.test(pack.storage_path)
     ? pack.storage_path.replace(/\.pdf$/, '-A5.pdf') : null;

@@ -129,13 +129,6 @@ body {
 }
 
 .store-menu { width: 36px; flex: none; }
-.store-brand .trendy-brand-orb {
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  box-shadow: none;
-}
-.store-brand .trendy-brand-orb svg { color: #222917; }
 
 .editorial-header .user-name {
   font-size: 1.46rem;
@@ -1623,21 +1616,6 @@ html[data-telegram-mini-app="true"] .screen-scroll-view {
 
 .signin-logo-orb svg {
   color: #171914 !important;
-}
-
-.trendy-brand-orb {
-  background: linear-gradient(145deg, #c4f05b, #93ca2e);
-  color: #6366f1;
-  box-shadow: 0 6px 18px rgba(169, 221, 53, 0.34);
-  border: 1px solid rgba(147, 202, 46, 0.45);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.trendy-brand-orb svg {
-  color: #6366f1;
 }
 
 .signin-card {

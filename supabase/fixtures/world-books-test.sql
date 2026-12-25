@@ -27,7 +27,12 @@ values
   ('world-reindeer','Reindeer Lights','ဖင်လန်က သမင်လေးများ',32,'/shop-books/reindeer-1.jpg','world/reindeer-A4.pdf',true),
   ('world-axolotls','Axolotl Fiesta','မက္ကဆီကို ပွဲတော်',32,'/shop-books/axolotls-1.jpg','world/axolotls-A4.pdf',true),
   ('world-lemurs','Lemur Island','မာဒါဂတ်စကာ လီမာကျွန်း',32,'/shop-books/lemurs-1.jpg','world/lemurs-A4.pdf',true),
-  ('world-kiwis','Kiwis on Tour','ကီဝီငှက်လေးများ ခရီးသွားမယ်',32,'/shop-books/kiwis-1.jpg','world/kiwis-A4.pdf',true);
+  ('world-kiwis','Kiwis on Tour','ကီဝီငှက်လေးများ ခရီးသွားမယ်',32,'/shop-books/kiwis-1.jpg','world/kiwis-A4.pdf',true),
+  ('world-capybaras','Capybara Spa Day','ကာပီဘာရာ ရေပူစမ်း',32,'/shop-books/capybaras-1.jpg','world/capybaras-A4.pdf',true),
+  ('world-hedgehogs','Hedgehog Wood','ဖြူကောင်လေးများရဲ့ တောအုပ်',32,'/shop-books/hedgehogs-1.jpg','world/hedgehogs-A4.pdf',true),
+  ('world-otters','Otter Bay','ဖျံလေးများရဲ့ ပင်လယ်အော်',32,'/shop-books/otters-1.jpg','world/otters-A4.pdf',true),
+  ('world-sloths','The Slow Sloth Club','ဖြည်းဖြည်းလေး စလော့ကလပ်',32,'/shop-books/sloths-1.jpg','world/sloths-A4.pdf',true),
+  ('world-redpandas','Red Panda Peak','ပန်ဒါနီလေးများရဲ့ တောင်ထိပ်',32,'/shop-books/redpandas-1.jpg','world/redpandas-A4.pdf',true);
 
 insert into public.paid_packs
   (id, title_en, title_my, price_thb, page_count, cover_path, storage_path, active)

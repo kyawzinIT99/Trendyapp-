@@ -1,8 +1,9 @@
 import { pictureCard } from './painted.js';
 import { useEffect, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, BookPlus, Download, Eye, Film, Palette, Paintbrush, Send, ShoppingBag,
+  ArrowLeft, ArrowRight, BookPlus, Download, Eye, Film, Paintbrush, Send, ShoppingBag,
 } from 'lucide-react';
+import trendyMark from '../assets/trendy-mark.png';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
 import { gifts, storyPath, sources } from '../gift/offers.js';
 import { isPictureFree, isStoryFree, useClubAccess } from '../services/clubAccess.js';
@@ -230,7 +231,7 @@ export default function StudioHome() {
       <div className="studio-width">
         <div className="studio-home-links">
           {!isNativeMobile && <a className="studio-back" href="/" data-testid="back-to-main"><ArrowLeft aria-hidden="true" />{tStudio(uiLang, 'main_page')}</a>}
-          <a className="studio-brand" aria-label="Trendy" href={isNativeMobile ? pageFile + '?lang=' + uiLang : '/'}><Palette size={28} strokeWidth={2.4} /><span>Trendy</span></a>
+          <a className="studio-brand" aria-label="Trendy" href={isNativeMobile ? pageFile + '?lang=' + uiLang : '/'}><img className="trendy-mark" src={trendyMark} width="36" height="36" alt="" /><span>Trendy</span></a>
         </div>
         <div className="studio-links">
           <StudioLangPicker lang={uiLang} onChange={(next) => setUiLang(next)} />

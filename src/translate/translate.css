@@ -56,15 +56,6 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   gap: 10px;
   text-decoration: none;
 }
-.tr-logo-mark {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #38bdf8, #6366f1);
-  color: #ffffff;
-}
 .tr-brand strong {
   display: block;
   font-size: 0.96rem;

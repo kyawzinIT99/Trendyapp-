@@ -98,6 +98,13 @@ export function isSessionValid(session, nowMs = Date.now()) {
   return Number.isFinite(renewsMs) && renewsMs > nowMs;
 }
 
+// The server ends a refunded or cancelled pass at once. With no connection, a paid pass keeps
+// working for a week (never past its renewal date, which isSessionValid checks).
+export const OFFLINE_CLUB_MS = 7 * 24 * 60 * 60 * 1000;
+export function shouldEndClubSession(session, httpStatus, nowMs = Date.now()) {
+  return [403, 404].includes(httpStatus) || !(nowMs - session.checkedAt < OFFLINE_CLUB_MS);
+}
+
 export function isLocalClubPreview() {
   if (!import.meta.env?.DEV) return false;
   if (typeof window === 'undefined' || !window.location) return false;
@@ -256,7 +263,7 @@ export function useClubAccess() {
         }
       } catch (err) {
         if (active && readClubSession()?.memberCode === current.memberCode &&
-          ([403, 404].includes(err.status) || Date.now() - current.checkedAt >= 300000)) clearClubSession();
+          shouldEndClubSession(current, err.status)) clearClubSession();
       }
     };
     refresh();

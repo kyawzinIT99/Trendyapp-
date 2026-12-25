@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeftRight, Check, ChevronDown, Copy, Globe, KeyRound, Languages,
+  ArrowLeftRight, Check, ChevronDown, Copy, Globe, KeyRound,
   Mic, MicOff, Search, Trash2, Volume2, Wallet, X,
 } from 'lucide-react';
 import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
+import trendyMark from '../assets/trendy-mark.png';
 import { LANGUAGES, REFILL_PACKS, getLanguage, searchLanguages } from './languages.js';
 import { createLiveTranslateSession } from './translateClient.js';
 import { openNativeTranslateWeb } from '../services/nativeDownload.js';
@@ -385,7 +386,7 @@ export default function TranslateStudio() {
         )}
         {isAppEmbed ? (
           <div className="tr-brand">
-            <span className="tr-logo-mark"><Languages size={18} /></span>
+            <img src={trendyMark} width="36" height="36" alt="" />
             <span>
               <strong>Trendy Translate</strong>
               <small>{LANGUAGES.length} languages · Real-time AI</small>
@@ -393,7 +394,7 @@ export default function TranslateStudio() {
           </div>
         ) : (
           <a href="../" className="tr-brand">
-            <span className="tr-logo-mark"><Languages size={18} /></span>
+            <img src={trendyMark} width="36" height="36" alt="" />
             <span>
               <strong>Trendy Translate</strong>
               <small>{LANGUAGES.length} languages · Real-time AI</small>

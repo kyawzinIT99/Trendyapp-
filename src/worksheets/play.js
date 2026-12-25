@@ -1,6 +1,7 @@
 // The rules for playing a worksheet on screen. Only right moves are kept, so a page is done when it is full.
-export const SOLVE = new Set(['words', 'maze', 'count', 'dots', 'match', 'story']);
-export const goal = ({ type, puzzle, scenes }) => ({ words: () => puzzle.answers.length, maze: () => 1, count: () => 8, dots: () => puzzle.points.length, match: () => 5, story: () => scenes.length })[type]?.() ?? 0;
+export const SOLVE = new Set(['words', 'maze', 'count', 'dots', 'match', 'story', 'secret', 'spot', 'sudoku', 'cards']);
+export const goal = ({ type, puzzle, scenes }) => ({ words: () => puzzle.answers.length, maze: () => 1, count: () => 8, dots: () => puzzle.points.length, match: () => 5, story: () => scenes.length,
+  secret: () => puzzle.cells.length, spot: () => puzzle.changes.length, sudoku: () => puzzle.empty.length, cards: () => puzzle.pairs.length })[type]?.() ?? 0;
 export function score(sheet, moves) {
   if (sheet.type === 'maze') return moves.at(-1) === sheet.puzzle.w * sheet.puzzle.h - 1 ? 1 : 0;
   return moves.length;

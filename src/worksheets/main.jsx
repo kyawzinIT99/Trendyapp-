@@ -9,7 +9,8 @@ import { storyPath } from '../gift/offers.js';
 import { saveBlobFile } from '../services/nativeDownload.js';
 import { readStudioLang, saveStudioLang, STUDIO_LANGS } from '../services/studioLocale.js';
 import Player from './Player.jsx';
-import { ANSWERS, buildSheets, list, MAX_NAMES, NAME_LENGTH } from './build.js';
+import { ANSWERS, buildSheets, forPlaying, list, MAX_NAMES, NAME_LENGTH } from './build.js';
+import { memoryCards, pictureSudoku, secretPicture, SHELVES, spotDifference } from './games.js';
 import { DOTS, dotToDot, matching, MAX_WORDS, maze, mirror, counting, storyOrder, STORY_PLOTS, STORY_SCENES, wordSearch } from './puzzles.js';
 import { drawSheet, loadPictures, sheetsToPdf } from './sheets.js';
 import { say } from './words.js';
@@ -19,8 +20,8 @@ const APP = import.meta.env.VITE_MOBILE_APP === '1';
 const FILE = APP ? 'index.html' : '';
 const ASKED = new URLSearchParams(location.search);
 const STORIES = storyThemes(Object.fromEntries(PICTURES.map(p => [p.artId, p]))).map(s => ({ ...s, id: s.id.slice(6) })).filter(s => STORY_PLOTS[s.id]).map(s => ({ id: s.id, name: s.label, chapters: s.pages.map(p => ({ artId: p.artId, story: p.story })) }));
-const TYPES = ['book', 'story', 'birthday', 'dots', 'mirror', 'match', 'trace', 'words', 'maze', 'count'];
-const FILES = { book: 'activity-book', story: 'story-order', birthday: 'birthday-page', dots: 'dot-to-dot', mirror: 'other-half', match: 'matching', trace: 'name-tracing', words: 'word-search', maze: 'maze', count: 'counting' };
+const TYPES = ['book', 'mini', 'secret', 'spot', 'cards', 'story', 'sudoku', 'dots', 'mirror', 'birthday', 'match', 'words', 'maze', 'trace', 'count'];
+const FILES = { book: 'activity-book', story: 'story-order', birthday: 'birthday-page', dots: 'dot-to-dot', mirror: 'other-half', match: 'matching', trace: 'name-tracing', words: 'word-search', maze: 'maze', count: 'counting', secret: 'secret-picture', spot: 'spot-the-difference', sudoku: 'picture-sudoku', cards: 'memory-cards', mini: 'fold-up-book' };
 // A name typed on the Birthday page comes along in this tab.
 const FROM_BIRTHDAY = (() => { try { const v = JSON.parse(sessionStorage.getItem('trendy_ws_child')); return { name: typeof v?.name === 'string' ? v.name : '', age: v?.age >= 1 && v.age <= 12 ? Math.floor(v.age) : 0 }; } catch { return { name: '', age: 0 }; } })();
 const newSeed = () => Math.floor(Math.random() * 1e9);
@@ -30,8 +31,9 @@ function levels(type, t) {
   const hints = {
     book: [age('4–5'), age('5–6'), age('7+')], words: [t('l_across'), t('l_diag'), t('l_back')], maze: [age('4–5'), age('6–7'), age('8+')], count: [age('3–4'), age('4–5'), age('5–6')],
     story: Object.values(STORY_SCENES).map(n => t('n_scenes', { n })), dots: Object.values(DOTS).map(n => t('n_dots', { n })), match: [age('3–4'), age('4–5'), age('5–7')], mirror: [age('4–5'), age('6–7'), age('8+')],
+    secret: [age('4–5'), age('6–7'), age('8+')], spot: Object.values(SHELVES).map(s => t('p_spot_n', { n: s[2] })), sudoku: ['4 × 4', '4 × 4', '6 × 6'], cards: [age('3–4'), age('4–5'), age('5–7')],
   }[type];
-  const own = { count: [5, 9, 12].map(n => t('to_n', { n })), match: [t('l_shadow'), t('l_number'), t('l_word')], mirror: [t('l_trace'), t('l_grid'), t('l_none')] }[type] || names;
+  const own = { count: [5, 9, 12].map(n => t('to_n', { n })), match: [t('l_shadow'), t('l_number'), t('l_word')], mirror: [t('l_trace'), t('l_grid'), t('l_none')], secret: [t('l_numbers'), t('l_sums'), t('l_times')], cards: [t('l_same'), t('l_number'), t('l_word')] }[type] || names;
   return ['easy', 'medium', 'hard'].map((id, i) => [id, own[i], hints[i]]);
 }
 
@@ -53,13 +55,15 @@ function samples(lang) {
     dots: { type: 'dots', lang, puzzle: dotToDot('medium', 1, 'rocket') }, mirror: { type: 'mirror', lang, puzzle: { art: 'butterfly', help: 'grid' } }, match: { type: 'match', lang, puzzle: matching('easy', 8) },
     trace: { type: 'trace', lang, word: name }, words: { type: 'words', lang, level: 'easy', title: '', puzzle: wordSearch(list(say(lang, 'd_words')).slice(0, 5), 'easy', 4) },
     maze: { type: 'maze', lang, puzzle: maze('easy', 7) }, count: { type: 'count', lang, puzzle: counting('easy', 5) },
+    secret: { type: 'secret', lang, answers: true, puzzle: secretPicture('easy', 2, 'chick') }, spot: { type: 'spot', lang, puzzle: spotDifference('easy', 3) }, sudoku: { type: 'sudoku', lang, puzzle: pictureSudoku('easy', 4) },
+    cards: { type: 'cards', lang, word: name, puzzle: memoryCards('easy', 6) }, mini: { type: 'leaf', lang, word: name, n: 0 },
   };
 }
 
 // Where each worksheet carries on in the rest of Trendy.
 function nextStep(type, story, lang) {
   const paint = ['go_paint', `../coloring/${FILE}?paint=1&lang=${lang}`], draw = ['go_draw', `../coloring/${FILE}?draw=1&lang=${lang}`], birthday = ['go_birthday', `../birthday/${FILE}?lang=${lang}`], stories = ['go_stories', `../coloring/${FILE}?view=stories&lang=${lang}`];
-  return { book: [birthday, stories], story: [['go_story', storyPath({ id: story.id }, lang) + FILE], paint], birthday: [birthday, paint], dots: [draw, paint], mirror: [draw, paint], match: [paint, stories], trace: [stories, draw], words: [stories, paint], maze: [paint, stories], count: [paint, stories] }[type];
+  return { book: [birthday, stories], story: [['go_story', storyPath({ id: story.id }, lang) + FILE], paint], birthday: [birthday, paint], dots: [draw, paint], mirror: [draw, paint], match: [paint, stories], trace: [stories, draw], words: [stories, paint], maze: [paint, stories], count: [paint, stories], secret: [paint, draw], spot: [stories, paint], sudoku: [paint, draw], cards: [birthday, stories], mini: [stories, draw] }[type];
 }
 
 function WorksheetMaker() {
@@ -92,7 +96,7 @@ function WorksheetMaker() {
   const skipped = type === 'words' ? wordSearch(list(words), level, 1).skipped : [];
   const reset = () => { setAt(0); setMessage(null); };
   const type_ = key => event => { const { value } = event.target; setTyped(v => ({ ...v, [key]: value })); reset(); };
-  const person = type === 'book' || type === 'birthday', plain = type === 'trace' || type === 'birthday';
+  const aged = type === 'book' || type === 'birthday', person = aged || type === 'cards' || type === 'mini', plain = type === 'trace' || type === 'birthday' || type === 'mini';
   const paperName = paper === 'a4' ? 'A4' : 'US Letter';
 
   function choose(id) {
@@ -127,9 +131,9 @@ function WorksheetMaker() {
         {type === 'trace' && <label className="ws-field">{t('names')}
           <textarea data-testid="ws-names" rows={6} value={names} onChange={type_('names')} spellCheck="false" />
           <small>{list(names).length > MAX_NAMES ? t('names_many', { n: MAX_NAMES }) : list(names).some(n => [...n].length > NAME_LENGTH) ? t('names_long', { n: NAME_LENGTH }) : t('names_h')}</small></label>}
-        {person && <div className="ws-pair">
+        {person && <div className={aged ? 'ws-pair' : undefined}>
           <label className="ws-field">{t('child')} <input data-testid="ws-child" value={child} maxLength={NAME_LENGTH} onChange={type_('child')} autoComplete="off" /></label>
-          <label className="ws-field">{t('age')} <select value={age} onChange={e => { setAge(Number(e.target.value)); setMessage(null); }}>{Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label>
+          {aged && <label className="ws-field">{t('age')} <select value={age} onChange={e => { setAge(Number(e.target.value)); setMessage(null); }}>{Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label>}
         </div>}
         {(type === 'story' || type === 'book') && <label className="ws-field">{t('story')}
           <select data-testid="ws-story-pick" value={story.id} onChange={e => { setStoryId(e.target.value); setMessage(null); }}>{STORIES.map(s => <option key={s.id} value={s.id}>{lang === 'my' ? s.name.my : s.name.en}</option>)}</select>
@@ -167,7 +171,7 @@ function WorksheetMaker() {
         </div>
       </section>
     </main>
-    {playing && <Player sheets={sheets.filter(s => !s.answers)} start={sheets[page]?.answers ? 0 : page} lang={lang} onClose={() => setPlaying(false)} />}
+    {playing && <Player sheets={forPlaying(sheets)} start={sheets[page]?.answers || type === 'mini' ? 0 : page} lang={lang} onClose={() => setPlaying(false)} />}
     <MobileTabBar active="worksheets" lang={lang} basePrefix="../" />
   </>;
 }

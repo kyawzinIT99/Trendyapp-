@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { counting, DOT_ART, DOTS, dotToDot, findAll, matching, maze, MAZE_SIZES, splitLetters, STORY_PLOTS, STORY_SCENES, storyOrder, WORD_ART, wordSearch } from '../src/worksheets/puzzles.js';
-import { buildSheets } from '../src/worksheets/build.js';
+import { FOLDING, HUES, LEAVES, memoryCards, pictureSudoku, SECRET_SIZE, secretPicture, SECRETS, SHELVES, spotDifference, TOYS, waysToFinish } from '../src/worksheets/games.js';
+import { buildSheets, forPlaying } from '../src/worksheets/build.js';
 import { done, foundWord, letterLine, mazeMove } from '../src/worksheets/play.js';
 import { ART_NAMES, KEYS, LANGUAGES, rowOf, say } from '../src/worksheets/words.js';
 import { isStoryFree } from '../src/services/clubAccess.js';
@@ -112,7 +113,7 @@ test('the activity book is made for the child, in every language', () => {
   for (const lang of LANGUAGES) for (const level of ['easy', 'medium', 'hard']) {
     const child = say(lang, 'd_names').split('\n')[0];
     const book = buildSheets({ type: 'book', lang, child, age: 5, level, story, seed: 9, answers: true });
-    assert.equal(book.filter(p => !p.answers).length, 11);
+    assert.equal(book.filter(p => !p.answers).length, 14);
     const words = book.find(p => p.type === 'words').puzzle;
     assert.ok(words.answers.some(a => a.label === child), lang + ' name is hidden in the word search'); assert.deepEqual(words.skipped, []);
   }
@@ -136,4 +137,51 @@ test('playing a word search finds words from either end', () => {
     assert.equal(foundWord(puzzle, letterLine(from, to, n)), i); assert.equal(foundWord(puzzle, letterLine(to, from, n)), i);
   });
   assert.equal(foundWord(puzzle, [[0, 0]]), -1);
+});
+test('every square of a secret picture has the right answer for its colour', () => {
+  for (const [name, rows] of Object.entries(SECRETS)) { const all = rows.split(' '); assert.equal(all.length, SECRET_SIZE, name); for (const row of all) { assert.equal(row.length, SECRET_SIZE, name + ' ' + row); assert.ok([...row].every(c => HUES[c]), row); } }
+  for (const art of Object.keys(SECRETS)) for (const level of ['easy', 'medium', 'hard']) for (let seed = 1; seed <= 20; seed += 1) {
+    const { cells, key, sums } = secretPicture(level, seed, art);
+    assert.equal(new Set(key.map(k => k.total)).size, key.length); assert.equal(sums.length, SECRET_SIZE ** 2);
+    sums.forEach((sum, i) => {
+      const [a, b] = sum.split(/[+×]/).map(Number), value = sum.includes('+') ? a + b : sum.includes('×') ? a * b : a;
+      assert.equal(value, key.find(k => k.hue === cells[i]).total, sum); if (b !== undefined) assert.ok(a > 0 && b > 0);
+    });
+  }
+});
+test('spot the difference has exactly the promised changes', () => {
+  for (const level of ['easy', 'medium', 'hard']) for (let seed = 1; seed <= 100; seed += 1) {
+    const { first, second, changes } = spotDifference(level, seed), [rows, cols, n] = SHELVES[level];
+    assert.equal(first.length, rows * cols); assert.equal(second.length, rows * cols); assert.equal(changes.length, n);
+    first.forEach((toy, i) => assert.equal(JSON.stringify(toy) !== JSON.stringify(second[i]), changes.includes(i)));
+    for (const shelf of [first, second]) { assert.equal(new Set(shelf.map(t => t.art)).size, shelf.length); assert.ok(shelf.every(t => TOYS.includes(t.art))); }
+  }
+});
+test('every picture sudoku has one way to finish it', () => {
+  for (const level of ['easy', 'medium', 'hard']) for (let seed = 1; seed <= 40; seed += 1) {
+    const { n, bw, bh, cells, solution, empty, art } = pictureSudoku(level, seed);
+    assert.equal(new Set(art).size, n); assert.ok(empty.length >= n); assert.equal(waysToFinish(cells, n, bw, bh), 1);
+    cells.forEach((v, i) => assert.ok(v === null || v === solution[i]));
+    for (let k = 0; k < n; k += 1) {
+      assert.equal(new Set(solution.slice(k * n, k * n + n)).size, n); assert.equal(new Set(solution.filter((_, i) => i % n === k)).size, n);
+      assert.equal(new Set(solution.filter((_, i) => Math.floor(Math.floor(i / n) / bh) * bh + Math.floor(i % n / bw) === k)).size, n);
+    }
+  }
+});
+test('memory cards come in pairs, one of them with the name', () => {
+  for (const level of ['easy', 'medium', 'hard']) for (let seed = 1; seed <= 50; seed += 1) {
+    const { pairs, order } = memoryCards(level, seed);
+    assert.equal(order.length, 12); assert.equal(pairs.filter(p => p.name).length, 1); assert.equal(new Set(pairs.map(p => p.art)).size, 6); assert.equal(new Set(pairs.map(p => p.n)).size, 6);
+    pairs.forEach((_, i) => assert.deepEqual(order.filter(c => c.pair === i).map(c => c.side).sort(), [0, 1]));
+  }
+});
+test('the fold-up book folds into the right order', () => {
+  // After the cut and the folds, the panels follow each other along the bottom row and back along the top.
+  const loop = [...FOLDING.bottom, ...[...FOLDING.top].reverse()], cover = loop.indexOf(0);
+  assert.deepEqual(loop.map((_, i) => loop[(cover + i) % 8]), [0, 1, 2, 3, 4, 5, 6, 7]); assert.equal(LEAVES.length, 8);
+  // The cover has to be on an outside corner, or it ends up inside the book.
+  assert.equal(FOLDING.bottom[3], 0);
+  const sheets = buildSheets({ type: 'mini', lang: 'en', child: 'Mia' });
+  assert.deepEqual(sheets.map(s => s.type), ['mini', 'fold']); assert.deepEqual(forPlaying(sheets).map(s => s.n), [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(buildSheets({ type: 'mini', lang: 'en', child: ' ' }), []);
 });

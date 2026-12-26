@@ -4,6 +4,7 @@ import { drawIllustration } from '../coloring/illustrations.js';
 import { HUES } from './games.js';
 import { done, foundWord, goal, letterLine, mazeMove, score, SOLVE } from './play.js';
 import { drawPip } from './ink.js';
+import { hushPip, pipSaysWellDone, preparePip, wakePip } from './pipVoice.js';
 import { drawSheet, loadPictures, pictureUrl } from './sheets.js';
 import { ART_NAMES, say } from './words.js';
 
@@ -65,7 +66,7 @@ export default function Player({ sheets, start, lang, onClose }) {
   const base = useRef(null), pen = useRef(null), live = useRef(null), box = useRef(null);
   const sheet = sheets[at], { type, puzzle } = sheet, solve = SOLVE.has(type);
   const { moves, strokes } = pages[at] || EMPTY, finished = done(sheet, moves);
-  const celebrate = () => { cheered.current.add(at); setParty(n => n + 1); };
+  const celebrate = () => { cheered.current.add(at); setParty(n => n + 1); pipSaysWellDone(); };
   useEffect(() => { if (finished && !cheered.current.has(at)) celebrate(); if (!finished && solve) cheered.current.delete(at); }, [finished, at]);
   useEffect(() => { if (!party) return undefined; const wait = setTimeout(() => setParty(0), 4200); return () => clearTimeout(wait); }, [party]);
   const using = solve ? tool : tool === 'solve' ? COLOURS[3] : tool;
@@ -76,6 +77,7 @@ export default function Player({ sheets, start, lang, onClose }) {
   const wrong = () => setNote(t('p_wrong'));
   const go = to => { setAt(to); setParty(0); pick('solve'); setHue(0); setOpen([]); setPad(null); setNote(''); setLayout(null); };
 
+  useEffect(() => { preparePip(); return hushPip; }, []);
   useEffect(() => {
     const overflow = document.body.style.overflow, from = document.activeElement;
     document.body.style.overflow = 'hidden'; box.current.focus();
@@ -202,7 +204,7 @@ export default function Player({ sheets, start, lang, onClose }) {
   }[type]?.();
   const whole = type === 'cover' || type === 'award' || type === 'leaf';
 
-  return <div className="play" role="dialog" aria-modal="true" aria-label={t('play')} ref={box} tabIndex={-1} onKeyDown={e => { if (e.key === 'Escape') onClose(); }} data-testid="ws-player">
+  return <div className="play" role="dialog" aria-modal="true" aria-label={t('play')} ref={box} tabIndex={-1} onPointerDownCapture={wakePip} onKeyDown={e => { wakePip(); if (e.key === 'Escape') onClose(); }} data-testid="ws-player">
     <div className="play-bar">
       <button type="button" aria-label={t('p_close')} data-testid="play-close" onClick={onClose}><X /></button>
       <span className="play-pages"><button type="button" aria-label={t('prev')} disabled={at === 0} onClick={() => go(at - 1)}><ChevronLeft /></button>

@@ -8,6 +8,7 @@ import './bookshop.css';
 import BuyPanel from './BuyPanel.jsx';
 import { canBuy, LIVE_CHECKOUT, TEST_CHECKOUT, useCheckout } from './checkout.js';
 import { formatPrice, PRODUCTS } from './products.js';
+import { PICTURES } from '../coloring/catalog.js';
 import StudioShowcase, { findShowcase } from './StudioShowcase.jsx';
 import { isTelegramMiniApp, openExternalUrl } from '../services/telegramMiniApp.js';
 
@@ -36,18 +37,20 @@ const COZY_PACK = {id:'cozy-cute-pack',slug:'cozy-cute-bold-easy',product:'cozy-
   category_slug:'colour',paid:true,inVip:true,size:'A4 + A5',pages:36,place:'Full colouring book',sample:'/samples/cozy-cute-sample.pdf',
   description:'A colour cover and 35 bold, easy pictures to colour, for personal use at home.',
   previews:[1,2,3,4].map(n=>'/previews/cozy-cute-bold-easy-'+n+'.webp')};
-const CAST = ['char-chill-capybara','town-bakery','cafe-books','char-bubble-axolotl','cafe-teapot','char-skate-shiba','moon-kite','future-crystal-train'];
 export const books = [
-  COSY,
   ...originals.map(b => ({...b, paid:true, size:'A4 + A5', pages:b.pages || 24,
     previews:(b.look||[1,5,16,14]).map(n=>'/shop-books/'+b.slug+'-'+n+'.jpg')})),
   COZY_PACK,
+  COSY,
   ...editions.map(([slug,name,category_slug,size,pages,description,inside])=>({
     id:slug,slug,name,category_slug,size,pages,description,
     previews:[1,2,inside].map(n=>'/previews/'+slug+'-'+n+'.webp'),
     href:slug==='lantern-valley'?'/lantern-valley-en-my.pdf':(slug.startsWith('colour-together')?'/':'/books/')+slug+'.pdf',
   })),
 ];
+
+// One tap from the welcome opens this free picture.
+const FIRST_PAINTING = PICTURES.findIndex(p => p.artId === 'char-chill-capybara') + 1;
 
 const productOf = book => book.product || 'world-'+book.slug;
 const priceOf = (book,my) => formatPrice(PRODUCTS[productOf(book)],my);
@@ -175,13 +178,25 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
     const words=[b.name,b.description,b.size,b.place,b.category_slug,b.product?'':b.paid?'drawing painting classroom':'free', 'pdf'].join(' ').toLowerCase();
     return query.toLowerCase().replaceAll('color','colour').split(/\s+/).every(term=>words.includes(term));
   });
-  const showHero=tab==='home' && !query && (filter==='all'||filter==='painting');
+  const showHero=tab==='home' && !query && filter==='all';
   const shown=tab==='home' ? findShowcase(query,filter) : null;
   const nothing=!filtered.length && !shown?.foundPictures.length && !shown?.foundStories.length;
   const title={home:my?'ပန်းချီစာအုပ်ဆိုင်':'Creative bookshop',saved:my?'သိမ်းထားသော စာအုပ်များ':'Saved books',
     trending:"Pip's World books",promotions:my?'အခမဲ့ စာအုပ်များ':'Free books'}[tab];
   return <section className="bs">
     {notice && <p className="bs-notice" role="status">{notice}</p>}
+    {showHero && <section className="bs-hero" aria-labelledby="bs-hero-name">
+      <div className="bs-hero-text">
+        <h2 id="bs-hero-name">Trendy Pip</h2>
+        <strong>{my?'ကြယ်တစ်ပွင့်။ မိသားစုတစ်စု။':'One star. One family.'}</strong>
+        <p>{my?'ကလေးများအတွက် အခမဲ့ ပုံပြင်များနှင့် ဆေးခြယ်ပုံများ':'Free stories and painting for children.'}</p>
+        <div className="bs-hero-actions">
+          <a href={'/coloring/?paint=1&lang='+(my?'my':'en')+'&theme=all-pictures&scene='+FIRST_PAINTING}><Brush size={18}/>{my?'အခမဲ့ ဆေးခြယ်မယ်':'Paint free'}</a>
+          <button onClick={()=>document.getElementById('shop-books')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}><BookOpen size={18}/>{my?'Pip စာအုပ်များ':"Pip's books"}</button>
+        </div>
+      </div>
+      <img src="/trendy-family.webp" alt={my?'Trendy Pip မိသားစု':'The Trendy Pip family'} width="880" height="465" fetchPriority="high"/>
+    </section>}
     <div className="bs-lead">
       <div>
         <h1>{title}</h1>
@@ -200,26 +215,11 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
       <BookOpen size={32}/><h2>{tab==='saved'?'No saved books here yet':'No matching books'}</h2>
       <button className="bs-action" onClick={()=>{setFilter('all');onHome()}}>Browse all books</button>
     </div>}
-    {showHero && <section className="bs-hero" aria-labelledby="bs-hero-name">
-      <button className="bs-hero-cover" onClick={()=>setSelected(COSY)} aria-label={'Preview '+COSY.name}>
-        <img src="/painted/cosy-world-1.webp" alt={COSY.name} width="800" height="1167"/>
-      </button>
-      <div className="bs-hero-text">
-        <h2 id="bs-hero-name">{COSY.name}</h2>
-        <p>{my?'ပုံ ၈ ပုံ၊ ပြီးစီးပုံ နမူနာများနှင့် အရောင်စပ်နည်း':COSY.description}</p>
-        <div className="bs-hero-actions">
-          <a href="/shop-books/paint-the-cosy-world-sample-A4.pdf" onClick={openPdf} download><Download size={18}/>{my?'အခမဲ့ နမူနာ':'Free sample'}</a>
-          <button onClick={()=>setSelected(COSY)}><BookOpen size={18}/>{my?'ဖတ်ကြည့်ရန်':'Look inside'}</button>
-        </div>
-        <small>{my?'မကြာမီ':'Full book coming soon'} · {COSY.pages} {my?'မျက်နှာ':'pages'} · {COSY.size} PDF</small>
-      </div>
-      <div className="bs-hero-art">{CAST.map(id=><img key={id} src={'/painted/'+id+'.webp'} alt="" width="720" height="720"/>)}</div>
-    </section>}
     {[true,false].map(paid=>{
-      const group=filtered.filter(b=>!!b.paid===paid && !(b.soon && showHero));
+      const group=filtered.filter(b=>!!b.paid===paid);
       const pictures=!paid && tab==='home' && <StudioShowcase key="pictures" my={my} query={query} filter={filter}/>;
       if(!group.length)return pictures||null;
-      return [pictures,<section className="bs-collection" key={String(paid)}>
+      return [pictures,<section className="bs-collection" key={String(paid)} id={paid?'shop-books':undefined}>
         <h2 className={paid?'bs-pip':undefined}>{paid && <img src="/pip.webp" alt="" width="404" height="374"/>}{paid ? (my?'ကမ္ဘာတစ်ဝန်း ပန်းချီခရီး':"Pip's World books"+(group.some(b=>b.product)?' and Cozy & Cute':'')) : (my?'အခမဲ့ စာအုပ်များ':'Free library')}</h2>
         <div className="bs-grid">{group.map((b,i)=>{
           const saved=favorites.has(b.id);

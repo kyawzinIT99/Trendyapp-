@@ -174,30 +174,135 @@ export function measureFace(rough, points, widthAt) {
   if (widthAt && widthAt(mouthY) < neck * 1.55) for (let y = mouthY; y < end + tall * 0.9; y += Math.max(1, tall / 120)) if (widthAt(y) > neck * 1.6) { shoulder = y; break; }
   return { top, chin: end, cx: (a[0] + b[0]) / 2, head: rough?.head || wide * 1.12, wide, neck, neckX: seen && rough?.neckX != null && Math.abs(rough.neckX - chin[0]) < wide * 0.2 ? rough.neckX : (a[0] + b[0] + chin[0] * 2) / 4, shoulder, jaw, mouthY, eyeY: (eyes[0][1] + eyes[1][1]) / 2 };
 }
-/** Takes the colour of the old wall out of the thin edge around a person. d = the cut person, whole = the full photo. Pixels inside the person, and edge pixels without any wall in them, stay as they are. size = the height of a finished photo in these pixels, rim (if given) receives only the changed pixels. */
-export function cleanEdge(d, whole, w, h, size = h, rim = null) {
-  const n = w * h, A = new Float32Array(n), thin = Math.max(2, Math.round(size * 0.005)), far = Math.max(5, Math.round(size * 0.016));
+/** Finds the border of light clothes in front of a light wall, where the first cut-out is only a guess. Seen from the middle of the chest the shoulders and the
+ * collar are one line around; the line that fits the photo best is found as a whole, so one weak spot cannot make a step. Changes alpha (0-255) in place;
+ * held (0-255 for each pixel) says where the line is certain, so that later steps leave it alone.
+ * chin, cx, tall (brow to chin) in pixels. Nothing is done where the wall has a pattern or where the clothes are easy to see anyway. Returns the number of directions it settled. */
+export function clothesEdge(rgba, alpha, w, h, { chin, cx, tall }, held = null) {
+  const oy = Math.min(h - 2, chin + tall * 0.5), ox = cx, band = Math.round(tall * 0.13), step = Math.max(0.5, tall / 640), N = Math.round(band / step), far = Math.round(tall * 0.16 / step);
+  const px = (x, y, c) => { const i = (Math.min(h - 1, Math.max(0, Math.round(y))) * w + Math.min(w - 1, Math.max(0, Math.round(x)))) * 4; return rgba[i + c]; };
+  const inside = (x, y) => x >= 0 && x < w - 0.5 && y >= 0 && y < h - 0.5, count = 260;
+  if (oy <= chin || !inside(ox, oy)) return 0;
+  let settled = 0;
+  for (const side of [-1, 1]) {
+    // From a little below level up to beside the jaw.
+    const from = -0.5, to = 1.2, rays = [];
+    for (let n = 0; n < count; n += 1) {
+      const t = from + (to - from) * n / (count - 1), ux = Math.cos(t) * side, uy = -Math.sin(t); let first = -1;
+      for (let r = tall * 1.7; r > tall * 0.3; r -= step) { const x = ox + ux * r, y = oy + uy * r; if (inside(x, y) && alpha[Math.round(y) * w + Math.round(x)] > 127) { first = r; break; } }
+      const y = oy + uy * first, x = ox + ux * first;
+      // Where the clothes leave the picture there is no border to find.
+      if (first < 0 || !inside(x + ux * 2, y + uy * 2) || y < chin - tall * 0.3) { rays.push(null); continue; }
+      const out = []; for (let m = N + 1; m <= N + far; m += 1) { const u = ox + ux * (first + m * step), v = oy + uy * (first + m * step); if (inside(u, v) && alpha[Math.round(v) * w + Math.round(u)] < 30) out.push([px(u, v, 0), px(u, v, 1), px(u, v, 2), u, v]); }
+      rays.push({ ux, uy, first, out: out.length < far * 0.4 ? null : out });
+    }
+    const seen = rays.filter((q) => q?.out); if (seen.length < 12) continue;
+    // Light falls off along a wall: how much, per pixel to the side and per pixel down, for each colour.
+    const spots = seen.flatMap((q) => q.out.filter((_, n) => n % 6 === 0)), mean = [0, 1, 2, 3, 4].map((c) => spots.reduce((a, v) => a + v[c], 0) / spots.length); let xx = 1, yy = 1, xy = 0; const cx3 = [0, 0, 0], cy3 = [0, 0, 0];
+    for (const v of spots) { const a = v[3] - mean[3], b = v[4] - mean[4]; xx += a * a; yy += b * b; xy += a * b; for (let c = 0; c < 3; c += 1) { cx3[c] += a * (v[c] - mean[c]); cy3[c] += b * (v[c] - mean[c]); } }
+    const det = xx * yy - xy * xy, lean = [0, 1, 2].map((c) => (det > xx * yy * 0.02 ? [(cx3[c] * yy - cy3[c] * xy) / det, (cy3[c] * xx - cx3[c] * xy) / det] : [0, 0]).map((v) => between(v, -24 / tall, 24 / tall)));
+    for (const q of seen) {
+      const flat = q.out.map((v) => [0, 1, 2].map((c) => v[c] - lean[c][0] * v[3] - lean[c][1] * v[4]));
+      q.wall = [0, 1, 2].map((c) => flat.map((v) => v[c]).sort((a, b) => a - b)[flat.length >> 1]);
+      q.noise = flat.map((v) => Math.hypot(v[0] - q.wall[0], v[1] - q.wall[1], v[2] - q.wall[2])).sort((a, b) => a - b)[Math.floor(flat.length * 0.65)];
+    }
+    // Walls next to each other are alike: a calmer guess from the neighbours, further away where there are none.
+    const calm = rays.map((q, n) => { if (!q) return null; for (const d of [5, 20, 60]) { const near = rays.slice(Math.max(0, n - d), n + d + 1).filter((v) => v?.wall); if (near.length > 2) return { wall: [0, 1, 2].map((c) => near.map((v) => v.wall[c]).sort((a, b) => a - b)[near.length >> 1]), noise: near.map((v) => v.noise).sort((a, b) => a - b)[near.length >> 1] }; } return null; });
+    const size = N * 2 + 1, costs = [], trust = [], off3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), mid3 = (list) => [0, 1, 2].map((c) => list.map((v) => v[c]).sort((a, b) => a - b)[list.length >> 1]);
+    const wallAt = (n, x, y) => [0, 1, 2].map((c) => calm[n].wall[c] + lean[c][0] * x + lean[c][1] * y);
+    // The clothes a little further in. Only clothes that look much like the wall need this help, and only a calm wall can give it.
+    rays.forEach((q, n) => { if (!calm[n]) return; const list = []; for (let r = q.first - band * 1.5; r < q.first - band * 0.35; r += step * 2) list.push([0, 1, 2].map((c) => px(ox + q.ux * r, oy + q.uy * r, c))); q.cloth = mid3(list); });
+    const dressed = rays.map((q, n) => (q?.cloth ? [q.cloth, off3(q.cloth, wallAt(n, ox + q.ux * q.first, oy + q.uy * q.first)), calm[n].noise] : null)).filter(Boolean), half = (list) => list.sort((a, b) => a - b)[list.length >> 1];
+    if (!dressed.length || half(dressed.map((v) => v[1])) > 62 || seen.filter((q) => q.noise < 6).length < seen.length * 0.6) continue;
+    const cloth = mid3(dressed.filter((v) => v[1] < 80).map((v) => v[0]));
+    rays.forEach((q, n) => {
+      if (!calm[n]) { costs.push(null); trust.push(0); return; }
+      // A groove or a soft shadow on the wall is a small step; the clothes are a bigger one.
+      const { wall, noise } = calm[n], edge = wallAt(n, ox + q.ux * q.first, oy + q.uy * q.first), limit = Math.max(3.4, noise * 1.5, Math.min(12, 0.4 * Math.min(off3(q.cloth, edge), off3(cloth, edge)))), diff = new Float32Array(size + 1), seenHere = new Uint8Array(size + 1), sx = -q.uy, sy = q.ux;
+      for (let m = 0; m <= size; m += 1) {
+        // Three neighbours along the border together, against grain.
+        const r = q.first + (m - N) * step, v = [0, 0, 0]; for (const a of [-1.3, 0, 1.3]) for (let c = 0; c < 3; c += 1) v[c] += px(ox + q.ux * r + sx * a * step * 1.6, oy + q.uy * r + sy * a * step * 1.6, c) / 3;
+        const u = ox + q.ux * r, z = oy + q.uy * r; seenHere[m] = inside(u, z) ? 1 : 0;
+        diff[m] = Math.hypot(...[0, 1, 2].map((c) => v[c] - wall[c] - lean[c][0] * u - lean[c][1] * z));
+      }
+      // Everything inside the line should differ from the wall, everything outside should not.
+      const cost = new Float32Array(size), gain = (m) => (seenHere[m] ? between((diff[m] - limit) / limit, -1, 1) : 0); let sum = 0;
+      for (let m = size - 1; m >= 0; m -= 1) { if (m < size - 1) sum += gain(m + 1); const e = m > 1 && m < size - 1 && seenHere[m + 1] ? Math.abs(diff[m - 1] - diff[m + 1]) / limit : 0; cost[m] = sum - between(e, 0, 2) * 1.2 + Math.abs(m - N) * 0.02; }
+      // So far only the outside counts; now take away the good inside.
+      let all = 0; for (let m = 0; m < size; m += 1) { all += gain(m); cost[m] -= all; }
+      costs.push(cost); trust.push(between((9 - noise) / 4, 0, 1)); q.diff = diff; q.here = seenHere; q.limit = limit;
+    });
+    // Believed only where clothes really begin at the line and only wall is left outside it.
+    const sure = (n) => {
+      const q = rays[n], m = (q.at - q.first) / step + N, list = []; for (let r = q.at - tall * 0.024; r < q.at - tall * 0.006; r += step) list.push([0, 1, 2].map((c) => px(ox + q.ux * r, oy + q.uy * r, c)));
+      const at = mid3(list), gap = off3(at, wallAt(n, ox + q.ux * q.at, oy + q.uy * q.at)), own = Math.min(off3(at, cloth), off3(at, q.cloth)); let wall = 0, all = 0;
+      for (let k = Math.ceil(m + tall * 0.006 / step); k < size; k += 1) if (q.here[k]) { all += 1; wall += q.diff[k] < q.limit * 1.35 ? 1 : 0; }
+      return between((78 - gap) / 30, 0, 1) * between((gap * 1.5 + 5 - own) / 6, 0, 1) * (all < 4 ? 1 : between((wall / all - 0.72) / 0.16, 0, 1));
+    };
+    // The best line through all directions; it may move, but not jump.
+    for (let a = 0; a < count;) {
+      if (!costs[a]) { a += 1; continue; }
+      let b = a; while (b + 1 < count && costs[b + 1]) b += 1;
+      const back = []; let line = Float32Array.from(costs[a]);
+      for (let n = a + 1; n <= b; n += 1) {
+        const next = new Float32Array(size), go = new Int8Array(size), shift = (rays[n].first - rays[n - 1].first) / step, reach = 6;
+        for (let m = 0; m < size; m += 1) { let best = Infinity; for (let j = -reach; j <= reach; j += 1) { const p = Math.round(m + shift) + j; if (p < 0 || p >= size) continue; const v = line[p] + Math.abs(j) * 0.55 + j * j * 0.08; if (v < best) { best = v; go[m] = j; } } next[m] = Math.min(best, 1e8) + costs[n][m]; }
+        back.push([go, shift]); line = next;
+      }
+      let m = line.indexOf(Math.min(...line)); const at = new Float32Array(count);
+      for (let n = b; n >= a; n -= 1) { at[n] = rays[n].first + (m - N) * step; if (n > a) { const [go, shift] = back[n - a - 1]; m = between(Math.round(m + shift) + go[m], 0, size - 1); } }
+      for (let n = a; n <= b; n += 1) { let sum = 0, all = 0; for (let j = -3; j <= 3; j += 1) if (n + j >= a && n + j <= b) { const k = 4 - Math.abs(j); sum += at[n + j] * k; all += k; } rays[n].at = sum / all; rays[n].trust = trust[n] * sure(n) * (a === 0 || !rays[a - 1] ? 1 : between((n - a) / 6, 0, 1)); }
+      a = b + 1;
+    }
+    // One odd direction between good ones follows them; a good one between odd ones does not count.
+    const calmer = rays.map((q, n) => { if (!q) return 0; const near = rays.slice(Math.max(0, n - 4), n + 5).filter(Boolean).map((v) => v.trust || 0).sort((a, b) => a - b); return near[near.length >> 1]; });
+    rays.forEach((q, n) => { if (q?.at) { q.trust = calmer[n]; q.at -= tall / 560; if (q.trust > 0.5) settled += 1; } });
+    // Where the shoulder line leaves the picture at the side, everything below it up to that side is still clothes.
+    const low = rays.findIndex((q) => q?.trust > 0.5), gone = (r, n) => { const t = from + (to - from) * n / (count - 1), x = ox + Math.cos(t) * side * r; return x < 2 || x > w - 3; };
+    if (low > 0 && gone(rays[low].at + tall * 0.012, low)) for (let n = low - 1; n >= 0; n -= 1) { const t = from + (to - from) * n / (count - 1), out = (side < 0 ? ox : w - ox) / Math.cos(t); if (oy - Math.sin(t) * out > h) break; rays[n] = { at: out + 4, trust: 1 }; }
+    for (let y = Math.max(0, Math.floor(chin - tall * 0.3)); y < h; y += 1) for (let x = side < 0 ? 0 : Math.ceil(ox); x < (side < 0 ? ox : w); x += 1) {
+      const dx = (x - ox) * side, dy = oy - y, t = (Math.atan2(dy, dx) - from) / (to - from) * (count - 1), n = Math.floor(t); if (n < 0 || n >= count - 1) continue;
+      const p = rays[n], q = rays[n + 1]; if (!p?.trust || !q?.trust) continue;
+      const f = t - n, at = p.at + (q.at - p.at) * f, r = Math.hypot(dx, dy), off = r - at, trusted = (p.trust + (q.trust - p.trust) * f) * between((band * 1.5 - Math.abs(off)) / (band * 0.3), 0, 1); if (!trusted) continue;
+      // How steep the line is here decides how wide its soft border is in this direction.
+      const slope = (q.at - p.at) / ((to - from) / (count - 1)) / at, soft = 1.5 * Math.hypot(1, slope), i = y * w + x;
+      alpha[i] += (255 * between(0.5 - off / soft, 0, 1) - alpha[i]) * trusted; if (held) held[i] = Math.max(held[i], 255 * trusted);
+    }
+  }
+  return settled;
+}
+/** A soft cut-out: at the border every pixel is a mix of the person and the wall, and this finds how much is person, so single hairs stay and no hard steps are left.
+ * d = RGBA with the first cut-out as alpha (changed in place), size = height of the finished photo in these pixels, rim = RGBA that gets the clean colours of the border. */
+export function softEdge(d, w, h, size, rim = null, loose = 1, held = null) {
+  const n = w * h, A = new Float32Array(n), band = Math.max(4, Math.round(size * 0.016 * loose)), thin = Math.max(2, Math.round(size * 0.004));
   for (let i = 0; i < n; i += 1) A[i] = d[i * 4 + 3] / 255;
-  const deep = boxMean(A, w, h, thin), list = [];
-  for (let i = 0; i < n; i += 1) if (d[i * 4 + 3] > 0 && deep[i] < 0.96) list.push(i);
+  const B = boxMean(A, w, h, band), T = boxMean(A, w, h, thin), list = [];
+  for (let i = 0; i < n; i += 1) if (B[i] > 0.02 && B[i] < 0.995 && T[i] < 0.995) list.push(i);
   if (!list.length) return 0;
-  // The colour of the person just inside the edge, and of the wall just outside it.
-  const near = (keep) => { const K = Float32Array.from({ length: n }, (_, i) => (keep(i) ? 1 : 0)), k = boxMean(K, w, h, far); return { k, c: [0, 1, 2].map((c) => boxMean(K.map((v, i) => v * whole[i * 4 + c]), w, h, far)) }; };
-  const own = near((i) => deep[i] > 0.985), wall = near((i) => deep[i] < 0.01);
+  // Colours that are certain: of the person just inside the border, of the wall just outside. Near ones count first, wider ones only where there are none.
+  const means = (sure) => [band, band * 3].map((r) => { const K = new Float32Array(n); for (let i = 0; i < n; i += 1) K[i] = sure(i) ? 1 : 0; const k = boxMean(K, w, h, r), c = [0, 1, 2].map((q) => { const v = new Float32Array(n); for (let i = 0; i < n; i += 1) v[i] = K[i] * d[i * 4 + q]; return boxMean(v, w, h, r); }); return (i) => (k[i] > 0.01 ? [c[0][i] / k[i], c[1][i] / k[i], c[2][i] / k[i]] : null); });
+  const own = means((i) => T[i] > 0.985 && B[i] < 0.999), wall = means((i) => T[i] < 0.004 && A[i] < 0.01);
   let changed = 0;
   for (const i of list) {
-    if (own.k[i] < 0.004 || wall.k[i] < 0.004) continue;
-    const P = own.c.map((c) => c[i] / own.k[i]), Q = wall.c.map((c) => c[i] / wall.k[i]), v = P.map((x, c) => x - Q[c]), gap = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
-    if (gap < 900) continue; // wall and person look the same: nothing to see
-    const f = ((d[i * 4] - Q[0]) * v[0] + (d[i * 4 + 1] - Q[1]) * v[1] + (d[i * 4 + 2] - Q[2]) * v[2]) / gap;
-    if (f > 0.9 || f < -0.35) continue;
-    // Only a mix of the two: something else at the edge, such as a grey hair or an earring, is left alone.
-    const off = Math.hypot(...v.map((x, c) => d[i * 4 + c] - Q[c] - x * f)), sure = between((40 - off) / 20, 0, 1), part = Math.max(0, f);
-    const much = between((0.96 - deep[i]) / 0.12, 0, 1) * sure; if (!much) continue;
-    // What is mostly wall becomes see-through; what is mostly person gets the colour of the person.
-    d[i * 4 + 3] *= 1 - much * (1 - between((part - 0.08) / 0.6, 0, 1));
-    for (let c = 0; c < 3; c += 1) { d[i * 4 + c] += (P[c] - d[i * 4 + c]) * (0.9 - part) / (1 - part) * much; if (rim) rim[i * 4 + c] = d[i * 4 + c]; }
-    if (rim) rim[i * 4 + 3] = 255;
+    const c = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]], Q = wall[0](i) || wall[1](i); if (!Q) continue;
+    let best = null;
+    for (const P of [own[0](i), own[1](i)]) {
+      if (!P) continue;
+      const v = [P[0] - Q[0], P[1] - Q[1], P[2] - Q[2]], gap = v[0] * v[0] + v[1] * v[1] + v[2] * v[2]; if (gap < 1100) continue;
+      const part = ((c[0] - Q[0]) * v[0] + (c[1] - Q[1]) * v[1] + (c[2] - Q[2]) * v[2]) / gap, off = Math.hypot(c[0] - Q[0] - v[0] * part, c[1] - Q[1] - v[1] * part, c[2] - Q[2] - v[2] * part);
+      if (!best || off < best.off) best = { P, part, off, gap };
+    }
+    if (!best) continue;
+    const beyond = 1 - between((-best.part * Math.sqrt(best.gap) - 9) / 9, 0, 1); // lighter than the wall while the person is darker: not a mix
+    // Sure when wall and person differ and the pixel really is a mix of the two; a pattern on the wall is not.
+    const sure = between((Math.sqrt(best.gap) - 33) / 35, 0, 1) * between((best.off > 0 && best.part > 0.9 ? 90 : 46) - best.off, 0, 22) / 22 * (A[i] > 0.5 ? beyond : 1) * (held ? 1 - held[i] / 255 : 1); if (!sure) continue;
+    const mixed = between((best.part - 0.1) / 0.78, 0, 1), room = between(B[i] / 0.16, 0, 1), alpha = A[i] + (Math.min(mixed, room) - A[i]) * sure;
+    // Deep inside the first cut-out a bright strand is still hair.
+    const safe = T[i] > 0.9 ? Math.max(alpha, (T[i] - 0.9) * 10) : alpha;
+    d[i * 4 + 3] = 255 * safe;
+    // The colour of the wall leaves the pixel; what is left is the colour of the hair or skin itself.
+    if (best.part < 0.97) { const q = between(best.part, 0.35, 1), m = between((best.part - 0.15) / 0.5, 0, 1); for (let z = 0; z < 3; z += 1) { const real = between((c[z] - Q[z] * (1 - q)) / q, 0, 255); d[i * 4 + z] = c[z] + (best.P[z] + (real - best.P[z]) * m - c[z]) * sure; } }
+    if (rim) { for (let z = 0; z < 3; z += 1) rim[i * 4 + z] = d[i * 4 + z]; rim[i * 4 + 3] = 255; }
     changed += 1;
   }
   return changed;
@@ -221,6 +326,19 @@ export function autoWear(face, place, size = '35x45') {
 export function autoVeil(face, place, size = '35x45') {
   const scale = between((face.wide || face.head * 0.86) * place.s / 134, 0.8, 1.6);
   return { scale, dy: face.chin * place.s + place.y + 2 - 170 - 99 * scale, dx: face.cx * place.s + place.x - frameWidth(size) / 2 };
+}
+/** Makes every row wider or slimmer around one column, by its own amount. from and out are pictures; out has side more columns on each side,
+ * and below the last row of from it goes on with that row. One pass over the pixels: hundreds of small drawings are very slow on an iPhone. */
+export function widenRows(from, out, side, mid, amount) {
+  const { width: w, height: h, data: a } = from, { width: W, height: H, data: b } = out;
+  for (let y = 0; y < H; y += 1) {
+    const f = amount(y), row = Math.min(h - 2, y) * w;
+    for (let x = 0; x < W; x += 1) {
+      const u = mid + (x - side - mid) / f, i = Math.floor(u); if (i < 0 || i >= w - 1) continue;
+      const t = u - i, p = (row + i) * 4, q = p + 4, m = a[p + 3] * (1 - t), n = a[q + 3] * t, all = m + n; if (!all) continue;
+      const z = (y * W + x) * 4; b[z] = (a[p] * m + a[q] * n) / all; b[z + 1] = (a[p + 1] * m + a[q + 1] * n) / all; b[z + 2] = (a[p + 2] * m + a[q + 2] * n) / all; b[z + 3] = all;
+    }
+  }
 }
 /** Softly lifts a dark photo. The same curve for every pixel, so nobody's face is reshaped or repainted. */
 export const lightCurve = (amount) => Uint8ClampedArray.from({ length: 256 }, (_, v) => 255 * (v / 255) ** (1 - 0.4 * between(amount, 0, 1)));
@@ -263,8 +381,6 @@ export function evenLight(d, W, H, face) {
   return true;
 }
 
-/** How much more light a face needs, 0 to 0.45, from its middle brightness (0-255). A bright face needs none. */
-export const lightFor = (middle) => between((112 - middle) / 100, 0, 0.45);
 
 /** Puts the head on the guide. place = photo pixel * s + (x, y) in frame units. */
 export function autoPlace(face, size, kind) {
@@ -297,17 +413,109 @@ function drawHabit(person, outfit, wear, cx, k) {
   const X = (x, m = 1) => (cx + (wear.dx || 0) + (x - 175) * z * m) * k, Y = (y, m = 1) => (170 + wear.dy + (y - 170) * z * m) * k;
   const opening = () => { p.beginPath(); [...hole, ...hole.map(([x, y]) => [350 - x, y]).reverse()].forEach(([x, y], n) => p[n ? 'lineTo' : 'moveTo'](X(x, 1.07), Y(y, 1.05))); p.closePath(); };
   p.save(); p.globalCompositeOperation = 'destination-in'; opening(); p.fill(); p.restore();
-  // Beside a narrow face the inside of the veil shows, in shade.
-  p.save(); p.globalCompositeOperation = 'destination-over'; p.fillStyle = '#77787b'; opening(); p.fill(); p.restore();
+  // Beside a narrow face the white cloth under the veil shows, in light shade.
+  p.save(); p.globalCompositeOperation = 'destination-over'; p.fillStyle = '#c3c4c8'; opening(); p.fill(); p.restore();
   const w = box.w * z * k, h = w * outfit.height / outfit.width, x0 = X(box.x), y0 = Y(box.y);
+  // The cloth lies on the face, so it leaves a soft shadow there.
+  p.save(); p.globalCompositeOperation = 'source-atop'; p.shadowColor = 'rgba(40,22,14,.5)'; p.shadowBlur = 7 * k; p.shadowOffsetX = person.width * 3; p.shadowOffsetY = 1.5 * k; p.drawImage(outfit, x0 - person.width * 3, y0, w, h); p.restore();
   p.drawImage(outfit, x0, y0, w, h);
   if (y0 + h < person.height) p.drawImage(outfit, 0, outfit.height - 8, outfit.width, 6, x0, y0 + h - 2, w, person.height - y0 - h + 4);
 }
 
+/** How an outfit comes to the real neck. First it goes up a little; then its opening closes, like a collar that is buttoned higher.
+    So only the person's own skin shows, also when little of the neck can be seen. Null when no neck can be seen at all.
+    cloth = the RGBA of the outfit in place, reach = the lowest real skin for every column. The answer is in units of the photo frame. */
+export function neckFit(cloth, w, h, reach, { bx, chin, throat, k }) {
+  const list = [], middle = [];
+  for (let u = -Math.floor(throat * 0.82); u <= throat * 0.82; u += 1) {
+    const x = Math.round((bx + u) * k); if (x < 0 || x >= w) continue;
+    let top = h; for (let y = Math.max(0, Math.round((chin - 40) * k)); y < h; y += 1) if (cloth[(y * w + x) * 4 + 3] > 200) { top = y; break; }
+    const skin = reach.get(x) ?? chin;
+    list.push({ u, top: top / k, skin }); if (Math.abs(u) < throat * 0.3) middle.push(skin);
+  }
+  const order = (l) => l.sort((a, b) => a - b), seen = order(middle)[middle.length >> 1];
+  if (!list.length || !(seen > chin + 3)) return null;
+  const need = order(list.map((c) => c.top - c.skin + 5)), lift = between(need[Math.floor((need.length - 1) * 0.96)], 0, 14), from = chin - 6;
+  // Beside the neck the back of the collar shows, so there the skin may end higher.
+  const share = order(list.filter((c) => Math.abs(c.u) < throat * 0.62 && c.top - lift > from + 2).map((c) => (Math.max(c.skin, chin + 3) - 3 - from) / (c.top - lift - from)));
+  const close = share.length ? between(share[Math.floor(share.length * 0.04)], 0.14, 1) : 1;
+  return { lift, close, from, end: Math.max(...list.map((c) => c.top)) - lift };
+}
+/** Closes the opening of an outfit: what lies between `from` and `end` becomes less high, and the cloth below follows softly. d = its RGBA, changed in place. */
+export function closeCollar(d, w, h, { close, from, end }, { bx, throat, k }) {
+  if (close >= 0.995) return;
+  const src = d.slice(), x0 = Math.max(0, Math.round((bx - throat * 2.1) * k)), x1 = Math.min(w - 1, Math.round((bx + throat * 2.1) * k)), y0 = Math.max(0, Math.round(from * k)), rise = (end - from) * (1 - close), tip = end - rise, deep = Math.max(90, rise * 2.4), y1 = Math.min(h - 1, Math.round((tip + deep) * k));
+  const smooth = (v) => { const m = between(v, 0, 1); return m * m * (3 - 2 * m); };
+  for (let x = x0; x <= x1; x += 1) {
+    const side = 1 - smooth((Math.abs(x / k - bx) / throat - 0.95) / 1.1); if (side <= 0) continue;
+    for (let y = y0; y <= y1; y += 1) {
+      const v = y / k, up = v < tip ? (v - from) * (1 / close - 1) : rise * (1 - smooth((v - tip) / deep)), at = Math.min(h - 1.001, y + up * side * k), a = Math.floor(at), m = at - a, p = (a * w + x) * 4, q = p + w * 4, o = (y * w + x) * 4;
+      const pa = src[p + 3] * (1 - m), qa = src[q + 3] * m, all = pa + qa;
+      for (let c = 0; c < 3; c += 1) d[o + c] = all ? (src[p + c] * pa + src[q + c] * qa) / all : 0;
+      d[o + 3] = all;
+    }
+  }
+}
+/** Real hair below the mouth: it hangs together with the hair beside the face. isHair(i) and starts(x) judge a pixel and a place in the first row.
+    Returns 1 for every pixel of a w x rows picture that belongs to it. */
+export function hangingHair(w, rows, isHair, starts) {
+  const mask = new Uint8Array(w * rows), todo = [];
+  const add = (i) => { if (!mask[i] && isHair(i)) { mask[i] = 1; todo.push(i); } };
+  for (let x = 0; x < w; x += 1) if (starts(x)) add(x);
+  while (todo.length) { const i = todo.pop(), x = i % w; if (x) add(i - 1); if (x < w - 1) add(i + 1); if (i >= w) add(i - w); if (i + w < mask.length) add(i + w); }
+  return mask;
+}
+/** Where a neck ends when the skin goes on to the shoulders, as with an open neckline. runs = [y, how far the skin goes, does the wall follow it].
+    Returns the widest place for a height, or null when the real side of the neck can be seen. jaw = half the width of the jaw. */
+export function neckSide(runs, jaw) {
+  if (!runs.length) return null;
+  const far0 = Math.max(...runs.map((r) => r[1])), least = Math.min(...runs.map((r) => r[1])), open = runs.filter((r) => r[2]).length;
+  if (far0 - least < 9 && open > runs.length * 0.7) return null;
+  if (far0 < jaw * 1.12) return null;
+  // Never slimmer than what the photo shows: only skin wider than the jaw itself is shoulder.
+  const waist = between(least, jaw * 0.9, jaw), from = runs[0][0];
+  return (y) => waist + Math.max(0, y - from) * 0.07;
+}
+/** Makes the two sides of the neck one calm line. It only trims a little off: no skin is added. Changes the alpha of d.
+    sides = [left, right]: false where hair hangs beside the neck, which stays as it is. */
+export function smoothNeck(d, w, h, { from, chin, bx, wide, k, sides, isSkin }) {
+  const y0 = Math.max(0, Math.round(from * k)), middle = Math.round(bx * k), far0 = Math.round(wide * k), reach = Math.max(2, Math.round(2.4 * k)), soft = Math.max(2, Math.round(4 * k));
+  [-1, 1].forEach((side, n) => {
+    if (!sides[n]) return;
+    // How far the skin goes to this side, row by row, until the neck ends.
+    const out = [];
+    for (let y = y0; y < h; y += 1) {
+      let u = 0; while (u < far0 && middle + side * u >= 0 && middle + side * u < w && d[(y * w + middle + side * u) * 4 + 3] > 128) u += 1;
+      const i = (y * w + middle + side * Math.max(0, u - Math.round(3 * k))) * 4;
+      if (u < far0 * 0.45 || u >= far0 || !isSkin([d[i], d[i + 1], d[i + 2]])) { if (y / k > chin + 4) break; out.push(null); } else out.push(u);
+    }
+    const start = out.lastIndexOf(null) + 1, line = out.slice(start); if (line.length < soft * 2) return;
+    const at = (list, i) => list[Math.max(0, Math.min(list.length - 1, i))];
+    const inner = line.map((_, i) => { let v = Infinity; for (let j = -reach; j <= reach; j += 1) v = Math.min(v, at(line, i + j)); return v; });
+    let calm = inner; for (let t = 0; t < 2; t += 1) { const now = calm; calm = now.map((_, i) => { let v = 0; for (let j = -soft; j <= soft; j += 1) v += at(now, i + j); return v / (soft * 2 + 1); }); }
+    calm.forEach((v, i) => {
+      // The trim starts gently under the jaw.
+      const ease = between(i / (soft * 1.5), 0, 1), end = line[i] + (Math.min(line[i], v) - 0.7 * k - line[i]) * ease, y = y0 + start + i;
+      for (let u = Math.max(0, Math.floor(end - k)); u <= far0; u += 1) { const x = middle + side * u; if (x < 0 || x >= w) break; const a = (y * w + x) * 4 + 3; d[a] = Math.min(d[a], 255 * between((end - u) / (1.1 * k) + 0.5, 0, 1) + 255 * (1 - ease)); }
+    });
+  });
+}
+/** Where a skin-coloured shirt begins below the chin, for every 2 units across. red(x, y) = the share of red there, or null. */
+export function shirtLine(red, wide, deep, most = 1) {
+  const half = Math.ceil(wide / 2), raw = [];
+  for (let n = -half; n <= half; n += 1) {
+    let low = most, end = Infinity;
+    for (let y = 5; y < deep; y += 1.3) { const f = red(n * 2, y); if (f == null) continue; if (y > 8 && f > low + 0.045) { end = y - 2.2; break; } low = Math.min(low, f); }
+    raw.push(end);
+  }
+  // One odd point, such as a mole, does not count.
+  return { half, list: raw.map((_, n) => { const near = raw.slice(Math.max(0, n - 2), n + 3).sort((a, b) => a - b); return near[near.length >> 1]; }) };
+}
+
 /** Draws one finished photo. A visa photo is only placed and trimmed: its pixels are never changed. */
-export function drawIdPhoto(canvas, { photo, cut, face = null, place, size, kind, wall = '#ffffff', outfit = null, wear = { scale: 1, dy: 0, dx: 0 }, light = 0, natural = false, clear = false, height = 1063 }) {
+export function drawIdPhoto(canvas, { photo, cut, face = null, place, size, kind, wall = '#ffffff', outfit = null, wear = { scale: 1, dy: 0, dx: 0 }, light = 0, natural = false, height = 1063, fit, keepMask = null, picks = null }) {
   const k = height / FRAME, fw = frameWidth(size), W = Math.round(fw * k), H = Math.round(height), cx = fw / 2;
-  canvas.width = W; canvas.height = H;
+  canvas.width = W; canvas.height = H; canvas.fits = true; canvas.fit = null;
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = kind === 'job' ? wall : '#ffffff'; ctx.fillRect(0, 0, W, H);
@@ -323,13 +531,6 @@ export function drawIdPhoto(canvas, { photo, cut, face = null, place, size, kind
     const im = p.getImageData(0, 0, W, H), X = (v) => (v * place.s + place.x) * k, Y = (v) => (v * place.s + place.y) * k;
     if (evenLight(im.data, W, H, { cx: X(face.cx), chin: Y(face.chin), top: Y(face.top), wide: face.wide * place.s * k, eyeY: Y(face.eyeY), mouthY: Y(face.mouthY) })) p.putImageData(im, 0, 0);
   }
-  if (clear && face?.mouthY) {
-    // A little more crispness for eyes, brows and hair. Small steps only, so nothing is drawn that is not in the photo.
-    const im = p.getImageData(0, 0, W, H), d = im.data, L = new Float32Array(W * H); for (let i = 0; i < L.length; i += 1) L[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
-    const B = boxMean(L, W, H, Math.max(1, Math.round(face.wide * place.s * k * 0.014)));
-    for (let i = 0; i < L.length; i += 1) if (d[i * 4 + 3] > 250) { const v = between((L[i] - B[i]) * 0.5, -12, 9); for (let c = 0; c < 3; c += 1) d[i * 4 + c] += v; }
-    p.putImageData(im, 0, 0);
-  }
   if (light > 0) {
     const im = p.getImageData(0, 0, W, H), curve = lightCurve(light);
     for (let i = 0; i < im.data.length; i += 4) for (let c = 0; c < 3; c += 1) im.data[i + c] = curve[im.data[i + c]];
@@ -338,23 +539,26 @@ export function drawIdPhoto(canvas, { photo, cut, face = null, place, size, kind
   if (outfit?.fit?.hole) drawHabit(person, outfit, wear, cx, k);
   else if (outfit) {
     // The outfit's own shoulders go to the shoulders of the person, a little above as cloth has some thickness.
-    const bx = cx + (wear.dx || 0), dy = wear.dy + 10 - ((outfit.fit?.shoulder ?? 296) - 290) * wear.scale;
+    const robe = Boolean(outfit.fit?.own?.robe), bx = cx + (wear.dx || 0), dy = wear.dy + 10 - ((outfit.fit?.shoulder ?? 296) - 290) * wear.scale;
     const im = p.getImageData(0, 0, W, H), d = im.data, [crown, chin] = face ? [face.top * place.s + place.y, face.chin * place.s + place.y] : headGuide(size, kind), headH = chin - crown, mid = face ? face.cx * place.s + place.x : cx, half = headH * 0.37;
     const at = (x, y, r) => patchColor(d, W, H, x * k, y * k, r * k);
     const skin = at(mid, crown + headH * 0.66, 12) || [214, 170, 140];
     const tint = (c) => { const n = c[0] + c[1] + c[2] + 1; return [c[0] / n, c[1] / n]; }, near = (a, b) => Math.hypot(tint(a)[0] - tint(b)[0], tint(a)[1] - tint(b)[1]);
+    // Both cheeks, below the cheekbones. Cloth that is much redder than the whole face is never skin.
+    const cheeks = [-0.46, 0.46].map((x) => at(mid + x * half, crown + headH * 0.7, 7) || skin), red = (c) => c[0] / (c[0] + c[1] + c[2] + 1), reddest = Math.max(red(skin), ...cheeks.map(red)) + 0.045;
     // A hidden neck shows cloth here, not skin. Then the neck takes the tone of the cheek, in shade.
-    const seenNeck = at(bx, chin + 14, 7), neck = seenNeck && near(seenNeck, skin) < 0.07 && (seenNeck[0] - seenNeck[2]) / (seenNeck[0] + 1) > (skin[0] - skin[2]) / (skin[0] + 1) * 0.55 ? seenNeck : skin.map((v) => v * 0.82), throat = 40 * wear.scale;
+    const seenNeck = at(bx, chin + 14, 7), neck = seenNeck && red(seenNeck) < reddest && near(seenNeck, skin) < 0.07 && (seenNeck[0] - seenNeck[2]) / (seenNeck[0] + 1) > (skin[0] - skin[2]) / (skin[0] + 1) * 0.55 ? seenNeck : skin.map((v) => v * 0.82), throat = 40 * wear.scale;
     // White or grey cloth in warm light has nearly the tint of skin, but far less colour.
     const strong = (c) => (c[0] - c[2]) / (c[0] + 1), pale = Math.min(strong(skin), strong(neck)) * 0.55, fleshy = (c) => strong(c) > pale;
     const hair = at(mid, crown + headH * 0.07, 9) || [40, 32, 30];
     const cloths = [[0, 128], [-70, 100], [70, 100], [-95, 130], [95, 130]].map(([x, y]) => at(mid + x, chin + y, 9)).filter(Boolean).filter((c) => far(c, skin) > 46 && far(c, neck) > 34);
     // Light from a lamp makes one side of the neck another colour than the middle of the face, so every side has its own skin colours.
     const local = [[-0.52, 0.6], [0.52, 0.6], [-0.4, 0.78], [0.4, 0.78], [0, 0.94], [-0.3, 0.9], [0.3, 0.9]].map(([x, y]) => at(mid + x * half, crown + headH * y, 6)).filter((c) => c && near(c, skin) < 0.12 && fleshy(c));
-    for (const x of [-0.6, -0.3, 0.3, 0.6]) { const c = at(bx + x * throat, chin + 12, 5); if (c && fleshy(c) && [skin, neck, ...local].some((q) => near(c, q) < 0.05)) local.push(c); }
-    const skins = [skin, neck, ...local], dimmest = Math.min(...skins.map((c) => c[0] + c[1] + c[2])) * 0.38;
+    for (const x of [-0.6, -0.3, 0.3, 0.6]) { const c = at(bx + x * throat, chin + 12, 5); if (c && red(c) < reddest && fleshy(c) && [skin, neck, ...local].some((q) => near(c, q) < 0.05)) local.push(c); }
+    // Colours that the person tapped only help to find the edges. They never colour anything.
+    const skins = [skin, neck, ...local, ...(picks?.skin || [])], dimmest = Math.min(...skins.map((c) => c[0] + c[1] + c[2])) * 0.38;
     // Skin when it looks like one of them, and less like the person's own clothes.
-    const isSkin = (c) => { if (!fleshy(c) || c[0] + c[1] + c[2] < dimmest) return false; let a = 1; for (const q of skins) a = Math.min(a, near(c, q)); if (a > 0.055) return false; return !cloths.some((q) => near(c, q) < a && far(c, q) < 60); };
+    const isSkin = (c) => { if (!fleshy(c) || red(c) > reddest || c[0] + c[1] + c[2] < dimmest) return false; let a = 1; for (const q of skins) a = Math.min(a, near(c, q)); if (a > 0.055) return false; return !cloths.some((q) => near(c, q) < a && far(c, q) < 60); };
     const collar = 290 + dy - 14 * wear.scale;
     // The person's own clothes go: below the chin only skin at the neck and hair beside it stay.
     // Dark hair on a dark shirt cannot be told apart, so there the hair may only hang close to the head.
@@ -362,98 +566,121 @@ export function drawIdPhoto(canvas, { photo, cut, face = null, place, size, kind
     // With real points of the jaw, clothes that stand higher than the chin can go too.
     const jaw = face?.jaw?.map(([x, y]) => [x * place.s + place.x, y * place.s + place.y]), mouth = jaw ? face.mouthY * place.s + place.y : chin - 2, n0 = jaw ? jaw.length >> 1 : 0;
     const edge = (y, from, step) => { let a = jaw[from]; for (let i = from + step; i !== n0 + step; i += step) { const b = jaw[i]; if (b[1] >= y) return a[0] + (b[0] - a[0]) * between((y - a[1]) / Math.max(0.01, b[1] - a[1]), 0, 1); a = b; } return jaw[n0][0]; };
-    // Hair beside the jaw stays only where it comes down from above.
-    const falls = [-1, 1].map((d0) => { if (!jaw) return true; let on = 0, all = 0; const eye = face.eyeY * place.s + place.y; for (let y = (eye + mouth) / 2; y < mouth; y += 2) for (let x = 7; x < 24; x += 2) { const px = Math.round((edge(y, d0 < 0 ? 0 : jaw.length - 1, d0 < 0 ? 1 : -1) + x * d0) * k), i = (Math.round(y * k) * W + px) * 4; all += 1; if (px >= 0 && px < W && d[i + 3] > 128 && far([d[i], d[i + 1], d[i + 2]], hair) < 85) on += 1; } return on > all * 0.3; });
-    const y0 = Math.max(0, Math.round(mouth * k)), rows = H - y0, keep = new Float32Array(W * rows);
-    for (let y = y0; y < H; y += 1) { const jl = jaw && y / k < chin ? edge(y / k, 0, 1) - 3 : 0, jr = jaw && y / k < chin ? edge(y / k, jaw.length - 1, -1) + 3 : 0; for (let x = 0; x < W; x += 1) {
-      const i = (y * W + x) * 4, side = Math.abs(x / k - mid), c = [d[i], d[i + 1], d[i + 2]];
-      let ok = side < (alike && y / k > chin + 20 ? half * 0.9 : half * 1.4);
-      if (ok && y / k > chin + 6) {
-        const skinny = isSkin(c);
-        const toHair = far(c, hair), hairy = falls[x / k < mid ? 0 : 1] && toHair < 85 && !cloths.some((q) => far(c, q) < toHair && far(hair, q) > 40);
-        ok = side < half * 0.52 ? skinny : hairy || (skinny && Math.abs(x / k - bx) < (y / k > collar ? Math.min(half * 0.7, throat + 2) : Math.min(half * 0.78, throat + 8)));
+    // Hair has more than one colour: a lamp makes the top brown while the sides stay black. So it is also looked at beside the face.
+    const hairs = [hair, ...(picks?.hair || [])], length = picks?.length || 'auto', eye = jaw ? face.eyeY * place.s + place.y : 0;
+    if (jaw) for (const n of [-1, 1]) for (const v of [0.15, 0.4, 0.65, 0.9]) for (const x of [7, 11, 15, 19, 23]) { const y = eye + (mouth - eye) * v, c = at(edge(y, n < 0 ? 0 : jaw.length - 1, -n) + x * n, y, 1.6); if (c && far(c, skin) > 60 && (!isSkin(c) || far(c, hair) < 40) && hairs.every((q) => far(c, q) > 14)) hairs.push(c); }
+    // A strand can be lighter or darker than its neighbour and is still the same hair.
+    const toHair = (c) => { let t = Infinity; for (const q of hairs) { const z = between((c[0] * q[0] + c[1] * q[1] + c[2] * q[2]) / (q[0] ** 2 + q[1] ** 2 + q[2] ** 2 + 1), 0.7, 1.35); t = Math.min(t, far(c, [q[0] * z, q[1] * z, q[2] * z]) + Math.abs(z - 1) * 24); } return t; };
+    // An orange, pink or brown shirt can look like skin. Going down the neck, skin never becomes much redder at once: there the shirt begins.
+    const ends = shirtLine((x, y) => { const c = at(bx + x, chin + y, 1.3); return c ? red(c) : null; }, throat + 8, 70 * wear.scale, reddest - 0.02);
+    const under = (x, y) => { const n = Math.round((x - bx) / 2) + ends.half; return n >= 0 && n < ends.list.length && y - chin > ends.list[n]; };
+    const y0 = Math.max(0, Math.round(mouth * k)), rows = H - y0, keep = new Float32Array(W * rows), pixel = (i) => [d[i], d[i + 1], d[i + 2]];
+    // Shaded skin and brown hair have nearly one tint, but the skin is lighter than the hair.
+    const lightest = Math.max(...hairs.map((q) => q[0] + q[1] + q[2])) * 1.08;
+    const sideOf = (y, n) => (jaw && y < chin ? edge(y, n < 0 ? 0 : jaw.length - 1, -n) + 3 * n : mid);
+    const hangs = hangingHair(W, rows, (n) => {
+      const i = (n + y0 * W) * 4; if (d[i + 3] < 14) return false;
+      const x = (n % W) / k, y = y0 / k + Math.floor(n / W) / k, side = Math.abs(x - mid);
+      if (y < chin ? x > sideOf(y, -1) && x < sideOf(y, 1) : side < half * 0.52) return false;
+      if (((length === 'short' || length === 'bald') && y > chin) || (length === 'medium' && y > chin + 60)) return false;
+      if (alike && length !== 'long' && y > chin + 20 && side > half * 0.9) return false;
+      const c = pixel(i), t = toHair(c); if (y > chin - headH * 0.15 && (t > (y > chin - 4 ? 30 : 34) || d[i + 3] < 90 || (c[0] + c[1] + c[2] > 130 && red(c) > Math.max(...hairs.map(red)) + 0.03))) return false; return t < 48 && !(isSkin(c) && (t > 20 || c[0] + c[1] + c[2] > lightest || far(c, skin) < t || far(c, neck) < t)) && !cloths.some((q) => far(c, q) < t && toHair(q) > 40);
+    }, (x) => x / k < sideOf(mouth, -1) || x / k > sideOf(mouth, 1));
+    // Skin of the shoulders is no neck. Where a wide neckline shows it, the neck ends in a calm line.
+    const limits = [-1, 1].map((n) => {
+      // A head that is turned a little has one wider side, so each side is measured by itself.
+      const runs = [], jawHalf = jaw ? Math.abs(edge(mouth, n < 0 ? 0 : jaw.length - 1, -n) - mid) : half;
+      for (let y = chin - headH * 0.1; y < chin + 34; y += 2) {
+        let u = 0, gap = 0, wall = false;
+        for (let v = 0; v < jawHalf * 1.5; v += 1) { const i = (Math.round(y * k) * W + Math.round((mid + n * v) * k)) * 4; if (!(d[i + 3] > 128)) { wall = true; break; } if (isSkin(pixel(i)) && !under(mid + n * v, y)) { u = v; gap = 0; } else if ((gap += 1) > 4) break; }
+        if (u > jawHalf * 0.4) runs.push([y, u, wall]);
       }
-      if (jaw && y / k < chin + 6) { const face0 = y / k < chin && x / k > jl && x / k < jr, inside = face0 || (Math.abs(x / k - bx) < throat + 8 && isSkin(c)), toHair = far(c, hair); ok = inside || (ok && falls[x / k < mid ? 0 : 1] && toHair < 85 && !cloths.some((q) => far(c, q) < toHair)); }
-      keep[(y - y0) * W + x] = ok ? 1 : 0;
+      return neckSide(runs, jawHalf);
+    });
+    const inNeck = (x, y) => { const f = limits[x < mid ? 0 : 1]; return !f || Math.abs(x - mid) < f(y); };
+    for (let y = y0; y < H; y += 1) { const v = y / k, jl = sideOf(v, -1), jr = sideOf(v, 1); for (let x = 0; x < W; x += 1) {
+      const n = (y - y0) * W + x, i = (y * W + x) * 4, u = x / k, side = Math.abs(u - mid), c = pixel(i);
+      let ok = false;
+      if (jaw && v < chin && u > jl && u < jr) ok = true;
+      else if (hangs[n]) ok = true;
+      else if (v < chin + 6 && !jaw) ok = side < half * 1.4;
+      else if (inNeck(u, v) && isSkin(c)) ok = v < chin + 6 ? Math.abs(u - bx) < throat + 8 : !under(u, v) && (side < half * 0.52 || Math.abs(u - bx) < (v > collar ? Math.min(half * 0.7, throat + 2) : Math.min(half * 0.78, throat + 8)));
+      keep[n] = ok ? 1 : 0;
     } }
+    // What the Keep brush touched stays, whatever the colours say.
+    const kept = keepMask && make(W, H), first = kept && d.slice(y0 * W * 4); let hold = null;
+    if (kept) { const q = kept.getContext('2d'); put(q, keepMask); hold = q.getImageData(0, y0, W, rows).data; for (let n = 0; n < keep.length; n += 1) if (hold[n * 4 + 3] > 128 && first[n * 4 + 3] > 128) keep[n] = 1; }
+    // Every column of the neck stays whole from the chin to its last piece of skin, also where a shadow falls on it.
+    const reach = new Map();
+    for (let x = Math.max(0, Math.round((bx - throat - 8) * k)); x < Math.min(W, (bx + throat + 8) * k); x += 1) {
+      let last = -1;
+      const from = Math.max(y0, Math.round((chin - 6) * k)), stop = Math.min(H, Math.round((chin + 110) * k));
+      for (let y = from; y < stop; y += 1) if (keep[(y - y0) * W + x]) last = y; else if (y - Math.max(last, from) > 7 * k) break;
+      if (last < 0) continue;
+      for (let y = from; y < last; y += 1) if (d[(y * W + x) * 4 + 3] > 128 && inNeck(x / k, y / k)) keep[(y - y0) * W + x] = 1;
+      reach.set(x, last / k);
+    }
     const soft = boxMean(keep, W, rows, Math.max(1, Math.round(2.2 * k)));
-    // On the neck the border is wider, so the real skin melts into the added skin and no line of the old collar stays.
-    const wideSoft = boxMean(boxMean(keep, W, rows, Math.max(1, Math.round(2.6 * k))), W, rows, Math.max(1, Math.round(2.6 * k)));
-    for (let i = 0; i < soft.length; i += 1) {
-      const y = (y0 + Math.floor(i / W)) / k, m = between((y - chin - 2) / 8, 0, 1) * between((half * 0.75 - Math.abs((i % W) / k - bx)) / 6, 0, 1);
-      d[(y0 * W + i) * 4 + 3] *= between(soft[i] * 2 - 0.7, 0, 1) * (1 - m) + between(wideSoft[i] * 2.2 - 1.15, 0, 1) * m;
-    }
-    p.putImageData(im, 0, 0);
-    // Skin behind the open collar, where the person's own shirt was.
-    // Its colour is taken row by row from the real neck, left and right apart, so light and shade go on without a step.
-    const chest = neck.map((v, n) => v * 0.6 + skin[n] * 0.36), ny = 290 + dy, z0 = wear.scale, lip = chin - headH * 0.12;
-    const ya = Math.max(0, Math.floor((lip - 4) * k)), yb = Math.min(H, Math.ceil((ny + 104 * z0) * k)), nh = yb - ya;
-    if (nh > 4) {
-      const lists = [-1, 1].map((d0) => {
-        const list = [];
-        for (let y = ya; y < yb; y += 1) {
-          const sum = [0, 0, 0]; let n = 0;
-          const from = y / k > chin + 5 ? 5 : jaw ? Math.abs(edge(y / k, d0 < 0 ? 0 : jaw.length - 1, d0 < 0 ? 1 : -1) - bx) + 3 : throat;
-          for (let u = from; u < throat * 0.95; u += 1) { const x = Math.round((bx + u * d0) * k), o = (y * W + x) * 4; if (x < 0 || x >= W || d[o + 3] < 235) continue; const c = [d[o], d[o + 1], d[o + 2]]; if (!isSkin(c)) continue; c.forEach((v, q) => { sum[q] += v; }); n += 1; }
-          list.push(n > (y / k > chin + 5 ? 4 : 2) ? sum.map((v) => v / n) : null);
-        }
-        return list;
-      });
-      // Lower down it goes over into the middle colour of the whole neck, not into the shadow at its end.
-      const real = lists.flat().filter(Boolean), whole = real.length > 12 ? [0, 1, 2].map((n) => real.map((c) => c[n]).sort((a, b) => a - b)[Math.floor(real.length * 0.55)]) : chest;
-      const sides = lists.map((list) => {
-        const first = list.findIndex(Boolean), final = list.findLastIndex(Boolean);
-        let hold = first < 0 ? whole : list[first];
-        const full = list.map((c, y) => { if (c) hold = c; const m = first < 0 ? 1 : 0.35 + 0.65 * between((y - final) / (22 * k) + 0.4, 0, 1), shade = first < 0 ? 0.8 + 0.2 * between((y / nh) * 3, 0, 1) : y < first ? 1 - 0.08 * between((first - y) / (14 * k), 0, 1) : 1; return hold.map((v, q) => (v * (1 - m) + whole[q] * m) * shade); });
-        const span = Math.max(1, Math.round(7 * k));
-        return full.map((_, y) => { const a = Math.max(0, y - span), b = Math.min(nh, y + span + 1), t = [0, 0, 0]; for (let q = a; q < b; q += 1) { t[0] += full[q][0]; t[1] += full[q][1]; t[2] += full[q][2]; } return t.map((v) => v / (b - a)); });
-      });
-      const layer = make(W, nh), q = layer.getContext('2d', { willReadFrequently: true }), P = (x, y) => [x * k, y * k - ya];
-      // It starts behind the jaw, so no gap can show between the face, the neck and the collar.
-      const hang = jaw ? [edge(lip, 0, 1) + 3, edge(lip, jaw.length - 1, -1) - 3].map((x) => (x - bx) / z0) : [-30, 30], l = Math.max(-39, hang[0]), e = Math.min(39, hang[1]), start = jaw ? lip : chin + 10;
-      q.beginPath(); q.moveTo(...P(bx + l * z0, start)); q.quadraticCurveTo(...P(bx - 39 * z0, chin + 2), ...P(bx - 40 * z0, chin + 14)); q.lineTo(...P(bx - 44 * z0, ny + 24 * z0)); q.lineTo(...P(bx, ny + 100 * z0));
-      q.lineTo(...P(bx + 44 * z0, ny + 24 * z0)); q.lineTo(...P(bx + 40 * z0, chin + 14)); q.quadraticCurveTo(...P(bx + 39 * z0, chin + 2), ...P(bx + e * z0, start)); q.closePath(); q.fill();
-      const li = q.getImageData(0, 0, W, nh), shape = new Float32Array(W * nh);
-      for (let n = 0; n < shape.length; n += 1) shape[n] = li.data[n * 4 + 3] / 255;
-      const edgeSoft = boxMean(shape, W, nh, Math.max(1, Math.round(1.3 * k)));
-      for (let y = 0; y < nh; y += 1) for (let x = 0; x < W; x += 1) {
-        const n = y * W + x; if (!edgeSoft[n]) continue;
-        const u = between(((x / k - bx) / throat + 1) / 2, 0, 1), m = u * u * (3 - 2 * u), round = 1 - 0.13 * Math.abs(u * 2 - 1) ** 3;
-        for (let c = 0; c < 3; c += 1) li.data[n * 4 + c] = (sides[0][y][c] * (1 - m) + sides[1][y][c] * m) * round;
-        li.data[n * 4 + 3] = 255 * between(edgeSoft[n] * 1.7 - 0.35, 0, 1);
-      }
-      q.putImageData(li, 0, 0);
-      p.save(); p.globalCompositeOperation = 'destination-over'; p.drawImage(layer, 0, ya); p.restore();
-    }
-
+    for (let i = 0; i < soft.length; i += 1) d[(y0 * W + i) * 4 + 3] *= between(soft[i] * 2 - 0.7, 0, 1);
+    if (jaw) smoothNeck(d, W, H, { from: chin - headH * 0.1, chin, bx, wide: throat + 10, k, sides: [-1, 1].map((n) => { let on = 0; for (let y = Math.round((chin - headH * 0.1) * k); y < Math.min(H, (chin + 24) * k); y += 1) for (let u = half * 0.52; u < throat + 14; u += 2) on += hangs[(y - y0) * W + Math.round((mid + n * u) * k)] || 0; return on < 12 * k; }), isSkin });
+    if (hold) for (let n = 0; n < keep.length; n += 1) { const a = (y0 * W + n) * 4 + 3; d[a] = Math.max(d[a], first[n * 4 + 3] * hold[n * 4 + 3] / 255); }
     const box = OUTFIT_BOX, wearing = make(W, H), o = wearing.getContext('2d'), z = wear.scale;
     o.imageSmoothingQuality = 'high';
-    const ox = (bx + (box.x - 175) * z) * k, oy = (290 + dy + (box.y - 290) * z) * k, ow = box.w * z * k, oh = ow * outfit.height / outfit.width;
-    o.drawImage(outfit, ox, oy, ow, oh);
-    if (oy + oh < H) o.drawImage(outfit, 0, outfit.height - 8, outfit.width, 6, ox, oy + oh - 2, ow, H - oy - oh + 4);
+    // A robe lies around the neck on both sides, so its opening goes to the middle of the neck that can be seen.
+    const seenAt = [...reach].filter(([, y]) => y > chin + 6).map(([x]) => x / k), aside = robe && seenAt.length > throat ? between((Math.min(...seenAt) + Math.max(...seenAt)) / 2 - bx, -9, 9) : 0;
+    const { turn = 0, neck: open = 1, wide = 1, rise = 0, shade = 1, mx = 0 } = wear;
+    const ox = (bx + mx + aside + (box.x - 175) * z) * k, oy = (290 + dy + (box.y - 290) * z) * k, ow = box.w * z * k, oh = ow * outfit.height / outfit.width;
+    // The person's own changes of the outfit: a wider neck, wider shoulders, or turned a little.
+    let plain = null;
+    const shaped = (y) => {
+      const w0 = Math.ceil(ow), h0 = Math.ceil(oh), side = Math.ceil(ow * 0.4), mid0 = (175 - box.x) * z * k, neckAt = (collar + 8 * z) * k - y;
+      if (!plain) { const c = make(w0, h0), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(outfit, 0, 0, ow, oh); plain = g.getImageData(0, 0, w0, h0); }
+      const c = make(w0 + side * 2, h0 + Math.ceil(90 * k)), g = c.getContext('2d'), out = g.createImageData(c.width, c.height);
+      widenRows(plain, out, side, mid0, (v) => { const m = between((v - neckAt) / (62 * z * k), 0, 1); return open + (wide - open) * m * m * (3 - 2 * m); }); g.putImageData(out, 0, 0);
+      o.clearRect(0, 0, W, H); o.save(); o.imageSmoothingQuality = 'high'; o.translate(ox + mid0, collar * k); o.rotate(turn * Math.PI / 180); o.drawImage(c, -mid0 - side, y - collar * k); o.restore();
+    };
+    const lay = (y) => { if (turn || open !== 1 || wide !== 1) { shaped(y); return; } o.clearRect(0, 0, W, H); o.drawImage(outfit, ox, y, ow, oh); if (y + oh < H) o.drawImage(outfit, 0, outfit.height - 8, outfit.width, 6, ox, y + oh - 2, ow, H - y - oh + 4); };
+    lay(oy);
+    // Skin is never made up. So the outfit goes up until its opening shows only the person's own neck.
+    // What was decided for the photo on screen (fit) also counts for the page and the shared file, so all of them are the same.
+    const sits = fit === undefined ? neckFit(o.getImageData(0, 0, W, H).data, W, H, reach, { bx, chin, throat, k }) : fit;
+    canvas.fits = sits !== null; canvas.fit = sits;
+    if (!sits) { ctx.drawImage(person, 0, 0); return canvas; }
+    // A higher collar closes the opening further; it never opens it over a place without skin.
+    const seat = rise ? { ...sits, close: between(sits.close * (1 - rise * 0.6), 0.14, 1) } : sits, { lift } = seat, closed = seat.close < 0.995;
+    if (lift) lay(oy - lift * k);
+    if (closed) { const all = o.getImageData(0, 0, W, H); closeCollar(all.data, W, H, seat, { bx, throat, k }); o.putImageData(all, 0, 0); }
+    p.putImageData(im, 0, 0);
     // A darker photo gets a darker outfit, so both seem to stand in the same light.
     const shine = skin[0] * 0.3 + skin[1] * 0.59 + skin[2] * 0.11, dim = Math.max(0, Math.min(0.05, (120 - shine) / 800));
     if (dim) { o.globalCompositeOperation = 'source-atop'; o.fillStyle = `rgba(12,10,16,${dim})`; o.fillRect(0, 0, W, H); }
     // Light from one side of the face falls on the same side of the cloth.
     const bright = (x) => { const c = at(mid + x, crown + headH * 0.68, 8); return c ? c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 : shine; };
-    const left = bright(-half * 0.55), right = bright(half * 0.55), lean = Math.max(-0.07, Math.min(0.07, (left - right) / (left + right + 1) * 0.6));
+    const left = bright(-half * 0.55), right = bright(half * 0.55), lean = Math.max(-0.17, Math.min(0.17, (left - right) / (left + right + 1) * 0.75));
     if (Math.abs(lean) > 0.03) {
       const side = o.createLinearGradient(0, 0, W, 0), dark = `rgba(8,8,14,${Math.abs(lean).toFixed(3)})`;
       side.addColorStop(lean > 0 ? 1 : 0, dark); side.addColorStop(0.5, `rgba(8,8,14,${(Math.abs(lean) * 0.3).toFixed(3)})`); side.addColorStop(lean > 0 ? 0 : 1, 'rgba(8,8,14,0)');
       o.globalCompositeOperation = 'source-atop'; o.fillStyle = side; o.fillRect(0, 0, W, H);
     }
+    // The chin keeps some light from the cloth right below it, so the outfit does not look laid on top of the photo.
+    const under0 = o.createRadialGradient(mid * k, (chin - 4) * k, throat * 0.35 * k, mid * k, (chin + 6) * k, throat * 1.9 * k);
+    under0.addColorStop(0, `rgba(40,30,28,${0.1 * shade})`); under0.addColorStop(0.5, `rgba(40,30,28,${0.045 * shade})`); under0.addColorStop(1, 'rgba(40,30,28,0)');
+    o.globalCompositeOperation = 'source-atop'; o.fillStyle = under0; o.fillRect(0, 0, W, H); o.globalCompositeOperation = 'source-over';
     // The back of the collar, behind the neck: without it the wall would show between the neck and the collar.
-    if (outfit.fit?.back) {
-      const od = o.getImageData(0, 0, W, H).data, tip = (d0) => { let best = null; for (let u = 35; u <= 52; u += 1) { const x = Math.round((bx + d0 * u * z) * k); if (x < 0 || x >= W) continue; for (let y = Math.max(0, Math.round((collar - 30 * z) * k)); y < H; y += 1) if (od[(y * W + x) * 4 + 3] > 200) { if (!best || y < best[1]) best = [x, y]; break; } } return best; }, l = tip(-1), r = tip(1);
+    if (!robe || closed) {
+      const od = o.getImageData(0, 0, W, H).data, tip = (d0) => { let best = null; for (let u = 35; u <= 52; u += 1) { const x = Math.round((bx + d0 * u * z) * k); if (x < 0 || x >= W) continue; for (let y = Math.max(0, Math.round((collar - lift - 30 * z) * k)); y < H; y += 1) if (od[(y * W + x) * 4 + 3] > 200) { if (!best || y < best[1]) best = [x, y]; break; } } return best; }, l = tip(-1), r = tip(1);
       if (l && r) {
-        const c = patchColor(od, W, H, l[0], l[1] + 9 * z * k, 3 * k) || [205, 206, 210], low = Math.max(l[1], r[1]) + 40 * z * k, top0 = Math.min(l[1], r[1]);
+        const c = [l, r].map((q) => patchColor(od, W, H, q[0], q[1] + 9 * z * k, 3 * k)).filter(Boolean).sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2])[0] || [205, 206, 210], low = Math.max(l[1], r[1]) + 40 * z * k, top0 = Math.min(l[1], r[1]);
         const g = p.createLinearGradient(0, top0, 0, low); g.addColorStop(0, `rgb(${c.map((v) => Math.round(v * 0.95))})`); g.addColorStop(1, `rgb(${c.map((v) => Math.round(v * 0.78))})`);
-        p.save(); p.globalCompositeOperation = 'destination-over'; p.fillStyle = g; p.beginPath(); p.moveTo(l[0], l[1] + 1); p.quadraticCurveTo((l[0] + r[0]) / 2, top0 - 5 * z * k, r[0], r[1] + 1); p.lineTo(r[0], low); p.lineTo(l[0], low); p.closePath(); p.fill(); p.restore();
+        p.save(); p.globalCompositeOperation = 'destination-over'; p.fillStyle = g; p.beginPath(); p.moveTo(l[0], l[1] + 1); p.quadraticCurveTo((l[0] + r[0]) / 2, top0 - 5 * z * k, r[0], r[1] + 1); p.lineTo(r[0] + 9 * z * k, low); p.lineTo(l[0] - 9 * z * k, low); p.closePath(); p.fill(); p.restore();
       }
     }
+    const faceOnly = make(W, H); if (jaw) faceOnly.getContext('2d').drawImage(person, 0, 0);
     // Soft shadow of the collar on the neck.
-    p.save(); p.globalCompositeOperation = 'source-atop'; p.shadowColor = 'rgba(40,18,8,.45)'; p.shadowBlur = 9 * k; p.shadowOffsetX = W * 2; p.shadowOffsetY = -1 * k; p.drawImage(wearing, -W * 2, 0); p.restore();
+    p.save(); p.globalCompositeOperation = 'source-atop'; p.shadowColor = `rgba(40,18,8,${Math.min(0.8, 0.38 * shade)})`; p.shadowBlur = 6 * k; p.shadowOffsetX = W * 2; p.shadowOffsetY = -1 * k; p.drawImage(wearing, -W * 2, 0); p.restore();
     p.drawImage(wearing, 0, 0);
+    // A high collar stands behind the jaw, never on the face.
+    if (jaw) { p.save(); p.beginPath(); jaw.forEach(([x, y], n) => p[n ? 'lineTo' : 'moveTo'](x * k, Math.min(y, chin - 1) * k)); p.closePath(); p.clip(); p.drawImage(faceOnly, 0, 0); p.restore(); }
   }
   ctx.drawImage(person, 0, 0);
   return canvas;

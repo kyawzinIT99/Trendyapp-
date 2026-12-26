@@ -6,11 +6,13 @@ import charcoal from './outfits/charcoal.webp';
 import charcoalParts from './outfits/charcoal-parts.webp';
 import plaid from './outfits/plaid.webp';
 import plaidParts from './outfits/plaid-parts.webp';
+import round from './outfits/round.webp';
+import roundParts from './outfits/round-parts.webp';
 import monk from './outfits/monk.webp';
 import shirt from './outfits/shirt.webp';
 import habit from './outfits/habit.webp';
 
-const FILES = { navy: [navy, navyParts], charcoal: [charcoal, charcoalParts], plaid: [plaid, plaidParts], monk: [monk], shirt: [shirt], habit: [habit] };
+const FILES = { navy: [navy, navyParts], charcoal: [charcoal, charcoalParts], plaid: [plaid, plaidParts], round: [round, roundParts], monk: [monk], shirt: [shirt], habit: [habit] };
 const load = async (src) => { const img = new Image(); img.src = src; await img.decode(); return img; };
 const files = new Map(), looks = new Map();
 const cloth = (id) => {

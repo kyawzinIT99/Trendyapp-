@@ -2,14 +2,16 @@
 // Space is left around the head, so the photo can still be trimmed to any size and wear an outfit.
 export const OVAL = { cx: 0.5, top: 0.16, height: 0.46, width: 0.46 };
 
-/** face = findHead() of a w x h mask, light = middle brightness of the face (0-255). Returns a word key. */
-export function guideHint(face, w, h, light = 128) {
+/** face = findHead() of a w x h mask, light = middle brightness of the face (0-255). Returns a word key.
+    Near enough is good: the photo is made upright and centred afterwards. held = it was good a moment ago, so a small move does not spoil it. */
+export function guideHint(face, w, h, light = 128, held = false) {
+  const easy = held ? 1.35 : 1;
   if (!face) return 'cam_face';
-  if (light < 62) return 'cam_light';
+  if (light < (held ? 26 : 34)) return 'cam_light';
   const tall = (face.chin - face.top) / h, mid = (face.chin + face.top) / 2 / h, want = OVAL.top + OVAL.height / 2;
-  if (tall < OVAL.height * 0.8) return 'cam_closer';
-  if (tall > OVAL.height * 1.22 || face.top < h * 0.02) return 'cam_back';
-  if (Math.abs(face.cx / w - OVAL.cx) > 0.075 || Math.abs(mid - want) > 0.07) return 'cam_middle';
+  if (tall < OVAL.height * (1 - 0.42 * easy)) return 'cam_closer';
+  if (tall > OVAL.height * (1 + 0.36 * easy) || face.top < 1) return 'cam_back';
+  if (Math.abs(face.cx / w - OVAL.cx) > 0.13 * easy || Math.abs(mid - want) > 0.12 * easy) return 'cam_middle';
   return 'cam_good';
 }
 /** Middle brightness of the face, from the small camera picture. */
@@ -18,6 +20,35 @@ export function faceLight(rgba, w, h, face) {
   const list = [], r = face.head * 0.28, cy = face.top + (face.chin - face.top) * 0.62;
   for (let y = Math.max(0, Math.round(cy - r)); y < Math.min(h, cy + r); y += 1) for (let x = Math.max(0, Math.round(face.cx - r)); x < Math.min(w, face.cx + r); x += 1) { const i = (y * w + x) * 4; list.push(rgba[i] * 0.3 + rgba[i + 1] * 0.59 + rgba[i + 2] * 0.11); }
   return list.length ? list.sort((a, b) => a - b)[list.length >> 1] : 128;
+}
+
+/** How much bare neck shows under the chin, as a part of the head's height. Null when the colour of the face cannot be read. */
+export function neckShare(rgba, w, h, face) {
+  if (!face) return null;
+  const tall = face.chin - face.top, red = (c) => c[0] / (c[0] + c[1] + c[2] + 1), light = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+  const pixel = (x, y) => { if (x < 0 || y < 0 || x >= w || y >= h) return null; const i = (y * w + x) * 4; return [rgba[i], rgba[i + 1], rgba[i + 2]]; };
+  const skin = [];
+  for (let y = Math.round(face.top + tall * 0.6); y < face.top + tall * 0.72; y += 1) for (let x = Math.round(face.cx - tall * 0.22); x <= face.cx + tall * 0.22; x += 1) { const c = pixel(x, y); if (c && Math.abs(x - face.cx) > tall * 0.1) skin.push(c); }
+  if (skin.length < 8) return null;
+  const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1], tone = middle(skin.map(red)), shine = middle(skin.map(light));
+  if (tone < 0.355) return null;
+  // Skin keeps its tone in the shade of the chin. Cloth is less red (white, grey, blue) or much redder.
+  const bare = (c) => c && red(c) > Math.max(0.35, tone - 0.045) && red(c) < tone + 0.05 && light(c) > shine * 0.3 && light(c) < shine * 1.5;
+  let last = 0, miss = 0;
+  for (let y = 1; y < tall * 0.5 && miss < 3; y += 1) {
+    let on = 0, all = 0;
+    for (let x = Math.round(face.cx - tall * 0.12); x <= face.cx + tall * 0.12; x += 1) { all += 1; if (bare(pixel(x, Math.round(face.chin) + y))) on += 1; }
+    if (on >= all * 0.5) { last = y; miss = 0; } else miss += 1;
+  }
+  return last / tall;
+}
+/** Below this part of the head, hardly any real neck can be seen. An outfit closes around anything more. */
+export const NECK_MIN = 0.045;
+
+/** Shows a hint only when it comes twice in a row, so the words do not jump. next = { hint, seen, times }. */
+export function steadyHint(next, hint) {
+  const times = next.seen === hint ? next.times + 1 : 1;
+  return { seen: hint, times, hint: hint === 'cam_good' || times >= 2 ? hint : next.hint };
 }
 
 /** Where a chosen photo starts in the 300 x 400 frame. face = { top, chin, cx } in photo pixels, or null: then the photo just fills the frame. */

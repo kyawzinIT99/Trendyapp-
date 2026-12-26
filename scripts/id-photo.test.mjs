@@ -1,8 +1,10 @@
 import { frameBox, insidePhoto } from '../src/coloring/idFrame.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FRAME, ID_PAPERS, ID_SIZES, autoPlace, autoWear, coversFrame, findHead, frameWidth, headGuide, idSheet, evenLight, joinMasks, jpegDpi, lightFor, lightCurve, measureFace, mendFace, zoomPlace, tooClose, cleanEdge } from '../src/coloring/idPhoto.js';
-import { OVAL, faceLight, alignCrop, alignStart, guideHint } from '../src/coloring/idGuide.js';
+import { along, faceShape, steps } from '../src/coloring/idEdit.js';
+import { FRAME, ID_PAPERS, ID_SIZES, autoPlace, autoWear, coversFrame, findHead, frameWidth, headGuide, idSheet, evenLight, joinMasks, jpegDpi, lightCurve, measureFace, mendFace, zoomPlace, tooClose, softEdge, widenRows, clothesEdge, neckFit, closeCollar, hangingHair, neckSide, shirtLine, smoothNeck } from '../src/coloring/idPhoto.js';
+import { shopSheet } from '../src/coloring/idShop.js';
+import { OVAL, faceLight, alignCrop, alignStart, guideHint, neckShare, steadyHint, NECK_MIN } from '../src/coloring/idGuide.js';
 import { CLOTH, COLOURS, LOOKS, OUTFITS, clothOf, dye, lookKey } from '../src/coloring/idOutfits.js';
 
 test('every sheet keeps the true size, stays on the paper and never overlaps', () => {
@@ -81,6 +83,13 @@ test('the camera gives the right hint', () => {
   assert.equal(guideHint(at({ top: 30, chin: 300 }), 300, 400), 'cam_back'); assert.equal(guideHint(at(), 300, 400, 30), 'cam_light');
   assert.equal(faceLight(new Uint8Array(300 * 400 * 4).fill(200), 300, 400, at()), 200);
 });
+test('the camera guide is easy, and does not jump', () => {
+  const top = 400 * OVAL.top, tall = 400 * OVAL.height, mid = top + tall / 2, at = (size, x = 0, y = 0) => ({ top: mid + y - tall * size / 2, chin: mid + y + tall * size / 2, cx: 150 + x, head: 130 });
+  for (const f of [at(0.65), at(1.3), at(1, 30, 30), at(0.8, -30, -20)]) assert.equal(guideHint(f, 300, 400), 'cam_good');
+  assert.equal(guideHint(at(1), 300, 400, 42), 'cam_good', 'dark skin in good light');
+  const edge = at(1, 45); assert.equal(guideHint(edge, 300, 400), 'cam_middle'); assert.equal(guideHint(edge, 300, 400, 128, true), 'cam_good');
+  let s = { hint: 'cam_good', seen: 'cam_good', times: 3 }; s = steadyHint(s, 'cam_closer'); assert.equal(s.hint, 'cam_good'); s = steadyHint(s, 'cam_closer'); assert.equal(s.hint, 'cam_closer'); assert.equal(steadyHint(s, 'cam_good').hint, 'cam_good');
+});
 test('new colours change only their own part of the outfit', () => {
   const pixels = () => Uint8ClampedArray.from([31, 40, 72, 255, 230, 232, 236, 255, 40, 41, 46, 255, 9, 9, 9, 0]), parts = Uint8ClampedArray.from([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 0, 0, 255]);
   const d = pixels(); dye(d, parts, { jacket: 'navy', shirt: 'white', tie: 'black' }, CLOTH.navy); assert.deepEqual(d, pixels());
@@ -129,7 +138,6 @@ test('a chosen photo is turned upright and cut around the face', () => {
   assert.ok(Math.abs(box.left - box.right) < 1 && box.up > box.head && box.low > box.head * 1.2);
   assert.ok(insidePhoto(box, 1000, 1400, 0.5, 0.5)); const near = frameBox(face, 1000, 780); assert.ok(near.low < box.low); assert.ok(!insidePhoto(near, 1000, 780, 1, 1));
 });
-test('Auto adjust gives light only to a dim face, and never too much', () => { assert.equal(lightFor(150), 0); assert.ok(lightFor(80) > 0.2 && lightFor(80) < 0.4); assert.equal(lightFor(5), 0.45); });
 test('a chosen photo starts in the frame of the camera, and moving it cuts out what the frame shows', () => {
   const face = { top: 500, chin: 900, cx: 700 }, at = alignStart(1400, 2000, face);
   assert.equal(guideHint({ top: face.top * at.s + at.y, chin: face.chin * at.s + at.y, cx: face.cx * at.s + at.x }, 300, 400), 'cam_good');
@@ -142,12 +150,80 @@ test('a photo from very near, with the ears hidden, gets a tip', () => {
   const points = { eyes: [[80, 100], [120, 100]], mouthY: 160 };
   assert.equal(tooClose(points, 100, () => 103), true); assert.equal(tooClose(points, 100, () => 116), false); assert.equal(tooClose(points, 100, () => 148), false);
 });
-test('the old wall colour goes out of the edge, and the person inside stays the same', () => {
-  const w = 120, h = 120, whole = new Uint8ClampedArray(w * h * 4), d = new Uint8ClampedArray(w * h * 4);
-  // A person on the left up to x = 60, two mixed columns, then a dark wall.
-  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const i = (y * w + x) * 4, f = x < 59 ? 1 : x === 59 ? 0.6 : x === 60 ? 0.3 : 0; [220, 180, 150].forEach((c, n) => { whole[i + n] = d[i + n] = c * f + [70, 72, 75][n] * (1 - f); }); whole[i + 3] = 255; d[i + 3] = x < 60 ? 255 : x === 60 ? 120 : 0; }
-  const before = d.slice(); assert.ok(cleanEdge(d, whole, w, h) > 100);
-  const at = (a, x) => [...a.slice((60 * w + x) * 4, (60 * w + x) * 4 + 4)];
-  assert.deepEqual(at(d, 30), at(before, 30)); assert.deepEqual(at(d, 58), at(before, 58));
-  assert.ok(at(d, 59)[0] > 195 && at(d, 59)[3] > 180 && at(d, 60)[3] < 70 && at(d, 61)[3] === 0);
+test('a soft cut-out keeps single hairs and takes the wall out of their colour', () => {
+  const w = 120, h = 80, hair = [30, 24, 22], wall = [210, 205, 190], d = new Uint8ClampedArray(w * h * 4), rim = new Uint8ClampedArray(w * h * 4);
+  // Hair on the left, wall on the right, and one half-covered hair that sticks out 5 pixels past the first cut-out.
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const part = x < 60 ? 1 : y === 40 && x < 65 ? 0.6 : 0; d.set([0, 1, 2].map((c) => hair[c] * part + wall[c] * (1 - part)), (y * w + x) * 4); d[(y * w + x) * 4 + 3] = x < 60 ? 255 : 0; }
+  assert.ok(softEdge(d, w, h, 500, rim) > 50); const at = (x, y) => [...d.slice((y * w + x) * 4, (y * w + x) * 4 + 4)];
+  assert.ok(at(62, 40)[3] > 90 && at(62, 40)[3] < 230, `single hair ${at(62, 40)}`); assert.ok(at(62, 40)[0] < 90, 'no wall colour in it');
+  assert.equal(at(62, 20)[3], 0); assert.equal(at(20, 20)[3], 255); assert.deepEqual(at(20, 20).slice(0, 3), hair); assert.equal(at(110, 40)[3], 0);
+});
+test('every step by hand can be undone and done again', () => {
+  let s = steps.start('a'); s = steps.add(s, 'b'); s = steps.add(s, 'c'); s = steps.undo(s); assert.equal(s.now, 'b'); s = steps.redo(s); assert.equal(s.now, 'c');
+  s = steps.undo(steps.undo(steps.undo(s))); assert.equal(s.now, 'a'); s = steps.add(s, 'd'); assert.deepEqual(s.next, []); assert.equal(steps.swap(s, 'e').past.length, 1);
+  for (let n = 0; n < 100; n += 1) s = steps.add(s, n); assert.equal(s.past.length, 60);
+  const line = along([[0, 0], [30, 0]], 10); assert.deepEqual(line.at(-1), [30, 0]); assert.ok(line.every((p, i) => !i || p[0] - line[i - 1][0] <= 2.21)); assert.equal(along([[5, 5]], 3).length, 1);
+});
+test('a shop page holds several customers in their true sizes, without touching', () => {
+  for (const paper of Object.keys(ID_PAPERS)) for (const items of [[{ size: '35x45', qty: 4 }, { size: '35x45', qty: 4 }], [{ size: '25x30', qty: 4 }, { size: '35x45', qty: 2 }], [{ size: '30x40', qty: 1 }, { size: '40x60', qty: 1 }, { size: '35x45', qty: 1 }]]) {
+    const p = shopSheet(items, paper); assert.ok(p, paper + JSON.stringify(items)); assert.equal(p.boxes.length, items.reduce((n, x) => n + x.qty, 0));
+    items.forEach((x, who) => { const mine = p.boxes.filter((b) => b.who === who); assert.equal(mine.length, x.qty); assert.ok(mine.every((b) => b.w === ID_SIZES[x.size].w && b.h === ID_SIZES[x.size].h)); });
+    p.boxes.forEach((a, i) => { assert.ok(a.x >= 2.99 && a.y >= 2.99 && a.x + a.w <= p.w - 2.99 && a.y + a.h <= p.h - 2.99); p.boxes.slice(i + 1).forEach((b) => assert.ok(a.x + a.w + 1.99 <= b.x || b.x + b.w + 1.99 <= a.x || a.y + a.h + 1.99 <= b.y || b.y + b.h + 1.99 <= a.y)); });
+  }
+  // As many as the page for one customer, and no more.
+  for (const paper of Object.keys(ID_PAPERS)) for (const size of Object.keys(ID_SIZES)) { const most = idSheet(size, paper).boxes.length; assert.ok(shopSheet([{ size, qty: most }], paper)); assert.equal(shopSheet([{ size, qty: most + 1 }], paper), null); }
+});
+test('an outfit comes to the real neck, and closes its collar when little neck shows', () => {
+  const w = 200, h = 300, chin = 100, at = { bx: 100, chin, throat: 40, k: 1 }, make = () => { const c = new Uint8ClampedArray(w * h * 4); for (let x = 0; x < w; x += 1) for (let y = 150 - Math.abs(x - 100); y < h; y += 1) if (y >= 0) c.set([90, 90, 90, 255], (y * w + x) * 4); return c; };
+  const neck = (end) => new Map(Array.from({ length: 100 }, (_, i) => [50 + i, end])), top = (c, x) => { let y = 0; while (c[(y * w + x) * 4 + 3] < 128) y += 1; return y; };
+  const free = neckFit(make(), w, h, neck(170), at); assert.equal(free.lift, 0); assert.equal(free.close, 1);
+  for (const end of [108, 115, 130]) {
+    const sits = neckFit(make(), w, h, neck(end), at); assert.ok(sits.lift <= 14 && sits.close < 1, String(end));
+    // The outfit already moved up by `lift`, then its opening closes.
+    const c = new Uint8ClampedArray(w * h * 4), from = make(), up = Math.round(sits.lift); c.set(from.subarray(up * w * 4)); for (let i = (h - up) * w * 4; i < c.length; i += 1) c[i] = i % 4 === 3 ? 255 : 90;
+    closeCollar(c, w, h, sits, at); for (let x = 78; x <= 122; x += 4) assert.ok(top(c, x) <= end, `${end} ${x} ${top(c, x)}`);
+    assert.ok(top(c, 100) > chin, 'some neck shows');
+  }
+  assert.equal(neckFit(make(), w, h, neck(101), at), null); assert.equal(neckFit(make(), w, h, new Map(), at), null);
+});
+test('hair stays when it hangs from the head, and loose dark spots on clothes do not', () => {
+  const w = 20, rows = 20, dark = (i) => { const x = i % w, y = Math.floor(i / w); return (x < 4 && y < 15) || (x > 14 && y > 5 && y < 9); };
+  const m = hangingHair(w, rows, dark, (x) => x < 6 || x > 13); assert.equal(m[14 * w + 2], 1); assert.equal(m[16 * w + 2], 0); assert.equal(m[7 * w + 17], 0);
+});
+test('shoulder skin is not neck, and a real neck is never made slimmer', () => {
+  const wall = [0, 2, 4, 6, 8, 10].map((y) => [y, 50, true]); assert.equal(neckSide(wall, 52), null, 'the side of the neck is seen'); assert.equal(neckSide([], 52), null);
+  const open = [[0, 50, true], [2, 51, true], [4, 60, false], [6, 72, false], [8, 77, false]], side = neckSide(open, 52);
+  assert.ok(side(0) >= 50 && side(0) <= 52); assert.ok(side(40) > side(0) && side(40) < 56);
+  assert.equal(neckSide([[0, 40, true], [2, 41, false], [4, 42, false]], 52), null, 'a slim neck between hair or cloth stays as it is');
+});
+test('a shirt in the colour of skin ends the neck', () => {
+  const line = shirtLine((x, y) => (y < 30 ? 0.42 : 0.52), 40, 70), n = line.list[line.half]; assert.ok(n > 25 && n < 31);
+  assert.equal(shirtLine(() => 0.42, 40, 70).list[3], Infinity);
+});
+test('the Remove brush keeps away from the face, but reaches everything beside it', () => {
+  const jaw = [[100, 200], [110, 260], [150, 300], [190, 260], [200, 200]], ring = faceShape({ jaw, eyeY: 190, mouthY: 260 });
+  assert.equal(ring.length, 7); assert.ok(ring.every(([x, y]) => x > 100 && x < 200 && y < 300 && y > 155)); assert.equal(faceShape(null), null); assert.equal(faceShape({ top: 1 }), null);
+});
+test('the outfit gets wider around its middle, row by row, and clean at the border', () => {
+  const pic = (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }), from = pic(20, 6), out = pic(40, 9);
+  for (let y = 0; y < 6; y += 1) for (let x = 5; x < 15; x += 1) from.data.set([200, 10, 30, 255], (y * 20 + x) * 4);
+  widenRows(from, out, 10, 10, (y) => (y < 3 ? 1 : 1.5)); const wide = (y) => { let n = 0; for (let x = 0; x < 40; x += 1) n += out.data[(y * 40 + x) * 4 + 3] / 255; return n; };
+  assert.ok(Math.abs(wide(1) - 10) < 0.2); assert.ok(Math.abs(wide(4) - 15) < 0.7, `${wide(4)}`); assert.ok(wide(8) > 14, 'goes on below');
+  for (let i = 0; i < out.data.length; i += 4) if (out.data[i + 3]) assert.deepEqual([...out.data.slice(i, i + 3)], [200, 10, 30]);
+});
+test('a white shirt on a white wall gets its real shoulder line, a dark jacket and a busy wall are left alone', () => {
+  const w = 390, h = 500, chin = 370, cx = 195, tall = 260, line = (x) => 385 + Math.abs(x - cx) * 0.33;
+  const run = (shirt, wall) => {
+    const d = new Uint8ClampedArray(w * h * 4), a = new Uint8ClampedArray(w * h), held = new Uint8ClampedArray(w * h); let seed = 7;
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+      seed = (seed * 16807) % 2147483647; const i = y * w + x, body = y > line(x), v = (body ? shirt : wall(x, y)) + seed % 3 - 1; d.set([v, v, v, 255], i * 4);
+      a[i] = y > line(x) + 9 * Math.sin(x / 17) ? 255 : 0; // the first guess is wavy
+    }
+    const first = a.slice(), n = clothesEdge(d, a, w, h, { chin, cx, tall }, held); let before = 0, after = 0;
+    for (let y = 0; y < h; y += 1) for (let x = 20; x < w - 20; x += 1) { const i = y * w + x, real = y > line(x) ? 1 : 0; before += Math.abs(first[i] / 255 - real); after += Math.abs(a[i] / 255 - real); }
+    return { n, before, after, same: first.every((v, i) => v === a[i]), held: held.some(Boolean) };
+  };
+  const white = run(250, () => 233); assert.ok(white.n > 60 && white.held, `${white.n}`); assert.ok(white.after < white.before * 0.4, `${white.before} ${white.after}`);
+  assert.ok(run(250, (x) => 226 + x / 40).after < white.before * 0.4, 'also where the light falls off');
+  assert.ok(run(40, () => 233).same); assert.ok(run(250, (x, y) => ((x >> 4) + (y >> 4)) % 2 ? 120 : 235).same);
 });

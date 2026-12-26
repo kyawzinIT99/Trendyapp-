@@ -1,13 +1,14 @@
 // Real clothes, cut from photos we may use and edit (Pexels licence). Only the cloth is in these files, never a face.
 // In a photo frame 450 units high the collar sits on a neck 86 units wide at x = 175. Each picture has 4 points to a unit.
 export const OUTFIT_BOX = { x: -30, y: 230, w: 410 };
-const HOLE = [[175, 77], [168, 78], [159, 82], [148, 91], [137, 105], [128, 120], [122, 134], [117, 146], [112, 157], [109, 164], [106, 168], [106, 171], [108, 185], [113, 200], [118, 217], [122, 230], [130, 242], [140, 253], [154, 262], [167, 268], [175, 269]];
+const HOLE = [[175, 112], [160, 113], [147, 117], [136, 124], [127, 134], [120, 146], [114.5, 157], [109, 164], [106, 168], [106, 171], [108, 185], [113, 200], [118, 217], [122, 230], [130, 242], [140, 253], [154, 262], [167, 268], [175, 269]];
 // own = the colours as photographed, mean = how light each part is there, shoulder = the height where it is 1.6 necks wide.
 // A habit goes around the face: hole = the left half of its opening, for a head on the job photo guide.
 export const CLOTH = {
   navy: { back: true, shoulder: 296, own: { jacket: 'navy', shirt: 'white', tie: 'black' }, mean: { jacket: 40, tie: 42 } },
   charcoal: { back: true, shoulder: 295.5, own: { jacket: 'charcoal', shirt: 'white', tie: 'black' }, mean: { jacket: 64, tie: 44 } },
   plaid: { shoulder: 297, own: { jacket: 'grey', shirt: 'white' }, mean: { jacket: 122 } },
+  round: { round: true, shoulder: 292, own: { jacket: 'black', shirt: 'white' }, mean: { jacket: 44 } },
   monk: { shoulder: 286, own: { robe: 'saffron' }, mean: { robe: 111 } },
   shirt: { back: true, shoulder: 300.5, own: { shirt: 'white' }, mean: {} },
   habit: { box: { x: -50, y: 40, w: 450 }, hole: HOLE, own: {}, mean: {} },
@@ -19,15 +20,17 @@ export const COLOURS = {
   robe: { maroon: [112, 34, 30], saffron: [216, 98, 28], ochre: [134, 84, 36] },
 };
 /** Which colours each outfit can have. */
-export const OUTFITS = { suit: ['jacket', 'shirt', 'tie'], blazer: ['jacket', 'shirt'], shirt: ['shirt'], robe: ['robe'], habit: [] };
+export const OUTFITS = { suit: ['jacket', 'shirt', 'tie'], blazer: ['jacket', 'shirt'], round: ['jacket', 'shirt'], shirt: ['shirt'], robe: ['robe'], habit: [] };
 /** A robe is worn by the person's own calling, so it is never mixed into a page of different outfits. */
 export const isRobe = (look) => look.style === 'robe' || look.style === 'habit';
 /** Ready looks for a page with a different outfit in each row. */
 export const LOOKS = [['suit', 'navy', 'white', 'red'], ['suit', 'black', 'white', 'silver'], ['blazer', 'grey', 'white', 'red'], ['suit', 'charcoal', 'white', 'blue'], ['suit', 'navy', 'blue', 'navy'], ['blazer', 'navy', 'white', 'red'], ['suit', 'black', 'white', 'black'], ['shirt', 'navy', 'white', 'red']].map(([style, jacket, shirt, tie]) => ({ style, jacket, shirt, tie }));
+/** The same for the women's blazer. */
+export const LOOKS_ROUND = [['round', 'black', 'white'], ['round', 'navy', 'white'], ['round', 'grey', 'pink'], ['blazer', 'navy', 'white'], ['round', 'brown', 'ivory'], ['round', 'charcoal', 'blue'], ['shirt', 'navy', 'white']].map(([style, jacket, shirt]) => ({ style, jacket, shirt, tie: 'red' }));
 /** Two looks with the same key look the same. */
 export const lookKey = (look) => [look.style, ...OUTFITS[look.style].map((part) => look[part])].join('-');
 /** The photo a look is made from: the one closest to its colour, so the cloth keeps its own folds. */
-export const clothOf = (look) => ({ robe: 'monk', blazer: 'plaid', shirt: 'shirt', habit: 'habit' }[look.style] || (['charcoal', 'grey', 'brown'].includes(look.jacket) ? 'charcoal' : 'navy'));
+export const clothOf = (look) => ({ robe: 'monk', blazer: 'plaid', round: 'round', shirt: 'shirt', habit: 'habit' }[look.style] || (['charcoal', 'grey', 'brown'].includes(look.jacket) ? 'charcoal' : 'navy'));
 
 /** Give the cloth other colours. parts: red = jacket, green = shirt, blue = tie; null = one single cloth or none. */
 export function dye(d, parts, look, { own, mean }) {

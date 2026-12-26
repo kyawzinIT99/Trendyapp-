@@ -3,7 +3,6 @@ import {
   ArrowLeftRight, Check, ChevronDown, Copy, Globe, KeyRound,
   Mic, MicOff, Search, Trash2, Volume2, Wallet, X,
 } from 'lucide-react';
-import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import trendyMark from '../assets/trendy-mark.png';
 import { LANGUAGES, getLanguage, searchLanguages } from './languages.js';
@@ -371,7 +370,6 @@ export default function TranslateStudio() {
 
   return (
     <div className="tr-app">
-      {!isAppEmbed && <InAppBrowserBanner lang="en" />}
 
       <header className={`tr-header${isAppEmbed ? ' is-embed' : ''}`}>
         {!isAppEmbed && (

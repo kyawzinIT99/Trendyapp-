@@ -555,10 +555,7 @@ async function main() {
     await waitFor(`document.body.innerText.includes('Check your checkout email')`, 10000, 'payment confirmed notice');
     check('VIP checkout return points to the email, clears payment parameters and shows no code', await evaluate(`
       location.search === '?via=facebook' && !/(CLUB|TRN)-[A-Z0-9]{4}/.test(document.body.innerText) && !!document.querySelector('.studio-books .studio-tier-vip')`));
-    await evaluate(`document.querySelector('[data-testid="copy-studio-link"]').click()`);
-    await waitFor(`!!document.querySelector('[data-testid="in-app-browser-banner"] input')`, 3000, 'manual copy fallback');
-    check('Manual copy omits checkout data', await evaluate(`
-      document.querySelector('[data-testid="in-app-browser-banner"] input').value === location.href`));
+    check('Facebook visitors see no browser notice', await evaluate(`!/Safari|external browser/i.test(document.body.innerText)`));
     await evaluate(`(() => {
       const el = document.querySelector('input[placeholder^="CLUB-"]');
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'CLUB-TEST-ONLY');

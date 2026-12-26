@@ -87,7 +87,6 @@ import ScratchFactsCard from './ScratchFactsCard.jsx';
 import TraceGuide from './TraceGuide.jsx';
 import PhotoSheetModal from './PhotoSheetModal.jsx';
 import { canvasBlob, trimWhite } from './photoSheet.js';
-import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { takePhoto } from '../services/takePhoto.js';
@@ -1866,7 +1865,6 @@ export default function DrawStudio() {
 
   return (
     <div className={`draw-studio ${expanded ? 'is-expanded' : ''}`} lang={lang}>
-      <InAppBrowserBanner lang={lang} />
       <input
         ref={fileInputRef}
         type="file"

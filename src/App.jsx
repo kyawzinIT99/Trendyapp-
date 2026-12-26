@@ -12,7 +12,6 @@ import { CheckoutScreen } from './components/CheckoutScreen';
 import { OrderConfirmation } from './components/OrderConfirmation';
 import { OrdersTab } from './components/OrdersTab';
 import { FloatingCustomerBot } from './components/SupportBotWidget';
-import InAppBrowserBanner from './components/InAppBrowserBanner.jsx';
 import { useCatalogSearch } from './services/useCatalogSearch';
 import { getStoredItems, saveStoredItems } from './services/api';
 import { hydrateCatalog, catalogNeedsRewrite, isUploadedImageRef } from './services/catalogImages';
@@ -806,7 +805,6 @@ export default function App() {
 
   return (
     <DeviceFrame>
-      <InAppBrowserBanner lang={lang} />
       <div className={bookView ? 'screen-scroll-view book-store' : 'screen-scroll-view'}>
         {/* Customer Header + Top Hamburger Navigation Drawer */}
         <MobileHeader

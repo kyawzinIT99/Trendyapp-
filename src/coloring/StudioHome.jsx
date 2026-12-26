@@ -15,7 +15,6 @@ import { computeBadges, listPaintedGallery, readArtistProgress } from './artistP
 import './art-joy.css';
 import LiveStoryBuddy from './LiveStoryBuddy.jsx';
 import BedtimeStoryPlayer from './BedtimeStoryPlayer.jsx';
-import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import StudioLangPicker from '../components/StudioLangPicker.jsx';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
@@ -224,7 +223,6 @@ export default function StudioHome() {
     const action = event.target.closest('a')?.dataset.activity;
     if (action && event.isTrusted) void record(action);
   }}>
-    <InAppBrowserBanner lang={lang} />
     <header className="studio-top">
       <div className="studio-width">
         <div className="studio-home-links">

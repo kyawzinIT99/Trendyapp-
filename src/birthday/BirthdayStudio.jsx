@@ -18,7 +18,6 @@ import { FRAMES, PALETTES, SCENES, hashSeed, resolveStyle } from './themes.js';
 import { PNG_TIME, computeLayout, drawFrame, loadFonts } from './renderer.js';
 import { VoiceGreeting } from './VoiceGreeting.jsx';
 import LiveVoiceCardHelper from './LiveVoiceCardHelper.jsx';
-import InAppBrowserBanner from '../components/InAppBrowserBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
@@ -494,7 +493,6 @@ export default function BirthdayStudio() {
 
   return (
     <div className="bs-page">
-      <InAppBrowserBanner lang={language === 'my' ? 'my' : 'en'} />
       <header className="bs-header">
         <a className="bs-back" href={import.meta.env.VITE_MOBILE_APP === '1' ? '../coloring/index.html' : '../'}>← {tr('home')}</a>
         <div>

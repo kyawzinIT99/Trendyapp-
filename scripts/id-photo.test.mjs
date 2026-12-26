@@ -1,7 +1,7 @@
 import { frameBox, insidePhoto } from '../src/coloring/idFrame.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FRAME, ID_PAPERS, ID_SIZES, autoPlace, autoWear, coversFrame, findHead, frameWidth, headGuide, idSheet, evenLight, joinMasks, jpegDpi, lightFor, lightCurve, measureFace, mendFace, zoomPlace } from '../src/coloring/idPhoto.js';
+import { FRAME, ID_PAPERS, ID_SIZES, autoPlace, autoWear, coversFrame, findHead, frameWidth, headGuide, idSheet, evenLight, joinMasks, jpegDpi, lightFor, lightCurve, measureFace, mendFace, zoomPlace, tooClose, cleanEdge } from '../src/coloring/idPhoto.js';
 import { OVAL, faceLight, alignCrop, alignStart, guideHint } from '../src/coloring/idGuide.js';
 import { CLOTH, COLOURS, LOOKS, OUTFITS, clothOf, dye, lookKey } from '../src/coloring/idOutfits.js';
 
@@ -58,15 +58,17 @@ test('all words exist in six languages', async () => {
   for (const [key, list] of Object.entries(WORDS)) { assert.equal(list.length, 6, key); assert.ok(list.every((w) => w.trim()), key); }
   assert.equal(tId('ja', 'count', { n: 8 }), 'このページに8枚'); assert.equal(tId('xx', 'close'), 'Close');
 });
+// A job photo puts the chin 20 lower than the outfits were drawn for, and the head is 248 / 214 as big.
+const LOW = 20, BIG = 248 / 214;
 test('an outfit follows the neck and shoulders, within small limits', () => {
   const f = findHead(person(360, 480, { cx: 150, top: 60, head: 100, neck: 55, shoulders: 260 }), 360, 480), at = autoPlace(f, '35x45', 'job'), w = autoWear(f, at);
-  assert.ok(f.shoulder > f.chin && Math.abs(w.dx) < 1.5 && w.dy >= -14 && w.dy <= 36 && w.scale >= 0.75 && w.scale <= 1.6, JSON.stringify([f, w]));
+  assert.ok(f.shoulder > f.chin && Math.abs(w.dx) < 1.5 && w.dy >= LOW - 14 * BIG && w.dy <= LOW + 36 * BIG && w.scale >= 0.75 && w.scale <= 1.6, JSON.stringify([f, w]));
   const lean = autoWear({ ...f, neckX: f.cx + 9 }, at); assert.ok(lean.dx > w.dx + 3 && lean.dx <= 14);
-  assert.deepEqual([autoWear({ ...f, neckX: null, shoulder: null }, at).dy, autoWear({ ...f, neckX: null, shoulder: null }, at).dx], [0, 0]);
+  const plain = autoWear({ ...f, neckX: null, shoulder: null }, at); assert.ok(Math.abs(plain.dy - LOW) < 0.01 && Math.abs(plain.dx) < 0.01);
 });
 test('the collar follows a short and a long neck', () => {
   const f = findHead(person(360, 480, { cx: 150, top: 60, head: 100, neck: 55, shoulders: 260 }), 360, 480), at = autoPlace(f, '35x45', 'job'), dy = (more) => autoWear({ ...f, shoulder: f.shoulder + more }, at).dy;
-  assert.ok(dy(-6) < dy(0) && dy(0) < dy(6) && Math.abs(dy(-200) + 14) < 0.01 && Math.abs(dy(200) - 36) < 0.01);
+  assert.ok(dy(-6) < dy(0) && dy(0) < dy(6) && Math.abs(dy(-200) - LOW + 14 * BIG) < 0.01 && Math.abs(dy(200) - LOW - 36 * BIG) < 0.01);
 });
 test('brighter light keeps black, white and the order of tones', () => {
   assert.deepEqual([...lightCurve(0)].filter((v, i) => v !== i), []);
@@ -93,7 +95,7 @@ test('real face points give the true chin, and shoulders beside the jaw count as
   const jaw = Array.from({ length: 21 }, (_, i) => { const a = Math.PI * i / 20; return [150 - 50 * Math.cos(a), 150 + 70 * Math.sin(a)]; });
   const points = { jaw, chin: [150, 220], brow: [150, 100], mouthY: 190, eyes: [[125, 145], [175, 145]] }, rough = { top: 60, chin: 190, cx: 150, head: 110, neck: 66, neckX: null, shoulder: null };
   const f = measureFace(rough, points, (y) => (y > 200 ? 260 : 90)); assert.ok(f.chin > 219 && f.chin < 224 && f.shoulder > 199 && f.shoulder < 203 && f.cx === 150);
-  const at = autoPlace(f, '35x45', 'job'), w = autoWear(f, at); assert.ok(Math.abs(w.dy + 14) < 0.5);
+  const at = autoPlace(f, '35x45', 'job'), w = autoWear(f, at); assert.ok(Math.abs(w.dy - LOW + 14 * BIG) < 0.5);
   const moved = autoWear(f, { ...at, x: at.x + 9, y: at.y - 20 }); assert.ok(Math.abs(moved.dx - w.dx - 9) < 0.01 && Math.abs(moved.dy - w.dy + 20) < 0.01);
   assert.equal(measureFace(rough, null), rough);
 });
@@ -135,4 +137,17 @@ test('a chosen photo starts in the frame of the camera, and moving it cuts out w
   assert.ok(Math.abs(cut.oval.top + cut.y - 500) < 1 && Math.abs(cut.oval.chin + cut.y - 900) < 1 && Math.abs(cut.oval.cx + cut.x - 700) < 1);
   const plain = alignStart(1000, 1000, null); assert.ok(plain.x <= 0 && plain.y <= 0 && plain.x + 1000 * plain.s >= 300 && plain.y + 1000 * plain.s >= 400);
   assert.equal(alignCrop({ s: 1, x: 900, y: 0 }, 500, 500), null);
+});
+test('a photo from very near, with the ears hidden, gets a tip', () => {
+  const points = { eyes: [[80, 100], [120, 100]], mouthY: 160 };
+  assert.equal(tooClose(points, 100, () => 103), true); assert.equal(tooClose(points, 100, () => 116), false); assert.equal(tooClose(points, 100, () => 148), false);
+});
+test('the old wall colour goes out of the edge, and the person inside stays the same', () => {
+  const w = 120, h = 120, whole = new Uint8ClampedArray(w * h * 4), d = new Uint8ClampedArray(w * h * 4);
+  // A person on the left up to x = 60, two mixed columns, then a dark wall.
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const i = (y * w + x) * 4, f = x < 59 ? 1 : x === 59 ? 0.6 : x === 60 ? 0.3 : 0; [220, 180, 150].forEach((c, n) => { whole[i + n] = d[i + n] = c * f + [70, 72, 75][n] * (1 - f); }); whole[i + 3] = 255; d[i + 3] = x < 60 ? 255 : x === 60 ? 120 : 0; }
+  const before = d.slice(); assert.ok(cleanEdge(d, whole, w, h) > 100);
+  const at = (a, x) => [...a.slice((60 * w + x) * 4, (60 * w + x) * 4 + 4)];
+  assert.deepEqual(at(d, 30), at(before, 30)); assert.deepEqual(at(d, 58), at(before, 58));
+  assert.ok(at(d, 59)[0] > 195 && at(d, 59)[3] > 180 && at(d, 60)[3] < 70 && at(d, 61)[3] === 0);
 });

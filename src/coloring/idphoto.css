@@ -28,8 +28,8 @@
 .id-cam button { cursor: pointer; }
 .id-cam-top button, .id-turn { display: grid; width: 52px; height: 52px; flex: none; place-items: center; border: 0; border-radius: 50%; background: #24332e; color: #fff; }
 .id-cam-view { position: relative; overflow: hidden; width: min(100%, 560px, calc((100dvh - 220px) * .75)); aspect-ratio: 3 / 4; border-radius: 18px; background: #16231f; }
-.id-cam-view video { width: 100%; height: 100%; object-fit: cover; }
-.id-cam-view video.is-mirror { transform: scaleX(-1); }
+.id-cam-view video { width: 100%; height: 100%; object-fit: cover; transform: scale(var(--zoom, 1)); }
+.id-cam-view video.is-mirror { transform: scale(calc(var(--zoom, 1) * -1), var(--zoom, 1)); }
 .id-cam-view svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .id-shade { fill: rgba(5, 12, 10, .38); }
 .id-oval { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 9 6; }
@@ -48,3 +48,4 @@
 .id-align-bar label { display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 800; }
 .id-align-bar input { min-width: 0; height: 40px; flex: 1; accent-color: #3fe0a2; }
 .id-align-bar button { display: flex; min-height: 58px; align-items: center; justify-content: center; gap: 9px; padding: 10px 16px; border: 0; border-radius: 16px; background: #ffe9a8; color: #0d1f23; font: inherit; font-size: 18px; font-weight: 800; line-height: 1.35; }
+.id-near { margin: 8px 0 0; padding: 10px 14px; border-left: 4px solid #c98a00; border-radius: 10px; background: #fff4d2; color: #3b2c00; font-size: 15px; line-height: 1.5; }

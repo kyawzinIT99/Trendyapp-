@@ -16,7 +16,7 @@ export const ID_PAPERS = {
 };
 export const ID_WALLS = ['#ffffff', '#cfe2f5', '#e6e9ec'];
 export const FRAME = 450;
-const JOB_HEAD = [52, 266];
+const JOB_HEAD = [38, 286]; // as in photo shops: the head is a little more than half of the height, the shoulders reach both sides
 
 export const frameWidth = (size) => FRAME * ID_SIZES[size].w / ID_SIZES[size].h;
 /** Top of the head and chin inside the 450-unit frame. Job photos leave room for the outfit. */
@@ -174,12 +174,46 @@ export function measureFace(rough, points, widthAt) {
   if (widthAt && widthAt(mouthY) < neck * 1.55) for (let y = mouthY; y < end + tall * 0.9; y += Math.max(1, tall / 120)) if (widthAt(y) > neck * 1.6) { shoulder = y; break; }
   return { top, chin: end, cx: (a[0] + b[0]) / 2, head: rough?.head || wide * 1.12, wide, neck, neckX: seen && rough?.neckX != null && Math.abs(rough.neckX - chin[0]) < wide * 0.2 ? rough.neckX : (a[0] + b[0] + chin[0] * 2) / 4, shoulder, jaw, mouthY, eyeY: (eyes[0][1] + eyes[1][1]) / 2 };
 }
+/** Takes the colour of the old wall out of the thin edge around a person. d = the cut person, whole = the full photo. Pixels inside the person, and edge pixels without any wall in them, stay as they are. size = the height of a finished photo in these pixels, rim (if given) receives only the changed pixels. */
+export function cleanEdge(d, whole, w, h, size = h, rim = null) {
+  const n = w * h, A = new Float32Array(n), thin = Math.max(2, Math.round(size * 0.005)), far = Math.max(5, Math.round(size * 0.016));
+  for (let i = 0; i < n; i += 1) A[i] = d[i * 4 + 3] / 255;
+  const deep = boxMean(A, w, h, thin), list = [];
+  for (let i = 0; i < n; i += 1) if (d[i * 4 + 3] > 0 && deep[i] < 0.96) list.push(i);
+  if (!list.length) return 0;
+  // The colour of the person just inside the edge, and of the wall just outside it.
+  const near = (keep) => { const K = Float32Array.from({ length: n }, (_, i) => (keep(i) ? 1 : 0)), k = boxMean(K, w, h, far); return { k, c: [0, 1, 2].map((c) => boxMean(K.map((v, i) => v * whole[i * 4 + c]), w, h, far)) }; };
+  const own = near((i) => deep[i] > 0.985), wall = near((i) => deep[i] < 0.01);
+  let changed = 0;
+  for (const i of list) {
+    if (own.k[i] < 0.004 || wall.k[i] < 0.004) continue;
+    const P = own.c.map((c) => c[i] / own.k[i]), Q = wall.c.map((c) => c[i] / wall.k[i]), v = P.map((x, c) => x - Q[c]), gap = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+    if (gap < 900) continue; // wall and person look the same: nothing to see
+    const f = ((d[i * 4] - Q[0]) * v[0] + (d[i * 4 + 1] - Q[1]) * v[1] + (d[i * 4 + 2] - Q[2]) * v[2]) / gap;
+    if (f > 0.9 || f < -0.35) continue;
+    // Only a mix of the two: something else at the edge, such as a grey hair or an earring, is left alone.
+    const off = Math.hypot(...v.map((x, c) => d[i * 4 + c] - Q[c] - x * f)), sure = between((40 - off) / 20, 0, 1), part = Math.max(0, f);
+    const much = between((0.96 - deep[i]) / 0.12, 0, 1) * sure; if (!much) continue;
+    // What is mostly wall becomes see-through; what is mostly person gets the colour of the person.
+    d[i * 4 + 3] *= 1 - much * (1 - between((part - 0.08) / 0.6, 0, 1));
+    for (let c = 0; c < 3; c += 1) { d[i * 4 + c] += (P[c] - d[i * 4 + c]) * (0.9 - part) / (1 - part) * much; if (rim) rim[i * 4 + c] = d[i * 4 + c]; }
+    if (rim) rim[i * 4 + 3] = 255;
+    changed += 1;
+  }
+  return changed;
+}
+/** A phone held too close makes the cheeks wide and hides the ears behind them. True when nearly nothing is seen beside the cheeks. */
+export function tooClose(points, wide, widthAt) {
+  const eye = (points.eyes[0][1] + points.eyes[1][1]) / 2, at = (v) => widthAt(eye + (points.mouthY - eye) * v);
+  return (at(0.35) + at(0.5)) / 2 < wide * 1.075;
+}
 /** Fits an outfit to the body in the photo: neck width, neck length (dy: short is up, long is down) and a small lean to one side. It follows when the photo is moved or made bigger. */
 export function autoWear(face, place, size = '35x45') {
   const chin = face.chin * place.s + place.y, middle = face.cx * place.s + place.x, z = face.neck * place.s / 80;
+  const big = (face.chin - face.top) * place.s / 214; // a bigger head has its shoulders further down
   return {
     scale: between(z, 0.75, 1.6),
-    dy: chin - CHIN + (face.shoulder == null ? 0 : between(face.shoulder * place.s + place.y - chin - SHOULDER, -14, 36)),
+    dy: chin - CHIN + (face.shoulder == null ? 0 : between(face.shoulder * place.s + place.y - chin - SHOULDER * big, -14 * big, 36 * big)),
     dx: middle - frameWidth(size) / 2 + (face.neckX == null ? 0 : between((face.neckX - face.cx) * place.s, -14, 14)),
   };
 }
@@ -282,7 +316,9 @@ export function drawIdPhoto(canvas, { photo, cut, face = null, place, size, kind
 
   const person = make(W, H), p = person.getContext('2d', { willReadFrequently: true });
   p.imageSmoothingQuality = 'high';
-  put(p, photo); p.globalCompositeOperation = 'destination-in'; put(p, cut); p.globalCompositeOperation = 'source-over';
+  put(p, photo);
+  p.globalCompositeOperation = 'destination-in'; put(p, cut); p.globalCompositeOperation = 'source-over';
+  if (cut.rim) { p.globalCompositeOperation = 'source-atop'; put(p, cut.rim); p.globalCompositeOperation = 'source-over'; }
   if (natural && face?.mouthY) {
     const im = p.getImageData(0, 0, W, H), X = (v) => (v * place.s + place.x) * k, Y = (v) => (v * place.s + place.y) * k;
     if (evenLight(im.data, W, H, { cx: X(face.cx), chin: Y(face.chin), top: Y(face.top), wide: face.wide * place.s * k, eyeY: Y(face.eyeY), mouthY: Y(face.mouthY) })) p.putImageData(im, 0, 0);

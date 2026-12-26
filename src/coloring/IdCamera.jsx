@@ -11,7 +11,7 @@ const MW = 144, MH = 192;
 /** Live camera with a face oval. Everything stays on the device; the camera stops when this closes. */
 export default function IdCamera({ t, onPhoto, onClose, onOther }) {
   const video = useRef(null), stream = useRef(null), box = useRef(null);
-  const [face, setFace] = useState('user');
+  const [face, setFace] = useState('user'), [zoom, setZoom] = useState(1);
   const [state, setState] = useState('wait');
   const [hint, setHint] = useState('cam_face');
   const leave = useRef(onClose); leave.current = onClose;
@@ -70,7 +70,7 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
   return createPortal(<div className="id-cam" role="dialog" aria-modal="true" aria-label={t('take')} data-testid="id-camera" ref={box} tabIndex={-1}>
     <div className="id-cam-top"><p role="status" className={good ? 'is-good' : ''} data-testid="id-hint">{t(state === 'no' ? 'cam_no' : state === 'wait' ? 'busy' : hint)}</p><button type="button" aria-label={t('close')} onClick={onClose} data-testid="id-cam-close"><X size={24} /></button></div>
     <div className={`id-cam-view ${good ? 'is-good' : ''}`}>
-      <video ref={video} muted playsInline className={face === 'user' ? 'is-mirror' : ''} />
+      <video ref={video} muted playsInline className={face === 'user' ? 'is-mirror' : ''} style={{ '--zoom': zoom }} onLoadedMetadata={(e) => setZoom(zoomOf(e.target))} onResize={(e) => setZoom(zoomOf(e.target))} />
       {state !== 'no' && <IdFrame />}
       {state === 'no' && <button type="button" className="id-cam-other" onClick={onOther} data-testid="id-cam-other"><ImageUp size={18} aria-hidden="true" /> {t('cam_other')}</button>}
     </div>
@@ -82,8 +82,11 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
   </div>, document.body);
 }
 
+// Phones have a wide lens: a face that fills the oval would be so near that the cheeks look big and hide the ears.
+// Shown a little bigger, the same face fills it at arm's length, as in a photo shop. Computer cameras are far enough already.
+const zoomOf = (v) => (v.videoHeight > v.videoWidth ? 1.4 : 1);
 // The middle 3 : 4 part of the camera picture, as shown on screen.
 function cropOf(v) {
-  const w = Math.min(v.videoWidth, v.videoHeight * 0.75), h = w / 0.75;
+  const w = Math.min(v.videoWidth, v.videoHeight * 0.75) / zoomOf(v), h = w / 0.75;
   return { x: (v.videoWidth - w) / 2, y: (v.videoHeight - h) / 2, w, h };
 }

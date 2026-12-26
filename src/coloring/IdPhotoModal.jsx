@@ -9,7 +9,7 @@ import { COLOURS, LOOKS, OUTFITS, isRobe, lookKey } from './idOutfits.js';
 import { facePoints, readyFacePoints } from './facePoints.js';
 import { framePhoto } from './idFrame.js';
 import { outfitImage, readyOutfits } from './idWardrobe.js';
-import { FRAME, ID_PAPERS, ID_SIZES, ID_WALLS, autoPlace, autoVeil, autoWear, coversFrame, drawIdPhoto, drawIdSheet, findHead, joinMasks, lightFor, measureFace, mendFace, frameWidth, headGuide, idSheet, jpegFile, refineMask, sheetPdf, zoomPlace } from './idPhoto.js';
+import { FRAME, ID_PAPERS, ID_SIZES, ID_WALLS, autoPlace, autoVeil, autoWear, coversFrame, drawIdPhoto, drawIdSheet, findHead, joinMasks, lightFor, measureFace, mendFace, frameWidth, headGuide, idSheet, jpegFile, refineMask, sheetPdf, zoomPlace, tooClose, cleanEdge } from './idPhoto.js';
 import { tId } from './idPhotoWords.js';
 import { hasLibraryPicker, pickLibraryPhoto, printPageFile, saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
 import { takePhoto } from '../services/takePhoto.js';
@@ -38,6 +38,7 @@ export default function IdPhotoModal({ lang = 'en', onClose }) {
   const [own, setOwn] = useState(true);
   const [suit, setSuit] = useState({ ...LOOKS[0], robe: lang === 'th' ? 'saffron' : 'maroon' });
   const [camera, setCamera] = useState(false);
+  const [near, setNear] = useState(false);
   const [aligning, setAligning] = useState(null);
   const [wear, setWear] = useState({ scale: 1, dy: 0, dx: 0 });
   const [light, setLight] = useState(0);
@@ -147,7 +148,11 @@ export default function IdPhotoModal({ lang = 'en', onClose }) {
         for (let y = 0; y < end; y += 1) for (let x = 0; x < cut.width; x += 1) { const f = (Math.abs(x - m) / wide - 1.15) / 0.12; if (f > 0) rough8[y * cut.width + x] *= Math.max(0, 1 - f); }
       }
       const fine = refineMask(im.data, rough8, cut.width, cut.height);
+      const whole = im.data.slice(), rim = ctx.createImageData(cut.width, cut.height);
       fine.forEach((v, i) => { im.data[i * 4 + 3] = v; });
+      // Once for each photo, so that moving it stays quick. A finished photo is about 2.6 times as high as brow to chin.
+      const high = points ? (points.chin[1] - points.brow[1]) * cut.width / seen.width * 2.6 : cut.height;
+      if (cleanEdge(im.data, whole, cut.width, cut.height, high, rim.data)) { cut.rim = document.createElement('canvas'); cut.rim.width = cut.width; cut.rim.height = cut.height; cut.rim.getContext('2d').putImageData(rim, 0, 0); }
       ctx.putImageData(im, 0, 0);
       const probe = shrink(cut, 480), px = probe.getContext('2d').getImageData(0, 0, probe.width, probe.height).data;
       const face = findHead(Uint8Array.from({ length: px.length / 4 }, (_, i) => px[i * 4 + 3]), probe.width, probe.height);
@@ -158,6 +163,7 @@ export default function IdPhotoModal({ lang = 'en', onClose }) {
       const next = { photo, cut, inside: framed?.inside, face: measureFace(big, exact, widthAt) || framed?.oval || { top: photo.height * 0.12, chin: photo.height * 0.6, cx: photo.width / 2, head: photo.width * 0.4, neck: photo.width * 0.25 } };
       setShot(next); setLight(0); setClear(false); align(next);
       if (!face && !points) setNote(t('nobody'));
+      setNear(Boolean(exact && face && tooClose(exact, next.face.wide, widthAt)));
     } catch { setNote(t('error')); } finally { setBusy(false); }
   }
 
@@ -204,7 +210,7 @@ export default function IdPhotoModal({ lang = 'en', onClose }) {
   const clothes = kind === 'job' && adult && <>
     {adult && field('outfit', <>{pill(own, () => setOwn(true), t('own'), 'own')}{Object.keys(OUTFITS).map((id) => pill(!own && suit.style === id, () => { setOwn(false); setSuit((x) => ({ ...x, style: id })); }, t(id), id))}</>)}
     {wearing && OUTFITS[suit.style].map((part) => <div className="dup-field" key={part}><span>{t(`c_${part}`)}: {t(`k_${suit[part]}`)}</span><div className="id-field-row" role="group" aria-label={t(`c_${part}`)}>{Object.entries(COLOURS[part]).map(([id, shades]) => <button key={id} type="button" className="id-swatch" aria-label={t(`k_${id}`)} aria-pressed={suit[part] === id} disabled={busy} data-testid={`id-${part}-${id}`} onClick={() => setSuit((x) => ({ ...x, [part]: id }))}><i style={{ background: `rgb(${shades})` }} /></button>)}</div></div>)}
-    {wearing && <div className="id-slides">{slide('wear', wear.scale, 0.75, 1.3, (scale) => setWear((w) => ({ ...w, scale })))}{slide('lift', -wear.dy, -45, 45, (v) => setWear((w) => ({ ...w, dy: -v })))}</div>}
+    {wearing && <div className="id-slides">{slide('wear', wear.scale, 0.75, 1.6, (scale) => setWear((w) => ({ ...w, scale })))}{slide('lift', -wear.dy, -75, 45, (v) => setWear((w) => ({ ...w, dy: -v })))}</div>}
   </>;
 
   return createPortal(<div className="joy-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -222,6 +228,7 @@ export default function IdPhotoModal({ lang = 'en', onClose }) {
         <div className="id-stage" aria-busy={busy} style={{ '--shape': ID_SIZES[size].w / ID_SIZES[size].h }}><canvas ref={view} tabIndex={0} role="img" aria-label={t('fit')} data-testid="id-view" {...pull} /></div>
         <button type="button" className="id-auto" disabled={busy} onClick={auto} data-testid="id-auto"><Sparkles size={20} aria-hidden="true" /> {t('auto')}</button>
         <p className="id-tip">{gap ? <b>{t('gap')}</b> : t('fit')}</p>
+        {near && <p className="id-near" data-testid="id-near">{t('near')}</p>}
         {clothes}
         <div className="id-slides">{slide('zoom', zoom, 0.6, 1.8, setZoom)}<button type="button" className="joy-photo-pill" disabled={busy} onClick={() => align()} data-testid="id-reset">{t('reset')}</button></div>
         {kind === 'job' && <>

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award, Brush, Camera, Check, ChevronLeft, ChevronRight, Copy, Dices, Download, Eraser, Film,
   FlipHorizontal2, Hand, Image as ImageIcon, LayoutGrid, Maximize2, Minimize2, PaintBucket, Pipette,
-  Rainbow, Redo2, RotateCcw, Send, Share2, Sparkles, SprayCan, Undo2, X, Zap, ZoomIn, ZoomOut,
+  Rainbow, Redo2, RotateCcw, Send, Share2, Sparkles, SprayCan, Undo2, UserRound, X, Zap, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { PICTURES, THEMES } from './catalog.js';
 import ClubGateBanner from '../components/ClubGateBanner.jsx';
@@ -10,6 +10,7 @@ import ScratchFactsCard from './ScratchFactsCard.jsx';
 import TimeLapseModal from './TimeLapseModal.jsx';
 import ArtistGalleryModal from './ArtistGalleryModal.jsx';
 import PhotoSheetModal from './PhotoSheetModal.jsx';
+import { tId } from './idPhotoWords.js';
 import { canvasBlob } from './photoSheet.js';
 import { pickRandomChallenge, recordArtistEvent } from './artistProgress.js';
 import { isPictureFree } from '../services/clubAccess.js';
@@ -22,6 +23,9 @@ import { pictureCard } from './painted.js';
 import { loadImageFile, photoToColoringImage } from './photoToColoring.js';
 import { buildRegionMask, fill, initPaint, paintedImage, replay, replayStrokeInRegion, stroke } from './paint.js';
 import './art-joy.css';
+
+// Loaded only when somebody opens the visa and job photo tool.
+const IdPhotoModal = lazy(() => import('./IdPhotoModal.jsx'));
 
 const CONFETTI_COLORS = ['#ff6b6b', '#ffd93d', '#6bcb77', '#4d96ff', '#f362aa', '#a855f7'];
 const CONFETTI_PIECES = Array.from({ length: 28 }, (_, i) => ({
@@ -131,6 +135,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   const [replayOpen, setReplayOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [duplicateOf, setDuplicateOf] = useState(null);
+  const [idOpen, setIdOpen] = useState(false);
   const [confettiKey, setConfettiKey] = useState(0);
   const [toast, setToast] = useState('');
 
@@ -701,6 +706,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
             <Copy size={16} aria-hidden="true" />
             <span>{tr('dup')}</span>
           </button>
+          <button type="button" className="joy-pill-btn" onClick={() => setIdOpen(true)} data-testid="paint-id-btn"><UserRound size={16} aria-hidden="true" /><span>{tId(uiLang, 'button')}</span></button>
           <button
             type="button"
             className={`joy-pill-btn ${challenge ? 'is-active' : ''}`}
@@ -941,6 +947,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
         onClose={() => setGalleryOpen(false)}
         onSelectPicture={(pic) => choosePicture(pic)}
       />
+      {idOpen && <Suspense fallback={null}><IdPhotoModal lang={uiLang} onClose={() => setIdOpen(false)} /></Suspense>}
       {duplicateOf && (
         <PhotoSheetModal
           picture={duplicateOf}

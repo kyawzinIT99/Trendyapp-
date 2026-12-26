@@ -14,6 +14,8 @@ function resolveMediapipeBaseUrl() {
   return new URL(rel, window.location.href).href.replace(/\/$/, '');
 }
 
+export const mediapipeBase = resolveMediapipeBaseUrl;
+
 async function getSegmenter() {
   if (!segmenterPromise) {
     segmenterPromise = (async () => {
@@ -38,6 +40,62 @@ async function getSegmenter() {
     });
   }
   return segmenterPromise;
+}
+
+// The person part of a segmenter result.
+function pickPersonMask(result, segmenter) {
+  const masks = result?.confidenceMasks || [];
+  if (!masks.length) {
+    throw new Error('AI segmenter returned no confidence mask.');
+  }
+
+  const labels = typeof segmenter.getLabels === 'function' ? segmenter.getLabels() : [];
+  const firstLabel = String(labels[0] || '').toLowerCase();
+
+  // Standard MediaPipe selfie_segmenter returns [background, person] or single [background] mask.
+  let maskIdx = 0;
+  let invert = false;
+  if (masks.length >= 2) {
+    maskIdx = firstLabel.includes('person') || firstLabel.includes('selfie') ? 0 : 1;
+    invert = false;
+  } else {
+    // Single-mask fallback: invert if label says background or if average border confidence is high.
+    const single = masks[0].getAsFloat32Array();
+    const mw = masks[0].width;
+    const mh = masks[0].height;
+    if (firstLabel.includes('person') || firstLabel.includes('selfie')) {
+      invert = false;
+    } else if (firstLabel.includes('background')) {
+      invert = true;
+    } else {
+      const cornerAvg = (
+        single[0] +
+        single[mw - 1] +
+        single[(mh - 1) * mw] +
+        single[mh * mw - 1]
+      ) / 4;
+      invert = cornerAvg > 0.5;
+    }
+  }
+  return { mask: masks[maskIdx], invert };
+}
+
+/** Small, fast person mask (0-255) of a video frame or picture, for the live camera guide. */
+export async function personMask(source, w, h) {
+  const segmenter = await getSegmenter();
+  const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(source, 0, 0, w, h);
+  const result = segmenter.segment(canvas);
+  try {
+    const { mask, invert } = pickPersonMask(result, segmenter), v = mask.getAsFloat32Array(), out = new Uint8Array(w * h);
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+      const u = Math.max(0, Math.min(mask.width - 1.001, (x + 0.5) * mask.width / w - 0.5)), t = Math.max(0, Math.min(mask.height - 1.001, (y + 0.5) * mask.height / h - 0.5)), a = Math.floor(u), b = Math.floor(t), o = b * mask.width + a;
+      const p = (v[o] * (1 - u + a) + v[o + 1] * (u - a)) * (1 - t + b) + (v[o + mask.width] * (1 - u + a) + v[o + mask.width + 1] * (u - a)) * (t - b);
+      out[y * w + x] = 255 * (invert ? 1 - p : p);
+    }
+    return { mask: out, rgba: ctx.getImageData(0, 0, w, h).data };
+  } finally { result?.close?.(); }
 }
 
 /**
@@ -69,41 +127,7 @@ export async function runAiBackgroundRemoval(imageEl, {
 
   const result = segmenter.segment(off);
   try {
-    const masks = result?.confidenceMasks || [];
-    if (!masks.length) {
-      throw new Error('AI segmenter returned no confidence mask.');
-    }
-
-    const labels = typeof segmenter.getLabels === 'function' ? segmenter.getLabels() : [];
-    const firstLabel = String(labels[0] || '').toLowerCase();
-
-    // Standard MediaPipe selfie_segmenter returns [background, person] or single [background] mask.
-    let maskIdx = 0;
-    let invert = false;
-    if (masks.length >= 2) {
-      maskIdx = firstLabel.includes('person') || firstLabel.includes('selfie') ? 0 : 1;
-      invert = false;
-    } else {
-      // Single-mask fallback: invert if label says background or if average border confidence is high.
-      const single = masks[0].getAsFloat32Array();
-      const mw = masks[0].width;
-      const mh = masks[0].height;
-      if (firstLabel.includes('person') || firstLabel.includes('selfie')) {
-        invert = false;
-      } else if (firstLabel.includes('background')) {
-        invert = true;
-      } else {
-        const cornerAvg = (
-          single[0] +
-          single[mw - 1] +
-          single[(mh - 1) * mw] +
-          single[mh * mw - 1]
-        ) / 4;
-        invert = cornerAvg > 0.5;
-      }
-    }
-
-    const chosenMask = masks[maskIdx];
+    const { mask: chosenMask, invert } = pickPersonMask(result, segmenter);
     const maskValues = chosenMask.getAsFloat32Array();
     const { data: outData, removedPercent, keptPercent } = applyConfidenceMaskToImageData(
       src.data,

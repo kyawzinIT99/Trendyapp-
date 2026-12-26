@@ -270,6 +270,28 @@ export function printCurrentPage(jobName = 'Trendy Studio') {
   return false;
 }
 
+/** Prints one finished page at its true size: page = { w, h } in mm, pdf is that page; picture() makes it as a photo for browsers. */
+export async function printPageFile({ pdf, picture, page, name = 'Trendy Studio' }) {
+  const bridge = typeof window !== 'undefined' ? window.TrendyNative : null;
+  if (bridge && typeof bridge.printFile === 'function') {
+    try {
+      const parsed = JSON.parse(bridge.printFile(await blobToBase64(pdf), name, page.w, page.h) || '{}');
+      return parsed.ok ? { ok: true } : { ok: false, error: parsed.error || 'Print failed.' };
+    } catch (err) { return { ok: false, error: err?.message || 'Print failed.' }; }
+  }
+  if (getIosHandler()) return (await postIosSave({ action: 'printFile', base64: await blobToBase64(pdf), jobName: name })) || { ok: false };
+  const url = URL.createObjectURL(await picture()), frame = document.createElement('iframe');
+  frame.title = name; frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument;
+  doc.head.innerHTML = `<style>@page{size:${page.w}mm ${page.h}mm;margin:0}html,body{margin:0}img{display:block;width:${page.w}mm;height:${page.h - 0.2}mm}</style>`;
+  const img = doc.createElement('img'); img.alt = ''; img.src = url; doc.body.appendChild(img);
+  try { await img.decode(); frame.contentWindow.focus(); frame.contentWindow.print(); return { ok: true }; }
+  catch (err) { return { ok: false, error: err?.message || 'Print failed.' }; }
+  finally { setTimeout(() => { frame.remove(); URL.revokeObjectURL(url); }, 120_000); }
+}
+
 export async function getNativeDeviceId() {
   if (typeof window === 'undefined') return '';
   const androidBridge = window.TrendyNative;
@@ -323,4 +345,15 @@ export function openNativeTranslateWeb(savedCode = '') {
   // iPhone stays on the Translate page inside the app: the Safari window shows the website
   // address and a button to the full site, which the App Store rules do not allow.
   return false;
+}
+
+/** Only the iPhone app has its own photo library window. */
+export const hasLibraryPicker = () => Boolean(getIosHandler());
+/** iPhone app: opens the photo library alone. Gives a File, or null when the person closed it. */
+export async function pickLibraryPhoto() {
+  const got = await postIosSave({ action: 'pickPhoto' }, 900_000);
+  if (got?.cancelled) return null;
+  if (!got?.ok || !got.image) throw new Error(got?.error || 'Could not read that photo.');
+  const raw = atob(got.image);
+  return new File([Uint8Array.from(raw, (x) => x.charCodeAt(0))], 'photo.jpg', { type: 'image/jpeg' });
 }

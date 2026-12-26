@@ -3,8 +3,11 @@ import WebKit
 import SafariServices
 import Security
 import Capacitor
+import ImageIO
+import PhotosUI
+import UniformTypeIdentifiers
 
-private final class TrendyNativeHandler: NSObject, WKScriptMessageHandler {
+private final class TrendyNativeHandler: NSObject, WKScriptMessageHandler, UIPrintInteractionControllerDelegate, PHPickerViewControllerDelegate, UIAdaptivePresentationControllerDelegate {
     private weak var host: UIViewController?
 
     init(host: UIViewController) {
@@ -22,11 +25,12 @@ private final class TrendyNativeHandler: NSObject, WKScriptMessageHandler {
         return cleaned
     }
 
-    private func reply(webView: WKWebView?, id: String, ok: Bool, location: String = "", error: String = "", cancelled: Bool = false) {
+    private func reply(webView: WKWebView?, id: String, ok: Bool, location: String = "", error: String = "", cancelled: Bool = false, image: String = "") {
         guard let webView = webView else { return }
         var payload: [String: Any] = ["id": id, "ok": ok, "cancelled": cancelled]
         if !location.isEmpty { payload["location"] = location }
         if !error.isEmpty { payload["error"] = error }
+        if !image.isEmpty { payload["image"] = image }
         guard let jsonData = try? JSONSerialization.data(withJSONObject: payload, options: []),
               let json = String(data: jsonData, encoding: .utf8) else { return }
         DispatchQueue.main.async {
@@ -66,6 +70,56 @@ private final class TrendyNativeHandler: NSObject, WKScriptMessageHandler {
         }
     }
 
+    // The photo library alone. The web page's own file button would also offer a camera without the face frame.
+    private var picking: (id: String, webView: WKWebView)?
+    private func pickPhoto(id: String, webView: WKWebView?) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, let webView = webView, let presenter = self.topPresenter() else { return }
+            guard self.picking == nil else {
+                self.reply(webView: webView, id: id, ok: false, cancelled: true)
+                return
+            }
+            var config = PHPickerConfiguration()
+            config.filter = .images
+            config.selectionLimit = 1
+            let picker = PHPickerViewController(configuration: config)
+            picker.delegate = self
+            self.picking = (id, webView)
+            presenter.present(picker, animated: true)
+            picker.presentationController?.delegate = self
+        }
+    }
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        guard let job = picking else { return }
+        picking = nil
+        reply(webView: job.webView, id: job.id, ok: false, cancelled: true)
+    }
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let job = picking else { return }
+        picking = nil
+        guard let provider = results.first?.itemProvider else {
+            reply(webView: job.webView, id: job.id, ok: false, cancelled: true)
+            return
+        }
+        provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { [weak self] data, _ in
+            // Upright and not larger than needed, so a very big photo cannot fill the memory.
+            let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 3600]
+            guard let data = data, let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let picture = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+                  let jpeg = UIImage(cgImage: picture).jpegData(compressionQuality: 0.94) else {
+                self?.reply(webView: job.webView, id: job.id, ok: false, error: "Could not read that photo.")
+                return
+            }
+            self?.reply(webView: job.webView, id: job.id, ok: true, image: jpeg.base64EncodedString())
+        }
+    }
+
+    private var printPageSize = CGSize(width: 595, height: 842)
+    func printInteractionController(_ controller: UIPrintInteractionController, choosePaper papers: [UIPrintPaper]) -> UIPrintPaper {
+        UIPrintPaper.bestPaper(forPageSize: printPageSize, withPapersFrom: papers)
+    }
+
     private func topPresenter() -> UIViewController? {
         var vc = host
         while let presented = vc?.presentedViewController {
@@ -99,6 +153,11 @@ private final class TrendyNativeHandler: NSObject, WKScriptMessageHandler {
             } catch {
                 reply(webView: webView, id: id, ok: false, error: error.localizedDescription)
             }
+            return
+        }
+
+        if action == "pickPhoto" {
+            pickPhoto(id: id, webView: webView)
             return
         }
 
@@ -163,6 +222,42 @@ private final class TrendyNativeHandler: NSObject, WKScriptMessageHandler {
             return
         }
 
+        // One finished PDF page, printed on paper of the same size.
+        if action == "printFile" {
+            guard let base64 = body["base64"] as? String, let data = Data(base64Encoded: base64, options: .ignoreUnknownCharacters),
+                  UIPrintInteractionController.canPrint(data) else {
+                reply(webView: webView, id: id, ok: false, error: "Invalid file data.")
+                return
+            }
+            let jobName = (body["jobName"] as? String) ?? "Trendy Studio"
+            DispatchQueue.main.async { [weak self] in
+                let controller = UIPrintInteractionController.shared
+                let info = UIPrintInfo(dictionary: nil)
+                info.jobName = jobName
+                info.outputType = .photo
+                if let page = CGDataProvider(data: data as CFData).flatMap({ CGPDFDocument($0) })?.page(at: 1) {
+                    let box = page.getBoxRect(.mediaBox)
+                    info.orientation = box.width > box.height ? .landscape : .portrait
+                    self?.printPageSize = CGSize(width: min(box.width, box.height), height: max(box.width, box.height))
+                }
+                controller.printInfo = info
+                controller.printFormatter = nil
+                controller.printingItem = data
+                controller.delegate = self
+                let done: UIPrintInteractionController.CompletionHandler = { [weak self] _, finished, error in
+                    if finished { self?.reply(webView: webView, id: id, ok: true, location: "Printer") }
+                    else if let error = error { self?.reply(webView: webView, id: id, ok: false, error: error.localizedDescription) }
+                    else { self?.reply(webView: webView, id: id, ok: false, cancelled: true) }
+                }
+                if UIDevice.current.userInterfaceIdiom == .pad, let presenter = self?.topPresenter() {
+                    controller.present(from: CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1), in: presenter.view, animated: true, completionHandler: done)
+                } else {
+                    controller.present(animated: true, completionHandler: done)
+                }
+            }
+            return
+        }
+
         if action == "printPage" {
             let jobName = ((body["jobName"] as? String) ?? "Trendy Studio").trimmingCharacters(in: .whitespacesAndNewlines)
             DispatchQueue.main.async { [weak self] in
@@ -175,6 +270,8 @@ private final class TrendyNativeHandler: NSObject, WKScriptMessageHandler {
                 info.jobName = jobName.isEmpty ? "Trendy Studio" : jobName
                 info.outputType = .general
                 controller.printInfo = info
+                controller.printingItem = nil
+                controller.delegate = nil
                 controller.printFormatter = webView.viewPrintFormatter()
                 if UIDevice.current.userInterfaceIdiom == .pad, let presenter = self?.topPresenter() {
                     let rect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)

@@ -9,9 +9,13 @@ import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.os.Environment;
+import android.os.ParcelFileDescriptor;
+import android.print.PageRange;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
+import android.print.PrintDocumentInfo;
 import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.provider.Settings;
@@ -214,6 +218,58 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception ignored) {
             }
             return "";
+        }
+
+        /** Prints one finished PDF page. Width and height are the paper size in millimetres. */
+        @JavascriptInterface
+        public String printFile(String base64Pdf, String jobName, double widthMm, double heightMm) {
+            JSONObject out = new JSONObject();
+            try {
+                final byte[] pdf = Base64.decode(base64Pdf, Base64.DEFAULT);
+                if (pdf.length == 0) throw new IllegalArgumentException("Empty file data.");
+                final String safeJob = (jobName == null || jobName.trim().isEmpty()) ? "Trendy Studio" : jobName.trim();
+                final double shortSide = Math.min(widthMm, heightMm);
+                PrintAttributes.MediaSize paper = shortSide < 150 ? PrintAttributes.MediaSize.NA_INDEX_4X6
+                        : shortSide > 212 ? PrintAttributes.MediaSize.NA_LETTER : PrintAttributes.MediaSize.ISO_A4;
+                final PrintAttributes wish = new PrintAttributes.Builder()
+                        .setMediaSize(widthMm > heightMm ? paper.asLandscape() : paper.asPortrait())
+                        .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                        .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+                        .build();
+                runOnUiThread(() -> {
+                    try {
+                        PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                        printManager.print(safeJob, new PrintDocumentAdapter() {
+                            @Override
+                            public void onLayout(PrintAttributes before, PrintAttributes now, CancellationSignal cancel, LayoutResultCallback done, Bundle extras) {
+                                if (cancel.isCanceled()) { done.onLayoutCancelled(); return; }
+                                done.onLayoutFinished(new PrintDocumentInfo.Builder(sanitizeFilename(safeJob) + ".pdf")
+                                        .setContentType(PrintDocumentInfo.CONTENT_TYPE_PHOTO).setPageCount(1).build(), !now.equals(before));
+                            }
+
+                            @Override
+                            public void onWrite(PageRange[] pages, ParcelFileDescriptor target, CancellationSignal cancel, WriteResultCallback done) {
+                                try (OutputStream stream = new FileOutputStream(target.getFileDescriptor())) {
+                                    stream.write(pdf);
+                                    done.onWriteFinished(new PageRange[]{PageRange.ALL_PAGES});
+                                } catch (Exception err) {
+                                    done.onWriteFailed(err.getMessage());
+                                }
+                            }
+                        }, wish);
+                    } catch (Exception err) {
+                        Toast.makeText(MainActivity.this, "Could not open print dialog.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+                out.put("ok", true);
+            } catch (Exception e) {
+                try {
+                    out.put("ok", false);
+                    out.put("error", e.getMessage() != null ? e.getMessage() : "Print failed.");
+                } catch (Exception ignored) {
+                }
+            }
+            return out.toString();
         }
 
         @JavascriptInterface

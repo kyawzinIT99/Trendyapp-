@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BuyPanel from '../shop/BuyPanel.jsx';
 import { TEST_CHECKOUT } from '../shop/checkout.js';
-import { BRUSH_TOOLS, drawPoint, readDrawing, replayDrawing, saveDrawing } from './drawing.js';
+import { adoptBoard, BRUSH_TOOLS, isLineStroke, paintPoint, readDrawing, replayDrawing, saveDrawing } from './drawing.js';
 import {
   BLEND_MODES,
   CANVAS_PRESETS,
@@ -143,6 +143,12 @@ function nextId(prefix = 'obj') {
 async function identifyPhoto(file) {
   const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
   return 'photo:' + Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function isDarkColor(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return false;
+  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  return red * 0.3 + green * 0.59 + blue * 0.11 < 128;
 }
 
 function readSetting(name, valid, fallback) {
@@ -330,6 +336,12 @@ export default function DrawStudio() {
   const effectiveGuide = needsEdge && edgeCache.src === guideImage && edgeCache.style === presetObj.edgeStyle
     ? edgeCache.img
     : (activeCutout || guideImage);
+  // Over a line picture the paint is see-through to the black lines, as in the Colouring Studio.
+  // Photos, and dark or inverted boards where that would hide the paint, are left alone.
+  const lineArtBelow = mode !== 'scratch' && hasPhoto && !photoAboveInk
+    && (needsEdge || (mode === 'trace' && !tracingPhoto))
+    && photoBlend === 'normal' && !photoAdjust.invert && !isDarkColor(bgColor);
+  const inkBlend = lineArtBelow && drawBlend === 'normal' ? 'multiply' : drawBlend;
   // Saving now would leave the tracing picture out of the PNG.
   const guideMissing = mode === 'trace' && hasPhoto && !tracingPhoto && !guideImage;
 
@@ -650,6 +662,7 @@ export default function DrawStudio() {
       const ctx = canvasRef.current?.getContext('2d');
       if (ctx && last.before) {
         ctx.putImageData(last.before, 0, 0);
+        adoptBoard(canvasRef.current, mode);
         draft.redo.push({ kind: 'heal', before: last.before, after: last.after });
         setCanRedo(true);
         flashNote(my ? 'ပြင်ထားသည်ကို နောက်ပြန်ပြီး' : 'Undid spot heal');
@@ -713,6 +726,7 @@ export default function DrawStudio() {
       const ctx = canvasRef.current?.getContext('2d');
       if (ctx) {
         ctx.putImageData(entry.after, 0, 0);
+        adoptBoard(canvasRef.current, mode);
         draft.history.push({ kind: 'heal', before: entry.before, after: entry.after });
         setCanRedo(draft.redo.length > 0);
         return;
@@ -946,7 +960,7 @@ export default function DrawStudio() {
       if (drawVisible && canvasRef.current) {
         octx.save();
         octx.globalAlpha = drawOpacity;
-        octx.globalCompositeOperation = getBlendInfo(drawBlend).canvas;
+        octx.globalCompositeOperation = getBlendInfo(inkBlend).canvas;
         octx.drawImage(canvasRef.current, 0, 0);
         octx.restore();
       }
@@ -975,7 +989,7 @@ export default function DrawStudio() {
     const pressure = e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 1;
     const width = Math.max(2, size * (0.45 + pressure * 0.75));
     stroke.points.push(Math.round(x), Math.round(y), Math.round(width * 10) / 10);
-    drawPoint(canvasRef.current.getContext('2d'), mode, stroke, stroke.points.length - 3);
+    paintPoint(canvasRef.current, mode, stroke, stroke.points.length - 3);
   }
 
   function safeCapture(target, pointerId) {
@@ -1008,6 +1022,7 @@ export default function DrawStudio() {
       const before = ctx.getImageData(0, 0, CANVAS_W, CANVAS_H);
       const healed = applyHealingSpot(ctx, pt.x, pt.y, Math.max(12, size * 1.4));
       if (healed) {
+        adoptBoard(canvasRef.current, mode);
         const after = ctx.getImageData(0, 0, CANVAS_W, CANVAS_H);
         const draft = drafts.current.get(draftKey);
         if (draft) {
@@ -1171,7 +1186,10 @@ export default function DrawStudio() {
     if (activeStroke.current) return;
     activeStroke.current = {
       id: e.pointerId,
-      stroke: { color, brush, opacity: brushOpacity, erase: erasing, points: [] },
+      stroke: {
+        color, brush, opacity: brushOpacity, erase: erasing, points: [],
+        ...(isLineStroke(mode, { brush, size, erase: erasing }) ? { line: true } : {}),
+      },
     };
     safeCapture(e.currentTarget, e.pointerId);
     appendPoint(e);
@@ -1736,6 +1754,7 @@ export default function DrawStudio() {
     const ctx = canvasRef.current.getContext('2d');
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
     ctx.drawImage(comp, 0, 0);
+    adoptBoard(canvasRef.current, mode);
     setShowOverlayPhoto(false);
     setObjects([]);
     setSelectedObjId(null);
@@ -1970,7 +1989,12 @@ export default function DrawStudio() {
                         imgStyle={photoImgFilterStyle}
                         onLoad={(e) => {
                           const src = e.currentTarget.currentSrc || e.currentTarget.src;
-                          if (origPhotoImgRef.current?.src === src) return;
+                          if (origPhotoImgRef.current?.src === src) {
+                            // Back on this board with the same picture: Save and Share need it again.
+                            const same = origPhotoImgRef.current;
+                            setGuideImage((prev) => prev || same);
+                            return;
+                          }
                           const clone = new Image();
                           clone.onload = () => {
                             origPhotoImgRef.current = clone;
@@ -2012,7 +2036,7 @@ export default function DrawStudio() {
                   className="draw-canvas draw-canvas-ink"
                   style={{
                     opacity: drawVisible ? drawOpacity : 0,
-                    mixBlendMode: getBlendInfo(drawBlend).css,
+                    mixBlendMode: getBlendInfo(inkBlend).css,
                     zIndex: photoAboveInk ? 1 : 2,
                   }}
                 />

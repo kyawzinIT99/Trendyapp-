@@ -117,8 +117,147 @@ export function drawPoint(ctx, mode, stroke, i) {
   ctx.restore();
 }
 
+// A thin pen line, or a thin scratch on the foil, stays visible when colour goes over it.
+// The mark is stored on the stroke, so drawings saved before this look the same as ever.
+export const LINE_MAX_SIZE = 20;
+const FOIL_EDGE = 5;
+
+export function isLineStroke(mode, { brush = 'pen', size, erase }) {
+  return !erase && size <= LINE_MAX_SIZE && (mode === 'scratch' || brush === 'pen');
+}
+
+const layerSets = new WeakMap();
+
+function layersOf(canvas) {
+  let set = layerSets.get(canvas);
+  if (!set || set.w !== canvas.width || set.h !== canvas.height) {
+    set = { w: canvas.width, h: canvas.height };
+    layerSets.set(canvas, set);
+  }
+  return set;
+}
+
+function layer(set, name) {
+  if (!set[name]) {
+    const made = document.createElement('canvas');
+    made.width = set.w;
+    made.height = set.h;
+    set[name] = made.getContext('2d');
+  }
+  return set[name];
+}
+
+// Runs fn on the part of the board this point can touch, in whole pixels.
+function within(ctx, [x, y, w, h], fn) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  fn(ctx);
+  ctx.restore();
+}
+
+function touchedArea({ points }, i) {
+  const from = i > 0 ? i - 3 : i;
+  const pad = points[i + 2] * 1.5 + FOIL_EDGE + 4;
+  const x = Math.floor(Math.min(points[i], points[from]) - pad);
+  const y = Math.floor(Math.min(points[i + 1], points[from + 1]) - pad);
+  return [x, y,
+    Math.ceil(Math.max(points[i], points[from]) + pad) - x,
+    Math.ceil(Math.max(points[i + 1], points[from + 1]) + pad) - y];
+}
+
+function segment(ctx, { points }, i, operation, extra = 0) {
+  const [x, y, width] = [points[i], points[i + 1], points[i + 2] + extra];
+  ctx.save();
+  ctx.globalCompositeOperation = operation;
+  ctx.lineCap = 'round';
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  if (i === 0) {
+    ctx.arc(x, y, width / 2, 0, 2 * Math.PI);
+    ctx.fill();
+  } else {
+    ctx.moveTo(points[i - 3], points[i - 2]);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function scratchPoint(canvas, stroke, i) {
+  const ctx = canvas.getContext('2d');
+  const set = layersOf(canvas);
+  const area = touchedArea(stroke, i);
+  if (stroke.erase) {
+    drawPoint(ctx, 'scratch', stroke, i);
+    if (set.edge) {
+      segment(set.edge, stroke, i, 'destination-out');
+      segment(set.line, stroke, i, 'destination-out');
+    }
+    return;
+  }
+  if (stroke.line) {
+    drawPoint(ctx, 'scratch', stroke, i);
+    const line = layer(set, 'line');
+    segment(line, stroke, i, 'source-over');
+    within(layer(set, 'edge'), area, (edge) => {
+      segment(edge, stroke, i, 'source-over', FOIL_EDGE * 2);
+      edge.globalCompositeOperation = 'destination-out';
+      edge.drawImage(line.canvas, 0, 0);
+    });
+    return;
+  }
+  if (!set.edge) {
+    drawPoint(ctx, 'scratch', stroke, i);
+    return;
+  }
+  // A wide scratch leaves the thin rim of foil around earlier lines.
+  const cut = layer(set, 'cut');
+  within(cut, area, () => {
+    cut.clearRect(...area);
+    drawPoint(cut, 'draw', { ...stroke, brush: 'pen' }, i);
+    cut.globalCompositeOperation = 'destination-out';
+    cut.drawImage(set.edge.canvas, 0, 0);
+  });
+  within(ctx, area, () => {
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.drawImage(cut.canvas, 0, 0);
+  });
+}
+
+// Paint goes on its own layer below the pen lines; the eraser reaches both.
+export function paintPoint(canvas, mode, stroke, i) {
+  if (mode === 'scratch') {
+    scratchPoint(canvas, stroke, i);
+    return;
+  }
+  const set = layersOf(canvas);
+  const paint = layer(set, 'paint');
+  const line = layer(set, 'line');
+  if (stroke.erase || !stroke.line) drawPoint(paint, mode, stroke, i);
+  if (stroke.erase || stroke.line) drawPoint(line, mode, stroke, i);
+  const area = touchedArea(stroke, i);
+  within(canvas.getContext('2d'), area, (ctx) => {
+    ctx.clearRect(...area);
+    ctx.drawImage(paint.canvas, 0, 0);
+    ctx.drawImage(line.canvas, 0, 0);
+  });
+}
+
+// Call after anything other than a brush changes the board, so painting carries on from it.
+export function adoptBoard(canvas, mode) {
+  if (!canvas || mode === 'scratch') return;
+  const set = layersOf(canvas);
+  layer(set, 'line').clearRect(0, 0, set.w, set.h);
+  const paint = layer(set, 'paint');
+  paint.clearRect(0, 0, set.w, set.h);
+  paint.drawImage(canvas, 0, 0);
+}
+
 export function replayDrawing(canvas, mode, strokes) {
   if (!canvas) return;
+  layerSets.delete(canvas);
   const ctx = canvas.getContext('2d');
   ctx.globalCompositeOperation = 'source-over';
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -127,6 +266,6 @@ export function replayDrawing(canvas, mode, strokes) {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   for (const stroke of strokes) {
-    for (let i = 0; i < stroke.points.length; i += 3) drawPoint(ctx, mode, stroke, i);
+    for (let i = 0; i < stroke.points.length; i += 3) paintPoint(canvas, mode, stroke, i);
   }
 }

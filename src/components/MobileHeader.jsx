@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import trendyMark from '../assets/trendy-mark.png';
 import { LANGS, useI18n } from '../services/i18n.jsx';
+import { eventsNow } from '../card/events.js';
 
 export function MobileHeader({
   bookShop = false,
@@ -39,6 +40,9 @@ export function MobileHeader({
     { id: 'bag',      label: t('nav.bag'),     Icon: ShoppingBag, badge: cartCount > 0 ? cartCount : null },
   ].filter(({ id }) => (id !== 'orders' || showOrders) && (id !== 'bag' || showBag));
 
+  // The card follows the season by itself, and is on the web only: the apps carry no links to the website.
+  const cardEvent = import.meta.env.VITE_MOBILE_APP === '1' ? null : eventsNow()[0];
+  const cardLabel = cardEvent?.from ? (my ? cardEvent.name.my + ' ကတ်' : cardEvent.name.en + ' card') : (my ? 'သူငယ်ချင်းအတွက် ကတ်' : 'Card for a friend');
   const studioLinks = [
     { href: './coloring/?draw=1&lang=' + (my ? 'my' : 'en'), label: my ? 'ပုံဆွဲနှင့် ရောင်စုံခြစ်ခန်း' : 'Drawing Studio', Icon: Pencil },
     { href: './worksheets/', label: my ? 'အခမဲ့ လေ့ကျင့်ခန်းစာရွက်များ' : 'Free Worksheet Maker', Icon: FileText },
@@ -224,6 +228,20 @@ export function MobileHeader({
                   </button>
                 );
               })}
+              {cardEvent && <a
+                href={'./card/?event=' + cardEvent.id + '&lang=' + (my ? 'my' : 'en')}
+                data-testid="menu-card"
+                onClick={() => setMenuOpen(false)}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '11px 12px', borderRadius: 12, background: '#052631', color: '#fff6df', fontSize: '0.86rem', fontWeight: 700, textDecoration: 'none' }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <Sparkles size={17} strokeWidth={2.2} color="#ffc94d" />
+                  <span>{cardLabel}</span>
+                </span>
+                <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: '#ffc94d', color: '#142637' }}>
+                  FREE
+                </span>
+              </a>}
               <a
                 href="./birthday/"
                 onClick={() => setMenuOpen(false)}

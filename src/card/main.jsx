@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowLeft, ArrowRight, Copy, Download, RotateCcw, Send, Sparkles, Undo2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Copy, Download, Pencil, RotateCcw, Send, Sparkles, Undo2, X } from 'lucide-react';
 import { loadColoringFonts } from '../coloring/pageRenderer.js';
 import { canvasBlob } from '../coloring/photoSheet.js';
 import { saveBlobFile } from '../services/nativeDownload.js';
@@ -117,25 +117,63 @@ function Maker({ lang, first, to: friend, fresh }) {
     }
     await copy(url);
   }
-  // Sends the card itself, as a picture with both names on it, and the link that lights it up written below.
+  // The card goes as a short film with both names in it, and the link that lights it up written below.
+  // A phone that cannot make films sends the picture, and one that cannot send pictures sends the link.
+  const [film, setFilm] = useState(null), work = useRef(null);
+  const drop = () => { work.current?.abort(); work.current = null; setFilm(null); };
+  const same = film && film.key === encodeCard(card);
+  useEffect(() => { if (film && !same) drop(); }, [same]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => work.current?.abort(), []);
+  useEffect(() => { const url = film?.src; return url ? () => URL.revokeObjectURL(url) : undefined; }, [film?.src]);
+  const caption = (full, url) => [`${greeting} ✨`, full.to && say(lang, 'for_n', full.to), full.from && say(lang, 'from_n', full.from), '', t('under'), url].filter((l, i) => l || i === 3).join('\n');
+  const canSend = file => { try { return !!navigator.canShare?.({ files: [file] }); } catch { return false; } };
   async function send() {
-    const full = lit(), url = `${location.origin}/card/${encodeCard(full)}`;
+    const full = lit(), key = encodeCard(full); setNote(null);
+    if (film?.file && film.key === key) { await sendFilm(film.file, full); return; }
+    if (film) return;
+    const stop = new AbortController(), canvas = document.createElement('canvas'); work.current = stop;
+    setFilm({ key, canvas, part: 0 });
+    let file = null;
+    try {
+      const { canFilm, makeFilm } = await import('./film.js');
+      if (await canFilm()) {
+        const { blob } = await makeFilm(full, { canvas, signal: stop.signal, onProgress: part => setFilm(old => (old?.canvas === canvas ? { ...old, part } : old)) });
+        file = new File([blob], `trendy-pip-${full.event}.mp4`, { type: 'video/mp4' });
+      }
+    } catch (error) { if (error?.name === 'AbortError') return; }
+    if (stop.signal.aborted) return;
+    work.current = null;
+    if (!file) { setFilm(null); await sendPicture(full); return; }
+    setFilm({ key, file, src: URL.createObjectURL(file) });
+    // A quick phone still counts the first tap, so the share menu opens by itself. Otherwise one more tap sends it.
+    if (navigator.userActivation?.isActive && canSend(file)) await sendFilm(file, full);
+  }
+  async function sendFilm(file, full) {
+    const url = `${location.origin}/card/${encodeCard(full)}`;
+    if (!canSend(file)) { await saveFilm(file); await copy(url); return; }
+    try { await navigator.share({ files: [file], text: caption(full, url) }); setNote({ text: t('lost') }); }
+    catch (error) { if (!['AbortError', 'NotAllowedError', 'InvalidStateError'].includes(error?.name)) await copy(url); }
+  }
+  async function saveFilm(file) { const res = await saveBlobFile(file, file.name).catch(() => null); if (!res?.ok && !res?.cancelled) setNote({ text: t('failed') }); }
+  async function sendPicture(full) {
+    const url = `${location.origin}/card/${encodeCard(full)}`;
     let file = null;
     if (navigator.canShare) {
       try { file = new File([await cardPicture(full, 'image/jpeg')], `trendy-pip-${full.event}.jpg`, { type: 'image/jpeg' }); } catch { /* the link still goes */ }
     }
     if (!file || !navigator.canShare({ files: [file] })) { await sendLink(url); return; }
-    const lines = [`${greeting} ✨`, full.to && say(lang, 'for_n', full.to), full.from && say(lang, 'from_n', full.from), '', t('under'), url];
-    try { await navigator.share({ files: [file], text: lines.filter((l, i) => l || i === 3).join('\n') }); setNote({ text: t('lost') }); }
+    try { await navigator.share({ files: [file], text: caption(full, url) }); setNote({ text: t('lost') }); }
     catch (error) { if (error?.name !== 'AbortError') await copy(url); }
   }
   return <>
     <div className="card-title"><h1>{t('h_' + scene)}</h1><p>{t('sub')}</p></div>
     {offered.length > 1 && <div className="card-events" role="group" aria-label={t('h_' + scene)}>{offered.map(e => <button key={e.id} type="button" aria-pressed={e.id === event} data-testid={'event-' + e.id} onClick={() => { setEvent(e.id); setNote(null); }}>{inLang(e.name, lang)}</button>)}</div>}
-    <Night card={card} clock={clock} onTap={add} label={t('tap_' + scene)} hint={lights.length ? '' : t('tap_' + scene)} />
+    {film ? <Film film={film} t={t} /> : <Night card={card} clock={clock} onTap={add} label={t('tap_' + scene)} hint={lights.length ? '' : t('tap_' + scene)} />}
     <div className="card-go">
       <div className="card-names"><label>{t('to')}<input value={to} maxLength={NAME_MAX} autoComplete="off" data-testid="card-to" onChange={e => { setTo(e.target.value); setNote(null); }} /></label><label>{t('from')}<input value={from} maxLength={NAME_MAX} autoComplete="off" data-testid="card-from" onChange={e => { setFrom(e.target.value); setNote(null); }} /></label></div>
-      <button type="button" className="card-send" data-testid="card-send" onClick={() => send()}><Send />{t('share')}</button>
+      {film && !film.file ? <button type="button" className="card-send is-making" data-testid="card-stop" style={{ '--part': `${Math.round(film.part * 100)}%` }} onClick={drop}><span role="status">{t('making', `${Math.round(film.part * 100)}%`)}</span><X aria-label={t('stop')} /></button>
+        : <button type="button" className="card-send" data-testid="card-send" onClick={() => send()}><Send />{film ? canSend(film.file) ? t('send_film') : t('save_film') : t('share')}</button>}
+      {film?.file && <div className="card-more">{canSend(film.file) && <button type="button" data-testid="film-save" onClick={() => saveFilm(film.file)}><Download />{t('save_film')}</button>}<button type="button" data-testid="film-close" onClick={drop}><Pencil />{t('change')}</button></div>}
       <p className="card-small">{t('via')}</p>
       <ShareIcons label={t('via')} text={`${greeting} ✨\n${t('under')}`} link={link} onLink={() => sendLink()} onPicture={() => send()} />
       <div className="card-more"><button type="button" data-testid="card-copy" onClick={() => copy(link())}><Copy />{t('copy')}</button><SavePicture card={card} t={t} before={lit} /></div>
@@ -143,8 +181,8 @@ function Maker({ lang, first, to: friend, fresh }) {
     </div>
     <div className="card-tools">
       <h2>{t('yours')}</h2>
-      <div className="card-colours" role="group" aria-label={t('colour')}>{COLOURS.map((c, i) => <button key={c} type="button" style={{ '--c': c }} aria-label={t('c').split(',')[i]} aria-pressed={colour === i} onClick={() => setColour(i)} />)}</div>
-      <div className="card-shapes" role="group" aria-label={t('shape')} style={{ '--c': COLOURS[colour] }}>{SHAPES.map((s, i) => <button key={i} type="button" aria-label={t('s').split(',')[i]} aria-pressed={shape === i} onClick={() => setShape(i)}><svg viewBox="0 0 24 24" aria-hidden="true">{s}</svg></button>)}</div>
+      <div className="card-colours" role="group" aria-label={t('colour')}>{COLOURS.map((c, i) => <button key={c} type="button" style={{ '--c': c }} aria-label={t('c').split(',')[i]} aria-pressed={colour === i} onClick={() => { setColour(i); if (film) drop(); }} />)}</div>
+      <div className="card-shapes" role="group" aria-label={t('shape')} style={{ '--c': COLOURS[colour] }}>{SHAPES.map((s, i) => <button key={i} type="button" aria-label={t('s').split(',')[i]} aria-pressed={shape === i} onClick={() => { setShape(i); if (film) drop(); }}><svg viewBox="0 0 24 24" aria-hidden="true">{s}</svg></button>)}</div>
       <div className="card-quick"><button type="button" data-testid="card-undo" disabled={!lights.length} onClick={() => setLights(lights.slice(0, -1))}><Undo2 />{t('undo')}</button>
         <button type="button" data-testid="card-surprise" onClick={() => { const next = surprise(scene); launch(next.length); setOwn(old => ({ ...old, [event]: false })); setLights(next); }}><Sparkles />{t('surprise')}</button></div>
       <fieldset className="card-wishes"><legend>{t('wish')}</legend>{Array.from({ length: WISHES }, (_, i) => <button key={i} type="button" aria-pressed={wish === i} onClick={() => { setWish(i); setNote(null); }}>{t('w' + i)}</button>)}</fieldset>
@@ -157,6 +195,14 @@ async function cardPicture(card, type) {
   const [img] = await Promise.all([loadFamily(), loadColoringFonts()]), canvas = document.createElement('canvas');
   createScene(canvas, img, 1)(card, { ...settled, time: 1.2 });
   return canvasBlob(canvas, type);
+}
+
+// The film while it is being drawn, then the finished film to watch before it goes.
+function Film({ film, t }) {
+  const box = useRef(null), player = useRef(null);
+  useEffect(() => { const c = film.canvas, b = box.current; if (!c || !b) return undefined; c.setAttribute('role', 'img'); c.setAttribute('aria-label', t('making', '')); b.append(c); return () => c.remove(); }, [film.canvas]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const v = player.current; if (!v || still()) return; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }, [film.src]);
+  return <div className="night" ref={box}>{film.src && <video ref={player} src={film.src} controls loop playsInline aria-label={t('ready')} data-testid="card-film" />}</div>;
 }
 
 function SavePicture({ card, t, before }) {

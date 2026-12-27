@@ -49,7 +49,7 @@ const SPARKS = [
   [...ring(70, a => [...starAt(a), 0.9]), ...ring(30, a => [...starAt(a).map(v => v * 0.52), 0.65, 1])],
 ];
 
-function firework(ctx, l, i, p) {
+function firework(ctx, l, i, p, soft = 0) {
   const [x, y] = place('sky', l), colour = COLOURS[l.colour], size = 112 + noise(i + l.x * 7) * 26, turn = l.shape === 0 ? noise(i) : (noise(i + 9) - 0.5) * 0.34;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   if (p < 0.36) {
@@ -58,7 +58,9 @@ function firework(ctx, l, i, p) {
     ctx.restore(); return;
   }
   const t = clamp((p - 0.36) / 0.64, 0, 1), grow = out(t), flash = Math.max(0, 1 - t * 3);
-  if (flash) { ctx.globalAlpha = flash; dot(ctx, '#fff1cf', x, y, 620); }
+  // The film passes soft, so its quick bursts never flash hard.
+  if (flash && soft) { ctx.globalAlpha = flash * 0.6 * soft; dot(ctx, colour, x, y, 560); ctx.globalAlpha = flash * 0.5 * soft; dot(ctx, '#fff1cf', x, y, 260); }
+  else if (flash) { ctx.globalAlpha = flash; dot(ctx, '#fff1cf', x, y, 620); }
   ctx.globalAlpha = 0.42 + flash * 0.4; dot(ctx, colour, x, y, size * 3.5);
   ctx.translate(x, y); ctx.rotate(turn); ctx.lineCap = 'round';
   const line = ctx.createRadialGradient(0, 0, size * 0.1, 0, 0, size);
@@ -106,7 +108,7 @@ function skyBack(ctx) {
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.95; if (noise(i + 21) > 0.2) dot(ctx, '#ffc94d', x + w / 2, y + 12, 30); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 }
-function treeBack(ctx) {
+function treeSky(ctx) {
   const sky = ctx.createLinearGradient(0, 0, 0, 930);
   sky.addColorStop(0, '#04121f'); sky.addColorStop(0.6, '#0a3148'); sky.addColorStop(1, '#1c6474');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'lighter'; stars(ctx, 820);
@@ -117,6 +119,8 @@ function treeBack(ctx) {
     for (let x = 0; x < W; x += 3) { const low = base + Math.sin(x / 170 + phase) * 74 + Math.sin(x / 61 + phase * 2) * 24, h = tall * (0.72 + 0.28 * Math.sin(x / 37 + phase) * Math.sin(x / 13 + k)); ctx.globalAlpha = 0.5 + 0.3 * Math.sin(x / 90 + phase * 3); ctx.drawImage(ray, x, low - h, 3.4, h); }
   });
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+function treeLand(ctx) {
   hill(ctx, [850, 800, 862, 812, 868, 806, 846], '#2c6f84');
   // Little fir trees far away.
   for (let i = 0; i < 24; i += 1) { const x = i * 47 + noise(i) * 20, h = 50 + noise(i + 4) * 60, y = 905; ctx.fillStyle = '#0b3a45'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 24, y - h); ctx.lineTo(x + 48, y); ctx.fill(); }
@@ -133,6 +137,8 @@ function treeBack(ctx) {
     ctx.beginPath(); ctx.moveTo(540 + half, y1); edge(); ctx.strokeStyle = '#e8f7fb'; ctx.lineWidth = 9; ctx.stroke();
   }
 }
+
+const treeBack = ctx => { treeSky(ctx); treeLand(ctx); };
 
 function fairyLights(ctx, on, time) {
   if (!on) return;
@@ -222,3 +228,6 @@ export function createScene(canvas, img, scale) {
     ctx.globalAlpha = 0.86; write(ctx, PLACE, 1320, 25, { colour: dark, weight: 650 }); ctx.globalAlpha = 1;
   };
 }
+
+// The film draws the same card in motion.
+export { clamp, dot, fairyLights, firework, hill, noise, ornament, out, place, rgba, shiningTitle, topStar, treeLand, treeSky, PLACE, TREE, WATER, write };

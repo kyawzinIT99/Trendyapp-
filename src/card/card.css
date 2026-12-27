@@ -8,7 +8,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .card-top { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: max(4px, env(safe-area-inset-top)) 18px 4px; }
 .card-top a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: inherit; font-weight: 750; text-decoration: none; }
 .card-top select { min-height: 44px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 10px; background: var(--deep); }
-.card { display: grid; grid-template-columns: minmax(0, 520px) minmax(300px, 420px); grid-template-rows: auto auto 1fr; justify-content: center; gap: 20px 56px; padding: 12px 20px 56px; }
+.card { display: grid; grid-template-columns: minmax(0, 520px) minmax(300px, 420px); grid-template-rows: auto auto auto 1fr; justify-content: center; gap: 20px 56px; padding: 12px 20px 56px; }
 .card-title { grid-column: 2; }
 .card h1 { margin: 0; font-size: clamp(30px, 4.4vw, 46px); font-weight: 850; line-height: 1.12; text-wrap: balance; }
 .card h1:lang(my), :lang(my) .card h1 { line-height: 1.6; }
@@ -17,12 +17,13 @@ button { cursor: pointer; touch-action: manipulation; }
 .card-events button { flex: 1; min-height: 46px; padding: 4px 8px; border: 0; border-radius: 10px; background: none; font-weight: 750; }
 .card-events button[aria-pressed=true] { background: var(--gold); color: #142637; }
 .night { position: relative; }
-.card > .night { grid-column: 1; grid-row: 1 / span 3; align-self: start; position: sticky; top: 12px; }
+.card > .night { grid-column: 1; grid-row: 1 / span 4; align-self: start; position: sticky; top: 12px; }
 .night canvas { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 22px; background: var(--deep); }
 .night canvas.can-tap { cursor: crosshair; touch-action: manipulation; }
 .night-hint { position: absolute; left: 50%; top: 40%; padding: 10px 20px; border-radius: 30px; background: rgb(4 24 31 / .78); font-weight: 750; white-space: nowrap; transform: translate(-50%, -50%); pointer-events: none; animation: hint 1.6s infinite alternate ease-in-out; }
 @keyframes hint { to { transform: translate(-50%, -50%) scale(1.07); } }
-.card-tools { grid-column: 2; display: grid; align-content: start; gap: 16px; }
+.card-tools, .card-go { grid-column: 2; display: grid; align-content: start; gap: 16px; }
+.card-tools h2 { margin: 10px 0 0; font-size: 21px; line-height: 1.4; }
 .card-colours, .card-shapes, .card-quick, .card-more { display: flex; gap: 8px; }
 .card-colours button { flex: 1; height: 46px; padding: 0; border: 0; border-radius: 50%; max-width: 46px; background: radial-gradient(circle at 36% 32%, #fff, var(--c) 46%); }
 .card-colours { justify-content: space-between; }

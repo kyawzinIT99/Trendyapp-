@@ -63,25 +63,27 @@ function surprise(scene) {
 function Maker({ lang, first, to: friend }) {
   const t = (key, n) => say(lang, key, n), offered = useMemo(() => { const now = eventsNow(), asked = EVENTS.find(e => e.id === first); return asked && !now.includes(asked) ? [asked, ...now] : now; }, [first]);
   const [event, setEvent] = useState(() => (offered.find(e => e.id === first) || offered[0] || EVENTS[0]).id);
-  const [all, setAll] = useState({});
+  // The card arrives already lit, so it can be sent with one touch. A first tap clears those lights for one's own.
+  const [all, setAll] = useState(() => Object.fromEntries(EVENTS.map(e => [e.id, surprise(e.scene)])));
+  const [own, setOwn] = useState({});
   const [colour, setColour] = useState(0), [shape, setShape] = useState(0), [wish, setWish] = useState(0);
   const [to, setTo] = useState(friend || ''), [from, setFrom] = useState('');
   const [note, setNote] = useState(null);
   const { scene } = eventById(event), lights = all[event] || [];
   const card = { event, year: yearFor(), lang, wish, lights, to: cleanName(to).trim(), from: cleanName(from).trim() };
   const born = useRef([]);
+  const launch = count => { const at = performance.now() + 250; born.current = Array.from({ length: count }, (_, i) => at + i * 210); };
+  useEffect(() => { launch(lights.length); }, [event]); // eslint-disable-line react-hooks/exhaustive-deps
   const clock = (now, calm) => ({ ...settled, progress: i => (calm || !born.current[i] ? 1 : (now - born.current[i]) / GROW) });
   const setLights = next => { setAll(old => ({ ...old, [event]: next })); setNote(null); };
-  const link = () => {
-    // A card sent without a single light would be a dark night, so Trendy Pip adds some.
-    let ready = card;
-    if (!lights.length) { ready = { ...card, lights: surprise(scene) }; born.current = []; setLights(ready.lights); }
-    return `${location.origin}/card/${encodeCard(ready)}`;
-  };
+  // A card without a single light would be a dark night, so some are added before it goes.
+  const lit = () => { if (lights.length) return card; const next = surprise(scene); launch(next.length); setLights(next); return { ...card, lights: next }; };
+  const link = () => `${location.origin}/card/${encodeCard(lit())}`;
   function add(x, y) {
-    if (lights.length >= MAX_LIGHTS) return;
-    born.current = [...born.current.slice(0, lights.length), performance.now()];
-    setLights([...lights, { ...spotAt(scene, x, y), shape, colour }]);
+    const mine = own[event] ? lights : [];
+    if (mine.length >= MAX_LIGHTS) return;
+    born.current = [...born.current.slice(0, mine.length), performance.now()];
+    setOwn(old => ({ ...old, [event]: true })); setLights([...mine, { ...spotAt(scene, x, y), shape, colour }]);
   }
   async function copy(url) {
     try { await navigator.clipboard.writeText(url); setNote({ text: t('copied') }); }
@@ -97,20 +99,23 @@ function Maker({ lang, first, to: friend }) {
   }
   return <>
     <div className="card-title"><h1>{t('h_' + scene)}</h1><p>{t('sub')}</p></div>
-    {offered.length > 1 && <div className="card-events" role="group" aria-label={t('h_' + scene)}>{offered.map(e => <button key={e.id} type="button" aria-pressed={e.id === event} data-testid={'event-' + e.id} onClick={() => { born.current = []; setEvent(e.id); setNote(null); }}>{e.name[lang] || e.name.en}</button>)}</div>}
+    {offered.length > 1 && <div className="card-events" role="group" aria-label={t('h_' + scene)}>{offered.map(e => <button key={e.id} type="button" aria-pressed={e.id === event} data-testid={'event-' + e.id} onClick={() => { setEvent(e.id); setNote(null); }}>{e.name[lang] || e.name.en}</button>)}</div>}
     <Night card={card} clock={clock} onTap={add} label={t('tap_' + scene)} hint={lights.length ? '' : t('tap_' + scene)} />
-    <div className="card-tools">
-      <div className="card-colours" role="group" aria-label={t('colour')}>{COLOURS.map((c, i) => <button key={c} type="button" style={{ '--c': c }} aria-label={t('c').split(',')[i]} aria-pressed={colour === i} onClick={() => setColour(i)} />)}</div>
-      <div className="card-shapes" role="group" aria-label={t('shape')} style={{ '--c': COLOURS[colour] }}>{SHAPES.map((s, i) => <button key={i} type="button" aria-label={t('s').split(',')[i]} aria-pressed={shape === i} onClick={() => setShape(i)}><svg viewBox="0 0 24 24" aria-hidden="true">{s}</svg></button>)}</div>
-      <div className="card-quick"><button type="button" data-testid="card-undo" disabled={!lights.length} onClick={() => setLights(lights.slice(0, -1))}><Undo2 />{t('undo')}</button>
-        <button type="button" data-testid="card-surprise" onClick={() => { const next = surprise(scene), at = performance.now(); born.current = next.map((_, i) => at + i * 210); setLights(next); }}><Sparkles />{t('surprise')}</button></div>
-      <div className="card-names"><label>{t('to')}<input value={to} maxLength={NAME_MAX} autoComplete="off" data-testid="card-to" onChange={e => { setTo(e.target.value); setNote(null); }} /></label><label>{t('from')}<input value={from} maxLength={NAME_MAX} autoComplete="off" data-testid="card-from" onChange={e => { setFrom(e.target.value); setNote(null); }} /></label></div>
-      <fieldset className="card-wishes"><legend>{t('wish')}</legend>{Array.from({ length: WISHES }, (_, i) => <button key={i} type="button" aria-pressed={wish === i} onClick={() => { setWish(i); setNote(null); }}>{t('w' + i)}</button>)}</fieldset>
+    <div className="card-go">
       <button type="button" className="card-send" data-testid="card-send" onClick={send}><Send />{t('share')}</button>
       <p className="card-small">{t('via')}</p>
       <ShareIcons label={t('via')} text={`${eventById(event).greeting[lang]} ✨`} link={link} />
-      <div className="card-more"><button type="button" data-testid="card-copy" onClick={() => copy(link())}><Copy />{t('copy')}</button><SavePicture card={card} t={t} before={() => { if (!lights.length) { const next = surprise(scene); born.current = []; setLights(next); return { ...card, lights: next }; } return card; }} /></div>
+      <div className="card-more"><button type="button" data-testid="card-copy" onClick={() => copy(link())}><Copy />{t('copy')}</button><SavePicture card={card} t={t} before={lit} /></div>
       {note && <p className="card-note" role="status">{note.text}{note.url && <input readOnly value={note.url} aria-label={t('copy')} onFocus={e => e.target.select()} />}</p>}
+    </div>
+    <div className="card-tools">
+      <h2>{t('yours')}</h2>
+      <div className="card-colours" role="group" aria-label={t('colour')}>{COLOURS.map((c, i) => <button key={c} type="button" style={{ '--c': c }} aria-label={t('c').split(',')[i]} aria-pressed={colour === i} onClick={() => setColour(i)} />)}</div>
+      <div className="card-shapes" role="group" aria-label={t('shape')} style={{ '--c': COLOURS[colour] }}>{SHAPES.map((s, i) => <button key={i} type="button" aria-label={t('s').split(',')[i]} aria-pressed={shape === i} onClick={() => setShape(i)}><svg viewBox="0 0 24 24" aria-hidden="true">{s}</svg></button>)}</div>
+      <div className="card-quick"><button type="button" data-testid="card-undo" disabled={!lights.length} onClick={() => setLights(lights.slice(0, -1))}><Undo2 />{t('undo')}</button>
+        <button type="button" data-testid="card-surprise" onClick={() => { const next = surprise(scene); launch(next.length); setOwn(old => ({ ...old, [event]: false })); setLights(next); }}><Sparkles />{t('surprise')}</button></div>
+      <div className="card-names"><label>{t('to')}<input value={to} maxLength={NAME_MAX} autoComplete="off" data-testid="card-to" onChange={e => { setTo(e.target.value); setNote(null); }} /></label><label>{t('from')}<input value={from} maxLength={NAME_MAX} autoComplete="off" data-testid="card-from" onChange={e => { setFrom(e.target.value); setNote(null); }} /></label></div>
+      <fieldset className="card-wishes"><legend>{t('wish')}</legend>{Array.from({ length: WISHES }, (_, i) => <button key={i} type="button" aria-pressed={wish === i} onClick={() => { setWish(i); setNote(null); }}>{t('w' + i)}</button>)}</fieldset>
       <p className="card-small">{t('tip')}<br />{t('private')}</p>
     </div>
   </>;

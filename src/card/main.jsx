@@ -28,7 +28,7 @@ function Night({ card, clock, onTap, label, hint }) {
   const canvas = useRef(null), now = useRef({}); now.current = { card, clock };
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    let live = true, frame = 0, last = 0;
+    let live = true, frame = 0, last = 0, cost = 0, names = '', rest = '', typed = -9999, stale = false;
     Promise.all([loadFamily(), loadColoringFonts().catch(() => {})]).then(([img]) => {
       if (!live) return;
       setReady(true);
@@ -36,8 +36,17 @@ function Night({ card, clock, onTap, label, hint }) {
       const step = t => {
         if (!live) return;
         frame = requestAnimationFrame(step);
-        if (t - last < 30) return; last = t;
-        draw(now.current.card, { ...now.current.clock(performance.now(), calm), time: calm ? 0 : t / 1000 });
+        // Letters come first: the night waits while a name is being typed, and rests longer on a slow phone.
+        const c = now.current.card, key = c.to + '|' + c.from, other = `${c.event}${c.lang}${c.wish}${c.lights.length}`;
+        if (key !== names) { names = key; typed = t; stale = true; }
+        if (other !== rest) { rest = other; typed = -9999; }
+        if (t - typed < 1500 && (!stale || t - typed < 260)) return;
+        const writing = document.activeElement?.tagName === 'INPUT';
+        if (!stale && t - last < Math.max(writing ? 120 : 30, cost * (writing ? 8 : 2))) return;
+        last = t; stale = false;
+        const began = performance.now();
+        draw(c, { ...now.current.clock(performance.now(), calm), time: calm ? 0 : t / 1000 });
+        cost = performance.now() - began;
       };
       frame = requestAnimationFrame(step);
     }).catch(() => {});
@@ -45,6 +54,7 @@ function Night({ card, clock, onTap, label, hint }) {
   }, []);
   function tap(e) {
     if (!onTap || !ready) return;
+    document.activeElement?.blur?.();
     const r = canvas.current.getBoundingClientRect();
     onTap((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H);
   }
@@ -99,22 +109,35 @@ function Maker({ lang, first, to: friend, fresh }) {
     try { await navigator.clipboard.writeText(url); setNote({ text: t('copied') }); }
     catch { setNote({ text: t('long'), url }); }
   }
-  async function send() {
-    const url = link(), greeting = inLang(eventById(event).greeting, lang);
+  const greeting = inLang(eventById(event).greeting, lang);
+  async function sendLink(url = link()) {
     if (navigator.share) {
       try { await navigator.share({ title: greeting, text: `${greeting} ✨`, url }); return; }
       catch (error) { if (error?.name === 'AbortError') return; }
     }
     await copy(url);
   }
+  // Sends the card itself, as a picture with both names on it, and the link that lights it up written below.
+  async function send() {
+    const full = lit(), url = `${location.origin}/card/${encodeCard(full)}`;
+    let file = null;
+    if (navigator.canShare) {
+      try { file = new File([await cardPicture(full, 'image/jpeg')], `trendy-pip-${full.event}.jpg`, { type: 'image/jpeg' }); } catch { /* the link still goes */ }
+    }
+    if (!file || !navigator.canShare({ files: [file] })) { await sendLink(url); return; }
+    const lines = [`${greeting} ✨`, full.to && say(lang, 'for_n', full.to), full.from && say(lang, 'from_n', full.from), '', t('under'), url];
+    try { await navigator.share({ files: [file], text: lines.filter((l, i) => l || i === 3).join('\n') }); setNote({ text: t('lost') }); }
+    catch (error) { if (error?.name !== 'AbortError') await copy(url); }
+  }
   return <>
     <div className="card-title"><h1>{t('h_' + scene)}</h1><p>{t('sub')}</p></div>
     {offered.length > 1 && <div className="card-events" role="group" aria-label={t('h_' + scene)}>{offered.map(e => <button key={e.id} type="button" aria-pressed={e.id === event} data-testid={'event-' + e.id} onClick={() => { setEvent(e.id); setNote(null); }}>{inLang(e.name, lang)}</button>)}</div>}
     <Night card={card} clock={clock} onTap={add} label={t('tap_' + scene)} hint={lights.length ? '' : t('tap_' + scene)} />
     <div className="card-go">
-      <button type="button" className="card-send" data-testid="card-send" onClick={send}><Send />{t('share')}</button>
+      <div className="card-names"><label>{t('to')}<input value={to} maxLength={NAME_MAX} autoComplete="off" data-testid="card-to" onChange={e => { setTo(e.target.value); setNote(null); }} /></label><label>{t('from')}<input value={from} maxLength={NAME_MAX} autoComplete="off" data-testid="card-from" onChange={e => { setFrom(e.target.value); setNote(null); }} /></label></div>
+      <button type="button" className="card-send" data-testid="card-send" onClick={() => send()}><Send />{t('share')}</button>
       <p className="card-small">{t('via')}</p>
-      <ShareIcons label={t('via')} text={`${inLang(eventById(event).greeting, lang)} ✨`} link={link} onMenu={send} />
+      <ShareIcons label={t('via')} text={`${greeting} ✨\n${t('under')}`} link={link} onLink={() => sendLink()} onPicture={() => send()} />
       <div className="card-more"><button type="button" data-testid="card-copy" onClick={() => copy(link())}><Copy />{t('copy')}</button><SavePicture card={card} t={t} before={lit} /></div>
       {note && <p className="card-note" role="status">{note.text}{note.url && <input readOnly value={note.url} aria-label={t('copy')} onFocus={e => e.target.select()} />}</p>}
     </div>
@@ -124,11 +147,16 @@ function Maker({ lang, first, to: friend, fresh }) {
       <div className="card-shapes" role="group" aria-label={t('shape')} style={{ '--c': COLOURS[colour] }}>{SHAPES.map((s, i) => <button key={i} type="button" aria-label={t('s').split(',')[i]} aria-pressed={shape === i} onClick={() => setShape(i)}><svg viewBox="0 0 24 24" aria-hidden="true">{s}</svg></button>)}</div>
       <div className="card-quick"><button type="button" data-testid="card-undo" disabled={!lights.length} onClick={() => setLights(lights.slice(0, -1))}><Undo2 />{t('undo')}</button>
         <button type="button" data-testid="card-surprise" onClick={() => { const next = surprise(scene); launch(next.length); setOwn(old => ({ ...old, [event]: false })); setLights(next); }}><Sparkles />{t('surprise')}</button></div>
-      <div className="card-names"><label>{t('to')}<input value={to} maxLength={NAME_MAX} autoComplete="off" data-testid="card-to" onChange={e => { setTo(e.target.value); setNote(null); }} /></label><label>{t('from')}<input value={from} maxLength={NAME_MAX} autoComplete="off" data-testid="card-from" onChange={e => { setFrom(e.target.value); setNote(null); }} /></label></div>
       <fieldset className="card-wishes"><legend>{t('wish')}</legend>{Array.from({ length: WISHES }, (_, i) => <button key={i} type="button" aria-pressed={wish === i} onClick={() => { setWish(i); setNote(null); }}>{t('w' + i)}</button>)}</fieldset>
       <p className="card-small">{t('tip')}<br />{t('private')}</p>
     </div>
   </>;
+}
+
+async function cardPicture(card, type) {
+  const [img] = await Promise.all([loadFamily(), loadColoringFonts()]), canvas = document.createElement('canvas');
+  createScene(canvas, img, 1)(card, { ...settled, time: 1.2 });
+  return canvasBlob(canvas, type);
 }
 
 function SavePicture({ card, t, before }) {
@@ -136,9 +164,8 @@ function SavePicture({ card, t, before }) {
   async function save() {
     setBad(false);
     try {
-      const [img] = await Promise.all([loadFamily(), loadColoringFonts()]), canvas = document.createElement('canvas'), full = before ? before() : card;
-      createScene(canvas, img, 1)(full, { ...settled, time: 1.2 });
-      const res = await saveBlobFile(canvasBlob(canvas, 'image/png'), `trendy-pip-${full.event}.png`);
+      const full = before ? before() : card;
+      const res = await saveBlobFile(await cardPicture(full, 'image/png'), `trendy-pip-${full.event}.png`);
       if (!res?.ok && !res?.cancelled) setBad(true);
     } catch { setBad(true); }
   }

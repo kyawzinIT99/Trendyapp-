@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { BarChart3, Gift, LogOut, PartyPopper, Users } from 'lucide-react';
+import { Activity, BarChart3, Gift, LogOut, PartyPopper, Users } from 'lucide-react';
 import CardEvents from './CardEvents.jsx';
 import GiveCode from './GiveCode.jsx';
 import MemberSearch from './MemberSearch.jsx';
+import OwnerReport from './OwnerReport.jsx';
 import SalesDashboard from './SalesDashboard.jsx';
 import { normalizeAdminSecret } from './paidPacks.js';
 import './owner.css';
@@ -48,7 +49,7 @@ function SignIn({ failed, onSignIn }) {
   );
 }
 
-const TABS = [['sales', 'Sales', BarChart3], ['give', 'Give a code', Gift], ['members', 'Members', Users], ['events', 'Events', PartyPopper]];
+const TABS = [['sales', 'Sales', BarChart3], ['report', 'Report', Activity], ['give', 'Give a code', Gift], ['members', 'Members', Users], ['events', 'Events', PartyPopper]];
 
 export default function AdminIssuer() {
   const [secret, setSecret] = useState(readSecret);
@@ -83,6 +84,7 @@ export default function AdminIssuer() {
       {!signedIn ? <main><SignIn failed={failed} onSignIn={signIn} /></main> :
         <main>
           {tab === 'sales' && <SalesDashboard adminSecret={secret} onWrongPassword={() => signOut(true)} />}
+          {tab === 'report' && <OwnerReport adminSecret={secret} onWrongPassword={() => signOut(true)} />}
           {tab === 'give' && <GiveCode adminSecret={secret} onWrongPassword={() => signOut(true)} />}
           {tab === 'events' && <CardEvents adminSecret={secret} onWrongPassword={() => signOut(true)} />}
           {tab === 'members' && <MemberSearch adminSecret={secret} onWrongPassword={() => signOut(true)} />}

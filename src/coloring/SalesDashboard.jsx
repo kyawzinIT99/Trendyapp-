@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, Search, Star } from 'lucide-react';
 import { adminCheckPayment, ownerSales } from './paidPacks.js';
-import { Contact, day, explain, Tag } from './ownerParts.jsx';
+import { Contact, day, DayChart, explain, Tag } from './ownerParts.jsx';
 import { bestBooks, needsHelp, paymentsByDay, summarizeSales } from './salesSummary.js';
 import { formatPrice, PRODUCTS } from '../shop/products.js';
 
@@ -27,28 +27,6 @@ const Money = ({ list }) => list.length ? list.map(([currency, amount]) => <span
 const Cover = ({ id }) => PRODUCTS[id]?.image
   ? <img className="own-cover" src={PRODUCTS[id].image} alt="" width="44" height="62" loading="lazy" />
   : <span className="own-cover is-vip" aria-hidden="true"><Star size={20} /></span>;
-
-const shortDay = date => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-
-function DayChart({ payments }) {
-  const [picked, setPicked] = useState(null);
-  const days = paymentsByDay(payments);
-  const top = Math.max(...days.map(d => d.count));
-  const total = days.reduce((sum, d) => sum + d.count, 0);
-  const shown = days[picked];
-  return (
-    <figure className="own-chart">
-      <figcaption>Payments, last 30 days
-        <strong>{shown ? `${shown.count} on ${shortDay(shown.date)}` : total ? `${total} in total` : 'None yet'}</strong></figcaption>
-      <div className="own-bars" onMouseLeave={() => setPicked(null)}>
-        {days.map((d, i) => <button key={i} type="button" aria-label={`${shortDay(d.date)}: ${d.count} ${d.count === 1 ? 'payment' : 'payments'}`}
-          onMouseEnter={() => setPicked(i)} onFocus={() => setPicked(i)} onBlur={() => setPicked(null)} onClick={() => setPicked(i)}>
-          {d.count > 0 && <span style={{ height: d.count / top * 100 + '%' }} />}</button>)}
-      </div>
-      <p aria-hidden="true"><span>{shortDay(days[0].date)}</span><span>Today</span></p>
-    </figure>
-  );
-}
 
 function PaymentLookup({ adminSecret, onWrongPassword }) {
   const [ref, setRef] = useState('');
@@ -111,7 +89,7 @@ export default function SalesDashboard({ adminSecret, onWrongPassword }) {
             <div><dt>Books sold</dt><dd>{sum.books}</dd></div>
             <div><dt>Paying VIPs now</dt><dd>{sum.vips}</dd></div>
           </dl>
-          <DayChart payments={data.payments} />
+          <DayChart title="Payments, last 30 days" one="payment" many="payments" days={paymentsByDay(data.payments)} />
           <p className="own-hint">Money from Stripe after refunds, before Stripe fees. Free codes are not counted.</p>
         </div>}
       </div>

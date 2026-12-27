@@ -5,6 +5,7 @@ import { useClubAccess } from '../services/clubAccess.js';
 import { redeemPackCode, followStripeCheckout } from '../coloring/paidPacks.js';
 import originals from './worldBooks.json';
 import './bookshop.css';
+import { tally } from '../report.js';
 import BuyPanel from './BuyPanel.jsx';
 import { canBuy, LIVE_CHECKOUT, TEST_CHECKOUT, useCheckout } from './checkout.js';
 import { formatPrice, PRODUCTS } from './products.js';
@@ -107,6 +108,7 @@ function Preview({book,onClose,my,member}) {
   const dialog=useRef(null);
   const [page,setPage]=useState(0);
   useEffect(()=>{
+    if(book)tally('shop.look');
     const node=dialog.current;
     node.showModal();
     return ()=>node.close();

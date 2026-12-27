@@ -23,6 +23,27 @@ export function Contact({ value, empty = 'Not given' }) {
 
 export const Tag = ({ tone, children }) => <span className={'own-tag is-' + tone}>{children}</span>;
 
+const shortDay = date => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+export function DayChart({ title, days, one, many }) {
+  const [picked, setPicked] = useState(null);
+  const top = Math.max(...days.map(d => d.count));
+  const total = days.reduce((sum, d) => sum + d.count, 0);
+  const shown = days[picked];
+  return (
+    <figure className="own-chart">
+      <figcaption>{title}
+        <strong>{shown ? `${shown.count} on ${shortDay(shown.date)}` : total ? `${total} in total` : 'None yet'}</strong></figcaption>
+      <div className="own-bars" onMouseLeave={() => setPicked(null)}>
+        {days.map((d, i) => <button key={i} type="button" aria-label={`${shortDay(d.date)}: ${d.count} ${d.count === 1 ? one : many}`}
+          onMouseEnter={() => setPicked(i)} onFocus={() => setPicked(i)} onBlur={() => setPicked(null)} onClick={() => setPicked(i)}>
+          {d.count > 0 && <span style={{ height: d.count / top * 100 + '%' }} />}</button>)}
+      </div>
+      <p aria-hidden="true"><span>{shortDay(days[0].date)}</span><span>Today</span></p>
+    </figure>
+  );
+}
+
 export function CopyButton({ text, children, main = false }) {
   const [state, setState] = useState('');
   return (

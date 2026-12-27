@@ -181,3 +181,25 @@
   .own-langs { grid-template-columns: 1fr; }
   .own-card { width: min(300px, 100%); margin-inline: auto; }
 }
+
+/* Report: one table on every screen, because the three numbers are read side by side. */
+.own-uses { width: 100%; border-collapse: collapse; border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgb(20 33 30 / .1); }
+.own-uses :is(th, td) { padding: 11px 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.own-uses :is(th, td):first-child { padding-left: 20px; text-align: left; }
+.own-uses :is(th, td):last-child { padding-right: 20px; }
+.own-uses thead th { font-size: 13px; font-weight: 600; color: var(--soft); white-space: nowrap; }
+.own-uses tbody tr { border-top: 1px solid var(--line); }
+.own-uses tbody th { font-weight: 500; overflow-wrap: anywhere; }
+.own-uses tbody [scope="rowgroup"] { padding-top: 22px; font-size: 16px; font-weight: 750; color: var(--green-deep); }
+.own-uses tbody tr:has([scope="rowgroup"]) + tr { border-top: 0; }
+.own-uses td { width: 96px; font-weight: 700; }
+.own-uses .is-none { font-weight: 500; color: #66736f; }
+.own-skip { margin-top: 24px; }
+.own-skip span { font-weight: 600; }
+.own-skip small { font-weight: 400; }
+@media (max-width: 640px) {
+  .own-uses td { width: 58px; }
+  .own-uses :is(th, td) { padding-inline: 4px; }
+  .own-uses :is(th, td):first-child { padding-left: 14px; }
+  .own-uses :is(th, td):last-child { padding-right: 14px; }
+}

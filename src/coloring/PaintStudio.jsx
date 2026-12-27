@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { tally, tallyOnce } from '../report.js';
 import {
   Award, Brush, Camera, Check, ChevronLeft, ChevronRight, Copy, Dices, Download, Eraser, Film,
   FlipHorizontal2, Hand, Image as ImageIcon, LayoutGrid, Maximize2, Minimize2, PaintBucket, Pipette,
@@ -298,6 +299,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
   }
 
   function commit(action) {
+    tallyOnce('color.start', artId);
     setRedo([]);
     onChange([...actions, action]);
   }
@@ -500,6 +502,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
       const title = language === 'my' ? `${item.my} · Trendy Studio` : `${item.en} · Painted on Trendy Studio`;
       const res = await shareBlobFile(blob, filename, title);
       if (res?.ok) {
+        tally('color.save');
         recordArtistEvent('save');
         triggerCelebration(language === 'my' ? '🚀 မျှဝေရန် အဆင်သင့်ပါ!' : '🚀 Shared your masterpiece!');
       } else if (!res?.cancelled) {

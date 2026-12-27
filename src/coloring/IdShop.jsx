@@ -3,6 +3,7 @@ import { Download, Minus, Plus, Printer, Share2, Trash2 } from 'lucide-react';
 import { ID_PAPERS, ID_SIZES, jpegFile, sheetPdf } from './idPhoto.js';
 import { drawShopSheet, shopSheet } from './idShop.js';
 import { printPageFile, saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
+import { tally } from '../report.js';
 
 /** The page of a photo shop: a list of customers, how many photos each gets, and one print. */
 export default function IdShop({ t, people, setPeople, paper, setPaper }) {
@@ -18,6 +19,7 @@ export default function IdShop({ t, people, setPeople, paper, setPaper }) {
       await new Promise((r) => { setTimeout(r, 30); });
       const c = document.createElement('canvas'), plan = drawShopSheet(c, people, paper), pdf = await sheetPdf(c, plan), name = 'trendy-photo-shop-page';
       const result = act === 'print' ? await printPageFile({ pdf, picture: () => jpegFile(c, 300), page: { w: plan.w, h: plan.h }, name }) : await (act === 'share' ? shareBlobFile : saveBlobFile)(pdf, `${name}.pdf`);
+      if (result?.ok) tally('id.save');
       if (result?.ok) setNote(t(act === 'save' ? 'saved' : act === 'print' ? 'printed' : 'shop_private')); else if (!result?.cancelled) setNote(t('error'));
     } catch { setNote(t('error')); } finally { setBusy(false); }
   };

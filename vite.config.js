@@ -27,7 +27,12 @@ export default defineConfig(({ mode }) => {
   }
   return {
     base: './',
-    plugins: [react(), storyPages(), tracingArt(), ...(isMobile ? [] : [pageProtection()]), {
+    plugins: [react(), storyPages(), tracingArt(), ...(isMobile ? [] : [{
+      // Counts for the owner's report. The apps are not counted, so their pages never load it.
+      name: 'trendy-tally',
+      apply: 'build',
+      transformIndexHtml: () => [{ tag: 'script', attrs: { defer: true, src: '/trendy-tally.js' }, injectTo: 'head' }],
+    }, pageProtection()]), {
       name: 'trendy-catalog-search',
       configureServer(server) {
         server.middlewares.use(catalogSearch)

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { tally } from '../report.js';
 import { Download, Film, Pause, Play, RotateCcw, Share2, X } from 'lucide-react';
 import { fill, initPaint, replayStrokeInRegion, stroke } from './paint.js';
 import { recordArtistEvent } from './artistProgress.js';
@@ -192,6 +193,7 @@ export default function TimeLapseModal({ open, img, actions = [], title = 'Artwo
     if (shareAfter) {
       const res = await shareBlobFile(blob, filename, `${title} · Trendy Studio Time-Lapse`);
       if (res?.ok) {
+        tally('color.save');
         recordArtistEvent('save');
         setStatus(my ? 'Time-lapse ဗီဒီယို မျှဝေပြီးပါပြီ!' : 'Shared your time-lapse video!');
       } else if (!res?.cancelled) {

@@ -2,6 +2,8 @@
 (() => {
   if (location.hostname !== 'trendyshop.app' || navigator.webdriver ||
       navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
+  // The owner's own phones, switched off with trendyshop.app/?count=off.
+  try { if (localStorage.getItem('trendy:count-off') === '1') return; } catch { return; }
   const via = new URLSearchParams(location.search).get('via');
   const channels = ['facebook', 'whatsapp', 'telegram', 'print', 'copy', 'share', 'seller', 'story', 'store'];
   const area = location.pathname.split('/')[1] || 'shop';

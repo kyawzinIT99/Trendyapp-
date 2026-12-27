@@ -7,6 +7,7 @@ import { storyThemes } from '../coloring/stories.js';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { storyPath } from '../gift/offers.js';
 import { saveBlobFile } from '../services/nativeDownload.js';
+import { tally, tallyOnce } from '../report.js';
 import { readStudioLang, saveStudioLang, STUDIO_LANGS } from '../services/studioLocale.js';
 import Player from './Player.jsx';
 import { ANSWERS, buildSheets, forPlaying, list, MAX_NAMES, NAME_LENGTH } from './build.js';
@@ -103,12 +104,14 @@ function WorksheetMaker() {
     setType(id); reset();
     if (window.innerWidth <= 820) requestAnimationFrame(() => form.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
   }
+  useEffect(() => { tallyOnce('sheet.open'); }, []);
   async function save() {
     setBusy(0); setMessage(null);
     try {
       const blob = await sheetsToPdf(sheets, paper, setBusy);
       const saved = await saveBlobFile(blob, `trendy-${FILES[type]}.pdf`);
       if (!saved?.ok && !saved?.cancelled) throw new Error(saved?.error || 'Save failed');
+      if (saved?.ok) tally('sheet.save');
       if (saved?.ok) setMessage({ text: t('saved', { paper: paperName }) });
     } catch { setMessage({ bad: true, text: t('failed') }); }
     finally { setBusy(null); }
@@ -154,7 +157,7 @@ function WorksheetMaker() {
           <select value={paper} onChange={e => setPaper(e.target.value)}><option value="a4">A4</option><option value="letter">US Letter</option></select></label>
         <button type="submit" className="ws-save" data-testid="ws-save" disabled={!ready || !sheets.length || busy !== null}>
           <Download size={19} aria-hidden="true" /> {busy !== null ? t('making', { n: Math.round(busy * 100) }) : sheets.length === 1 ? t('save_1') : t('save_n', { n: sheets.length })}</button>
-        <button type="button" className="ws-play" data-testid="ws-play" disabled={!ready || !sheets.length} onClick={() => setPlaying(true)}><Play size={19} aria-hidden="true" /> {t('play')}</button>
+        <button type="button" className="ws-play" data-testid="ws-play" disabled={!ready || !sheets.length} onClick={() => { tally('sheet.play'); setPlaying(true); }}><Play size={19} aria-hidden="true" /> {t('play')}</button>
         {message && <p className={message.bad ? 'ws-bad' : 'ws-good'} role="status">{message.text}</p>}
         <nav className="ws-more" aria-label={t('more')}><strong>{t('more')}</strong>
           {nextStep(type, story, lang).map(([key, href]) => <a key={key} href={href}>{t(key)} <ArrowRight size={17} aria-hidden="true" /></a>)}</nav>

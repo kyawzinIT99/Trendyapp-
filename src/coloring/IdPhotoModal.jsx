@@ -16,6 +16,7 @@ import { outfitImage, readyOutfits } from './idWardrobe.js';
 import { FRAME, ID_PAPERS, ID_SIZES, ID_WALLS, autoPlace, autoVeil, autoWear, clothesEdge, coversFrame, drawIdPhoto, drawIdSheet, findHead, joinMasks, measureFace, mendFace, frameWidth, headGuide, idSheet, jpegFile, refineMask, sheetPdf, zoomPlace, tooClose } from './idPhoto.js';
 import { tId } from './idPhotoWords.js';
 import { hasLibraryPicker, pickLibraryPhoto, printPageFile, saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
+import { tally } from '../report.js';
 import { takePhoto } from '../services/takePhoto.js';
 import './idphoto.css';
 
@@ -69,6 +70,7 @@ export default function IdPhotoModal({ lang = 'en', onClose }) {
   const closing = useRef(onClose); closing.current = onClose;
 
   useEffect(() => {
+    tally('id.open');
     const before = document.activeElement, overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden'; closeBtn.current?.focus(); void readyOutfits(); void readyFacePoints();
     const key = (e) => { if (e.key === 'Escape') closing.current?.(); };
@@ -227,6 +229,7 @@ export default function IdPhotoModal({ lang = 'en', onClose }) {
         if (what === 'print') result = await printPageFile({ pdf: await sheetPdf(page, plan), picture: () => jpegFile(page, 300), page: { w: plan.w, h: plan.h }, name: tag });
         else result = what === 'pdf' ? await send(await sheetPdf(page, plan), `${tag}-page.pdf`) : await send(await jpegFile(page, 300), `${tag}-page.jpg`);
       }
+      if (result?.ok) tally('id.save');
       if (result?.ok) setNote(t(act === 'save' ? 'saved' : act === 'print' ? 'printed' : 'private')); else if (!result?.cancelled) setNote(t('error'));
     } catch { setNote(t('error')); } finally { setBusy(false); }
   }

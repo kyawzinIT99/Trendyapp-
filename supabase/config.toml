@@ -9,3 +9,6 @@ verify_jwt = false
 
 [functions.trendy-card-events]
 verify_jwt = false
+
+[functions.trendy-report]
+verify_jwt = false

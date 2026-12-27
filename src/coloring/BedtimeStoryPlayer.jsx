@@ -5,6 +5,7 @@ import {
 import { THEMES } from './catalog.js';
 import { gifts } from '../gift/offers.js';
 import { isStoryFree, useClubAccess } from '../services/clubAccess.js';
+import { tallyOnce } from '../report.js';
 
 const VOICE_SPEEDS = [
   { id: 'sleepy', rate: 0.62, msPerWord: 760, beatPauseMs: 950, en: 'Speed: Very Slow (0.62×)', my: 'အသံ: အလွန်ဖြည်းဖြည်း (0.62×)' },
@@ -230,6 +231,8 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     }
   }, []);
 
+  useEffect(() => { if (open) tallyOnce('story.open', storyId); }, [open, storyId]);
+
   const advanceScene = useCallback(() => {
     clearAdvanceTimers();
     setActiveWordIdx(-1);
@@ -237,6 +240,7 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     setSpeechSeed((s) => ({ token: s.token + 1, startWord: 0 }));
     setSceneIdx((idx) => {
       if (idx + 1 < pages.length) return idx + 1;
+      tallyOnce('story.end', storyId);
       if (sleepMin > 0) {
         const accessible = storyThemesList.filter((e) => isClub || e.free);
         const cur = accessible.findIndex((e) => e.gift.id === storyId);

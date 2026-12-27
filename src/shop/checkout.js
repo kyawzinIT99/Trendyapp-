@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isInsideTelegram } from '../services/telegramMiniApp.js';
 import { getPaidPacksEndpoint } from '../coloring/paidPacks.js';
+import { tally } from '../report.js';
 import { BOOKS_ON_SALE, CLUB_PRODUCTS } from './products.js';
 
 // Local website previews only: never public builds, mobile apps or Telegram.
@@ -49,6 +50,7 @@ export function useCheckout() {
   async function buy(product) {
     if (!canBuy(product) || opening.current) return;
     opening.current = true;
+    tally('shop.buy');
     setPending(true);
     setFailure(null);
     try {

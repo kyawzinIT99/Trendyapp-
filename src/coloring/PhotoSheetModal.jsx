@@ -5,6 +5,7 @@ import { PAPER_SIZES } from './catalog.js';
 import { loadImageFile, photoToColoringImage } from './photoToColoring.js';
 import { COPY_COUNTS, DESIGNS, alwaysFills, drawPhotoSheet, photoSheetFile } from './photoSheet.js';
 import { saveBlobFile } from '../services/nativeDownload.js';
+import { tally } from '../report.js';
 import { takePhoto } from '../services/takePhoto.js';
 import { tStudio } from '../services/studioLocale.js';
 import './art-joy.css';
@@ -93,7 +94,7 @@ export default function PhotoSheetModal({ picture = null, lang = 'en', onPaint =
     setNote('');
     try {
       const result = await saveBlobFile(await photoSheetFile(img, options, kind), `trendy-${count}-copies.${kind}`);
-      if (result?.ok) setNote(tr('dup_saved'));
+      if (result?.ok) { tally('sheet.photos'); setNote(tr('dup_saved')); }
       else if (!result?.cancelled) setNote(tr('dup_error'));
     } catch {
       setNote(tr('dup_error'));

@@ -24,6 +24,9 @@ execSync('npx vite build --outDir dist-mobile', {
 // The Facebook film shows book prices, which the store apps must not carry.
 fs.rmSync(path.join(OUT_DIR, 'film'), { recursive: true, force: true });
 
+// The owner's report counts the website only.
+fs.rmSync(path.join(OUT_DIR, 'trendy-tally.js'), { force: true });
+
 // Landing entry redirects straight into Coloring Studio (no e-commerce storefront).
 // The apps also serve this file for any address without a file name, such as /privacy/,
 // so it must open that page's own index.html.

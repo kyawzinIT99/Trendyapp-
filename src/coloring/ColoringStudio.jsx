@@ -6,6 +6,7 @@ import ClubGateBanner from '../components/ClubGateBanner.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { useClubAccess } from '../services/clubAccess.js';
 import { printCurrentPage, saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
+import { tally } from '../report.js';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { buildServiceTelegramUrl, submitServiceTelegramAlert } from './paidPacks.js';
 import { paintedImage, readPaint, savePaint } from './paint.js';
@@ -51,7 +52,7 @@ function formatBytes(bytes) {
 }
 
 function triggerDownload(blob, filename) {
-  void saveBlobFile(blob, filename);
+  void saveBlobFile(blob, filename).then((res) => { if (res?.ok) tally('color.save'); });
 }
 
 const initialParams = new URLSearchParams(window.location.search);
@@ -263,7 +264,7 @@ export default function ColoringStudio() {
       if (blob) {
         const filename = `${fileSlug(validation.value.name)}-page-${safePageIdx + 1}.png`;
         const res = await shareBlobFile(blob, filename, `${validation.value.name}'s Coloring Book · Trendy Studio`);
-        if (!res?.ok && !res?.cancelled) triggerDownload(blob, filename);
+        if (res?.ok) tally('color.save'); else if (!res?.cancelled) triggerDownload(blob, filename);
       }
     } finally {
       setPngBusy(false);
@@ -848,7 +849,7 @@ export default function ColoringStudio() {
                       exportState.filename,
                       `${validation.value?.name || 'Custom'} Coloring Book PDF · Trendy Studio`,
                     );
-                    if (!res?.ok && !res?.cancelled) triggerDownload(exportState.blob, exportState.filename);
+                    if (res?.ok) tally('color.save'); else if (!res?.cancelled) triggerDownload(exportState.blob, exportState.filename);
                   }}
                 >
                   <Share2 size={15} /> {tr('bk_share_pdf')}
@@ -867,7 +868,7 @@ export default function ColoringStudio() {
             <button type="button" className="cs-btn cs-btn-outline" onClick={downloadCurrentPng} disabled={!canExport || pngBusy || rendering}>
               {pngBusy ? '…' : tr('bk_page_png')}
             </button>
-            <button type="button" className="cs-btn cs-btn-outline" onClick={() => printCurrentPage('Trendy Coloring Page')} disabled={!fontsReady || !artReady}>
+            <button type="button" className="cs-btn cs-btn-outline" onClick={() => { tally('color.save'); printCurrentPage('Trendy Coloring Page'); }} disabled={!fontsReady || !artReady}>
               🖨 {tr('bk_print_page')}
             </button>
           </div>

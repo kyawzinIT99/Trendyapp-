@@ -9,6 +9,7 @@ import { loadColoringFonts } from '../coloring/pageRenderer.js';
 import { pictureCard } from '../coloring/painted.js';
 import { gifts, giftLink, publicLink, sources, storyPath, telegramLink } from './offers.js';
 import { saveBlobFile } from '../services/nativeDownload.js';
+import { tally, tallyOnce } from '../report.js';
 import { submitStudioFeedback } from '../coloring/paidPacks.js';
 import './gift.css';
 
@@ -80,6 +81,7 @@ function Gift() {
   const valid = book.ok && fits;
   const retry = my ? 'မအောင်မြင်ပါ။ ပြန်လည်ကြိုးစားပါ။' : 'Could not prepare your gift. Please retry.';
 
+  useEffect(() => { tallyOnce('bday.open'); }, []);
   useEffect(() => {
     let done = false;
     const finish = () => { if (!done) { done = true; setReady(true); } };
@@ -132,6 +134,7 @@ function Gift() {
       const filename = 'trendy-' + gift.id + (asPdf ? '-' + edition + '.pdf' : '-card.png');
       const saved = await saveBlobFile(blob, filename);
       if (!saved?.ok && !saved?.cancelled) throw new Error(saved?.error || 'Save failed');
+      if (saved?.ok) tally('bday.save');
       if (saved?.ok) setDownloaded({ gift, edition: asPdf ? edition : 'card' });
     } catch { setError(retry); }
     finally { setBusy(false); }
@@ -196,11 +199,11 @@ function Gift() {
               <a href={telegramLink(share('telegram'), lang)} target="_blank" rel="noreferrer"><Send size={16} />Telegram</a>
             )}
             {navigator.share && <button onClick={async () => {
-              try { await navigator.share({ title: theme.label[lang], url: share('share') }); }
+              try { await navigator.share({ title: theme.label[lang], url: share('share') }); tally('bday.save'); }
               catch (err) { if (err.name !== 'AbortError') window.prompt('Copy link', share('copy')); }
             }}><Share2 size={16} />{my ? 'မျှဝေမယ်' : 'Share'}</button>}
             <button onClick={async () => {
-              try { await navigator.clipboard.writeText(share('copy')); setCopied(true); }
+              try { await navigator.clipboard.writeText(share('copy')); tally('bday.save'); setCopied(true); }
               catch { window.prompt('Copy link', share('copy')); }
             }}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? (my ? 'ကူးပြီးပြီ' : 'Copied') : (my ? 'လင့်ခ်ကူးရန်' : 'Copy link')}</button>
           </div>

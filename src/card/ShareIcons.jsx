@@ -1,3 +1,5 @@
+import { tally } from '../report.js';
+
 // One tap opens the app with the card already in the message. The person still chooses who gets it and presses send.
 const enc = encodeURIComponent;
 const PHONE = 'M8.2 6.6c.5-.5 1.2-.4 1.5.2l.8 1.5c.3.5.2 1-.2 1.4l-.6.6c.6 1.5 1.7 2.6 3.2 3.2l.6-.6c.4-.4.9-.5 1.4-.2l1.5.8c.6.3.7 1 .2 1.5l-.8.8c-.7.7-1.7.9-2.7.5-2.8-1.100-4.900-3.200-6-6-.4-1-.2-2 .5-2.700Z';
@@ -18,6 +20,7 @@ export default function ShareIcons({ label, text, link, onLink, onPicture }) {
     // Viber takes only a bare link this way, which friends did not see was a card. The share menu brings Viber the picture.
     if (app.id === 'viber' && navigator.canShare) { onPicture(); return; }
     const to = app.to(link(), text);
+    tally('card.share');
     if (app.phone) location.href = to; else window.open(to, '_blank', 'noopener');
   }
   return <div className="card-apps" role="group" aria-label={label}>{APPS.filter(a => phone || !a.phone).map(a => <button key={a.id} type="button" data-testid={'send-' + a.id} onClick={() => go(a)}><svg viewBox="0 0 24 24" aria-hidden="true" style={{ background: a.colour }}>{a.icon}</svg>{a.name}</button>)}</div>;

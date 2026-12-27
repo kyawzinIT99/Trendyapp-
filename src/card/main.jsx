@@ -10,6 +10,7 @@ import { useEvents } from './useEvents.js';
 import { cleanName, decodeCard, encodeCard, GRID, MAX_LIGHTS, NAME_MAX } from './link.js';
 import { COLOURS, createScene, H, loadFamily, spotAt, W } from './scene.js';
 import ShareIcons from './ShareIcons.jsx';
+import { tally, tallyOnce } from '../report.js';
 import { say, WISHES } from './words.js';
 import './card.css';
 
@@ -94,6 +95,7 @@ function Maker({ lang, first, to: friend, fresh }) {
   useEffect(() => {
     if (fresh && offered.length && !own[event] && !to && !from) setEvent((offered.find(e => e.id === first) || offered[0]).id);
   }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { tallyOnce('card.open'); }, []);
   const clock = (now, calm) => ({ ...settled, progress: i => (calm || !born.current[i] ? 1 : (now - born.current[i]) / GROW) });
   const setLights = next => { setAll(old => ({ ...old, [event]: next })); setNote(null); };
   // A card without a single light would be a dark night, so some are added before it goes.
@@ -106,13 +108,13 @@ function Maker({ lang, first, to: friend, fresh }) {
     setOwn(old => ({ ...old, [event]: true })); setLights([...mine, { ...spotAt(scene, x, y), shape, colour }]);
   }
   async function copy(url) {
-    try { await navigator.clipboard.writeText(url); setNote({ text: t('copied') }); }
+    try { await navigator.clipboard.writeText(url); tally('card.share'); setNote({ text: t('copied') }); }
     catch { setNote({ text: t('long'), url }); }
   }
   const greeting = inLang(eventById(event).greeting, lang);
   async function sendLink(url = link()) {
     if (navigator.share) {
-      try { await navigator.share({ title: greeting, text: `${greeting} ✨`, url }); return; }
+      try { await navigator.share({ title: greeting, text: `${greeting} ✨`, url }); tally('card.share'); return; }
       catch (error) { if (error?.name === 'AbortError') return; }
     }
     await copy(url);
@@ -139,6 +141,7 @@ function Maker({ lang, first, to: friend, fresh }) {
       if (await canFilm()) {
         const { blob } = await makeFilm(full, { canvas, signal: stop.signal, onProgress: part => setFilm(old => (old?.canvas === canvas ? { ...old, part } : old)) });
         file = new File([blob], `trendy-pip-${full.event}.mp4`, { type: 'video/mp4' });
+        tally('card.film');
       }
     } catch (error) { if (error?.name === 'AbortError') return; }
     if (stop.signal.aborted) return;
@@ -151,10 +154,10 @@ function Maker({ lang, first, to: friend, fresh }) {
   async function sendFilm(file, full) {
     const url = `${location.origin}/card/${encodeCard(full)}`;
     if (!canSend(file)) { await saveFilm(file); await copy(url); return; }
-    try { await navigator.share({ files: [file], text: caption(full, url) }); setNote({ text: t('lost') }); }
+    try { await navigator.share({ files: [file], text: caption(full, url) }); tally('card.share'); setNote({ text: t('lost') }); }
     catch (error) { if (!['AbortError', 'NotAllowedError', 'InvalidStateError'].includes(error?.name)) await copy(url); }
   }
-  async function saveFilm(file) { const res = await saveBlobFile(file, file.name).catch(() => null); if (!res?.ok && !res?.cancelled) setNote({ text: t('failed') }); }
+  async function saveFilm(file) { const res = await saveBlobFile(file, file.name).catch(() => null); if (res?.ok) tally('card.save'); else if (!res?.cancelled) setNote({ text: t('failed') }); }
   async function sendPicture(full) {
     const url = `${location.origin}/card/${encodeCard(full)}`;
     let file = null;
@@ -162,7 +165,7 @@ function Maker({ lang, first, to: friend, fresh }) {
       try { file = new File([await cardPicture(full, 'image/jpeg')], `trendy-pip-${full.event}.jpg`, { type: 'image/jpeg' }); } catch { /* the link still goes */ }
     }
     if (!file || !navigator.canShare({ files: [file] })) { await sendLink(url); return; }
-    try { await navigator.share({ files: [file], text: caption(full, url) }); setNote({ text: t('lost') }); }
+    try { await navigator.share({ files: [file], text: caption(full, url) }); tally('card.share'); setNote({ text: t('lost') }); }
     catch (error) { if (error?.name !== 'AbortError') await copy(url); }
   }
   return <>
@@ -212,7 +215,7 @@ function SavePicture({ card, t, before }) {
     try {
       const full = before ? before() : card;
       const res = await saveBlobFile(await cardPicture(full, 'image/png'), `trendy-pip-${full.event}.png`);
-      if (!res?.ok && !res?.cancelled) setBad(true);
+      if (res?.ok) tally('card.save'); else if (!res?.cancelled) setBad(true);
     } catch { setBad(true); }
   }
   return <><button type="button" data-testid="card-save" onClick={save}><Download />{t('save')}</button>{bad && <p className="card-note is-bad" role="alert">{t('failed')}</p>}</>;
@@ -230,6 +233,7 @@ function Received({ card, onMake }) {
     return { progress: i => (age - 200 - i * STEP) / GROW, shine: glow, words: Math.min(1, Math.max(0, (age - all) / 700)) };
   };
   function open() {
+    tallyOnce('card.lit', location.search + location.hash);
     setDone(false); setOpened(performance.now());
     const voice = sound.current; if (!voice) return;
     // The tap itself starts the sound, silently, because phones only allow it then. Pip speaks as the greeting lights up.

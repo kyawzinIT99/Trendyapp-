@@ -91,6 +91,7 @@ import MobileTabBar from '../components/MobileTabBar.jsx';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { takePhoto } from '../services/takePhoto.js';
 import { saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
+import { tally, tallyOnce } from '../report.js';
 
 const MODES = [
   { id: 'scratch', en: '🌈 Scratch Foil', my: '🌈 ရောင်စုံခြစ်ဆွဲ' },
@@ -1000,6 +1001,7 @@ export default function DrawStudio() {
 
   function handlePointerDown(e) {
     if (!e.isPrimary || e.button !== 0) return;
+    tallyOnce('draw.start', mode);
     const pt = getPoint(e);
 
     if (tool === 'eyedropper') {
@@ -1283,6 +1285,7 @@ export default function DrawStudio() {
     setUnsaved(!ok);
     if (ok) {
       flashSaved();
+      tally('draw.save');
       flashNote(my ? '✓ ပုံဆွဲ + စာ + Filter အားလုံး သိမ်းပြီးပါပြီ (Gallery အတွက် Save PNG နှိပ်ပါ)' : '✓ Draft saved (strokes, layers & edits). Tap Save PNG to export.');
     } else {
       flashNote(my ? 'သိမ်းဆည်းမှု မအောင်မြင်ပါ — Save PNG ကို သုံးပါ' : 'Storage full — tap Save PNG to keep your artwork.');
@@ -1667,6 +1670,7 @@ export default function DrawStudio() {
       saveBlobFile(blob, `trendy-studio-${mode}.psd`).then((res) => {
         if (res?.ok) {
           flashSaved();
+          tally('draw.save');
           flashNote(my ? '✓ Photoshop .PSD ဖိုင် သိမ်းပြီးပါပြီ' : `✓ Exported valid .PSD (${CANVAS_W}×${CANVAS_H} RGBA)!`);
         } else if (!res?.cancelled) {
           flashNote(res?.error || 'Could not export .PSD file.');
@@ -1684,6 +1688,7 @@ export default function DrawStudio() {
       const res = await saveBlobFile(canvasBlob(sheet, 'image/png'), `trendy-cmyk-plates-${mode}.png`);
       if (res?.ok) {
         flashSaved();
+        tally('draw.save');
         flashNote(my ? '✓ CMYK 4-Plate Print Sheet သိမ်းပြီးပါပြီ' : '✓ Saved CMYK 4-Plate Separation Sheet!');
       } else if (!res?.cancelled) {
         flashNote(res?.error || (my ? 'CMYK သိမ်းမရပါ' : 'Could not save CMYK plates.'));
@@ -1792,6 +1797,7 @@ export default function DrawStudio() {
       const res = await saveBlobFile(blob, `trendy-studio-${mode}.png`);
       if (res?.ok) {
         flashSaved();
+        tally('draw.save');
         if (mode === 'trace' && tracingPhoto && !uploadedUrl) {
           flashNote(my ? '⚠ PNG သိမ်းပြီး (ဓာတ်ပုံမပါပါ — ပြန်တင်ပြီး သိမ်းပါ)' : '⚠ Saved PNG without photo — re-upload your photo first to include it.');
         } else {
@@ -1812,10 +1818,12 @@ export default function DrawStudio() {
       const filename = `trendy-studio-${mode}.png`;
       const title = my ? 'Trendy Studio တွင် ဖန်တီးထားသောပုံ' : 'My artwork from Trendy Studio';
       const res = await shareBlobFile(blob, filename, title);
+      if (res?.ok) tally('draw.save');
       if (!res?.ok && !res?.cancelled) {
         const savedRes = await saveBlobFile(blob, filename);
         if (savedRes?.ok) {
           flashSaved();
+          tally('draw.save');
           flashNote(my ? `✓ ${savedRes.location || 'Gallery'} ထဲသို့ PNG သိမ်းပြီးပါပြီ` : `✓ Saved PNG to ${savedRes.location || 'your device'}`);
         } else {
           flashNote(savedRes?.error || (my ? 'Share မရပါ' : 'Could not share or save PNG.'));

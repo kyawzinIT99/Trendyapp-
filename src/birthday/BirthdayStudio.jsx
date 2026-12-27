@@ -21,6 +21,7 @@ import LiveVoiceCardHelper from './LiveVoiceCardHelper.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { saveBlobFile, shareBlobFile } from '../services/nativeDownload.js';
+import { tally, tallyOnce } from '../report.js';
 import { takePhoto } from '../services/takePhoto.js';
 import { findSoundtrack, loadSoundtrack, mixVoiceWithMusic } from './soundtracks.js';
 import { canExportMp4, exportMp4, voiceCodec } from './encoder.js';
@@ -68,11 +69,12 @@ function formatBytes(bytes) {
 }
 
 function triggerDownload(blob, filename) {
-  void saveBlobFile(blob, filename);
+  void saveBlobFile(blob, filename).then((res) => { if (res?.ok) tally('bday.save'); });
 }
 
 async function shareFile(blob, filename, title) {
   const res = await shareBlobFile(blob, filename, title);
+  if (res?.ok) tally('bday.save');
   return Boolean(res?.ok || res?.cancelled);
 }
 
@@ -371,6 +373,7 @@ export default function BirthdayStudio() {
     return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG failed'))), 'image/png'));
   };
 
+  useEffect(() => { tallyOnce('bday.open'); }, []);
   const downloadPng = async () => {
     if (pngBusy) return;
     setPngBusy(true);

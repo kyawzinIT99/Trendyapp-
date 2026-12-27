@@ -22,6 +22,8 @@ export default defineConfig(({ mode }) => {
   }
   if (!isMobile) {
     input.main = fileURLToPath(new URL('./index.html', import.meta.url))
+    // The apps carry no links to the website, so the shareable card lives on the web only.
+    input.card = fileURLToPath(new URL('./card/index.html', import.meta.url))
   }
   return {
     base: './',

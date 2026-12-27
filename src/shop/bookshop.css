@@ -188,3 +188,9 @@ body:has(.bs-dialog[open]) {overflow:hidden}
   .bs-hero p {margin-bottom:14px;font-size:.98rem}
   .bs .bs-hero-actions>* {flex:1;padding:0 10px;white-space:nowrap}
 }
+.bs-card { display: flex; align-items: center; gap: 14px; margin: 14px 0 26px; padding: 14px 20px; border-radius: 16px; background: #052631; color: #fff6df; text-decoration: none; }
+.bs-card svg { flex: none; color: #ffc94d; }
+.bs-card span { flex: 1; }
+.bs-card strong { display: block; font-size: 18px; line-height: 1.35; }
+.bs-card small { color: #b5d0cd; font-size: 14px; }
+.bs-card:hover { background: #0a3b47; }

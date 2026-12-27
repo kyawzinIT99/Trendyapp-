@@ -17,7 +17,7 @@ test('only our own scripts can run on a page', () => {
 });
 
 test('pages keep no script in a button, which the rules would block', () => {
-  for (const path of ['index.html', 'coloring/index.html', 'birthday/index.html', 'gift/index.html', 'translate/index.html', 'worksheets/index.html', 'server/story-pages.js']) {
+  for (const path of ['index.html', 'coloring/index.html', 'birthday/index.html', 'gift/index.html', 'translate/index.html', 'worksheets/index.html', 'card/index.html', 'server/story-pages.js']) {
     assert.doesNotMatch(read(path), /<[a-z][^>]*\son[a-z]+="/i, path);
   }
   assert.doesNotMatch(read('src/services/trendyInvoice.js'), /<script/);
@@ -33,6 +33,8 @@ test('customers reach Trendy by Telegram or email only', () => {
   for (const file of files) {
     let text;
     try { text = read(file); } catch { continue; }
+    // The card's share buttons let people write to their own friends. They never hold a number of ours.
+    if (file === 'src/card/ShareIcons.jsx') { assert.doesNotMatch(text, /wa\.me\/\d|viber:\/\/(chat|add|contact)|line\.me\/(ti|R\/ti)|\+\d{6}/i, file); continue; }
     assert.doesNotMatch(text, /wa\.me\/|line\.me\/|viber:\/\//i, file);
   }
   assert.match(read('src/coloring/StudioHome.jsx'), /data-testid="footer-email"/);

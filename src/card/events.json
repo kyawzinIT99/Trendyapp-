@@ -1,0 +1,79 @@
+[
+  {
+    "id": "christmas",
+    "code": "x",
+    "show": true,
+    "from": "12-01",
+    "day": "12-25",
+    "to": "01-07",
+    "scene": "tree",
+    "year": false,
+    "voice": "merry-christmas",
+    "name": {
+      "en": "Christmas",
+      "my": "ခရစ်စမတ်",
+      "zh": "圣诞",
+      "th": "คริสต์มาส",
+      "ko": "크리스마스",
+      "ja": "クリスマス"
+    },
+    "greeting": {
+      "en": "Merry Christmas",
+      "my": "ခရစ်စမတ်မင်္ဂလာပါ",
+      "zh": "圣诞快乐",
+      "th": "สุขสันต์วันคริสต์มาส",
+      "ko": "메리 크리스마스",
+      "ja": "メリークリスマス"
+    }
+  },
+  {
+    "id": "new-year",
+    "code": "n",
+    "show": true,
+    "from": "12-15",
+    "day": "01-01",
+    "to": "01-15",
+    "scene": "sky",
+    "year": true,
+    "voice": "happy-new-year",
+    "name": {
+      "en": "New Year",
+      "my": "နှစ်သစ်",
+      "zh": "新年",
+      "th": "ปีใหม่",
+      "ko": "새해",
+      "ja": "新年"
+    },
+    "greeting": {
+      "en": "Happy New Year",
+      "my": "နှစ်သစ်မင်္ဂလာပါ",
+      "zh": "新年快乐",
+      "th": "สวัสดีปีใหม่",
+      "ko": "새해 복 많이 받으세요",
+      "ja": "ハッピーニューイヤー"
+    }
+  },
+  {
+    "id": "any-day",
+    "code": "a",
+    "show": true,
+    "scene": "sky",
+    "year": false,
+    "name": {
+      "en": "Any day",
+      "my": "နေ့တိုင်း",
+      "zh": "每一天",
+      "th": "ทุกวัน",
+      "ko": "언제나",
+      "ja": "いつでも"
+    },
+    "greeting": {
+      "en": "You light up my day",
+      "my": "သင်က အလင်းရောင်ပါ",
+      "zh": "你点亮了我的一天",
+      "th": "เธอทำให้วันของฉันสดใส",
+      "ko": "너는 나의 빛",
+      "ja": "あなたは私の光"
+    }
+  }
+]

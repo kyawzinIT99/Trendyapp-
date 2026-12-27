@@ -1,6 +1,6 @@
 // The night, the lake or the tree, the family, and every light a child adds.
 import { FONT_LATIN, FONT_MYANMAR } from '../coloring/pageRenderer.js';
-import { eventById } from './events.js';
+import { eventById, inLang } from './events.js';
 import { GRID } from './link.js';
 import { say } from './words.js';
 
@@ -153,7 +153,7 @@ function write(ctx, value, y, size, { max = 940, weight = 800, colour = '#fff6df
   ctx.fillStyle = colour; ctx.fillText(value, x, y);
 }
 function shiningTitle(ctx, card, on) {
-  const event = eventById(card.event), greeting = event.greeting[card.lang] || event.greeting.en;
+  const event = card.design || eventById(card.event), greeting = inLang(event.greeting, card.lang);
   const lines = event.year ? [[greeting, 150, 118], [String(card.year), 278, 132]] : [[greeting, 168, 118]];
   for (const [value, y, size] of lines) {
     ctx.save(); ctx.globalAlpha = 0.16 + on * 0.84;
@@ -177,7 +177,8 @@ export function createScene(canvas, img, scale) {
 
   // state: progress(i) is 0 before a light starts and 1 when it is fully on; shine is the greeting, words the names.
   return function draw(card, { progress = () => 1, shine = 1, words = 1, time = 0 } = {}) {
-    const { scene } = eventById(card.event);
+    // The owner page passes a design of its own to show an event before it is saved.
+    const { scene } = card.design || eventById(card.event);
     if (backKind !== scene) { back = layer(); (scene === 'sky' ? skyBack : treeBack)(back); backKind = scene; litKey = ''; }
     const one = scene === 'sky' ? firework : ornament, on = card.lights.map((_, i) => clamp(progress(i), 0, 1));
     let ready = on.findIndex(p => p < 1); if (ready < 0) ready = on.length;

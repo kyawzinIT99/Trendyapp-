@@ -4,7 +4,8 @@ import {
 } from 'lucide-react';
 import trendyMark from '../assets/trendy-mark.png';
 import { LANGS, useI18n } from '../services/i18n.jsx';
-import { eventsNow } from '../card/events.js';
+import { eventsNow, inLang } from '../card/events.js';
+import { useEvents } from '../card/useEvents.js';
 
 export function MobileHeader({
   bookShop = false,
@@ -41,8 +42,9 @@ export function MobileHeader({
   ].filter(({ id }) => (id !== 'orders' || showOrders) && (id !== 'bag' || showBag));
 
   // The card follows the season by itself, and is on the web only: the apps carry no links to the website.
+  useEvents();
   const cardEvent = import.meta.env.VITE_MOBILE_APP === '1' ? null : eventsNow()[0];
-  const cardLabel = cardEvent?.from ? (my ? cardEvent.name.my + ' ကတ်' : cardEvent.name.en + ' card') : (my ? 'သူငယ်ချင်းအတွက် ကတ်' : 'Card for a friend');
+  const cardLabel = cardEvent?.from ? (my ? inLang(cardEvent.name, 'my') + ' ကတ်' : cardEvent.name.en + ' card') : (my ? 'သူငယ်ချင်းအတွက် ကတ်' : 'Card for a friend');
   const studioLinks = [
     { href: './coloring/?draw=1&lang=' + (my ? 'my' : 'en'), label: my ? 'ပုံဆွဲနှင့် ရောင်စုံခြစ်ခန်း' : 'Drawing Studio', Icon: Pencil },
     { href: './worksheets/', label: my ? 'အခမဲ့ လေ့ကျင့်ခန်းစာရွက်များ' : 'Free Worksheet Maker', Icon: FileText },

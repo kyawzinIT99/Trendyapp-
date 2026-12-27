@@ -5,7 +5,8 @@ import { loadColoringFonts } from '../coloring/pageRenderer.js';
 import { canvasBlob } from '../coloring/photoSheet.js';
 import { saveBlobFile } from '../services/nativeDownload.js';
 import { readStudioLang, saveStudioLang, STUDIO_LANGS } from '../services/studioLocale.js';
-import { EVENTS, eventById, eventsNow, yearFor } from './events.js';
+import { EVENTS, eventById, eventsNow, inLang, yearFor } from './events.js';
+import { useEvents } from './useEvents.js';
 import { cleanName, decodeCard, encodeCard, GRID, MAX_LIGHTS, NAME_MAX } from './link.js';
 import { COLOURS, createScene, H, loadFamily, spotAt, W } from './scene.js';
 import ShareIcons from './ShareIcons.jsx';
@@ -60,20 +61,29 @@ function surprise(scene) {
   return spots.map(([x, y], i) => ({ x: Math.min(GRID, Math.max(0, x + Math.round(Math.random() * 2 - 1))), y: Math.min(GRID, Math.max(0, y + Math.round(Math.random() * 2 - 1))), shape: (i + start) % 4, colour: (i * 5 + start) % 6 }));
 }
 
-function Maker({ lang, first, to: friend }) {
-  const t = (key, n) => say(lang, key, n), offered = useMemo(() => { const now = eventsNow(), asked = EVENTS.find(e => e.id === first); return asked && !now.includes(asked) ? [asked, ...now] : now; }, [first]);
+function Maker({ lang, first, to: friend, fresh }) {
+  const t = (key, n) => say(lang, key, n), offered = useMemo(() => { const now = eventsNow(), asked = EVENTS.find(e => e.id === first); return asked && !now.includes(asked) && asked.show ? [asked, ...now] : now; }, [first, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   const [event, setEvent] = useState(() => (offered.find(e => e.id === first) || offered[0] || EVENTS[0]).id);
   // The card arrives already lit, so it can be sent with one touch. A first tap clears those lights for one's own.
   const [all, setAll] = useState(() => Object.fromEntries(EVENTS.map(e => [e.id, surprise(e.scene)])));
   const [own, setOwn] = useState({});
-  const [colour, setColour] = useState(0), [shape, setShape] = useState(0), [wish, setWish] = useState(0);
+  const [colour, setColour] = useState(0), [shape, setShape] = useState(0), [picked, setWish] = useState(null);
   const [to, setTo] = useState(friend || ''), [from, setFrom] = useState('');
   const [note, setNote] = useState(null);
-  const { scene } = eventById(event), lights = all[event] || [];
+  const { scene, year: newYear } = eventById(event), lights = all[event] || [];
+  // "May your year be full of light" opens a card that greets a year. Other days start with good health and happy days.
+  const wish = picked ?? (newYear ? 0 : 1);
   const card = { event, year: yearFor(), lang, wish, lights, to: cleanName(to).trim(), from: cleanName(from).trim() };
   const born = useRef([]);
   const launch = count => { const at = performance.now() + 250; born.current = Array.from({ length: count }, (_, i) => at + i * 210); };
-  useEffect(() => { launch(lights.length); }, [event]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (all[event]) { launch(lights.length); return; }
+    const next = surprise(scene); launch(next.length); setAll(old => ({ ...old, [event]: next }));
+  }, [event]); // eslint-disable-line react-hooks/exhaustive-deps
+  // When the owner's changes arrive, move to the right celebration, unless someone has started a card.
+  useEffect(() => {
+    if (fresh && offered.length && !own[event] && !to && !from) setEvent((offered.find(e => e.id === first) || offered[0]).id);
+  }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   const clock = (now, calm) => ({ ...settled, progress: i => (calm || !born.current[i] ? 1 : (now - born.current[i]) / GROW) });
   const setLights = next => { setAll(old => ({ ...old, [event]: next })); setNote(null); };
   // A card without a single light would be a dark night, so some are added before it goes.
@@ -90,21 +100,21 @@ function Maker({ lang, first, to: friend }) {
     catch { setNote({ text: t('long'), url }); }
   }
   async function send() {
-    const url = link(), { greeting } = eventById(event);
+    const url = link(), greeting = inLang(eventById(event).greeting, lang);
     if (navigator.share) {
-      try { await navigator.share({ title: greeting[lang], text: `${greeting[lang]} ✨`, url }); return; }
+      try { await navigator.share({ title: greeting, text: `${greeting} ✨`, url }); return; }
       catch (error) { if (error?.name === 'AbortError') return; }
     }
     await copy(url);
   }
   return <>
     <div className="card-title"><h1>{t('h_' + scene)}</h1><p>{t('sub')}</p></div>
-    {offered.length > 1 && <div className="card-events" role="group" aria-label={t('h_' + scene)}>{offered.map(e => <button key={e.id} type="button" aria-pressed={e.id === event} data-testid={'event-' + e.id} onClick={() => { setEvent(e.id); setNote(null); }}>{e.name[lang] || e.name.en}</button>)}</div>}
+    {offered.length > 1 && <div className="card-events" role="group" aria-label={t('h_' + scene)}>{offered.map(e => <button key={e.id} type="button" aria-pressed={e.id === event} data-testid={'event-' + e.id} onClick={() => { setEvent(e.id); setNote(null); }}>{inLang(e.name, lang)}</button>)}</div>}
     <Night card={card} clock={clock} onTap={add} label={t('tap_' + scene)} hint={lights.length ? '' : t('tap_' + scene)} />
     <div className="card-go">
       <button type="button" className="card-send" data-testid="card-send" onClick={send}><Send />{t('share')}</button>
       <p className="card-small">{t('via')}</p>
-      <ShareIcons label={t('via')} text={`${eventById(event).greeting[lang]} ✨`} link={link} />
+      <ShareIcons label={t('via')} text={`${inLang(eventById(event).greeting, lang)} ✨`} link={link} onMenu={send} />
       <div className="card-more"><button type="button" data-testid="card-copy" onClick={() => copy(link())}><Copy />{t('copy')}</button><SavePicture card={card} t={t} before={lit} /></div>
       {note && <p className="card-note" role="status">{note.text}{note.url && <input readOnly value={note.url} aria-label={t('copy')} onFocus={e => e.target.select()} />}</p>}
     </div>
@@ -156,7 +166,7 @@ function Received({ card, onMake }) {
   useEffect(() => () => clearTimeout(sound.current?.wait), []);
   return <div className="card-got">
     <h1>{card.from ? t('got_n', card.from) : t('got')}</h1>
-    <div className="card-stage"><Night card={card} clock={clock} label={`${eventById(card.event).greeting[card.lang]}. ${t('w' + card.wish)}`} />
+    <div className="card-stage"><Night card={card} clock={clock} label={`${inLang(eventById(card.event).greeting, card.lang)}. ${t('w' + card.wish)}`} />
       {!opened && <button type="button" className="card-open" data-testid="card-open" onClick={open}><Sparkles />{t('open')}</button>}</div>
     <div className={`card-after ${done ? 'is-on' : ''}`} inert={!done}>
       <button type="button" className="card-send" data-testid="card-make" onClick={onMake}>{card.from ? t('back_n', card.from) : t('back')}<ArrowRight /></button>
@@ -168,13 +178,17 @@ function Received({ card, onMake }) {
 
 function Card() {
   const [card, setCard] = useState(() => decodeCard(location.search, location.hash)), [lang, setLang] = useState(() => (card ? card.lang : readStudioLang('en'))), [reply, setReply] = useState(null);
+  const fresh = useEvents();
+  // A card for a celebration this phone has not met yet waits a moment for the owner's list.
+  const waiting = !card && !fresh && new URLSearchParams(location.search).has('c');
+  useEffect(() => { if (fresh && !card) { const late = decodeCard(location.search, location.hash); if (late) { setCard(late); setLang(late.lang); } } }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => { const change = () => { const next = decodeCard(location.search, location.hash); setCard(next); if (next) setLang(next.lang); }; const on = ['hashchange', 'popstate']; on.forEach(n => addEventListener(n, change)); return () => on.forEach(n => removeEventListener(n, change)); }, []);
   function make() { setReply({ to: card.from, event: card.event }); history.pushState({}, '', '/card/'); setCard(null); scrollTo(0, 0); }
   return <>
     <header className="card-top"><a href="/"><ArrowLeft aria-hidden="true" /> Trendy</a>
       {!card && <select aria-label={say(lang, 'language')} data-testid="card-lang" value={lang} onChange={e => setLang(saveStudioLang(e.target.value))}>{STUDIO_LANGS.map(l => <option key={l.id} value={l.id}>{l.native}</option>)}</select>}</header>
-    <main className={card ? 'card is-got' : 'card'}>{card ? <Received key={location.search + location.hash} card={card} onMake={make} /> : <Maker lang={lang} first={reply?.event || new URLSearchParams(location.search).get('event')} to={reply?.to} />}</main>
+    <main className={card ? 'card is-got' : 'card'}>{card ? <Received key={location.search + location.hash} card={card} onMake={make} /> : waiting || (fresh && !card && decodeCard(location.search, location.hash)) ? null : <Maker fresh={fresh} lang={lang} first={reply?.event || new URLSearchParams(location.search).get('event')} to={reply?.to} />}</main>
   </>;
 }
 

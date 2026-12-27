@@ -6,3 +6,6 @@ verify_jwt = false
 
 [functions.trendy-paid-packs]
 verify_jwt = false
+
+[functions.trendy-card-events]
+verify_jwt = false

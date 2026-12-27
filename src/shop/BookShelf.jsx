@@ -8,7 +8,8 @@ import './bookshop.css';
 import BuyPanel from './BuyPanel.jsx';
 import { canBuy, LIVE_CHECKOUT, TEST_CHECKOUT, useCheckout } from './checkout.js';
 import { formatPrice, PRODUCTS } from './products.js';
-import { eventsNow } from '../card/events.js';
+import { eventsNow, inLang } from '../card/events.js';
+import { useEvents } from '../card/useEvents.js';
 import { PICTURES } from '../coloring/catalog.js';
 import StudioShowcase, { findShowcase } from './StudioShowcase.jsx';
 import { isTelegramMiniApp, openExternalUrl } from '../services/telegramMiniApp.js';
@@ -180,6 +181,7 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
     return query.toLowerCase().replaceAll('color','colour').split(/\s+/).every(term=>words.includes(term));
   });
   // The card page is on the web only, and has a door here while a celebration is near.
+  useEvents();
   const cardEvent=import.meta.env.VITE_MOBILE_APP==='1'||isTelegramMiniApp()?null:eventsNow().find(event=>event.from);
   const showHero=tab==='home' && !query && filter==='all';
   const shown=tab==='home' ? findShowcase(query,filter) : null;
@@ -201,7 +203,7 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
       <img src="/trendy-family.webp" alt={my?'Trendy Pip မိသားစု':'The Trendy Pip family'} width="880" height="465" fetchPriority="high"/>
     </section>}
     {showHero && cardEvent && <a className="bs-card" href={'/card/?event='+cardEvent.id+'&lang='+(my?'my':'en')}>
-      <Sparkles size={26} aria-hidden="true"/><span><strong>{my?cardEvent.name.my+' ကတ်ကို မီးထွန်းပြီး သူငယ်ချင်းဆီ ပို့ပါ':'Light up a '+cardEvent.name.en+' card for a friend'}</strong><small>{my?'အခမဲ့။ အကောင့်မလို။':'Free. No sign-up.'}</small></span><ArrowRight size={20} aria-hidden="true"/>
+      <Sparkles size={26} aria-hidden="true"/><span><strong>{my?inLang(cardEvent.name,'my')+' ကတ်ကို မီးထွန်းပြီး သူငယ်ချင်းဆီ ပို့ပါ':'Light up a '+cardEvent.name.en+' card for a friend'}</strong><small>{my?'အခမဲ့။ အကောင့်မလို။':'Free. No sign-up.'}</small></span><ArrowRight size={20} aria-hidden="true"/>
     </a>}
     <div className="bs-lead">
       <div>

@@ -10,9 +10,11 @@ const APPS = [
   { id: 'viber', name: 'Viber', colour: '#7360f2', phone: true, to: url => `viber://forward?text=${enc(url.length > 200 ? url.split('#')[0] : url)}`, icon: <><path d="M12 2.800c-6 0-8.500 2.200-8.500 8.200 0 3.700 1 6 3.200 7.200V22l3.300-3.100c.6.1 1.300.1 2 .1 6 0 8.500-2 8.500-8s-2.500-8.200-8.500-8.200Zm0 1.800c4.900 0 6.700 1.500 6.700 6.400s-1.800 6.200-6.700 6.200-6.700-1.300-6.700-6.200S7.100 4.600 12 4.600Z" /><path d={PHONE} transform="translate(1.700 1) scale(.86)" /></> },
   { id: 'line', name: 'LINE', colour: '#06a94d', to: (url, text) => `https://line.me/R/share?text=${enc(`${text}\n${url}`)}`, icon: <><path d="M12 3.200c-5.300 0-9.500 3.400-9.500 7.700 0 3.800 3.300 7 7.800 7.600.9.2.8.8.6 2.300-.1.600.4.700.9.4 3.300-1.900 9.700-5.800 9.700-10.300 0-4.300-4.200-7.700-9.500-7.700Z" /><text x="12" y="13.200" textAnchor="middle" fontSize="5.600" fontWeight="900" fontFamily="Arial, sans-serif" fill="#06a94d">LINE</text></> },
 ];
-export default function ShareIcons({ label, text, link }) {
+export default function ShareIcons({ label, text, link, onMenu }) {
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   function go(app) {
+    // On phones the Facebook app catches its own share address and only shows the person's profile. The phone's share menu does reach Facebook.
+    if (phone && app.id === 'facebook') { onMenu(); return; }
     const to = app.to(link(), text);
     if (app.phone) location.href = to; else window.open(to, '_blank', 'noopener');
   }

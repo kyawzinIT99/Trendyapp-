@@ -1,6 +1,8 @@
 # Card events (trendyshop.app/card)
 
-Every celebration is one entry in `events.json`. Nothing else needs changing.
+The owner adds, edits, hides and removes celebrations on the owner page, tab "Card events". Those changes are kept by the `trendy-card-events` server and laid over the three built-in ones in `events.json`, which are what the page uses if the server cannot be reached.
+
+What an event holds:
 
 - `id`, `code`: a name and one letter of its own. **Never change or reuse a letter**: old links use it.
 - `show`: `false` takes the event off the page. Cards already sent still open, so hide an event instead of deleting it.

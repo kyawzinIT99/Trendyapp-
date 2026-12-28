@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Brush, Download, Heart, KeyRound, LibraryBig, Palette, Pencil, Printer, ShoppingBag, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Brush, Download, Heart, KeyRound, LibraryBig, Palette, Pencil, Printer, ShoppingBag, Sparkles, Tag, X } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import { useClubAccess } from '../services/clubAccess.js';
 import { redeemPackCode, followStripeCheckout } from '../coloring/paidPacks.js';
@@ -8,7 +8,8 @@ import './bookshop.css';
 import { tally } from '../report.js';
 import BuyPanel from './BuyPanel.jsx';
 import { canBuy, LIVE_CHECKOUT, TEST_CHECKOUT, useCheckout } from './checkout.js';
-import { formatPrice, PRODUCTS } from './products.js';
+import Price from './Price.jsx';
+import { formatPrice, PRODUCTS, saleOn } from './products.js';
 import { eventsNow, inLang } from '../card/events.js';
 import { useEvents } from '../card/useEvents.js';
 import { PICTURES } from '../coloring/catalog.js';
@@ -56,8 +57,10 @@ export const books = [
 const FIRST_PAINTING = PICTURES.findIndex(p => p.artId === 'char-chill-capybara') + 1;
 
 const productOf = book => book.product || 'world-'+book.slug;
-const priceOf = (book,my) => formatPrice(PRODUCTS[productOf(book)],my);
 const onSale = book => Boolean(book.paid && !book.soon && canBuy(productOf(book)));
+// The New Year price shows only where the book can be bought at it.
+const priceOf = (book,my) => onSale(book) ? <Price product={PRODUCTS[productOf(book)]} my={my}/> : formatPrice(PRODUCTS[productOf(book)],my);
+const reduced = book => onSale(book) && saleOn(PRODUCTS[productOf(book)]);
 
 const filters = [
   ['all','All books','အားလုံး',LibraryBig],
@@ -134,7 +137,7 @@ function Preview({book,onClose,my,member}) {
           <p>{book.description}</p>
           <p className="bs-meta"><Printer size={17}/>{book.size} · {book.pages} {my?'မျက်နှာ':'pages'} · PDF</p>
           {book.paid ? <>
-            <p>{book.product ? (my?'အိမ်သုံးအတွက်သာ':'Personal use at home') : (my?'အိမ် သို့မဟုတ် စာသင်ခန်းတစ်ခန်းအတွက်':'Home or one classroom')}{!book.soon && ' · '+priceOf(book,my)}</p>
+            <p>{book.product ? (my?'အိမ်သုံးအတွက်သာ':'Personal use at home') : (my?'အိမ် သို့မဟုတ် စာသင်ခန်းတစ်ခန်းအတွက်':'Home or one classroom')}{!book.soon && <> · {priceOf(book,my)}</>}</p>
             <div className="bs-buy">
               {book.inVip && member ? <a className="bs-action" href="/coloring/#packs">{my?'VIP တွင် ပါဝင်ပြီး':'Included in your VIP'}</a>
                 : onSale(book) ? <BuyPanel compact products={[productOf(book)]} lang={my?'my':'en'}/> : <strong>{my?'မကြာမီ ရောင်းချမည်':'Full book coming soon'}</strong>}
@@ -231,6 +234,10 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
       if(!group.length)return pictures||null;
       return [pictures,<section className="bs-collection" key={String(paid)} id={paid?'shop-books':undefined}>
         <h2 className={paid?'bs-pip':undefined}>{paid && <img src="/pip.webp" alt="" width="404" height="374"/>}{paid ? (my?'ကမ္ဘာတစ်ဝန်း ပန်းချီခရီး':"Pip's World books"+(group.some(b=>b.product)?' and Cozy & Cute':'')) : (my?'အခမဲ့ စာအုပ်များ':'Free library')}</h2>
+        {group.some(reduced) && <div className="bs-sale"><Tag size={24} aria-hidden="true"/><p>
+          <strong>{my?'နှစ်သစ်ကူး အထူးဈေး · ':'New Year sale · '}<Price product={PRODUCTS[productOf(group.find(reduced))]} my={my}/>{my?' Pip စာအုပ်တစ်အုပ်လျှင်':" for each Pip's World book"}</strong>
+          <small>{my?'၂၀၂၇ ဇန်နဝါရီ ၂ ရက် ည ၁၂ နာရီ (ဘန်ကောက်အချိန်) အထိ။':'Until the end of 2 January 2027, Bangkok time.'}</small>
+        </p></div>}
         <div className="bs-grid">{group.map((b,i)=>{
           const saved=favorites.has(b.id);
           const action=saved?'Unsave':'Save';

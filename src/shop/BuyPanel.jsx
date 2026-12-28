@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Crown, ShoppingBag } from 'lucide-react';
 import { LIVE_CHECKOUT, useCheckout } from './checkout.js';
+import Price from './Price.jsx';
 import { formatPrice, PRODUCTS } from './products.js';
 import './buy-panel.css';
 
@@ -30,7 +31,7 @@ function BuyPanel({ products, lang = 'en', compact = false }) {
       </div>}
       <button type="button" className="buy-panel-action" disabled={pending} onClick={() => buy(selected)}>
         <ShoppingBag aria-hidden="true" />
-        {pending ? (my ? 'ဖွင့်နေသည်…' : 'Opening…') : (my ? 'ဝယ်မည်' : 'Buy') + ' · ' + formatPrice(product, my)}
+        {pending ? (my ? 'ဖွင့်နေသည်…' : 'Opening…') : <span>{my ? 'ဝယ်မည်' : 'Buy'} · <Price product={product} my={my} /></span>}
       </button>
       {LIVE_CHECKOUT
         ? <small>{product.kind === 'club'

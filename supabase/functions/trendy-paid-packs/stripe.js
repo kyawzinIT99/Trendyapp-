@@ -5,7 +5,13 @@ const enc = new TextEncoder();
 const LOCAL_ORIGINS = ['http://127.0.0.1:5186','http://localhost:5173'];
 const LIVE_ORIGINS = ['https://trendyshop.app','https://www.trendyshop.app'];
 
-const book = slug => ({ kind:'pack', currency:'usd', amount:200, page:'/',
+// New Year sale on the Pip books: US$1 until 2 January 2027 ends in Bangkok, then US$2 again by itself.
+// src/shop/products.js shows the same sale. Each book also needs its US$1 Price in the server's price list.
+export const BOOK_SALE = { amount:100, until:Date.parse('2027-01-02T17:00:00Z') };
+// A page opened just before the end still gets the price it shows.
+const SALE_GRACE = 60 * 60000;
+
+const book = slug => ({ kind:'pack', currency:'usd', amount:200, sale:BOOK_SALE, page:'/',
   file:'world/' + slug + '-A4.pdf' });
 // Printable books approved for real sales. Each also needs its live Price in STRIPE_LIVE_PRICES.
 const LIVE_BOOKS = ['cozy-cute-bold-easy', 'world-lanterns', 'world-bagan', 'world-fuji', 'world-reef', 'world-moon',
@@ -128,7 +134,9 @@ export function createStripePayments({ config, store, fetchFn, now, makeCode }) 
     requireValue(typeof body.product === 'string' && Object.hasOwn(CHECKOUT_PRODUCTS, body.product) &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(body.attempt), 400);
     const product = body.product;
-    const { kind, currency, amount, interval, file, page } = CHECKOUT_PRODUCTS[product];
+    const { kind, currency, amount: usual, sale, interval, file, page } = CHECKOUT_PRODUCTS[product];
+    const saleOn = Boolean(sale) && now().getTime() < sale.until + SALE_GRACE;
+    const amount = saleOn ? sale.amount : usual;
     const matches = Object.entries(prices).filter(([,rule]) =>
       rule.kind === kind && rule.id === product && rule.currency === currency && rule.amount === amount);
     requireValue(matches.length === 1, 503, 'Product is unavailable.');
@@ -149,7 +157,7 @@ export function createStripePayments({ config, store, fetchFn, now, makeCode }) 
     const response = await fetchFn('https://api.stripe.com/v1/checkout/sessions', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
       headers: { Authorization: 'Bearer ' + key, 'Stripe-Version': version,
-        'Idempotency-Key': product + '-' + body.attempt },
+        'Idempotency-Key': product + '-' + body.attempt + (saleOn ? '-sale' : '') },
       body: new URLSearchParams({
         mode, 'line_items[0][price]':priceId, 'line_items[0][quantity]':'1',
         [club ? 'metadata[plan_id]' : 'metadata[pack_id]']:product, 'payment_method_types[0]':'card',

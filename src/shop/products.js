@@ -1,8 +1,10 @@
 // Display details for the shared Buy panel. The server owns the real prices and
 // scripts/bookshop.test.mjs fails if these ever differ from it.
 const myDigits = n => String(n).replace(/\d/g, d => '၀၁၂၃၄၅၆၇၈၉'[d]);
+// New Year sale on the Pip books. It ends by itself; the server holds the same amount and end.
+export const BOOK_SALE = { amount: 100, until: Date.parse('2027-01-02T17:00:00Z') };
 const book = (slug, en, my, place, pages = 24) => ({
-  kind: 'pack', currency: 'usd', amount: 200, en, my, image: `/shop-books/${slug}-1.jpg`,
+  kind: 'pack', currency: 'usd', amount: 200, sale: BOOK_SALE, en, my, image: `/shop-books/${slug}-1.jpg`,
   includesEn: [`${pages} pages to colour, draw and solve · ${place}`, 'A4 and A5 PDF', 'Home or one classroom'],
   includesMy: [`ပုံဆွဲ ဆေးခြယ်ရန် ${myDigits(pages)} မျက်နှာ`, 'A4 နှင့် A5 PDF', 'အိမ် သို့မဟုတ် စာသင်ခန်းတစ်ခန်းအတွက်'],
 });
@@ -63,6 +65,8 @@ export const CLUB_PRODUCTS = ['club-monthly', 'club-yearly'];
 export const BOOKS_ON_SALE = ['cozy-cute-bold-easy', 'world-lanterns', 'world-bagan', 'world-fuji', 'world-reef', 'world-moon',
   'world-penguins', 'world-safari', 'world-pyramids', 'world-paris', 'world-rainforest',
   'world-dinosaurs', 'world-dragons', 'world-pandas', 'world-tulips', 'world-peacocks', 'world-unicorns', 'world-mermaids', 'world-koalas', 'world-cats', 'world-alps', 'world-llamas', 'world-reindeer', 'world-axolotls', 'world-lemurs', 'world-kiwis', 'world-capybaras', 'world-hedgehogs', 'world-otters', 'world-sloths', 'world-redpandas'];
+
+export const saleOn = (product, now = Date.now()) => Boolean(product?.sale) && now < product.sale.until;
 
 export function formatPrice({ currency, amount, interval }, my = false) {
   const value = amount / 100;

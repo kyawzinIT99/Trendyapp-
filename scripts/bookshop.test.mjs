@@ -15,8 +15,8 @@ test('Telegram opens one shop at the existing root without replacing Studio rout
     assert.equal(telegramShopTarget({search:search+'&'+route+'=1',hash}),null);
   }
 });
-import { CHECKOUT_PRODUCTS } from '../supabase/functions/trendy-paid-packs/stripe.js';
-import { BOOKS_ON_SALE, PRODUCTS } from '../src/shop/products.js';
+import { BOOK_SALE, CHECKOUT_PRODUCTS } from '../supabase/functions/trendy-paid-packs/stripe.js';
+import { BOOKS_ON_SALE, PRODUCTS, saleOn } from '../src/shop/products.js';
 import { isInsideTelegram } from '../src/services/telegramMiniApp.js';
 import { createPaidPacksHandler } from '../supabase/functions/trendy-paid-packs/handler.js';
 
@@ -27,6 +27,7 @@ const prices = Object.fromEntries(books.map(b => ['price_'+b.slug, {
   kind:'pack', id:'world-'+b.slug, currency:'usd', amount:200,
 }]));
 
+const usualDays=()=>new Date('2027-02-01T00:00:00Z');
 function setup(slug, overrides={}, testCheckout=true, dated='') {
   const requests=[];
   const signed=[];
@@ -38,7 +39,7 @@ function setup(slug, overrides={}, testCheckout=true, dated='') {
     createSignedDownloadUrl:async path=>{signed.push(path);return 'https://storage.invalid/'+path;},
   };
   const handler=createPaidPacksHandler({
-    store,
+    store,now:usualDays,
     stripeConfig:{key:'sk_test_dummy',secret:'whsec_dummy',testCheckout,prices,deliver:()=>assert.fail('no email')},
     fetchFn:async (url,options)=>{
       if (url.endsWith('/prices/price_'+slug)) {
@@ -120,7 +121,7 @@ test('the deployed server cannot start a test checkout, even with a faked local 
 });
 
 test('the Buy panel shows exactly the products, prices and periods the server will charge',()=>{
-  const terms=list=>Object.fromEntries(Object.entries(list).map(([id,{kind,currency,amount,interval}])=>[id,{kind,currency,amount,interval}]));
+  const terms=list=>Object.fromEntries(Object.entries(list).map(([id,{kind,currency,amount,interval,sale}])=>[id,{kind,currency,amount,interval,sale}]));
   assert.deepEqual(terms(PRODUCTS),terms(CHECKOUT_PRODUCTS));
 });
 
@@ -275,4 +276,40 @@ test('VIP costs US$10 a month and US$35 a year everywhere customers see it',asyn
     assert.match(await read(f),/US\$10[^]*US\$35/,f);
     assert.doesNotMatch(await read(f),/A\$4\.99|A\$39\.90|149 (THB|฿)|1,190 (THB|฿)/,f);
   }
+});
+
+test('the New Year sale charges US$1 for Pip books only, then goes back to US$2 by itself',async()=>{
+  assert.equal(BOOK_SALE.until,Date.parse('2027-01-03T00:00:00+07:00'));
+  assert.deepEqual(Object.entries(CHECKOUT_PRODUCTS).filter(([,p])=>p.sale).map(([id])=>id).sort(),books.map(b=>'world-'+b.slug).sort());
+  const buy=async(at,list={price_usual:200,price_sale:100})=>{
+    const sent=[];
+    const handler=createPaidPacksHandler({now:()=>new Date(at),
+      store:{syncStripe:()=>assert.fail('no access before payment'),getPackById:async id=>({id,active:true,storage_path:'world/reef-A4.pdf'}),createSignedDownloadUrl:async()=>'https://storage.invalid/x'},
+      stripeConfig:{key:'sk_test_dummy',secret:'whsec_dummy',testCheckout:true,deliver:()=>assert.fail('no email'),
+        prices:Object.fromEntries(Object.entries(list).map(([id,amount])=>[id,{kind:'pack',id:'world-reef',currency:'usd',amount}]))},
+      fetchFn:async(url,options)=>{
+        const price=/prices\/(\w+)$/.exec(url)?.[1];
+        if(price)return Response.json({id:price,active:true,livemode:false,unit_amount:list[price],currency:'usd',type:'one_time'});
+        sent.push(options);
+        return Response.json({livemode:false,id:'cs_test_123456',amount_total:list[options.body.get('line_items[0][price]')],currency:'usd',mode:'payment',
+          url:'https://checkout.stripe.com/c/pay/cs_test_123456'});
+      }});
+    const res=await handler(new Request('https://test.invalid/',{method:'POST',headers:{origin:local},body:JSON.stringify({action:'checkout',product:'world-reef',attempt,amount:1})}));
+    return [res.status,sent[0]?.body.get('line_items[0][price]'),sent[0]?.headers['Idempotency-Key']];
+  };
+  const key='world-reef-'+attempt;
+  assert.deepEqual(await buy('2026-12-28T08:00:00Z'),[200,'price_sale',key+'-sale']);
+  assert.deepEqual(await buy('2027-01-02T16:59:59Z'),[200,'price_sale',key+'-sale']);
+  assert.deepEqual(await buy('2027-01-02T18:00:00Z'),[200,'price_usual',key]);
+  // Without its US$1 Price a book is unavailable. It never charges more than the page shows.
+  assert.deepEqual(await buy('2026-12-28T08:00:00Z',{price_usual:200}),[503,undefined,undefined]);
+  const reef=PRODUCTS['world-reef'];
+  assert.deepEqual([BOOK_SALE.until-1,BOOK_SALE.until].map(t=>saleOn(reef,t)),[true,false]);
+  assert.equal(saleOn(PRODUCTS['club-monthly'],0),false);
+});
+
+test('the crossed-out price shows on the website shop only, never in Telegram or the phone apps',async()=>{
+  const read=path=>readFile(new URL('../src/'+path,import.meta.url),'utf8');
+  assert.match(await read('shop/BookShelf.jsx'),/priceOf = \(book,my\) => onSale\(book\) \? <Price /);
+  assert.doesNotMatch(await read('coloring/AppBookShelf.jsx'),/<Price|saleOn/);
 });

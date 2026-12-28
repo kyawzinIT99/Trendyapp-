@@ -215,6 +215,68 @@ export const MISSIONS = [
     ],
     end: 'Two days later your phone rings. “Can you start on Saturday?”', try: 'Say one strength of yours and one true example, out loud, in under 20 seconds.',
   },
+  // ---------- one more for each age, outside the week ----------
+  {
+    id: 'thirsty-flowers', age: 'a5', title: 'The Thirsty Flowers', art: 'town-garden', about: 'In the garden',
+    words: [['flower', 'It grows in the garden and smells nice.', '🌻'], ['butterfly', 'It is small, it has wings, and it flies.', '🦋'], ['cloud', 'It is in the sky, and it brings rain.', '☁️']],
+    steps: [
+      { k: 'tap', art: 'town-garden', text: 'Find the flowers!', voice: 'flow-1', spot: [.73, .45, .28, .24] },
+      { k: 'tap', art: 'town-garden', text: 'Where is the butterfly?', voice: 'flow-2', spot: [.4, .15, .14, .14] },
+      { k: 'tap', art: 'town-garden', text: 'Find the watering can!', voice: 'flow-3', spot: [.42, .76, .17, .13] },
+      { k: 'paint', art: 'town-garden', text: 'Paint the cloud blue!', voice: 'flow-4', colour: 'blue', spots: [{ at: [.74, .12, .18, .1], seed: [.74, .12] }] },
+      { k: 'pick', text: 'Which picture has flowers?', voice: 'flow-5', pics: true, options: [['party-market', 'A mouse with sunflowers'], ['moon-rings', 'A planet'], ['reef-ray', 'A sea animal']] },
+      { k: 'say', art: 'town-garden', text: 'Drink up, little flowers!', voice: 'flow-6' },
+    ],
+    end: 'The flowers had a big drink, and the cloud is blue.', try: 'Give a plant some water. Say: “Drink up!”',
+  },
+  {
+    id: 'robot-gardener', age: 'a8', title: 'The Robot Gardener', art: 'garden-robot', about: 'Too much, how many and enough',
+    words: [['pour', 'To make water come out of a cup or a can.'], ['ripe', 'Ready to pick and eat.'], ['enough', 'As much as you need.'], ['gardener', 'A person who looks after plants.']],
+    steps: [
+      { k: 'pick', art: 'garden-robot', text: 'Beep is a robot, and today he is the new gardener. He starts to pour all his water on one tiny flower!', ask: 'What do you tell him?', options: [['Stop! That’s too much water!'], ['Stop! That’s too many water!', 'We can’t count water one by one, so we say “too much”.'], ['Stop! That’s not enough water!', 'He is using all of it. Is that a little or a lot?']] },
+      { k: 'pick', art: 'garden-robot', text: 'A sign says: “Pumpkins are ripe when they are orange.” Beep has found a green one and an orange one.', ask: 'Which one can he pick?', options: [['The orange one, because it is ripe.'], ['The green one, because it is ripe.', 'Read the sign again. Which colour means ripe?'], ['Both of them.', 'One of them is not ready yet. Which colour is it?']] },
+      { k: 'pick', art: 'garden-robot', text: '“Now I need carrots for my soup,” says Beep. You want to know the number.', ask: 'What do you ask?', options: [['How many carrots do you need?'], ['How much carrots do you need?', 'You can count carrots: one, two, three. So we say “how many”.'], ['How old are your carrots?', 'That is a funny question! You want the number.']] },
+      { k: 'build', art: 'garden-robot', text: '“One hundred!” says Beep. You look at the little garden. Tell him the problem.', answer: 'We don’t have enough carrots .', extra: ['much'], tip: '“Enough” comes before the thing: enough carrots.' },
+      { k: 'pick', art: 'garden-robot', text: 'Beep stops. “Something is moving near my wheels! It is very slow, and it carries its house on its back.”', ask: 'What is it?', options: [['A snail'], ['A bee', 'A bee is fast, and it flies.'], ['A pumpkin', 'A pumpkin can’t move by itself!']] },
+      { k: 'say', art: 'garden-robot', text: 'Not too much, not too little!', voice: 'say-robot' },
+    ],
+    end: 'The little flower stands up again. Beep makes soup with four carrots, and there is enough for everyone.', try: 'Look in your kitchen. Ask “How many …?” and “How much …?”',
+  },
+  {
+    id: 'dragon-rumour', age: 'a11', title: 'The Dragon Rumour', art: 'future-mech-dragon', about: 'Checking what you read online',
+    words: [['rumour', 'A story people repeat that may not be true.'], ['source', 'Where a piece of information comes from.'], ['proof', 'Something that shows a fact is true.'], ['spread', 'To reach more and more people.']],
+    steps: [
+      { k: 'pick', art: 'future-mech-dragon', text: 'A message lands in your group chat: “A REAL dragon is on the school roof!!! Send this to EVERYONE before it gets deleted!”', ask: 'What is the best reason to be careful?', options: [['It wants you to share it fast, before you can think.'], ['It is about a school.', 'Lots of true messages are about schools. What does it push you to do?'], ['It is a short message.', 'Short messages can be true. What does it push you to do?']] },
+      { k: 'go', art: 'future-mech-dragon', text: 'Your friend Ploy has already sent it to thirty people. A rumour can spread quickly, and you want proof.', ask: 'What do you do first?', options: [['Look closely at the photo', 'photo'], ['Ask Ploy who took it', 'ask']] },
+      { id: 'photo', k: 'pick', art: 'future-mech-dragon', text: 'You make the photo bigger. The dragon has metal plates and small round screws.', ask: 'What can you say?', options: [['It can’t be alive, because it has metal parts.'], ['It must be alive, because it’s smiling.', 'A toy can smile too. What is its body made of?'], ['It can’t be metal, because it has wings.', 'Planes have wings, and they are metal. Look at the screws.']], to: 'truth' },
+      { id: 'ask', k: 'pick', art: 'future-mech-dragon', text: '“My cousin’s friend sent it to me,” says Ploy. “No, he didn’t see it himself.”', ask: 'How good is this source?', options: [['Weak. Nobody we know has actually seen it.'], ['Strong. Three people have shared it.', 'Sharing is not the same as seeing.'], ['Strong. A cousin is family.', 'Family can be wrong too. Who really saw the dragon?']], to: 'truth' },
+      { id: 'truth', k: 'pick', art: 'future-mech-dragon', text: 'On the school website, you find it: the robot club has built a model dragon for Friday’s show.', ask: 'What do you write in the chat?', options: [['It’s a model! The robot club built it. Here’s the school page.'], ['Ploy, you’re a liar.', 'She believed it, so she didn’t lie. Share the facts and the source.'], ['There was never any dragon.', 'There is one, but it is a model. Be exact.']] },
+      { k: 'build', art: 'future-mech-dragon', text: 'Ploy asks what she should do next time.', answer: 'Always check before you share .', extra: ['sharing'], tip: 'After “before you”, use the simple verb.' },
+      { k: 'say', art: 'future-mech-dragon', text: 'Always check before you share!', voice: 'say-rumour' },
+    ],
+    end: 'On Friday, the model dragon opens its wings. Ploy writes: “This one is true. I saw it myself!”', try: 'Find one surprising headline today. Ask: who said it, and how do they know?',
+  },
+  {
+    id: 'group-project', age: 'a14', title: 'The Group Project', art: 'cozy-boba-panda', about: 'Solving a problem in a team',
+    words: [['deadline', 'The latest time that something must be finished.'], ['contribute', 'To give your part to a shared piece of work.'], ['at least', 'That number or more.'], ['suggest', 'To offer an idea for others to think about.']],
+    steps: [
+      { k: 'pick', art: 'cozy-boba-panda', text: 'Your teacher writes: “The deadline is Friday. Every member of the group must speak for at least two minutes.”', ask: 'What do you have to do?', options: [['Speak for two minutes or longer.'], ['Speak for two minutes or less.', '“At least” sets the smallest amount, not the biggest.'], ['Choose one person to speak.', '“Every member” means each of you.']] },
+      { k: 'talk', art: 'cozy-boba-panda', text: 'You meet your group at a café.', who: 'Dan', line: 'Sorry, everyone. I haven’t started my part yet.', options: [
+        ['Thanks for telling us. What’s making it difficult?', 'You stay calm and look for the cause. Now Dan can be honest.'],
+        ['You always ruin everything.', '“Always” attacks the person. Talk about this problem, not about him.'],
+        ['Oh, never mind.', 'It sounds kind, but Friday is still coming and nothing has changed.']] },
+      { k: 'talk', art: 'cozy-boba-panda', who: 'Dan', line: 'I work every evening, and I don’t know where to begin.', options: [
+        ['How about doing the pictures instead? That part is shorter.', '“How about” with an -ing verb is a friendly way to suggest something.'],
+        ['How about to do the pictures?', 'Good idea, but after “how about” we use -ing: “how about doing”.'],
+        ['That’s your problem.', 'You share one project, so it is a problem for the whole group.']] },
+      { k: 'go', art: 'cozy-boba-panda', text: 'Dan likes the idea, but he can’t finish before Thursday night. That is very close to the deadline.', ask: 'What do you do?', options: [['Plan a practice for Thursday night', 'practice'], ['Ask the teacher for more time', 'teacher']] },
+      { id: 'practice', k: 'pick', art: 'cozy-boba-panda', text: 'You write to the group.', ask: 'Which message works best?', options: [['Let’s practise online on Thursday at 8:30 p.m. Does that work for everyone?'], ['Let’s practise sometime soon.', 'Friendly, but nobody knows when.'], ['Be online on Thursday. Don’t be late.', 'It is an order, and it has no time in it.']], to: 'plan' },
+      { id: 'teacher', k: 'pick', art: 'cozy-boba-panda', text: 'You write to your teacher.', ask: 'Which message works best?', options: [['Would it be possible to present on Monday? We’ve had to change who does what.'], ['We need Monday.', 'It is clear, but it sounds like an order. Ask, and give your reason.'], ['Sorry, sorry, sorry! We are terrible!', 'One “sorry” is plenty. What do you need, and why?']], to: 'plan' },
+      { id: 'plan', k: 'build', art: 'cozy-boba-panda', text: 'It works! Later, the teacher asks how you did it.', answer: 'We shared the work so that everyone could contribute .', extra: ['contributing'], tip: 'After “could”, use the simple verb.' },
+      { k: 'say', art: 'cozy-boba-panda', text: 'Does that work for everyone?', voice: 'say-team' },
+    ],
+    end: 'Dan’s pictures get the loudest applause. He speaks for three whole minutes.', try: 'Suggest one plan to a friend today. Use “How about …ing?” and “Does that work for you?”',
+  },
 ];
 
 // A week for each age: a mission, then three real things to do, then the words come back.

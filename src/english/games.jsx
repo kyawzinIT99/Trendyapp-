@@ -3,7 +3,7 @@ import { ArrowRight, Check, Ear, HelpCircle, Layers, Puzzle, RotateCcw, Type, Vo
 import { tally } from '../report.js';
 import { shuffled } from './progress.js';
 import { cheer, hush, speak, wake } from './sound.js';
-import { GAMES, letters, pairCards, pieces, quiz } from './words.js';
+import { GAMES, letters, others, pairCards, pieces, quiz } from './words.js';
 import happy from './pip-happy.svg';
 import surprised from './pip-surprised.svg';
 import talking from './pip-talking.svg';
@@ -64,7 +64,7 @@ function Spell({ words, onStep, onEnd }) {
 
 // Swap nine pieces, then say what the picture is.
 function Jigsaw({ words, onStep, onEnd }) {
-  const round = useMemo(() => shuffled(words).slice(0, 2).map(w => ({ ...w, options: shuffled([w, ...shuffled(words.filter(o => o !== w)).slice(0, 2)]) })), [words]), [at, setAt] = useState(0), [order, setOrder] = useState(() => pieces(shuffled)), [hold, setHold] = useState(-1), [tried, setTried] = useState([]), [named, setNamed] = useState(false), next = useRef(null);
+  const round = useMemo(() => shuffled(words).slice(0, 2).map(w => ({ ...w, options: shuffled([w, ...others(words, w, 2, shuffled)]) })), [words]), [at, setAt] = useState(0), [order, setOrder] = useState(() => pieces(shuffled)), [hold, setHold] = useState(-1), [tried, setTried] = useState([]), [named, setNamed] = useState(false), next = useRef(null);
   const q = round[at], whole = order.every((p, i) => p === i);
   useEffect(() => { if (named) next.current?.focus(); }, [named]);
   function tap(i) { if (whole) return; if (hold < 0) { setHold(i); return; } if (hold !== i) { const o = [...order]; [o[i], o[hold]] = [o[hold], o[i]]; setOrder(o); } setHold(-1); }

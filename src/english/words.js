@@ -17,12 +17,30 @@ export const PACKS = [
     ['cake', 'party-table', 'A cake', 'I have candles on your birthday.'], ['drum', 'party-band', 'A drum', 'Hit me and I go boom!'],
     ['kite', 'moon-kite', 'A kite', 'I fly in the wind on a string.'], ['letter', 'party-letter', 'A letter', 'Someone wrote me and posted me to you.'],
     ['balloons', 'party-balloons', 'Balloons', 'Blow us up and hold our strings.'], ['teddy bear', 'toy-teddy-shop', 'A teddy bear', 'I am soft. Give me a hug!']] },
-].map(p => ({ ...p, words: p.words.map(([word, art, says, riddle]) => ({ word, art, says, riddle, voice: 'w-' + word.replace(' ', '-') })) }));
+  { id: 'space', name: 'Space and robots', tone: 'a11', art: 'moon-rover', words: [
+    ['moon', 'moon-ladder', 'The moon', 'You see me in the sky at night. Sometimes I am round.'], ['planet', 'moon-rings', 'A planet', 'I am big and round, and I have a ring.', 'astronaut'],
+    ['astronaut', 'moon-garden', 'An astronaut', 'I wear a helmet and work in space.', 'planet'], ['telescope', 'moon-scope', 'A telescope', 'Look through me to see far away.'],
+    ['robot', 'moon-rover', 'A robot', 'I am a machine, and I can help you.'], ['city', 'bldg-future-city', 'A city', 'I have tall buildings and busy roads.']] },
+  { id: 'stories', name: 'Story time', tone: 'a5', art: 'fantasy-dragon-pagoda', words: [
+    ['dragon', 'fantasy-dragon-pagoda', 'A dragon', 'In stories, I fly and breathe fire.'], ['dinosaurs', 'fantasy-dino-jungle', 'Dinosaurs', 'We lived a very long time ago.'],
+    ['unicorn', 'fantasy-unicorn-castle', 'A unicorn', 'I look like a horse with one horn.'], ['mermaid', 'fantasy-mermaid-reef', 'A mermaid', 'I am half girl and half fish.'],
+    ['treasure', 'reef-chest', 'Treasure', 'Pirates hide me in a box.'], ['key', 'valley-key', 'A key', 'I open a locked door.']] },
+  { id: 'outside', name: 'Outside', tone: 'a8', art: 'town-garden', words: [
+    ['sunflowers', 'town-garden', 'Sunflowers', 'We are tall and yellow, and we grow in the garden.'], ['ball', 'park-catch', 'A ball', 'Throw me and catch me!'],
+    ['picnic', 'cozy-picnic-bear', 'A picnic', 'Friends eat together on the grass.'], ['fox', 'char-pocket-fox', 'A fox', 'I am an orange animal with a big tail.'],
+    ['lighthouse', 'reef-light', 'A lighthouse', 'I am a tall tower. My lamp helps ships.'], ['peacock', 'valley-peacock', 'A peacock', 'I am a bird with a beautiful big tail.', 'fox']] },
+  { id: 'fun', name: 'Food and fun', tone: 'a14', art: 'park-cakes', words: [
+    ['cupcakes', 'park-cakes', 'Cupcakes', 'We are small and sweet, with cream on top.', 'baker'], ['mango', 'park-mango', 'A mango', 'I am a sweet fruit, yellow inside.'],
+    ['headphones', 'char-gamer-pop', 'Headphones', 'Put us on your ears to hear music.'], ['singer', 'char-kpop-idol', 'A singer', 'I hold a microphone, and I love songs.'],
+    ['baker', 'town-bakery', 'A baker', 'I make bread every morning.', 'cupcakes'], ['tent', 'cafe-tent', 'A tent', 'Sleep inside me when you go camping.']] },
+].map(p => ({ ...p, words: p.words.map(([word, art, says, riddle, not]) => ({ word, art, says, riddle, not, voice: 'w-' + word.replace(' ', '-') })) }));
 
 export const GAMES = [['listen', 'Listen'], ['pairs', 'Pairs'], ['jigsaw', 'Jigsaw'], ['spell', 'Spell'], ['riddle', 'Riddles']];
 
+// Other words for a question. `not` is a word whose picture would also be a fair answer.
+export const others = (words, w, n, mix) => mix(words.filter(o => o !== w && o.word !== w.not)).slice(0, n);
 // Every word once, each with three other pictures from the same set.
-export const quiz = (words, mix) => mix(words).map(w => ({ ...w, options: mix([w, ...mix(words.filter(o => o !== w)).slice(0, 3)]) }));
+export const quiz = (words, mix) => mix(words).map(w => ({ ...w, options: mix([w, ...others(words, w, 3, mix)]) }));
 export const pairCards = (words, mix) => mix(words.flatMap(w => [{ key: w.word + '-p', w, face: 'picture' }, { key: w.word + '-w', w, face: 'word' }]));
 // The letters of a word in a new order, never the finished word.
 export function letters(word, mix) {

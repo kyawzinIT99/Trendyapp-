@@ -7,8 +7,8 @@ import { dayDone, firstWrong, planOf, rememberRound, sentence, shuffled, wordsOf
 
 const root = new URL('../', import.meta.url), here = p => existsSync(new URL(p, root));
 
-test('there are three missions for each age, and every picture and recording is there', () => {
-  for (const a of AGES) assert.equal(MISSIONS.filter(m => m.age === a.id).length, 3, a.id);
+test('there are four missions for each age, and every picture and recording is there', () => {
+  for (const a of AGES) assert.equal(MISSIONS.filter(m => m.age === a.id).length, 4, a.id);
   assert.equal(new Set(MISSIONS.map(m => m.id)).size, MISSIONS.length);
   for (const m of MISSIONS) {
     assert.ok(m.title && m.about && m.end && m.try && m.words.length >= 3, m.id);
@@ -30,7 +30,7 @@ test('every way through every mission reaches the end, and the bar counts it rig
     for (const to of s.k === 'go' ? s.options.map(o => o[1]) : [undefined]) walk(m, nextStep(m, at, to), [...seen, at]);
   };
   for (const m of MISSIONS) { walk(m, 0, []); assert.ok(stepsLeft(m, 0) >= 6 && stepsLeft(m, 0) <= 8, m.id + stepsLeft(m, 0)); assert.equal(m.steps.at(-1).k, 'say'); }
-  assert.equal(ways, 18);
+  assert.equal(ways, 24);
 });
 
 test('each question has one right answer, and a wrong one says why', () => {
@@ -67,7 +67,7 @@ test('the offline helper only looks after this page', () => {
 test('each age has a week of seven days that opens one day at a time', () => {
   for (const a of AGES) {
     const week = DAYS[a.id]; assert.equal(week.length, 7);
-    assert.deepEqual(week.filter(d => d.mission).map(d => d.mission), MISSIONS.filter(m => m.age === a.id).map(m => m.id));
+    assert.deepEqual(week.filter(d => d.mission).map(d => d.mission), MISSIONS.filter(m => m.age === a.id).slice(0, 3).map(m => m.id));
     for (const d of week) {
       assert.equal([d.mission, d.acts, d.remember].filter(Boolean).length, 1);
       if (!d.mission) assert.ok(d.name && here(`public/painted/${d.art}.webp`));
@@ -90,10 +90,10 @@ test('the Telegram bot only points to the page, keeps nothing, and leaves the re
 });
 
 test('word games: every word has its picture, voice and riddle, and every game can be finished', () => {
-  const all = PACKS.flatMap(p => p.words); assert.equal(all.length, 24); assert.equal(new Set(all.map(w => w.word)).size, 24); assert.equal(new Set(all.map(w => w.art)).size, 24); assert.equal(GAMES.length, 5);
+  const all = PACKS.flatMap(p => p.words); assert.equal(all.length, 48); assert.equal(new Set(all.map(w => w.word)).size, 48); assert.equal(new Set(all.map(w => w.art)).size, 48); assert.equal(GAMES.length, 5);
   for (const w of all) { assert.ok(here(`public/painted/${w.art}.webp`), w.art); assert.ok(here(`src/english/voice/${w.voice}.mp3`), w.voice); assert.ok(w.says.toLowerCase().endsWith(w.word)); assert.ok(w.riddle && !w.riddle.toLowerCase().includes(w.word), w.word); }
   for (const p of PACKS) for (let i = 0; i < 40; i += 1) {
-    const q = quiz(p.words, shuffled); assert.equal(q.length, 6); for (const one of q) { assert.equal(new Set(one.options.map(o => o.word)).size, 4); assert.ok(one.options.some(o => o.word === one.word)); }
+    const q = quiz(p.words, shuffled); assert.equal(q.length, 6); for (const one of q) { assert.equal(new Set(one.options.map(o => o.word)).size, 4); assert.ok(one.options.some(o => o.word === one.word) && !one.options.some(o => o.word === one.not)); }
     assert.equal(pairCards(p.words, shuffled).length, 12);
     for (const w of p.words) { const l = letters(w.word, shuffled), whole = w.word.replace(' ', ''); assert.notEqual(l.join(''), whole); assert.deepEqual([...l].sort(), [...whole].sort()); }
     const j = pieces(shuffled); assert.deepEqual([...j].sort(), [0, 1, 2, 3, 4, 5, 6, 7, 8]); assert.ok(j.filter((n, at) => n !== at).length > 5);

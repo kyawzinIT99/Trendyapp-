@@ -584,18 +584,6 @@ export function adminClearDevices({ adminSecret = '', memberCode = '' } = {}) {
   return callPaidPacksFunction({ action: 'admin_reset_subscription_devices', memberCode }, { 'x-trendy-admin-secret': secret });
 }
 
-export function requestLiveVoiceToken({ memberCode = '', feature = 'birthday_helper' } = {}) {
-  const code = String(memberCode || '').trim().toUpperCase();
-  if (!code.startsWith('CLUB-')) {
-    throw new Error('An active CLUB- VIP membership code is required for Live Voice.');
-  }
-  return callPaidPacksFunction({
-    action: 'live_voice_token',
-    memberCode: code,
-    feature,
-  });
-}
-
 export function adminCheckPayment(adminSecret, sessionId) {
   return callPaidPacksFunction(
     { action: 'admin_check_payment', sessionId },

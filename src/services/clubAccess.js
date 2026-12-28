@@ -291,11 +291,9 @@ export function useClubAccess() {
   }
 
   const activeValid = previewActive || isSessionValid(session);
-  const hasLiveVoice = previewActive || (isSessionValid(session) && String(session?.memberCode || '').startsWith('CLUB-'));
 
   return {
     isClub: activeValid,
-    hasLiveVoice,
     session,
     lastCode,
     autoUnlockState,

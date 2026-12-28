@@ -13,7 +13,6 @@ import BookPreviewModal from './BookPreviewModal.jsx';
 import AppBookShelf from './AppBookShelf.jsx';
 import { computeBadges, listPaintedGallery, readArtistProgress } from './artistProgress.js';
 import './art-joy.css';
-import LiveStoryBuddy from './LiveStoryBuddy.jsx';
 import BedtimeStoryPlayer from './BedtimeStoryPlayer.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import StudioLangPicker from '../components/StudioLangPicker.jsx';
@@ -456,12 +455,6 @@ export default function StudioHome() {
         {(storiesView || booksExpanded) && (
           <>
             <BedtimeStoryPlayer lang={lang} />
-            <details className="studio-buddy-accordion">
-              <summary>
-                <span>{tStudio(uiLang, 'ai_story_buddy')}</span>
-              </summary>
-              <LiveStoryBuddy lang={lang} />
-            </details>
             <div className="studio-book-filters" role="tablist" aria-label="Filter storybooks">
               <button type="button" role="tab" aria-selected={bookFilter === 'all'} onClick={() => setBookFilter('all')}>
                 {tStudio(uiLang, 'filter_all', { count: uiLang === 'my' ? toMyanmarDigits(gifts.length) : gifts.length })}

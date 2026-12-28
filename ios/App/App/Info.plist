@@ -71,7 +71,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Trendy Studio uses the camera when you take a photo for a birthday card, a colouring page, a drawing, a sticker sheet or an ID photo. The photo stays on your device.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Trendy Studio uses the microphone for Live Translate AI and the optional AI Voice Story Buddy.</string>
+	<string>Trendy Studio uses the microphone when you record a family voice for a birthday card, and for Live Translate.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Trendy Studio lets you pick a photo for Trace Photo drawing and Birthday Studio cards.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

@@ -6,7 +6,6 @@
 - **Live Painting & Printable Coloring** (`https://trendyshop.app/coloring/?paint=1`): 70 modern illustrations (18 free, 52 VIP) plus a free 56-page printable A4 PDF (`https://trendyshop.app/five-colouring-adventures.pdf`).
 - **Bilingual Storybooks** (`https://trendyshop.app/coloring/#books`): 30 complete 10-scene storybooks in English and Burmese (12 free, 18 VIP — 60 localized pages).
 - **Birthday Video Studio** (`https://trendyshop.app/birthday/`): 10 animated themes, 8 soundtracks + silent mode, 30-second MP4 & PNG exports (free with small `trendyshop.app` footer; watermark-free for Club VIP).
-- **Live AI Voice** (`CLUB-` VIP): Real-time voice Story Buddy (English Only default with optional Burmese hints for speaking practice) and Birthday Card Voice Helper.
 
 ## Pricing
 - Free tier available with no signup.

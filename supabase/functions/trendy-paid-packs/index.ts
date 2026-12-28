@@ -49,11 +49,6 @@ async function sendGiftEmail(payload: { idempotencyKey: string }) {
 const adminSecret = Deno.env.get('TRENDY_PACKS_ADMIN_SECRET') || '';
 const clubGroupCodes = (Deno.env.get('TRENDY_CLUB_GROUP_CODES') || '')
   .split(',').map((code) => code.trim().toUpperCase()).filter(Boolean);
-const geminiApiKey = Deno.env.get('GEMINI_API_VOICE') || '';
-const rawVoiceGlobalLimit = Deno.env.get('VOICE_GLOBAL_DAILY_LIMIT');
-const voiceGlobalDailyLimit = rawVoiceGlobalLimit !== undefined && rawVoiceGlobalLimit !== ''
-  ? Math.max(0, Number(rawVoiceGlobalLimit) || 0)
-  : 20;
 const launchMilestoneWebhookUrl = Deno.env.get('LAUNCH_MILESTONE_WEBHOOK_URL') || 'https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-launch-milestone';
 
 function restHeaders(extra = {}) {
@@ -242,27 +237,6 @@ const store = {
     );
   },
 
-  async getVoiceUsage(memberCode, usageDate) {
-    const rows = await restFetch(
-      `studio_voice_usage?select=sessions_used,seconds_budgeted&member_code=eq.${encodeURIComponent(memberCode)}&usage_date=eq.${encodeURIComponent(usageDate)}&limit=1`,
-    );
-    return rows?.[0] || null;
-  },
-
-  async bumpVoiceUsage(memberCode, usageDate, sessionsUsed, secondsBudgeted) {
-    await restFetch('studio_voice_usage', {
-      method: 'POST',
-      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify({
-        member_code: memberCode,
-        usage_date: usageDate,
-        sessions_used: Number(sessionsUsed || 1),
-        seconds_budgeted: Number(secondsBudgeted || 180),
-        updated_at: new Date().toISOString(),
-      }),
-    });
-  },
-
   async getAppSetting(key) {
     const rows = await restFetch(
       `studio_app_settings?select=key,enabled,days&key=eq.${encodeURIComponent(key)}&limit=1`,
@@ -369,8 +343,6 @@ Deno.serve(createPaidPacksHandler({
   clubGroupCodes,
   stripeConfig: stripePaymentsConfig(),
   sendGiftEmail,
-  geminiApiKey,
-  voiceGlobalDailyLimit,
   onLaunchMilestone: (payload) => {
     if (!launchMilestoneWebhookUrl) return;
     const req = fetch(launchMilestoneWebhookUrl, {

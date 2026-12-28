@@ -1,0 +1,38 @@
+// Word games for children who are new to English. The picture and Pip's voice carry the meaning before any reading.
+// Each word: [word, picture, how Pip says it, a riddle for children who can read a little].
+export const PACKS = [
+  { id: 'animals', name: 'Animals', tone: 'a8', art: 'ocean-turtle', words: [
+    ['turtle', 'ocean-turtle', 'A turtle', 'I carry my house on my back.'], ['crab', 'ocean-crab', 'A crab', 'I walk sideways on the beach.'],
+    ['whale', 'ocean-whale', 'A whale', 'I live in the sea, and I am very, very big.'], ['elephant', 'valley-bridge', 'An elephant', 'I have big ears and a long nose.'],
+    ['owl', 'cafe-books', 'An owl', 'I sleep in the day and fly at night.'], ['octopus', 'reef-octo', 'An octopus', 'I have eight arms.']] },
+  { id: 'move', name: 'On the move', tone: 'a11', art: 'moon-rocket', words: [
+    ['bike', 'town-bike', 'A bike', 'I have two wheels. Push my pedals!'], ['train', 'town-train', 'A train', 'I run on rails and stop at stations.'],
+    ['rocket', 'moon-rocket', 'A rocket', 'I fly up, up, up to the moon.'], ['boat', 'valley-boat', 'A boat', 'I float on top of the water.'],
+    ['submarine', 'ocean-submarine', 'A submarine', 'I travel deep under the sea.'], ['skateboard', 'char-skate-shiba', 'A skateboard', 'Stand on me and roll down the street.']] },
+  { id: 'home', name: 'At home', tone: 'a5', art: 'cafe-teapot', words: [
+    ['teapot', 'cafe-teapot', 'A teapot', 'I pour hot tea into your cup.'], ['clock', 'cafe-clock', 'A clock', 'I tell you the time.'],
+    ['bed', 'cozy-cat-room', 'A bed', 'You sleep in me at night.'], ['umbrella', 'cafe-umbrella', 'An umbrella', 'I keep you dry in the rain.'],
+    ['shoe', 'cool-sneaker-pop', 'A shoe', 'I go on your foot.'], ['door', 'valley-gate', 'A door', 'Open me to go inside.']] },
+  { id: 'party', name: 'Party time', tone: 'a14', art: 'party-table', words: [
+    ['cake', 'party-table', 'A cake', 'I have candles on your birthday.'], ['drum', 'party-band', 'A drum', 'Hit me and I go boom!'],
+    ['kite', 'moon-kite', 'A kite', 'I fly in the wind on a string.'], ['letter', 'party-letter', 'A letter', 'Someone wrote me and posted me to you.'],
+    ['balloons', 'party-balloons', 'Balloons', 'Blow us up and hold our strings.'], ['teddy bear', 'toy-teddy-shop', 'A teddy bear', 'I am soft. Give me a hug!']] },
+].map(p => ({ ...p, words: p.words.map(([word, art, says, riddle]) => ({ word, art, says, riddle, voice: 'w-' + word.replace(' ', '-') })) }));
+
+export const GAMES = [['listen', 'Listen'], ['pairs', 'Pairs'], ['jigsaw', 'Jigsaw'], ['spell', 'Spell'], ['riddle', 'Riddles']];
+
+// Every word once, each with three other pictures from the same set.
+export const quiz = (words, mix) => mix(words).map(w => ({ ...w, options: mix([w, ...mix(words.filter(o => o !== w)).slice(0, 3)]) }));
+export const pairCards = (words, mix) => mix(words.flatMap(w => [{ key: w.word + '-p', w, face: 'picture' }, { key: w.word + '-w', w, face: 'word' }]));
+// The letters of a word in a new order, never the finished word.
+export function letters(word, mix) {
+  const all = [...word.replace(' ', '')]; let out = mix(all);
+  for (let i = 0; i < 9 && out.join('') === all.join(''); i += 1) out = mix(all);
+  return out.join('') === all.join('') ? [...all].reverse() : out;
+}
+// Nine pieces where at least six are out of place, so there is always something to do.
+export function pieces(mix) {
+  const home = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  for (let i = 0; i < 20; i += 1) { const p = mix(home); if (p.filter((n, at) => n !== at).length > 5) return p; }
+  return [8, 0, 1, 2, 3, 4, 5, 6, 7];
+}

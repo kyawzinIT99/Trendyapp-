@@ -3,8 +3,9 @@ const KEY = 'trendy:english:v1';
 export function readProgress() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY)) || {};
-    return { done: Array.isArray(v.done) ? v.done.filter(d => typeof d === 'string') : [], box: v.box && typeof v.box === 'object' && !Array.isArray(v.box) ? v.box : {}, age: typeof v.age === 'string' ? v.age : '' };
-  } catch { return { done: [], box: {}, age: '' }; }
+    return { done: Array.isArray(v.done) ? v.done.filter(d => typeof d === 'string') : [], box: v.box && typeof v.box === 'object' && !Array.isArray(v.box) ? v.box : {}, age: typeof v.age === 'string' ? v.age : '', plan: v.plan && typeof v.plan === 'object' && !Array.isArray(v.plan) ? v.plan : {},
+      games: Object.fromEntries(Object.entries(v.games && typeof v.games === 'object' ? v.games : {}).filter(([, l]) => Array.isArray(l))) };
+  } catch { return { done: [], box: {}, age: '', plan: {}, games: {} }; }
 }
 export function saveProgress(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* Private windows may not keep it. */ } }
 
@@ -34,3 +35,11 @@ export function sentence(answer, chosen) {
   return out;
 }
 export const firstWrong = (answer, chosen) => wordsOf(answer).findIndex((w, i) => w !== chosen[i]);
+
+// The 7-day plan: one day is ticked, and the next opens on another date. `d` is how many days are finished.
+export const dateOf = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+export function planOf(plan, age, date = dateOf()) {
+  const p = plan?.[age], d = Number.isInteger(p?.d) && p.d >= 0 && p.d <= 7 ? p.d : 0;
+  return { d, wait: d > 0 && p.on === date };
+}
+export const dayDone = (plan, age, date = dateOf()) => { const { d, wait } = planOf(plan, age, date); return d > 6 || wait ? plan : { ...plan, [age]: { d: d + 1, on: date } }; };

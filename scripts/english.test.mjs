@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { AGES, MISSIONS, nextStep, onSpot, POTS, stepsLeft, wordsKnown } from '../src/english/missions.js';
-import { firstWrong, rememberRound, sentence, wordsOf } from '../src/english/progress.js';
+import { GAMES, letters, PACKS, pairCards, pieces, quiz } from '../src/english/words.js';
+import { AGES, DAYS, MISSIONS, nextStep, onSpot, POTS, stepsLeft, wordsKnown } from '../src/english/missions.js';
+import { dayDone, firstWrong, planOf, rememberRound, sentence, shuffled, wordsOf } from '../src/english/progress.js';
 
 const root = new URL('../', import.meta.url), here = p => existsSync(new URL(p, root));
 
@@ -63,29 +64,38 @@ test('the offline helper only looks after this page', () => {
   assert.match(readFileSync(new URL('src/english/main.jsx', root), 'utf8'), /register\('\.\/sw\.js'\)/);
 });
 
-const bot = new Function(readFileSync(new URL('n8n/english-missions.js', root), 'utf8') + ';return { answerEnglish, dailyEnglish, GROUPS };')();
-const says = (text, more = {}) => ({ day: '2027-01-01', message: { text, chat: { id: 77, type: 'private' }, from: { is_bot: false }, ...more } });
-
-test('the Telegram bot answers only its own words, and the shop gets the rest', () => {
-  const data = {};
-  for (const t of ['/english', '/start english', 'English', '/english@TrendyAppShop_bot', '/daily', '/daily9']) assert.equal(bot.answerEnglish(says(t), data).english.kind, 'menu', t);
-  for (const t of ['/start', '/shop', '/start book_reef', 'hi', 'Do you have English books?', '', '/feedback it is broken', '/startenglish']) assert.equal(bot.answerEnglish(says(t), data), null, t);
-  assert.equal(bot.answerEnglish(says('english', { reply_to_message: {} }), data), null);
-  assert.equal(bot.answerEnglish(says('/daily5', { chat: { id: -5, type: 'group' } }), data), null);
-  assert.equal(bot.answerEnglish({}, data), null);
-  assert.deepEqual(data.english, {});
+test('each age has a week of seven days that opens one day at a time', () => {
+  for (const a of AGES) {
+    const week = DAYS[a.id]; assert.equal(week.length, 7);
+    assert.deepEqual(week.filter(d => d.mission).map(d => d.mission), MISSIONS.filter(m => m.age === a.id).map(m => m.id));
+    for (const d of week) {
+      assert.equal([d.mission, d.acts, d.remember].filter(Boolean).length, 1);
+      if (!d.mission) assert.ok(d.name && here(`public/painted/${d.art}.webp`));
+      if (d.acts) assert.equal(new Set(d.acts.map(x => x[0])).size, 3);
+      for (const [art, words, voice] of d.acts || []) { assert.ok(words && here(`public/painted/${art}.webp`), art); if (a.id === 'a5') assert.ok(voice && here(`src/english/voice/${voice}.mp3`), words); }
+    }
+    let plan = {};
+    for (let n = 0; n < 7; n += 1) { const date = `2027-01-0${n + 1}`; assert.deepEqual(planOf(plan, a.id, date), { d: n, wait: false }); plan = dayDone(plan, a.id, date); assert.equal(planOf(plan, a.id, date).wait, true); assert.equal(dayDone(plan, a.id, date), plan); }
+    assert.equal(planOf(plan, a.id, '2027-01-08').d, 7); assert.equal(dayDone(plan, a.id, '2027-01-08'), plan);
+  }
+  for (const bad of [null, { a5: 3 }, { a5: { d: 'x' } }, { a5: { d: 99 } }]) assert.deepEqual(planOf(bad, 'a5'), { d: 0, wait: false });
 });
 
-test('the 7-day plan sends one a day, ends by itself, and forgets', () => {
-  for (const g of Object.keys(bot.GROUPS)) {
-    const data = {}, group = bot.GROUPS[g], got = [bot.answerEnglish(says('/daily' + g), data)];
-    assert.deepEqual(bot.dailyEnglish(data, '2027-01-01'), []);
-    for (let d = 2; d <= 12; d += 1) { got.push(...bot.dailyEnglish(data, `2027-01-${String(d).padStart(2, '0')}`)); bot.dailyEnglish(data, `2027-01-${String(d).padStart(2, '0')}`); }
-    assert.equal(got.length, 7); assert.deepEqual(data.english, {});
-    got.forEach((m, i) => assert.match(m.english.text, new RegExp(`Day ${i + 1} of 7`)));
-    assert.deepEqual(group.plan.filter(s => s[0] === 'm').map(s => s[1]), MISSIONS.filter(m => m.age === group.age).map(m => m.id));
-    for (const s of group.plan) if (s[0] === 'm') assert.equal(s[2], MISSIONS.find(m => m.id === s[1]).title);
+test('the Telegram bot only points to the page, keeps nothing, and leaves the rest to the shop', () => {
+  const answer = new Function(readFileSync(new URL('n8n/english-missions.js', root), 'utf8') + ';return answerEnglish;')();
+  const says = (text, more = {}) => ({ message: { text, chat: { id: 77, type: 'private' }, from: { is_bot: false }, ...more } });
+  for (const t of ['/english', '/start english', 'English', '/english@TrendyAppShop_bot', '/daily5', '/stopdaily']) assert.equal(answer(says(t)).english.chatId, '77', t);
+  for (const t of ['/start', '/shop', '/start book_reef', 'hi', 'Do you have English books?', '', '/feedback it is broken']) assert.equal(answer(says(t)), null, t);
+  assert.equal(answer(says('english', { reply_to_message: {} })), null); assert.equal(answer({}), null);
+});
+
+test('word games: every word has its picture, voice and riddle, and every game can be finished', () => {
+  const all = PACKS.flatMap(p => p.words); assert.equal(all.length, 24); assert.equal(new Set(all.map(w => w.word)).size, 24); assert.equal(new Set(all.map(w => w.art)).size, 24); assert.equal(GAMES.length, 5);
+  for (const w of all) { assert.ok(here(`public/painted/${w.art}.webp`), w.art); assert.ok(here(`src/english/voice/${w.voice}.mp3`), w.voice); assert.ok(w.says.toLowerCase().endsWith(w.word)); assert.ok(w.riddle && !w.riddle.toLowerCase().includes(w.word), w.word); }
+  for (const p of PACKS) for (let i = 0; i < 40; i += 1) {
+    const q = quiz(p.words, shuffled); assert.equal(q.length, 6); for (const one of q) { assert.equal(new Set(one.options.map(o => o.word)).size, 4); assert.ok(one.options.some(o => o.word === one.word)); }
+    assert.equal(pairCards(p.words, shuffled).length, 12);
+    for (const w of p.words) { const l = letters(w.word, shuffled), whole = w.word.replace(' ', ''); assert.notEqual(l.join(''), whole); assert.deepEqual([...l].sort(), [...whole].sort()); }
+    const j = pieces(shuffled); assert.deepEqual([...j].sort(), [0, 1, 2, 3, 4, 5, 6, 7, 8]); assert.ok(j.filter((n, at) => n !== at).length > 5);
   }
-  const data = {}; bot.answerEnglish(says('/daily8'), data); assert.deepEqual(Object.keys(data.english['77']).sort(), ['d', 'g', 'on']);
-  assert.match(bot.answerEnglish(says('/stopdaily'), data).english.text, /^Stopped/); assert.deepEqual(data.english, {});
 });

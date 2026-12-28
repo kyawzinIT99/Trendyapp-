@@ -54,8 +54,8 @@ test('the website and the report use the same names', () => {
   const used = new Set();
   for (const f of execSync('git ls-files --cached --others --exclude-standard src public', { encoding: 'utf8' }).trim().split('\n').filter(f => /\.jsx?$/.test(f)))
     for (const [, a] of readFileSync(f, 'utf8').matchAll(/tally(?:Once)?\('([^']+)'/g)) used.add(a);
-  // The Telegram bot in n8n counts these two.
-  used.add('english.bot').add('english.daily');
+  // The Telegram bot in n8n counts this one.
+  used.add('english.bot');
   assert.deepEqual([...used].sort(), [...ACTIONS].sort());
   assert.equal(TOOLS.flatMap(([, l]) => l).length, ACTIONS.size);
   for (const a of ACTIONS) assert.match(a, /^[a-z]{2,12}[.][a-z]{2,12}$/);

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { MISSIONS, nextStep } from '../src/english/missions.js';
 import { wordsOf } from '../src/english/progress.js';
+import { PACKS } from '../src/english/words.js';
 
 const BASE = process.argv[2] || 'http://127.0.0.1:4179/english/', OUT = process.argv[3] || path.join(tmpdir(), 'english-e2e');
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -83,6 +84,38 @@ async function playAll(b, tag, { width, height, mobile, missions, way = 0, wrong
   await p.close();
 }
 
+// Every word game of the sets, wrong answers first, then a week for the youngest: each day is one picture.
+async function playGames(b, tag, { width, height, mobile, packs, shots = false, week = false }) {
+  const p = await b.page(width, height, mobile), n = sel => p.until(`document.querySelector('${sel}')`, 5000), heading = t => p.until(`document.querySelector('.em-panel h2')?.textContent===${JSON.stringify(t)}`, 5000), bad = [];
+  const fits = async at => { if (!await p.run(`(()=>{const e=document.documentElement,s=document.querySelector('.em-stage');return e.scrollWidth<=innerWidth+1&&(!s||s.scrollWidth<=s.clientWidth+1)&&[...document.querySelectorAll('.em-play button')].every(b=>b.scrollWidth<=b.clientWidth+1)&&(!document.querySelector('.em-play')||getComputedStyle(document.querySelector('.em-play')).backgroundColor!=='rgba(0, 0, 0, 0)')&&[...document.querySelectorAll('.em > h2, .em > p')].every(x=>x.getBoundingClientRect().left>=12)})()`)) bad.push(at + ' does not fit'); };
+  try {
+    await p.go(BASE); await fits('home');
+    for (const pack of packs) {
+      await p.press(`[data-testid=em-p-${pack.id}]`); await n('.em-board'); await p.until(`[...document.querySelectorAll('.em-play img')].every(i=>i.complete&&i.naturalWidth)`); await p.press(`[data-say="${pack.words[0].word}"]`); await fits(pack.id); if (shots) await p.shot(`${tag}-${pack.id}-board`);
+      const start = async g => { await p.press(`[data-testid=em-g-${g}]`); await n('.em-game'); await p.until(`[...document.querySelectorAll('.em-play img')].every(i=>i.complete&&i.naturalWidth)`); await fits(g); if (shots && pack === packs[0]) await p.shot(`${tag}-${g}`); }, finish = async g => { if (!await heading('You did it!')) bad.push(g + ' did not finish'); await p.press('[data-testid=em-board]'); await n('.em-board'); };
+      for (const g of ['listen', 'riddle']) { await start(g); for (let i = 0; i < 6; i += 1) { if (i === 0) { await p.press('.is-four button:not([data-right])'); if (await p.run(`!!document.querySelector('[data-testid=em-next]')`)) bad.push(g + ' took a wrong answer'); } await p.press('.is-four [data-right]'); await p.press('[data-testid=em-next]'); await sleep(40); } await finish(g); }
+      await start('pairs'); for (const w of pack.words) { const cards = await p.run(`(()=>{return [...document.querySelectorAll('.em-cards button')].map((b,i)=>b.dataset.word===${JSON.stringify(w.word)}?i+1:0).filter(Boolean)})()`);
+        for (const c of cards) await p.press(`.em-cards button:nth-child(${c})`); if (shots && pack === packs[0] && w === pack.words[2]) await p.shot(`${tag}-pairs-open`); await p.until(`document.querySelectorAll('.em-cards .is-right').length>=${(pack.words.indexOf(w) + 1) * 2}||!document.querySelector('.em-cards')`, 3000); } await finish('pairs');
+      await start('spell'); for (let i = 0; i < 4; i += 1) { const word = await p.run(`(()=>{const u=document.querySelector('.is-spell .em-art img').src;return u.split('/').pop().replace('.webp','')})()`), w = pack.words.find(x => x.art === word); for (const c of w.word.replace(' ', '')) { await p.press(`.em-letters [data-letter="${c}"]:not(:disabled)`); await sleep(25); } await p.press('[data-testid=em-next]'); await sleep(60); } await finish('spell');
+      await start('jigsaw'); for (let i = 0; i < 2; i += 1) { for (let to = 0; to < 9; to += 1) { const from = await p.run(`[...document.querySelectorAll('.em-jigsaw button')].findIndex(b=>+b.dataset.piece===${to})`); if (from !== to) { await p.press(`.em-jigsaw button:nth-child(${from + 1})`); await p.press(`.em-jigsaw button:nth-child(${to + 1})`); await sleep(25); } } if (shots && pack === packs[0] && !i) await p.shot(`${tag}-jigsaw-whole`); await p.press('.em-options [data-right]'); await p.press('[data-testid=em-next]'); await sleep(60); } await finish('jigsaw');
+      if ((await p.run(`JSON.parse(localStorage.getItem('trendy:english:v1')).games.${pack.id}.length`)) !== 5) bad.push(pack.id + ' was not kept'); await p.press('.em-close'); await p.until(`!document.querySelector('.em-play')`);
+    }
+    check(`${tag}: word games ${packs.map(x => x.name).join(', ')}`, !bad.length, bad.join('; ')); bad.length = 0;
+    if (week) {
+      await p.press('[data-testid=em-a5]');
+      const day = async d => { await p.run(`(()=>{const k='trendy:english:v1',v=JSON.parse(localStorage.getItem(k));v.plan.a5={d:${d},on:'2020-01-01'};v.done=[...new Set([...v.done,'red-boat','three-balloons'])];localStorage.setItem(k,JSON.stringify(v))})()`); await p.go(BASE + '?age=a5'); }, d = () => p.run(`JSON.parse(localStorage.getItem('trendy:english:v1')).plan.a5.d`);
+      if (shots) await p.shot(`${tag}-week-1`);
+      for (const at of [1, 3, 6]) { await day(at); await p.press('[data-testid=em-today]'); await n('[data-testid=em-challenge]'); for (let i = 0; i < 3; i += 1) { await fits('day ' + at); if (shots && at === 6 && !i) await p.shot(`${tag}-act`); await p.press(i ? '[data-testid=em-did]' : '.em-stage .em-light'); if (shots && at === 6 && !i) { await sleep(900); await p.shot(`${tag}-act-lit`); } await p.press('[data-testid=em-next]'); await sleep(60); } await p.press('[data-testid=em-home]'); if (await d() !== at + 1) bad.push('day ' + (at + 1) + ' was not ticked'); if (at < 6 && !await p.until(`document.querySelector('.em-week').textContent.includes('opens tomorrow')&&!document.querySelector('.em-week .em-main')`, 2000)) bad.push('a second day opened'); if (shots && at === 3) await p.shot(`${tag}-week-4`); }
+      if (!await p.until(`document.querySelector('.em-week h2').textContent==='You finished the week!'`, 2000)) bad.push('the week did not end');
+      await day(5); await p.press('[data-testid=em-today]'); await n('[data-testid=em-remember]'); while (!await p.run(`!!document.querySelector('[data-testid=em-home]')`)) { await p.press('.em-options [data-right]'); await p.press('[data-testid=em-next]'); await sleep(50); } if (await d() !== 6) bad.push('Remember day was not ticked');
+      await day(0); await p.press('[data-testid=em-today]'); if (!await n('[data-testid=em-tap]')) bad.push('day 1 did not start the mission'); 
+      check(`${tag}: the 7-day plan`, !bad.length, bad.join('; '));
+    }
+    check(`${tag}: no errors in the games`, !p.errors.length, p.errors.slice(0, 3).join(' | '));
+  } catch (e) { check(`${tag}: games finished`, false, e.message + ' ' + bad + p.errors.slice(0, 2)); await p.shot(tag + '-stopped').catch(() => {}); }
+  await p.close();
+}
+
 const profile = mkdtempSync(path.join(tmpdir(), 'english-chrome-')), first = process.argv.includes('--shots');
 let b = await browser(profile);
 try {
@@ -98,12 +131,13 @@ try {
   check('the Remember round counts first tries', await p.until(`document.querySelector('.em-panel h2').textContent==='5 of 6 right first time'`)); await p.press('[data-testid=em-home]');
   check('it says when it works without internet', await p.until(`document.querySelector('[data-testid=em-offline]')`, 20000), await p.run(`(async()=>{const c=await caches.open('trendy-english');const k=(await c.keys()).map(r=>r.url);return k.length+' kept, missing '+performance.getEntriesByType('resource').map(r=>r.name).filter(u=>!k.includes(u)).slice(0,5)})()`)); await p.close();
   const q = await b.page(1280, 860); await q.go(BASE + '?age=a8'); await q.shot('home-computer'); await q.close();
+  await Promise.all([playGames(b, 'games-phone', { ...phone, packs: PACKS.slice(0, 2), shots: first, week: true }), playGames(b, 'games-computer', { ...wide, packs: PACKS.slice(2), shots: first })]);
   await b.quit();
   // A new browser that cannot reach anything at all, with the same storage: only what was kept can answer.
   b = await browser(profile, ['--proxy-server=127.0.0.1:9', '--proxy-bypass-list=<-loopback>']);
   const o = await b.page(375, 700, true); check('the internet is really off', await o.run(`fetch('https://trendyshop.app/').then(()=>false,()=>true)`)); await o.close();
-  await Promise.all([playAll(b, 'offline', { ...phone, missions: MISSIONS.slice(0, 4) }), playAll(b, 'offline-2', { ...phone, missions: MISSIONS.slice(4, 8), way: 1 }), playAll(b, 'offline-3', { ...phone, missions: MISSIONS.slice(8) })]);
+  await Promise.all([playAll(b, 'offline', { ...phone, missions: MISSIONS.slice(0, 4) }), playAll(b, 'offline-2', { ...phone, missions: MISSIONS.slice(4, 8), way: 1 }), playAll(b, 'offline-3', { ...phone, missions: MISSIONS.slice(8) }), playGames(b, 'offline-games', { ...phone, packs: PACKS.slice(1, 3) })]);
   const s = await b.page(375, 700, true); await s.go(BASE);
-  check('offline: Pip’s voice plays from the device', await s.run(`(async()=>{const c=await caches.open('trendy-english');const k=(await c.keys()).filter(r=>r.url.endsWith('.mp3'));let ok=0;for(const r of k){const d=await (await fetch(r.url)).arrayBuffer();const a=await new OfflineAudioContext(1,44100,44100).decodeAudioData(d);if(a.duration>.5)ok++}return ok===k.length&&ok>=29})()`)); await s.close();
+  check('offline: Pip’s voice plays from the device', await s.run(`(async()=>{const c=await caches.open('trendy-english');const k=(await c.keys()).filter(r=>r.url.endsWith('.mp3'));let ok=0;for(const r of k){const d=await (await fetch(r.url)).arrayBuffer();const a=await new OfflineAudioContext(1,44100,44100).decodeAudioData(d);if(a.duration>.5)ok++}return ok===k.length&&ok>=62})()`)); await s.close();
 } finally { await b.quit(); rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
 console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

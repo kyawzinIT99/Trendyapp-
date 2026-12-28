@@ -123,3 +123,48 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .em-pics:not(.is-young) { gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .em-play *, .em * { animation: none !important; transition: none !important; } }
+
+.em-light { transition: none; } .em-light img { filter: grayscale(1) contrast(.72) brightness(1.3); transition: filter .9s ease-out; } .em-light.is-lit img { filter: none; }
+button.em-light { padding: 0; } .em-stage button.em-light { display: block; }
+.em-week { display: grid; grid-template-columns: 270px 1fr; align-items: center; gap: 28px; margin-top: 34px; }
+.em-week h2 { margin: 0; } .em-week p { margin-top: 4px; color: var(--soft); font-size: 18px; } .em-week .em-main, .em-week .em-plain { margin-top: 18px; }
+.em-today { width: 100%; } .em-today img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+.em-today b { position: absolute; inset: 0; display: grid; place-items: center; width: 84px; height: 84px; margin: auto; padding-left: 5px; border: 4px solid var(--ink); border-radius: 50%; background: var(--tone); color: var(--ink); }
+.em-week ol { display: grid; grid-template-columns: repeat(7, minmax(0, 76px)); gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.em-week li { overflow: hidden; border: 3px solid #c3ccd2; border-radius: 13px; background: #fff; } .em-week li img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+.em-week li.is-lit { border-color: var(--ink); } .em-week li.is-now { border-color: var(--jade); box-shadow: 0 0 0 3px var(--tone); }
+.em-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .em-trio img { width: 100%; height: auto; border: 3px solid var(--ink); border-radius: 18px; }
+@media (max-width: 700px) { .em-week { grid-template-columns: 1fr; gap: 16px; } .em-week ol { gap: 5px; } .em-week li { border-width: 2px; border-radius: 9px; } .em-week .em-main, .em-week .em-plain { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .em-light img { transition: none; } }
+
+.em-packs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 16px; }
+.em-packs button { padding: 0; overflow: hidden; border: 3px solid var(--ink); border-radius: 22px; background: var(--tone); text-align: left; }
+.em-packs img { display: block; width: 100%; height: auto; aspect-ratio: 1.25; object-fit: cover; background: #fff; }
+.em-packs strong { display: block; padding: 10px 16px 2px; font-size: 21px; font-weight: 800; }
+.em-packs small { display: flex; gap: 6px; padding: 4px 16px 14px; } .em-packs small i { width: 15px; height: 15px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; } .em-packs small i.is-on { background: var(--ink); }
+.em-play .em-pack { margin: 0; font-size: 24px; }
+.em-stage.is-games { width: min(100%, 880px); margin-inline: auto; } .is-games .em-panel { width: 100%; max-width: none; }
+.em-words-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.em-words-board button { padding: 0 0 8px; overflow: hidden; border: 3px solid var(--ink); border-radius: 18px; background: #fff; font-size: 21px; }
+.em-words-board button[aria-pressed=true] { background: var(--tone); }
+.em-words-board img, .is-four img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; } .em-words-board b { display: block; padding-top: 7px; }
+.em-words-board img { aspect-ratio: 1.25; }
+.em-game-list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.em-game-list button { position: relative; display: grid; justify-items: center; gap: 4px; min-height: 76px; padding: 10px 4px; border: 0; border-radius: 16px; background: var(--jade); color: #fff; font-size: 17px; font-weight: 750; }
+.em-game-list button svg + svg { position: absolute; top: 7px; right: 7px; }
+.em-hear.is-big { min-height: 72px; padding: 0 28px; font-size: 24px; background: var(--tone); }
+.em-pics.is-four { grid-template-columns: repeat(4, 1fr); } .em-pics.is-four button { padding: 0; }
+.em-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.em-cards button { display: grid; place-items: center; aspect-ratio: 1.15; min-width: 0; padding: 0; overflow: hidden; border: 3px solid var(--ink); border-radius: 16px; background: var(--ink); color: var(--tone); font-size: 34px; }
+.em-cards button.is-up, .em-cards button.is-right { background: #fff; color: var(--ink); } .em-cards b { font-size: clamp(14px, 2.6vw, 23px); overflow-wrap: anywhere; } .em-cards img { width: 100%; height: 100%; object-fit: cover; }
+.is-spell .em-art { width: min(100%, 270px); margin-inline: auto; } .is-spell .em-art img { display: block; width: 100%; height: auto; } .is-spell .em-say { justify-content: center; }
+.em-slots, .em-letters { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+.em-slots i { display: grid; place-items: center; width: 46px; height: 54px; border-bottom: 5px solid #b9c4cb; font-size: 32px; font-style: normal; font-weight: 800; } .em-slots i.is-full { border-color: var(--jade); } .em-slots i.is-next { border-color: var(--ink); } .em-slots i.is-gap { width: 14px; border: 0; }
+.em-letters button { width: 56px; height: 58px; border: 3px solid var(--ink); border-radius: 14px; background: var(--tone); font-size: 28px; font-weight: 800; } .em-letters button:disabled { visibility: hidden; }
+.is-jigsaw { grid-template-columns: minmax(0, 1.2fr) 1fr; align-items: center; } .em-jigsaw { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 18px; background: var(--ink); }
+.em-jigsaw button { aspect-ratio: 1; padding: 0; border: 0; border-radius: 6px; background-color: #fff; background-size: 300% 300%; } .em-jigsaw button.is-held { outline: 5px solid var(--tone); outline-offset: -5px; } .em-jigsaw.is-whole { gap: 0; }
+.is-jigsaw .em-options, .is-jigsaw .em-main { margin-top: 16px; } .em-after { display: flex; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 700px) { .em-packs { grid-template-columns: 1fr 1fr; gap: 12px; } .em-packs strong { font-size: 18px; padding-inline: 12px; } .em-packs small { padding-inline: 12px; }
+  .em-words-board { gap: 8px; } .em-words-board button { font-size: 16px; } .em-game-list { grid-template-columns: repeat(3, 1fr); } .em-game-list button { min-height: 64px; }
+  .em-pics.is-four { grid-template-columns: 1fr 1fr; } .em-cards { grid-template-columns: repeat(3, 1fr); } .is-jigsaw { grid-template-columns: 1fr; } .is-spell .em-art { width: 200px; } }
+.em > .em-lead { margin: 4px auto 0; color: var(--soft); font-size: 18px; }

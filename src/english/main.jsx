@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import FloodFill from 'q-floodfill';
-import { ArrowLeft, ArrowRight, Check, Lightbulb, RotateCcw, Volume2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Lightbulb, Play, RotateCcw, Volume2, X } from 'lucide-react';
 import { loadColoringFonts } from '../coloring/pageRenderer.js';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { tally, tallyOnce } from '../report.js';
-import { AGES, MISSIONS, missionOf, nextStep, onSpot, POTS, stepsLeft, wordsKnown } from './missions.js';
-import { firstWrong, readProgress, rememberRound, saveProgress, sentence, shuffled, wordsOf } from './progress.js';
+import { AGES, DAYS, MISSIONS, missionOf, nextStep, onSpot, POTS, stepsLeft, wordsKnown } from './missions.js';
+import { dayDone, firstWrong, planOf, readProgress, rememberRound, saveProgress, sentence, shuffled, wordsOf } from './progress.js';
 import { cheer, hush, SOUND_FILES, speak, wake } from './sound.js';
+import WordGames from './games.jsx';
+import { GAMES, PACKS } from './words.js';
 import happy from './pip-happy.svg';
 import hello from './pip-hello.svg';
 import standing from './pip-standing.svg';
@@ -19,7 +21,6 @@ import './english.css';
 const APP = import.meta.env.VITE_MOBILE_APP === '1';
 const ASKED = new URLSearchParams(location.search);
 const painted = id => `../painted/${id}.webp`, lines = id => `../coloring-art/${id}.png`;
-const BOT = 'https://t.me/TrendyAppShop_bot?start=english';
 
 function Art({ id, alt = '', children }) {
   return <div className="em-art"><img src={painted(id)} alt={alt} width="720" height="720" draggable="false" />{children}</div>;
@@ -152,7 +153,7 @@ function Player({ mission, onClose, onDone, onNext }) {
   </div>;
 }
 
-function Remember({ words, box, onClose, onAnswer }) {
+function Remember({ words, box, onClose, onAnswer, onDone }) {
   const [round] = useState(() => rememberRound(words, box)), [at, setAt] = useState(0), [tried, setTried] = useState([]), [solved, setSolved] = useState(false), [first, setFirst] = useState(0);
   const q = round[at], next = useRef(null);
   useEffect(() => { document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = ''; }; }, []);
@@ -161,7 +162,7 @@ function Remember({ words, box, onClose, onAnswer }) {
     if (word !== q.word) { setTried(t => [...t, word]); return; }
     setSolved(true); onAnswer(q.word, !tried.length); if (!tried.length) setFirst(n => n + 1);
   }
-  function forward() { setTried([]); setSolved(false); if (at + 1 === round.length) { tally('english.words'); cheer(); } setAt(at + 1); }
+  function forward() { setTried([]); setSolved(false); if (at + 1 === round.length) { tally('english.words'); cheer(); onDone(); } setAt(at + 1); }
   return <div className="em-play is-words" role="dialog" aria-modal="true" aria-label="Remember" data-testid="em-remember" onPointerDown={wake}>
     <header><button type="button" className="em-close" aria-label="Close" onClick={onClose}><X size={24} /></button><div className="em-bar"><i style={{ width: `${at / round.length * 100}%` }} /></div></header>
     <div className="em-stage is-solo"><section className="em-panel">{q ? <>
@@ -173,10 +174,46 @@ function Remember({ words, box, onClose, onAnswer }) {
   </div>;
 }
 
+// Three real things to do. The picture is grey until the child has done it, then it turns to full colour.
+function Challenge({ day, age, onClose, onDone }) {
+  const [at, setAt] = useState(0), [lit, setLit] = useState(false), next = useRef(null), act = day.acts[at];
+  useEffect(() => { document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = ''; hush(); }; }, []);
+  useEffect(() => { if (act?.[2]) speak(act[2], .25); setLit(false); }, [act]);
+  useEffect(() => { if (lit) next.current?.focus(); }, [lit]);
+  function did() { setLit(true); cheer(); }
+  function forward() { if (at + 1 === day.acts.length) onDone(); setAt(at + 1); }
+  return <div className={'em-play is-' + age} role="dialog" aria-modal="true" aria-label={day.name} data-testid="em-challenge" onPointerDown={wake}>
+    <header><button type="button" className="em-close" aria-label="Close" onClick={onClose}><X size={24} /></button><div className="em-bar"><i style={{ width: `${(at + (lit ? 1 : 0)) / day.acts.length * 100}%` }} /></div></header>
+    {act ? <div className="em-stage"><button type="button" className={'em-art em-light' + (lit ? ' is-lit' : '')} aria-label="I did it" disabled={lit} onClick={did}><img key={act[0]} src={painted(act[0])} alt="" width="720" height="720" draggable="false" /></button>
+      <section className="em-panel"><div className="em-say"><img src={lit ? happy : talking} alt="" width="120" height="120" /><div><h2>{act[1]}</h2>
+        {act[2] && <button type="button" className="em-hear" onClick={() => { wake(); speak(act[2]); }}><Volume2 size={20} aria-hidden="true" /> Hear Pip</button>}</div></div>
+        {lit ? <button type="button" ref={next} className="em-main" data-testid="em-next" onClick={forward}>Next <ArrowRight size={22} aria-hidden="true" /></button>
+          : <button type="button" className="em-main" data-testid="em-did" onClick={did}><Check size={22} aria-hidden="true" /> I did it!</button>}</section></div>
+      : <div className="em-stage is-solo"><section className="em-panel"><div className="em-say"><img src={wellDone} alt="" width="120" height="120" /><div><h2 className="is-big">You did all three!</h2></div></div>
+        <div className="em-trio">{day.acts.map(a => <img key={a[0]} src={painted(a[0])} alt="" width="220" height="220" />)}</div>
+        <button type="button" className="em-main" data-testid="em-home" onClick={onClose}>All missions</button></section></div>}
+  </div>;
+}
+
+// The week as seven pictures. A finished day is in full colour; today's is the big one.
+const dayArt = day => day.mission ? missionOf(day.mission).art : day.art;
+function Week({ age, progress, onStart, onAgain }) {
+  const { d, wait } = planOf(progress.plan, age), over = d > 6, at = over ? 6 : wait ? d - 1 : d, day = DAYS[age][at], lit = over || wait, name = day.mission ? missionOf(day.mission).title : day.name;
+  return <section className="em-week" data-testid="em-week">
+    <button type="button" className={'em-art em-light em-today' + (lit ? ' is-lit' : '')} data-testid="em-today" disabled={lit} aria-label={lit ? name + ', finished' : 'Start ' + name} onClick={() => onStart(day)}>
+      <img src={painted(dayArt(day))} alt="" width="720" height="720" />{!lit && <b aria-hidden="true"><Play size={34} fill="currentColor" /></b>}</button>
+    <div><h2>{over ? 'You finished the week!' : `Day ${at + 1}: ${name}`}</h2>
+      <p>{over ? 'Seven days of English, all in colour.' : wait ? `Today is in colour! Day ${d + 1} opens tomorrow.` : 'Finish it to turn the picture to full colour.'}</p>
+      <ol aria-label={`${d} of 7 days finished`}>{DAYS[age].map((one, i) => <li key={i} className={'em-light' + (i < d ? ' is-lit' : '') + (i === at && !lit ? ' is-now' : '')}><img src={painted(dayArt(one))} alt={`Day ${i + 1}${i < d ? ', finished' : ''}`} width="96" height="96" /></li>)}</ol>
+      {over ? <button type="button" className="em-plain" data-testid="em-week-again" onClick={onAgain}><RotateCcw size={19} aria-hidden="true" /> Play the week again</button>
+        : !wait && <button type="button" className="em-main" onClick={() => onStart(day)}>Start <ArrowRight size={22} aria-hidden="true" /></button>}</div>
+  </section>;
+}
+
 function EnglishMissions() {
   const [progress, setProgress] = useState(readProgress);
   const [age, setAge] = useState(() => [missionOf(ASKED.get('m'))?.age, ASKED.get('age'), progress.age].find(a => AGES.some(x => x.id === a)) || 'a5');
-  const [playing, setPlaying] = useState(null), [again, setAgain] = useState(false), [offline, setOffline] = useState(APP), asked = missionOf(ASKED.get('m'));
+  const [playing, setPlaying] = useState(null), [again, setAgain] = useState(false), [doing, setDoing] = useState(null), [pack, setPack] = useState(null), [offline, setOffline] = useState(APP), asked = missionOf(ASKED.get('m'));
   const words = wordsKnown(progress.done), list = MISSIONS.filter(m => m.age === age), band = AGES.find(a => a.id === age);
   const keep = change => { const now = readProgress(), n = { ...now, ...change(now) }; saveProgress(n); setProgress(old => ({ ...n, done: [...new Set([...old.done, ...n.done])] })); };
 
@@ -189,7 +226,7 @@ function EnglishMissions() {
     const send = async () => {
       try {
         await navigator.serviceWorker.register('./sw.js');
-        const { active } = await navigator.serviceWorker.ready, arts = new Set(MISSIONS.flatMap(m => [m.art, ...m.steps.flatMap(s => [s.art, ...(s.pics ? s.options.map(o => o[0]) : [])])]).filter(Boolean));
+        const { active } = await navigator.serviceWorker.ready, arts = new Set([...MISSIONS.flatMap(m => [m.art, ...m.steps.flatMap(s => [s.art, ...(s.pics ? s.options.map(o => o[0]) : [])])]), ...PACKS.flatMap(k => k.words.map(w => w.art)), ...Object.values(DAYS).flat().flatMap(d => [d.art, ...(d.acts || []).map(a => a[0])])].filter(Boolean));
         const page = new URL('./', location.href).href, icons = ['../favicon.ico', '../favicon.svg'], own = performance.getEntriesByType('resource').map(r => r.name).filter(u => u.startsWith(location.origin) && !u.endsWith('/sw.js'));
         const code = [...document.querySelectorAll('script[src], link[rel=stylesheet], link[rel=modulepreload]')].map(e => e.src || e.href);
         active.postMessage({ files: [...new Set([page, ...own, ...code, ...[...icons, happy, hello, standing, surprised, talking, wellDone, ...SOUND_FILES, ...[...arts].map(painted), ...MISSIONS.flatMap(m => m.steps.filter(s => s.k === 'paint').map(s => lines(s.art)))].map(u => new URL(u, page).href)])].filter(u => u.startsWith(location.origin)) });
@@ -199,6 +236,9 @@ function EnglishMissions() {
     return () => { clearTimeout(timer); navigator.serviceWorker.removeEventListener('message', heard); };
   }, []);
 
+  // The day is ticked when its mission, word round or real-life task is finished.
+  const tick = () => { const now = readProgress().plan, plan = dayDone(now, age); if (plan !== now) { tallyOnce('english.day'); keep(() => ({ plan })); } };
+  const today = DAYS[age][planOf(progress.plan, age).d] || {};
   const start = m => { wake(); setPlaying(m); };
   const after = m => { const all = MISSIONS.filter(x => x.age === m.age); return all.find(x => !progress.done.includes(x.id) && x.id !== m.id) || all[(all.indexOf(m) + 1) % all.length]; };
   return <>
@@ -208,6 +248,10 @@ function EnglishMissions() {
         {asked && !progress.done.includes(asked.id) && <button type="button" className="em-main" data-testid="em-asked" onClick={() => start(asked)}>Start “{asked.title}” <ArrowRight size={22} aria-hidden="true" /></button>}</div>
         <img src={hello} alt="Trendy Pip waving" width="300" height="300" /></div>
       <div className="em-ages" role="group" aria-label="Age">{AGES.map(a => <button key={a.id} type="button" className={'is-' + a.id} data-testid={'em-' + a.id} aria-pressed={age === a.id} onClick={() => { setAge(a.id); keep(() => ({ age: a.id })); }}><small>Age</small>{a.ages}</button>)}</div>
+      <Week age={age} progress={progress} onStart={day => { wake(); if (day.mission) start(missionOf(day.mission)); else if (day.remember) setAgain(true); else setDoing(day); }} onAgain={() => keep(p => ({ plan: { ...p.plan, [age]: { d: 0, on: '' } } }))} />
+      <h2>Play with words</h2>
+      <p className="em-lead">New to English? Start here. Tap, listen and play.</p>
+      <div className="em-packs">{PACKS.map(k => <button key={k.id} type="button" className={'is-' + k.tone} data-testid={'em-p-' + k.id} onClick={() => { wake(); setPack(k); }}><img src={painted(k.art)} alt="" width="720" height="576" loading="lazy" /><strong>{k.name}</strong><small aria-label={`${(progress.games[k.id] || []).length} of 5 games finished`}>{GAMES.map(([id]) => <i key={id} className={(progress.games[k.id] || []).includes(id) ? 'is-on' : ''} />)}</small></button>)}</div>
       <h2>{band.name}</h2>
       <div className="em-list">{list.map(m => <button key={m.id} type="button" data-testid={'em-m-' + m.id} onClick={() => start(m)}>
         <img src={painted(m.art)} alt="" width="720" height="720" loading="lazy" /><span><strong>{m.title}</strong><small>{m.about}</small></span>{progress.done.includes(m.id) && <i><Check size={18} aria-hidden="true" /> Done</i>}</button>)}</div>
@@ -215,11 +259,12 @@ function EnglishMissions() {
         <button type="button" className="em-main" data-testid="em-again" onClick={() => { wake(); setAgain(true); }}><RotateCcw size={20} aria-hidden="true" /> Remember</button></section>}
       <section className="em-adults"><h2>For grown-ups</h2>
         <p>Every mission was written and checked by hand. There is no AI chat, no sign-up and no place to type a name. What your child finishes is saved on this device only.</p>
-        <p>Play the first one together, and do the “Try it for real” idea at home. That is where the English stays.</p>
-        {!APP && <a href={BOT} target="_blank" rel="noreferrer">Get a mission every day in Telegram <ArrowRight size={18} aria-hidden="true" /></a>}</section>
+        <p>Play the first one together, and do the “Try it for real” idea at home. That is where the English stays.</p></section>
     </main>
-    {playing && <Player key={playing.id} mission={playing} onClose={() => setPlaying(null)} onDone={m => keep(p => ({ done: p.done.includes(m.id) ? p.done : [...p.done, m.id] }))} onNext={() => setPlaying(after(playing))} />}
-    {again && <Remember words={words} box={progress.box} onClose={() => setAgain(false)} onAnswer={(word, right) => keep(p => ({ box: { ...p.box, [word]: right ? (Number(p.box[word]) || 0) + 1 : 0 } }))} />}
+    {playing && <Player key={playing.id} mission={playing} onClose={() => setPlaying(null)} onDone={m => { keep(p => ({ done: p.done.includes(m.id) ? p.done : [...p.done, m.id] })); if (today.mission === m.id) tick(); }} onNext={() => setPlaying(after(playing))} />}
+    {pack && <WordGames pack={pack} played={progress.games[pack.id] || []} onClose={() => setPack(null)} onPlayed={id => keep(p => ({ games: { ...p.games, [pack.id]: [...new Set([...(p.games[pack.id] || []), id])] } }))} />}
+    {doing && <Challenge day={doing} age={age} onClose={() => setDoing(null)} onDone={tick} />}
+    {again && <Remember words={words} box={progress.box} onDone={() => { if (today.remember) tick(); }} onClose={() => setAgain(false)} onAnswer={(word, right) => keep(p => ({ box: { ...p.box, [word]: right ? (Number(p.box[word]) || 0) + 1 : 0 } }))} />}
     <MobileTabBar active="english" lang="en" basePrefix="../" />
   </>;
 }

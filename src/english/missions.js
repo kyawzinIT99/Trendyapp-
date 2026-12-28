@@ -217,6 +217,47 @@ export const MISSIONS = [
   },
 ];
 
+// A week for each age: a mission, then three real things to do, then the words come back.
+// Every day is a picture that turns to full colour when it is finished. Each thing to do is [picture, words, voice].
+export const DAYS = {
+  a5: [
+    { mission: 'red-boat' },
+    { name: 'Good night!', art: 'cozy-cat-room', acts: [['cozy-picnic-bear', 'Say good night to a toy!', 'do-toy'], ['cozy-cat-room', 'Say good night to your bed!', 'do-bed'], ['moon-home', 'Say good night to the moon!', 'do-moon']] },
+    { mission: 'three-balloons' },
+    { name: 'Look around!', art: 'party-balloons', acts: [['party-balloons', 'Find something round!', 'do-round'], ['town-bike', 'Find something blue!', 'do-blue'], ['park-cakes', 'Find something you can eat!', 'do-eat']] },
+    { mission: 'sleepy-moon' },
+    { name: 'Remember day', art: 'cafe-books', remember: true },
+    { name: 'Move like me!', art: 'ocean-turtle', acts: [['ocean-turtle', 'Swim like a turtle!', 'do-swim'], ['park-jump', 'Jump up high!', 'do-jump'], ['park-cheer', 'Now shout: I did it!', 'do-shout']] },
+  ],
+  a8: [
+    { mission: 'missing-cupcake' },
+    { name: 'Be the detective', art: 'cafe-clock', acts: [['cafe-clock', 'Ask someone: “What were you doing at four o’clock?”'], ['char-pocket-fox', 'Ask one more question: “Who were you with?”'], ['party-letter', 'Tell the story: “At four o’clock, she was …”']] },
+    { mission: 'garden-door' },
+    { name: 'Hide and find', art: 'valley-key', acts: [['valley-key', 'Hide something small in your home.'], ['party-letter', 'Write three clues. Use “over”, “behind” and “next to”.'], ['valley-bridge', 'Give someone the clues. Can they find it?']] },
+    { mission: 'bottle-letter' },
+    { name: 'Remember day', art: 'cafe-books', remember: true },
+    { name: 'Teach a recipe', art: 'town-bakery', acts: [['town-bakery', 'Choose something easy to make. Say: “First, you need …”'], ['cafe-teapot', 'Explain it. Say: “Then, you …”'], ['park-cakes', 'Finish it. Say: “Last, you …” Did they understand?']] },
+  ],
+  a11: [
+    { mission: 'last-lantern' },
+    { name: 'Guess who', art: 'char-claw-machine', acts: [['char-claw-machine', 'Choose a person you all know. Keep it secret.'], ['char-bubble-axolotl', 'Describe them in three sentences. No names!'], ['park-cheer', 'Did they guess? Now swap.']] },
+    { mission: 'deep-signal' },
+    { name: 'What’s that sound?', art: 'ocean-whale', acts: [['cozy-cloud-cafe', 'Close your eyes and listen for one minute.'], ['ocean-whale', 'Say what you heard: “It might be a …”'], ['moon-rover', 'Rule one out: “It can’t be a …, because …”']] },
+    { mission: 'skate-park' },
+    { name: 'Remember day', art: 'cafe-books', remember: true },
+    { name: 'Two reasons why', art: 'fantasy-dragon-pagoda', acts: [['fantasy-dragon-pagoda', 'Name a film you love. Give two reasons.'], ['future-mech-dragon', 'Name one you don’t like. Give two reasons.'], ['park-catch', 'Ask someone: “Do you agree? Why?”']] },
+  ],
+  a14: [
+    { mission: 'order-food' },
+    { name: 'Live in English', art: 'future-space-cafe', acts: [['future-space-cafe', 'Change your phone to English for one hour.'], ['cafe-books', 'Find three useful words on your screen.'], ['char-gamer-pop', 'Use each word in a sentence of your own.']] },
+    { mission: 'missed-train' },
+    { name: 'Second take', art: 'char-kpop-idol', acts: [['char-kpop-idol', 'Record 20 seconds about your day.'], ['char-chill-capybara', 'Listen once. What could be clearer?'], ['party-band', 'Record it again. Hear the difference?']] },
+    { mission: 'first-interview' },
+    { name: 'Remember day', art: 'cafe-books', remember: true },
+    { name: 'Write it politely', art: 'party-letter', acts: [['party-letter', 'Write three polite lines to a teacher or a manager.'], ['garden-robot', 'Read it out loud. Fix one thing that sounds rude or unclear.'], ['future-crystal-train', 'Read the final message again, with confidence.']] },
+  ],
+};
+
 export const missionOf = id => MISSIONS.find(m => m.id === id) || null;
 // The step that follows, or null at the end. Parts that belong to the other choice are skipped by `to`.
 export function nextStep(mission, at, goTo) {

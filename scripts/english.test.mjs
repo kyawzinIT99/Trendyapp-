@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { QUICK } from '../src/english/quick.js';
 import { GAMES, letters, PACKS, pairCards, pieces, quiz } from '../src/english/words.js';
 import { AGES, DAYS, MISSIONS, nextStep, onSpot, POTS, stepsLeft, wordsKnown } from '../src/english/missions.js';
 import { dayDone, firstWrong, planOf, rememberRound, sentence, shuffled, wordsOf } from '../src/english/progress.js';
@@ -97,5 +98,17 @@ test('word games: every word has its picture, voice and riddle, and every game c
     assert.equal(pairCards(p.words, shuffled).length, 12);
     for (const w of p.words) { const l = letters(w.word, shuffled), whole = w.word.replace(' ', ''); assert.notEqual(l.join(''), whole); assert.deepEqual([...l].sort(), [...whole].sort()); }
     const j = pieces(shuffled); assert.deepEqual([...j].sort(), [0, 1, 2, 3, 4, 5, 6, 7, 8]); assert.ok(j.filter((n, at) => n !== at).length > 5);
+  }
+});
+
+test('quick games: three for each age, all with a picture, one right answer and Pip’s voice', () => {
+  const words = new Set(PACKS.flatMap(p => p.words.map(w => w.word))), voice = v => assert.ok(here(`src/english/voice/${v}.mp3`), v); voice('odd');
+  for (const a of AGES) {
+    const games = QUICK[a.id]; assert.deepEqual(games.map(g => g.id), ['look', a.id === 'a5' ? 'odd' : 'fix', 'say']);
+    for (const g of games) { assert.equal(g.items.length, 6); for (const art of [g.art, ...g.items.map(i => i.art)].filter(Boolean)) assert.ok(here(`public/painted/${art}.webp`), art); }
+    assert.equal(games[0].items.filter(i => i.yes).length, 3); for (const i of games[0].items) { voice(i.voice); assert.equal(Boolean(i.why), !i.yes, i.text); }
+    if (a.id === 'a5') for (const i of games[1].items) { assert.equal(new Set(i.words).size, 4); for (const w of i.words) assert.ok(words.has(w), w); }
+    else for (const i of games[1].items) { assert.equal(i.text.split(' ').filter(w => w.replace(/[.,?!]/g, '') === i.wrong).length, 1, i.text); assert.notEqual(i.wrong, i.right); assert.ok(i.why); }
+    for (const i of games[2].items) { voice(i.voice); assert.equal(i.wrong.length, a.id === 'a5' ? 0 : 2); for (const [line, why] of i.wrong) assert.ok(line !== i.line && why); }
   }
 });

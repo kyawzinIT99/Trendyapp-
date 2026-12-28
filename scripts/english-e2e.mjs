@@ -8,6 +8,7 @@ import path from 'node:path';
 import { MISSIONS, nextStep } from '../src/english/missions.js';
 import { wordsOf } from '../src/english/progress.js';
 import { PACKS } from '../src/english/words.js';
+import { QUICK } from '../src/english/quick.js';
 
 const BASE = process.argv[2] || 'http://127.0.0.1:4179/english/', OUT = process.argv[3] || path.join(tmpdir(), 'english-e2e');
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -84,6 +85,31 @@ async function playAll(b, tag, { width, height, mobile, missions, way = 0, wrong
   await p.close();
 }
 
+// The three quick games of each age, with a wrong answer first in every one.
+async function playQuick(b, tag, { width, height, mobile, ages, shots = false, shared = false }) {
+  const p = await b.page(width, height, mobile), bad = [], n = sel => p.until(`document.querySelector('${sel}')`, 5000);
+  const fits = async at => { if (!await p.run(`(()=>{const e=document.documentElement,s=document.querySelector('.em-stage');return e.scrollWidth<=innerWidth+1&&(!s||s.scrollWidth<=s.clientWidth+1)&&[...document.querySelectorAll('.em-play button, .em-packs button, .em-packs strong')].every(b=>b.scrollWidth<=b.clientWidth+1)})()`)) bad.push(at + ' does not fit'); };
+  try {
+    for (const age of ages) {
+      await p.go(BASE + '?age=' + age); await p.press(`[data-testid=em-${age}]`); await fits(age);
+      for (const g of QUICK[age]) {
+        await p.press(`[data-testid=em-q-${g.id}]`); await n('[data-testid=em-quick]');
+        for (let i = 0; i < 6; i += 1) {
+          await p.until(`!document.querySelector('[data-testid=em-next]')&&[...document.querySelectorAll('.em-play img')].every(x=>x.complete&&x.naturalWidth)`); await fits(`${age} ${g.id} ${i}`); if (shots && !i) await p.shot(`${tag}-${age}-${g.id}`);
+          const young = g.id === 'say' && age === 'a5';
+          if (!young) { await p.press('.em-play .em-panel :is(.em-yesno, .em-pics, .em-fix, .em-options) button:not([data-right])'); if (await p.run(`!!document.querySelector('[data-testid=em-next], [data-testid=em-said]')`)) bad.push(g.id + ' took a wrong answer'); await p.press('.em-play .em-panel [data-right]'); }
+          if (g.id === 'say') { await p.press('[data-testid=em-said]'); }
+          if (!await n('[data-testid=em-next]')) bad.push(g.id + ' stuck'); await fits(`${age} ${g.id} ${i} answer`); if (shots && !i) await p.shot(`${tag}-${age}-${g.id}-right`);
+          await p.press('[data-testid=em-next]');
+        }
+        if (!await n('[data-testid=em-home]')) bad.push(g.id + ' did not finish'); await p.press('[data-testid=em-home]'); await p.until(`!document.querySelector('.em-play')`);
+      }
+      if (!shared && (await p.run(`JSON.parse(localStorage.getItem('trendy:english:v1')).games['quick-${age}'].length`)) !== 3) bad.push(age + ' was not kept');
+    }
+    check(`${tag}: quick games for ${ages.join(', ')}`, !bad.length, bad.join('; ')); check(`${tag}: no errors in the quick games`, !p.errors.length, p.errors.slice(0, 3).join(' | '));
+  } catch (e) { check(`${tag}: quick games finished`, false, e.message + ' ' + bad + p.errors.slice(0, 2)); await p.shot(tag + '-stopped').catch(() => {}); }
+  await p.close();
+}
 // Every word game of the sets, wrong answers first, then a week for the youngest: each day is one picture.
 async function playGames(b, tag, { width, height, mobile, packs, shots = false, week = false, shared = false }) {
   const p = await b.page(width, height, mobile), n = sel => p.until(`document.querySelector('${sel}')`, 5000), heading = t => p.until(`document.querySelector('.em-panel h2')?.textContent===${JSON.stringify(t)}`, 5000), bad = [];
@@ -123,8 +149,8 @@ try {
   // Each of these has its own storage, like another child's device, so they can run beside the missions.
   const games = Promise.all([
     ['games-phone', { ...phone, packs: PACKS.slice(4, 6), week: true }], ['games-phone-2', { ...phone, packs: [...PACKS.slice(0, 2), ...PACKS.slice(6)] }],
-    ['games-computer', { ...wide, packs: PACKS.slice(2, 5) }], ['games-computer-2', { ...wide, packs: PACKS.slice(5) }],
-  ].map(async ([tag, more]) => { const dir = mkdtempSync(path.join(tmpdir(), 'english-chrome-')), own = await browser(dir); try { await playGames(own, tag, { ...more, shots: first }); } finally { await own.quit(); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } }));
+    ['games-computer', { ...wide, packs: PACKS.slice(2, 5) }], ['games-computer-2', { ...wide, packs: PACKS.slice(5) }], ['quick-phone', { ...phone, ages: Object.keys(QUICK) }], ['quick-computer', { ...wide, ages: Object.keys(QUICK) }],
+  ].map(async ([tag, more]) => { const dir = mkdtempSync(path.join(tmpdir(), 'english-chrome-')), own = await browser(dir); try { await (more.ages ? playQuick : playGames)(own, tag, { ...more, shots: first }); } finally { await own.quit(); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } }));
   games.catch(() => {});
   await Promise.all([
     playAll(b, 'computer', { ...wide, missions: MISSIONS.slice(0, 8), shots: first }), playAll(b, 'computer-2', { ...wide, missions: MISSIONS.slice(8), way: 0, shots: first }),
@@ -142,8 +168,8 @@ try {
   // A new browser that cannot reach anything at all, with the same storage: only what was kept can answer.
   b = await browser(profile, ['--proxy-server=127.0.0.1:9', '--proxy-bypass-list=<-loopback>']);
   const o = await b.page(375, 700, true); check('the internet is really off', await o.run(`fetch('https://trendyshop.app/').then(()=>false,()=>true)`)); await o.close();
-  await Promise.all([playAll(b, 'offline', { ...phone, missions: MISSIONS.slice(0, 5) }), playAll(b, 'offline-2', { ...phone, missions: MISSIONS.slice(5, 11), way: 1 }), playAll(b, 'offline-3', { ...phone, missions: MISSIONS.slice(11) }), playGames(b, 'offline-games', { ...phone, packs: PACKS.slice(3, 6), shared: true })]);
+  await Promise.all([playAll(b, 'offline', { ...phone, missions: MISSIONS.slice(0, 5) }), playAll(b, 'offline-2', { ...phone, missions: MISSIONS.slice(5, 11), way: 1 }), playAll(b, 'offline-3', { ...phone, missions: MISSIONS.slice(11) }), playGames(b, 'offline-games', { ...phone, packs: PACKS.slice(3, 6), shared: true }), playQuick(b, 'offline-quick', { ...phone, ages: Object.keys(QUICK), shared: true })]);
   const s = await b.page(375, 700, true); await s.go(BASE);
-  check('offline: Pip’s voice plays from the device', await s.run(`(async()=>{const c=await caches.open('trendy-english');const k=(await c.keys()).filter(r=>r.url.endsWith('.mp3'));let ok=0;for(const r of k){const d=await (await fetch(r.url)).arrayBuffer();const a=await new OfflineAudioContext(1,44100,44100).decodeAudioData(d);if(a.duration>.5)ok++}return ok===k.length&&ok>=62})()`)); await s.close();
+  check('offline: Pip’s voice plays from the device', await s.run(`(async()=>{const c=await caches.open('trendy-english');const k=(await c.keys()).filter(r=>r.url.endsWith('.mp3'));let ok=0;for(const r of k){const d=await (await fetch(r.url)).arrayBuffer();const a=await new OfflineAudioContext(1,44100,44100).decodeAudioData(d);if(a.duration>.5)ok++}return ok===k.length&&ok>=140})()`)); await s.close();
 } finally { await b.quit(); rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
 console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

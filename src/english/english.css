@@ -169,3 +169,10 @@ button.em-light { padding: 0; } .em-stage button.em-light { display: block; }
   .em-pics.is-four { grid-template-columns: 1fr 1fr; } .em-cards { grid-template-columns: repeat(3, 1fr); } .is-jigsaw { grid-template-columns: 1fr; } .is-spell .em-art { width: 200px; } }
 .em > .em-lead { margin: 4px auto 0; color: var(--soft); font-size: 18px; }
 @media (min-width: 701px) and (max-width: 1000px) { .em-list { grid-template-columns: 1fr 1fr; } }
+
+.em-packs.is-three { grid-template-columns: repeat(3, 1fr); }
+.em-yesno { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .em-yesno button { display: grid; justify-items: center; gap: 2px; padding: 14px; border: 3px solid var(--ink); border-radius: 20px; font-size: 24px; font-weight: 800; }
+.em-yesno .is-yes { background: #c9f0e1; } .em-yesno .is-no { background: #ffe3dc; }
+.em-fix { display: flex; flex-wrap: wrap; gap: 8px; } .em-fix button { min-height: 52px; padding: 6px 14px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: inherit; font-size: 23px; font-weight: 750; opacity: 1; } .em-fix .is-right { border-color: var(--jade); background: #c9f0e1; } .em-fix .is-wrong { background: #ffe3dc; }
+.em-forward { position: sticky; bottom: 18px; z-index: 2; margin: 18px auto 0; }
+@media (max-width: 700px) { .em-packs.is-three { gap: 9px; } .em-packs.is-three strong { padding-inline: 9px; font-size: clamp(14px, 4.2vw, 18px); } .em-packs.is-three small { padding-inline: 9px; } .em-packs.is-three button { border-radius: 17px; } .em-fix button { font-size: 20px; min-height: 48px; padding-inline: 11px; } }

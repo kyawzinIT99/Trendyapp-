@@ -6,7 +6,7 @@ export const TOOLS = [
   ['ID photo', [['id.open', 'Tool opened'], ['id.save', 'Saved, printed or shared']]],
   ['Worksheets and photo sheets', [['sheet.open', 'Worksheet page opened'], ['sheet.play', 'Played on screen'], ['sheet.save', 'Worksheets saved to print'], ['sheet.photos', 'Photo sheets saved to print']]],
   ['Stories', [['story.open', 'Stories opened'], ['story.end', 'Read or heard to the end']]],
-  ['English Missions', [['english.open', 'Page opened'], ['english.telegram', 'Page opened from Telegram'], ['english.start', 'Missions started'], ['english.end', 'Missions finished'], ['english.words', 'Remember rounds finished'], ['english.bot', 'Asked for in the Telegram bot'], ['english.game', 'Word games finished'], ['english.day', 'Days of the 7-day plan finished']]],
+  ['English Missions', [['english.open', 'Page opened'], ['english.telegram', 'Page opened from Telegram'], ['english.start', 'Missions started'], ['english.end', 'Missions finished'], ['english.words', 'Remember rounds finished'], ['english.bot', 'Asked for in the Telegram bot'], ['english.game', 'Word games finished'], ['english.quick', 'Quick games finished'], ['english.day', 'Days of the 7-day plan finished']]],
   ['Birthday cards', [['bday.open', 'Page opened'], ['bday.save', 'Saved or shared']]],
   ['Shop', [['shop.look', 'Books looked inside'], ['shop.buy', 'Buy button pressed']]],
 ];

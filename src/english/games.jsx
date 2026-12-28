@@ -11,8 +11,8 @@ import wellDone from './pip-well-done.svg';
 
 const painted = id => `../painted/${id}.webp`;
 const ICONS = { listen: Ear, pairs: Layers, jigsaw: Puzzle, spell: Type, riddle: HelpCircle };
-const Pic = ({ w }) => <img src={painted(w.art)} alt="" width="360" height="360" draggable="false" />;
-const Hear = ({ w, big }) => <button type="button" className={big ? 'em-hear is-big' : 'em-hear'} onClick={() => { wake(); speak(w.voice); }}><Volume2 size={big ? 34 : 20} aria-hidden="true" /> Hear Pip</button>;
+export const Pic = ({ w }) => <img src={painted(w.art)} alt="" width="360" height="360" draggable="false" />;
+export const Hear = ({ w, big }) => <button type="button" className={big ? 'em-hear is-big' : 'em-hear'} onClick={() => { wake(); speak(w.voice); }}><Volume2 size={big ? 34 : 20} aria-hidden="true" /> Hear Pip</button>;
 
 // Hear a word, or read a riddle, and tap its picture.
 function Find({ words, riddle, onStep, onEnd }) {

@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 import { QUICK } from '../src/english/quick.js';
 import { STORIES } from '../src/english/stories.js';
 import { GAMES, letters, PACKS, pairCards, pieces, quiz, SIZE, wordSearch } from '../src/english/words.js';
+import INDEX from '../src/english/packs/index.js';
 import { ALT } from '../src/english/term/alt.js';
 import { AGES, DAYS, MISSIONS, nextStep, onSpot, POTS, stepsLeft, WEEKS, wordsKnown } from '../src/english/missions.js';
 import { dayDone, firstWrong, PLAN, planOf, rememberRound, sentence, shuffled, wordsOf } from '../src/english/progress.js';
 
 const root = new URL('../', import.meta.url), here = p => existsSync(new URL(p, root));
+const spoken = v => { const [, week, n] = v.match(/^(t-\d+-\d+)-(\d+)$/) || []; return week ? INDEX[week]?.[n - 1] > 3000 : here(`src/english/voice/${v}.mp3`); };
 
 test('there are sixteen missions for each age, and every picture and recording is there', () => {
   for (const a of AGES) assert.equal(MISSIONS.filter(m => m.age === a.id).length, 16, a.id);
@@ -17,7 +19,7 @@ test('there are sixteen missions for each age, and every picture and recording i
     assert.ok(m.title && m.about && m.end && m.try && m.words.length >= 3, m.id);
     for (const art of [m.art, ...m.steps.map(s => s.art), ...m.steps.flatMap(s => s.pics ? s.options.map(o => o[0]) : [])].filter(Boolean)) assert.ok(here(`public/painted/${art}.webp`), art);
     for (const s of m.steps) {
-      if (s.voice) assert.ok(here(`src/english/voice/${s.voice}.mp3`), s.voice);
+      if (s.voice) assert.ok(spoken(s.voice), s.voice);
       if (s.k === 'paint') { assert.ok(here(`public/coloring-art/${s.art}.png`)); assert.ok(POTS[s.colour]); for (const p of s.spots) assert.ok(onSpot(p.at, ...p.seed), m.id); }
       if (m.age === 'a5') assert.ok(s.voice, m.id + ' needs Pip for every line');
     }
@@ -68,7 +70,7 @@ test('the offline helper only looks after this page', () => {
 });
 
 // The same checks for every quick game, story and real-life day, wherever it is used.
-const word = new Set(PACKS.flatMap(p => p.words.map(w => w.word))), pic = a => assert.ok(here(`public/painted/${a}.webp`), a), voice = v => assert.ok(v && here(`src/english/voice/${v}.mp3`), v);
+const word = new Set(PACKS.flatMap(p => p.words.map(w => w.word))), pic = a => assert.ok(here(`public/painted/${a}.webp`), a), voice = v => assert.ok(v && spoken(v), v);
 function goodQuick(g, age) {
   assert.equal(g.items.length, 6, g.name); g.items.map(i => i.art).filter(Boolean).forEach(pic);
   for (const i of g.items) {
@@ -113,7 +115,10 @@ test('each age has thirteen weeks, 91 days, that open one day at a time', () => 
 test('every picture has words for a screen reader, and no two lines share one recording', () => {
   assert.deepEqual(Object.keys(ALT).sort(), readdirSync(new URL('public/painted/', root)).filter(f => f.endsWith('.webp') && !f.startsWith('cosy-world')).map(f => f.slice(0, -5)).sort());
   const heard = new Map(), look = v => { if (Array.isArray(v)) v.forEach(look); else if (v && typeof v === 'object') { if (typeof v.voice === 'string' && v.voice.startsWith('t-')) { const line = v.line || v.text || v.ask; assert.ok(!heard.has(v.voice), v.voice); heard.set(v.voice, line); } Object.values(v).forEach(look); } };
-  look(MISSIONS); look(DAYS); assert.ok(heard.size > 550, String(heard.size));
+  look(MISSIONS); look(DAYS); 
+  for (const d of Object.values(DAYS).flat()) for (const a of d.acts || []) if (a[2]?.startsWith('t-')) { assert.ok(!heard.has(a[2])); heard.set(a[2], a[1]); }
+  assert.equal(heard.size, Object.values(INDEX).flat().length);
+  for (const [week, sizes] of Object.entries(INDEX)) { const file = new URL(`src/english/packs/${week}.bin`, root), data = readFileSync(file); assert.equal(statSync(file).size, sizes.reduce((a, b) => a + b, 0)); let at = 0; for (const size of sizes) { assert.ok(data.subarray(at, at + 3).toString() === 'ID3' || data[at] === 255, week); at += size; } }
 });
 
 test('the Telegram bot only points to the page, keeps nothing, and leaves the rest to the shop', () => {

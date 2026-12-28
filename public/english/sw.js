@@ -11,7 +11,8 @@ self.addEventListener('message', event => {
     const store = await caches.open(STORE), wanted = new Set(files.map(f => new URL(f, self.location.origin).href));
     const kept = new Set((await store.keys()).map(r => r.url)), missing = [...wanted].filter(url => !kept.has(url));
     let failed = 0;
-    for (let i = 0; i < missing.length; i += 6) {
+    // If the server is busy it stops at once and goes on from there a little later.
+    for (let i = 0; i < missing.length && !failed; i += 6) {
       await Promise.all(missing.slice(i, i + 6).map(async url => {
         try { const res = await fetch(url); if (!res.ok) throw new Error(); await store.put(url, res); } catch { failed += 1; }
       }));

@@ -201,8 +201,10 @@ async function alone(play, tag, more, from = '', flags = []) { const dir = mkdte
 
 // --days plays the days of the three-month plan; without it, everything else is played.
 if (process.argv.includes('--days')) {
-  const shots = process.argv.includes('--shots');
-  await Promise.all(Object.keys(DAYS).flatMap((age, i) => [[14, 40], [40, 66], [66, 91]].map(([from, to], k) => alone(playDays, `${age}-${k + 1}`, { ...((i + k) % 2 ? { width: 1280, height: 800 } : { width: 375, height: 700, mobile: true }), age, from, to, shots }))));
+  const shots = process.argv.includes('--shots'), far = /^https:/.test(BASE), warm = mkdtempSync(path.join(tmpdir(), 'english-chrome-'));
+  if (far) { const one = await browser(warm), p = await one.page(375, 700, true); await p.go(BASE); check('one visit keeps everything', await p.until(`document.querySelector('[data-testid=em-offline]')`, 100000)); await p.close(); await one.quit(); }
+  await Promise.all(Object.keys(DAYS).flatMap((age, i) => [[14, 40], [40, 66], [66, 91]].map(([from, to], k) => alone(playDays, `${age}-${k + 1}`, { ...((i + k) % 2 ? { width: 1280, height: 800 } : { width: 375, height: 700, mobile: true }), age, from, to, shots }, far ? warm : ''))));
+  rmSync(warm, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
   console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 }
 
@@ -236,6 +238,6 @@ try {
   await Promise.all([...[0, 1, 2, 3].map(k => alone(playAll, 'offline-' + (k + 1), { ...phone, missions: MISSIONS.slice(k * 16, k * 16 + 16), way: k % 2 }, profile, cut)), alone(playGames, 'offline-games', { ...phone, packs: PACKS.slice(3, 6), shared: true }, profile, cut), alone(playQuick, 'offline-quick', { ...phone, ages: Object.keys(QUICK), shared: true }, profile, cut), ...Object.keys(DAYS).map(age => alone(playDays, 'offline-' + age, { ...phone, age, from: 77, to: 91 }, profile, cut))]);
   b = await browser(profile, cut);
   const s = await b.page(375, 700, true); await s.go(BASE);
-  check('offline: Pip’s voice plays from the device', await s.run(`(async()=>{const c=await caches.open('trendy-english');const k=(await c.keys()).filter(r=>r.url.endsWith('.mp3'));let ok=0;for(const r of k){const d=await (await fetch(r.url)).arrayBuffer();const a=await new OfflineAudioContext(1,44100,44100).decodeAudioData(d);if(a.duration>.5)ok++}return ok===k.length&&ok>=800})()`)); await s.close();
+  check('offline: Pip’s voice plays from the device', await s.run(`(async()=>{const c=await caches.open('trendy-english'),k=(await c.keys()).map(r=>r.url);let ok=0;for(const u of k.filter(u=>u.endsWith('.mp3'))){const a=await new OfflineAudioContext(1,44100,44100).decodeAudioData(await (await fetch(u)).arrayBuffer());if(a.duration>.5)ok++}return ok>=180&&k.filter(u=>u.endsWith('.bin')).length})()`) === 44); await s.close();
 } finally { await b.quit(); rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
 console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

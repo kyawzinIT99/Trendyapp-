@@ -227,7 +227,8 @@ function EnglishMissions() {
   useEffect(() => {
     loadColoringFonts().catch(() => {}); tallyOnce('english.open'); if (ASKED.get('from') === 'telegram') tallyOnce('english.telegram');
     if (APP || !('serviceWorker' in navigator) || !import.meta.env.PROD) return undefined;
-    const heard = e => { if (e.data?.ready) setOffline(true); };
+    let tries = 0, later = 0;
+    const heard = e => { if (e.data?.ready) setOffline(true); else if (e.data && tries < 5) { tries += 1; later = setTimeout(send, tries * 15000); } };
     navigator.serviceWorker.addEventListener('message', heard);
     // After the page is up, every picture and sound is kept on the device, so all missions work without internet.
     const send = async () => {
@@ -240,7 +241,7 @@ function EnglishMissions() {
       } catch { /* Without it the page simply needs internet. */ }
     };
     const timer = setTimeout(send, 2500);
-    return () => { clearTimeout(timer); navigator.serviceWorker.removeEventListener('message', heard); };
+    return () => { clearTimeout(timer); clearTimeout(later); navigator.serviceWorker.removeEventListener('message', heard); };
   }, []);
 
   // The day is ticked when its mission, word round or real-life task is finished.

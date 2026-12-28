@@ -30,6 +30,10 @@ export function addEnglish(flow, ownerChat) {
   const rows = w.nodes.find(n => n.name === WELCOME).parameters.inlineKeyboard.rows;
   if (!JSON.stringify(rows).includes('/english/')) rows.push(button('🐥 English Missions, ages 5 to 18', 'https://trendyshop.app/english/?from=telegram'));
   const agent = w.nodes.find(n => n.name === 'Trendy Sales & Feedback Agent').parameters.options;
+  // Short answers are the rule in the shop. English learning gets a full answer, like the list of books.
+  const list = '(see rule 9: the full list of titles always comes first)', more = ', or asks about learning English (see ENGLISH MISSIONS: always name the exact activities that fit the child, then a small plan)';
+  if (!agent.systemMessage.includes(list)) throw new Error('The rule about short answers has changed');
+  if (!agent.systemMessage.includes(list + more)) agent.systemMessage = agent.systemMessage.replace(list, () => list + more);
   agent.systemMessage = agent.systemMessage.split('\n\nENGLISH MISSIONS')[0] + '\n\n' + KNOWS;
   return { name: w.name, nodes: w.nodes, connections: w.connections, settings: w.settings };
 }

@@ -117,12 +117,43 @@ export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, o
     : (activeTrack ? `with ${activeTrack.en}` : 'silently');
 
   return (
-    <section className="bs-voice" aria-label="Birthday soundtrack and family voice">
-      <div className="bs-label">
-        {tr('bd_soundtrack')} <small>({SOUNDTRACKS.length} styles)</small>
-      </div>
+    <section className="bs-voice" aria-label="Family voice and birthday soundtrack">
       {!supported ? <p className="bs-note">Audio unavailable here. Open Birthday Studio in Chrome or Safari to export with sound.</p> : (
         <>
+          <div className="bs-family" id="family-voice" data-testid="bs-family-voice">
+            <h2><Mic size={24} aria-hidden="true" /> {tr('bd_family_voice')}</h2>
+            <p>{tr('bd_voice_hint')}</p>
+            <div className="bs-voice-actions">
+              {phase === 'idle' && (
+                <>
+                  {canRecord && <button className="bs-btn bs-btn-primary" type="button" disabled={locked} onClick={record}>
+                    <Mic size={20} /> {voice ? tr('bd_record_again') : tr('bd_record')}
+                  </button>}
+                  <button className="bs-btn bs-btn-secondary" type="button" disabled={locked} onClick={() => fileInput.current.click()}>
+                    <Upload size={18} /> {voice ? tr('bd_replace_file') : tr('bd_choose_audio')}
+                  </button>
+                  <input ref={fileInput} type="file" hidden aria-label="Audio file" accept="audio/*,.m4a,.wav,.mp3,.ogg,.webm" onChange={event => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (file) prepare(begin('processing'), file);
+                  }} />
+                </>
+              )}
+              {phase === 'recording' && <button className="bs-btn bs-stop" type="button" onClick={() => stop(session.current)}>
+                <Square size={14} fill="currentColor" /> Stop · {elapsed} / {limit}s
+              </button>}
+              {phase === 'asking' && <button className="bs-btn bs-btn-secondary" type="button" onClick={() => finish(session.current)}>Cancel microphone request</button>}
+              {phase === 'processing' && <p role="status">Preparing your greeting…</p>}
+            </div>
+            {voice && phase === 'idle' && <div className="bs-meta">
+              <span>{voice.duration.toFixed(1)}s · Included in video</span>
+              <button type="button" className="bs-link" disabled={locked} onClick={() => { setError(''); onChange(null); }}>{tr('bd_remove_voice')}</button>
+            </div>}
+            {error && <p className="bs-error" role="alert">{error}</p>}
+            <p>{tr('bd_voice_privacy')}</p>
+          </div>
+
+          <h2>{tr('bd_soundtrack')}</h2>
           <div className="bs-tracks" role="group" aria-label="Birthday soundtrack">
             {SOUNDTRACKS.map(track => {
               const vipLocked = !isClub && !isBirthdayTrackFree(track.id);
@@ -166,41 +197,11 @@ export function VoiceGreeting({ voice, trackId, onTrack, mixMusic, onMixMusic, o
           )}
           {voice && !mixMusic && <p role="status">{tr('bd_family_voice_only')}</p>}
 
-          <div className="bs-label">{tr('bd_family_voice')} <small>({tr('bd_optional')})</small></div>
-          <p>{tr('bd_voice_hint')}</p>
-          <div className="bs-voice-actions">
-            {phase === 'idle' && (
-              <>
-                {canRecord && <button className="bs-btn bs-btn-primary" type="button" disabled={locked} onClick={record}>
-                  <Mic size={16} /> {voice ? tr('bd_record_again') : tr('bd_record')}
-                </button>}
-                <button className="bs-btn bs-btn-secondary" type="button" disabled={locked} onClick={() => fileInput.current.click()}>
-                  <Upload size={16} /> {voice ? tr('bd_replace_file') : tr('bd_choose_audio')}
-                </button>
-                <input ref={fileInput} type="file" hidden aria-label="Audio file" accept="audio/*,.m4a,.wav,.mp3,.ogg,.webm" onChange={event => {
-                  const file = event.target.files?.[0];
-                  event.target.value = '';
-                  if (file) prepare(begin('processing'), file);
-                }} />
-              </>
-            )}
-            {phase === 'recording' && <button className="bs-btn bs-stop" type="button" onClick={() => stop(session.current)}>
-              <Square size={14} fill="currentColor" /> Stop · {elapsed} / {limit}s
-            </button>}
-            {phase === 'asking' && <button className="bs-btn bs-btn-secondary" type="button" onClick={() => finish(session.current)}>Cancel microphone request</button>}
-            {phase === 'processing' && <p role="status">Preparing your greeting…</p>}
-          </div>
-          {voice && phase === 'idle' && <div className="bs-meta">
-            <span>{voice.duration.toFixed(1)}s · Included in video</span>
-            <button type="button" className="bs-link" disabled={locked} onClick={() => { setError(''); onChange(null); }}>{tr('bd_remove_voice')}</button>
-          </div>}
           {phase === 'idle' && (
             <button className="bs-btn bs-btn-secondary" disabled={locked} type="button" onClick={onPreview}>
               ▶ Preview card {previewLabel}
             </button>
           )}
-          {error && <p className="bs-error" role="alert">{error}</p>}
-          <p>{tr('bd_voice_privacy')}</p>
         </>
       )}
     </section>

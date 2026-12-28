@@ -192,6 +192,7 @@ export function buildModel(value) {
     kicker,
     name,
     ageLine,
+    ageNumber: age ? (language === 'my' ? toMyanmarDigits(age) : String(age)) : '',
     greeting: greeting || DEFAULT_WISH[language],
     footer: 'Trendy Birthday Studio',
   };

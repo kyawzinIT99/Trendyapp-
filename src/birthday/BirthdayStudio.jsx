@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Film, PencilLine, Send } from 'lucide-react';
+import { Camera, Check, Download, Film, ImagePlus, Mic, PencilLine, Send, Share2, Sparkles } from 'lucide-react';
 import VideoJoinerModal from '../video/VideoJoinerModal.jsx';
 import ClubGateBanner from '../components/ClubGateBanner.jsx';
 import { isBirthdaySceneFree, useClubAccess } from '../services/clubAccess.js';
@@ -16,6 +16,8 @@ import {
 } from './template.js';
 import { FRAMES, PALETTES, SCENES, hashSeed, resolveStyle } from './themes.js';
 import { PNG_TIME, computeLayout, drawFrame, loadFonts } from './renderer.js';
+import { DesignPicker, PaperPicker } from './DesignPicker.jsx';
+import pipUrl from './pip-party.webp?url';
 import { VoiceGreeting } from './VoiceGreeting.jsx';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
@@ -109,6 +111,8 @@ export default function BirthdayStudio() {
   const mixedUrlRef = useRef(null);
 
   const canvasRef = useRef(null);
+  const nameRef = useRef(null);
+  const [askName, setAskName] = useState(false);
   const photoInputRef = useRef(null);
   const clockRef = useRef({ start: performance.now(), pausedAt: PNG_TIME, cover: true });
   const exportingRef = useRef(false);
@@ -466,6 +470,16 @@ export default function BirthdayStudio() {
   const rendering = exportState.status === 'rendering';
   const editsLocked = rendering;
   const comboCount = SCENES.length * PALETTES.length * FRAMES.length;
+  const nameMissing = fieldErrors.name === 'required';
+  // Without a name the save buttons stay alive and lead to the name box.
+  const withName = (action) => () => {
+    if (!nameMissing) return action();
+    setAskName(true);
+    nameRef.current?.focus({ preventScroll: true });
+    nameRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return undefined;
+  };
+  const saveOff = !fontsReady || voiceBusy || (!validation.ok && !nameMissing);
   const uiLang = readStudioLang('en');
   const tr = (k, v) => tStudio(uiLang, k, v);
 
@@ -491,7 +505,112 @@ export default function BirthdayStudio() {
           )}
       </header>
 
+      <nav className="bs-modes" aria-label="Birthday Studio">
+        <span className="bs-mode is-active" aria-current="page"><Sparkles size={19} /> {tr('bdn_make')}</span>
+        <button
+          type="button"
+          className="bs-mode bs-mode-join"
+          data-testid="bs-join-video-btn"
+          title={tr('bdn_join_note')}
+          disabled={voiceBusy || rendering}
+          onClick={() => setJoinerOpen(true)}
+        >
+          <Film size={19} /> {tr('bdn_join')}
+        </button>
+      </nav>
+
       <main className="bs-main">
+        <section className="bs-who" aria-label={tr('bdn_who')}>
+          <div className="bs-who-head">
+            <h2>{tr('bdn_who')}</h2>
+            <img src={pipUrl} alt="" width="76" height="73" />
+          </div>
+          <div className="bs-row">
+          <label className="bs-field">
+            <span className="bs-label">{tr('bd_name')} <em>*</em></span>
+            <input
+              ref={nameRef}
+              type="text"
+              value={name}
+              onChange={(e) => { setName(e.target.value); setAskName(false); }}
+              placeholder={tr('bd_name_ph')}
+              autoComplete="off"
+              enterKeyHint="next"
+              disabled={editsLocked}
+              aria-invalid={(askName && nameMissing) || (name.length > 0 && Boolean(fieldErrors.name))}
+            />
+            <span className="bs-meta">
+              {name.length > 0 && fieldErrors.name
+                ? <b className="bs-error">{(language === 'my' ? ERROR_TEXT_MY : ERROR_TEXT_EN)[fieldErrors.name]}</b>
+                : askName && nameMissing ? <b className="bs-error" role="alert" data-testid="bs-name-required-hint">{tr('bdn_need')}</b> : <span />}
+              <span className={nameCount > LIMITS.nameMaxGraphemes ? 'bs-error' : ''}>{nameCount}/{LIMITS.nameMaxGraphemes}</span>
+            </span>
+          </label>
+
+            <label className="bs-field bs-age">
+              <span className="bs-label">{tr('bd_age')} <small>({tr('bd_optional')})</small></span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={age}
+                onChange={(e) => setAge(e.target.value.slice(0, 3))}
+                placeholder="—"
+                disabled={editsLocked}
+                aria-invalid={Boolean(fieldErrors.age)}
+              />
+              {fieldErrors.age && <b className="bs-error">{(language === 'my' ? ERROR_TEXT_MY : ERROR_TEXT_EN).invalid_age}</b>}
+            </label>
+          </div>
+          <div className="bs-photo-row">
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoPick}
+              disabled={editsLocked}
+              hidden
+            />
+            {photo ? (
+              <div className="bs-photo-active">
+                <img src={photo.url} alt="Selected portrait" className="bs-photo-thumb" />
+                <span>{tr('bdn_photo_on')}</span>
+                <button type="button" className="bs-link" onClick={clearPhoto} disabled={editsLocked}>{tr('bdn_remove')}</button>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="bs-photo-btn"
+                  onClick={() => takePhoto(usePhoto)}
+                  disabled={editsLocked}
+                  data-testid="birthday-take-photo"
+                >
+                  <Camera size={18} /> {tr('cam_take')}
+                </button>
+                <button
+                  type="button"
+                  className="bs-photo-btn"
+                  onClick={() => photoInputRef.current?.click()}
+                  disabled={editsLocked}
+                >
+                  <ImagePlus size={18} /> {tr('bdn_photo')}
+                </button>
+              </>
+            )}
+          </div>
+          {voiceSupported && mp4Support !== false && (
+            <button
+              type="button"
+              className="bs-voice-jump"
+              data-testid="bs-voice-jump"
+              disabled={rendering}
+              onClick={() => document.getElementById('family-voice')?.scrollIntoView({ block: 'center', behavior: 'smooth' })}
+            >
+              {voice ? <Check size={20} /> : <Mic size={20} />} {voice ? `${tr('bd_family_voice')} · ${voice.duration.toFixed(0)}s` : tr('bdn_voice')}
+            </button>
+          )}
+        </section>
+
         <section className="bs-preview-wrap" aria-label="Preview">
           <div
             className="bs-preview"
@@ -523,42 +642,33 @@ export default function BirthdayStudio() {
             ))}
           </div>
           <p className="bs-theme-note">
-            {style.scene.emoji} {style.scene.label.en} · {style.frame.label} · 0–5s name · 5–24s wish · 24–30s final
+            {style.scene.emoji} {style.scene.label.en} · {style.frame.label}
           </p>
         </section>
 
         <section className="bs-style-box" aria-label="Choose style">
           <div className="bs-style-head">
-            <span className="bs-label">{tr('bd_design')} <small>({comboCount} combos)</small></span>
+            <h2>{tr('bd_design')}</h2>
             <button type="button" className="bs-shuffle" onClick={shuffleDesign} disabled={editsLocked}>
               🎲 {tr('bd_shuffle')}
             </button>
           </div>
 
-          <div className="bs-scenes" role="radiogroup" aria-label="Theme scene">
-            {SCENES.map((s) => {
-              const vipLocked = !isClub && !isBirthdaySceneFree(s.id);
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={sceneId === s.id}
-                  data-scene={s.id}
-                  className={`bs-scene ${sceneId === s.id ? 'is-active' : ''}`}
-                  onClick={() => (vipLocked ? setVipFeature(`${s.label.en} Birthday Theme`) : setSceneId(s.id))}
-                  disabled={editsLocked}
-                >
-                  {vipLocked && <em className="bs-vip-pill">VIP</em>}
-                  <span className="bs-scene-emoji" aria-hidden="true">{s.emoji}</span>
-                  <span className="bs-scene-en">{language === 'my' ? s.label.my : s.label.en}</span>
-                  {language !== 'en' && <span className="bs-scene-my">{language === 'my' ? s.label.en : s.label.my}</span>}
-                </button>
-              );
-            })}
-          </div>
+          <DesignPicker
+            layout={layout}
+            paletteId={paletteId}
+            frameId={frameId}
+            photoImg={photo?.img || null}
+            sceneId={sceneId}
+            language={language}
+            isClub={isClub}
+            disabled={editsLocked}
+            onPick={setSceneId}
+            onLocked={(s) => setVipFeature(`${s.label.en} Birthday Theme`)}
+          />
 
           <div className="bs-style-sub">
+            <h3>{tr('bdn_colour')}</h3>
             <div className="bs-swatches" role="radiogroup" aria-label="Color mood">
               {PALETTES.map((p) => (
                 <button
@@ -577,118 +687,22 @@ export default function BirthdayStudio() {
               ))}
             </div>
 
-            <div className="bs-frames" role="radiogroup" aria-label="Card frame">
-              {FRAMES.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={frameId === f.id}
-                  data-frame={f.id}
-                  className={`bs-frame-pill ${frameId === f.id ? 'is-active' : ''}`}
-                  onClick={() => setFrameId(f.id)}
-                  disabled={editsLocked}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
+            <h3>{tr('bdn_paper')}</h3>
+            <PaperPicker
+              value={previewValue}
+              fontsReady={fontsReady}
+              sceneId={sceneId}
+              paletteId={paletteId}
+              photoImg={photo?.img || null}
+              frameId={frameId}
+              disabled={editsLocked}
+              onPick={setFrameId}
+            />
           </div>
 
-          <div className="bs-photo-row">
-            <input
-              ref={photoInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoPick}
-              disabled={editsLocked}
-              hidden
-            />
-            {photo ? (
-              <div className="bs-photo-active">
-                <img src={photo.url} alt="Selected portrait" className="bs-photo-thumb" />
-                <span>Photo added (on your phone only)</span>
-                <button type="button" className="bs-link" onClick={clearPhoto} disabled={editsLocked}>Remove</button>
-              </div>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="bs-photo-btn"
-                  onClick={() => takePhoto(usePhoto)}
-                  disabled={editsLocked}
-                  data-testid="birthday-take-photo"
-                >
-                  📷 {tr('cam_take')}
-                </button>
-                <button
-                  type="button"
-                  className="bs-photo-btn"
-                  onClick={() => photoInputRef.current?.click()}
-                  disabled={editsLocked}
-                >
-                  🖼️ {tr('bd_photo_add')}
-                </button>
-              </>
-            )}
-          </div>
         </section>
 
-        <section className="bs-form" aria-label="Edit card">
-          <label className="bs-field">
-            <span className="bs-label">{tr('bd_name')} <em>*</em></span>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={tr('bd_name_ph')}
-              autoComplete="off"
-              enterKeyHint="next"
-              disabled={editsLocked}
-              aria-invalid={name.length > 0 && Boolean(fieldErrors.name)}
-            />
-            <span className="bs-meta">
-              {name.length > 0 && fieldErrors.name
-                ? <b className="bs-error">{(language === 'my' ? ERROR_TEXT_MY : ERROR_TEXT_EN)[fieldErrors.name]}</b>
-                : <span />}
-              <span className={nameCount > LIMITS.nameMaxGraphemes ? 'bs-error' : ''}>{nameCount}/{LIMITS.nameMaxGraphemes}</span>
-            </span>
-          </label>
-
-          <div className="bs-row">
-            <label className="bs-field bs-age">
-              <span className="bs-label">{tr('bd_age')} <small>({tr('bd_optional')})</small></span>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={age}
-                onChange={(e) => setAge(e.target.value.slice(0, 3))}
-                placeholder="—"
-                disabled={editsLocked}
-                aria-invalid={Boolean(fieldErrors.age)}
-              />
-              {fieldErrors.age && <b className="bs-error">{(language === 'my' ? ERROR_TEXT_MY : ERROR_TEXT_EN).invalid_age}</b>}
-            </label>
-            <div className="bs-field bs-lang">
-              <span className="bs-label">{tr('bd_language')}</span>
-              <div className="bs-segment" role="radiogroup" aria-label="Language">
-                {LANG_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={language === opt.id}
-                    className={language === opt.id ? 'is-active' : ''}
-                    onClick={() => chooseLanguage(opt.id)}
-                    disabled={editsLocked}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
+        <section className="bs-form" aria-label={tr('bd_greeting')}>
           <div className="bs-field bs-greeting-card">
             <div className="bs-greeting-head">
               <span className="bs-label">{tr('bd_greeting')} <small>({tr('bd_optional')})</small></span>
@@ -749,6 +763,25 @@ export default function BirthdayStudio() {
               </span>
             </span>
           </div>
+
+          <div className="bs-field bs-lang">
+            <span className="bs-label">{tr('bd_language')}</span>
+            <div className="bs-segment" role="radiogroup" aria-label="Language">
+              {LANG_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={language === opt.id}
+                  className={language === opt.id ? 'is-active' : ''}
+                  onClick={() => chooseLanguage(opt.id)}
+                  disabled={editsLocked}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </section>
 
         {voiceSupported !== null && (
@@ -773,22 +806,7 @@ export default function BirthdayStudio() {
         )}
 
         <section className="bs-actions" aria-label="Download">
-          {fieldErrors.name === 'required' && (
-            <p className="bs-note" role="status" data-testid="bs-name-required-hint">
-              {language === 'my'
-                ? `${isClub ? '🌟 Club VIP ဖွင့်ပြီးပါပြီ! ' : ''}နာမည်ထည့်ပြီးမှ PNG နှင့် 30s ဗီဒီယို ထုတ်နိုင်ပါမည်။`
-                : `${isClub ? '🌟 Club VIP active! ' : ''}Type a birthday name above to enable your PNG & 30s MP4 video.`}
-            </p>
-          )}
-          <div className="bs-ready-actions">
-            <button type="button" className="bs-btn bs-btn-secondary" onClick={downloadPng} disabled={!canExport || pngBusy || rendering}>
-              {pngBusy ? '…' : tr('bd_dl_png')} <span className="bs-free">FREE</span>
-            </button>
-            <button type="button" className="bs-btn bs-btn-secondary" onClick={sharePng} disabled={!canExport || pngBusy || rendering} data-testid="bs-share-png">
-              {tr('bd_share_card')}
-            </button>
-          </div>
-
+          <h2>{tr('bdn_save')}</h2>
           {mp4Support === false && (
             <p className="bs-note">
               {language === 'my'
@@ -801,14 +819,14 @@ export default function BirthdayStudio() {
             <button
               type="button"
               className="bs-btn bs-btn-primary"
-              onClick={() => (isClub ? startExport() : setVipFeature('30s HD MP4 Video Export'))}
-              disabled={!canExport || rendering || mp4Support !== true || voiceSupported === null}
+              onClick={withName(() => (isClub ? startExport() : setVipFeature('30s HD MP4 Video Export')))}
+              disabled={saveOff || rendering || mp4Support !== true || voiceSupported === null}
             >
               {rendering
                 ? `${tr('bd_rendering')} ${Math.round((exportState.progress || 0) * 100)}%`
                 : (
                   <>
-                    <span>{tr('bd_create_mp4')}</span>
+                    <Film size={20} /> <span>{tr('bd_create_mp4')}</span>
                     {!isClub && <span className="bs-vip-inline">CLUB VIP</span>}
                   </>
                 )}
@@ -848,23 +866,23 @@ export default function BirthdayStudio() {
                   {tr('share')}
                 </button>
               </div>
+              <button type="button" className="bs-btn bs-btn-join" data-testid="bs-join-card-btn" onClick={() => setJoinerOpen(true)}>
+                <Film size={18} /> {tr('bdn_join_card')}
+              </button>
               <button type="button" className="bs-link" onClick={startExport} disabled={!canExport}>Render again after edits</button>
             </div>
           )}
 
-          <button
-            type="button"
-            className="bs-btn bs-btn-secondary"
-            data-testid="bs-join-video-btn"
-            disabled={voiceBusy || rendering}
-            onClick={() => setJoinerOpen(true)}
-          >
-            <Film size={16} />
-            {exportState.status === 'ready' && exportState.blob
-              ? (language === 'my' ? 'နောက်ထပ် ဗီဒီယို ၁ ခုနဲ့ ဆက်မည်' : 'Join this card with another video')
-              : (language === 'my' ? 'ဗီဒီယို ၂ ခု ဆက်မည်' : 'Join 2 videos into 1 MP4')}
-          </button>
+          <div className="bs-ready-actions">
+            <button type="button" className="bs-btn bs-btn-secondary" onClick={withName(downloadPng)} disabled={saveOff || pngBusy || rendering}>
+              <Download size={18} /> {pngBusy ? '…' : tr('bd_dl_png')} <span className="bs-free">FREE</span>
+            </button>
+            <button type="button" className="bs-btn bs-btn-secondary" onClick={withName(sharePng)} disabled={saveOff || pngBusy || rendering} data-testid="bs-share-png">
+              <Share2 size={18} /> {tr('bd_share_card')}
+            </button>
+          </div>
 
+          <h3 className="bs-more">{tr('bdn_more')}</h3>
           {/* The name and age go along in this tab only, never in the address. */}
           <a
             className="bs-btn bs-btn-secondary"

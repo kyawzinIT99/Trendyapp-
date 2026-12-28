@@ -13,11 +13,6 @@ const ORDERED = [...SCENES].sort((a, b) => Number(isBirthdaySceneFree(b.id)) - N
  */
 function useSmallCards(jobs, width, height) {
   const root = useRef(null);
-  const urls = useRef(new Map());
-  useEffect(() => {
-    const made = urls.current;
-    return () => { made.forEach((url) => URL.revokeObjectURL(url)); made.clear(); };
-  }, []);
   useEffect(() => {
     if (!jobs.length) return undefined;
     const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -26,28 +21,21 @@ function useSmallCards(jobs, width, height) {
     const small = canvas(width, height);
     const out = small.getContext('2d', { alpha: false });
     out.imageSmoothingQuality = 'high';
-    let stopped = false;
     let timer;
     const next = (i) => {
       const job = jobs[i];
       drawFrame(ctx, PNG_TIME, job.layout, { style: job.style, seed: 20261211, photoImg: job.photoImg });
       out.drawImage(stage, ...job.crop, 0, 0, width, height);
-      small.toBlob((blob) => {
-        if (stopped) return;
-        const target = root.current?.querySelector(`img[data-small="${job.id}"]`);
-        if (target && blob) {
-          const before = urls.current.get(job.id);
-          const url = URL.createObjectURL(blob);
-          urls.current.set(job.id, url);
-          target.src = url;
-          target.dataset.ready = '1';
-          if (before) URL.revokeObjectURL(before);
-        }
-        if (i + 1 < jobs.length) timer = setTimeout(next, 4, i + 1);
-      }, 'image/jpeg', 0.9);
+      // Not toBlob: it waits for an idle moment, and the moving preview above leaves none.
+      const target = root.current?.querySelector(`img[data-small="${job.id}"]`);
+      if (target) {
+        target.src = small.toDataURL('image/jpeg', 0.9);
+        target.dataset.ready = '1';
+      }
+      if (i + 1 < jobs.length) timer = setTimeout(next, 4, i + 1);
     };
     timer = setTimeout(next, 220, 0);
-    return () => { stopped = true; clearTimeout(timer); };
+    return () => clearTimeout(timer);
   }, [jobs, width, height]);
   return root;
 }

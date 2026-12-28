@@ -1,6 +1,6 @@
 // Canvas renderer shared by the live preview, the PNG download and every MP4 frame.
 // One code path means the three outputs always show identical text and layout.
-import { INK, artFor, drawCentrePiece, drawScene, mix, setPipImage, star } from './party.js';
+import { INK, artFor, drawCentrePiece, drawScene, mix, partyHat, setPipImage, star } from './party.js';
 import { STAGE, TIMELINE, layerOpacity, layerOffsetY, hasMyanmar } from './template.js';
 import { resolveStyle } from './themes.js';
 import outfitUrl from './fonts/Outfit-Variable.ttf?url';
@@ -186,7 +186,7 @@ export function computeLayout(ctx, model, style = resolveStyle(), hasPhoto = fal
     : model.kicker.join('\n');
   const twoLine = !hasMyanmar(title);
 
-  const titleBlock = (y, height, maxSize) => fitBlock(ctx, title, {
+  const titleBlock = (y, height, maxSize, words = title) => fitBlock(ctx, words, {
     box: { x: 66, y, width: W - 132, height }, weight: 900, maxSize, minSize: 26, maxLines: 2, kind: 'title', lineHeightFactor: 0.98,
   });
   const nameBlock = (y, height, maxSize) => fitBlock(ctx, model.name, {
@@ -206,31 +206,35 @@ export function computeLayout(ctx, model, style = resolveStyle(), hasPhoto = fal
     box: { x: panel.x + 44, y: panel.y + 40, width: panel.width - 88, height: panel.height - 72 }, weight: 700, maxSize, minSize: 22, maxLines: 10, kind: 'wish', color: wishColor,
   });
 
-  const revealName = nameBlock(420, 170, 104);
+  // With a photo, the birthday person is the star: the picture takes the big place in the
+  // middle and the name ribbon sits across its lower edge.
+  const P = hasPhoto;
+  const oneLine = P && twoLine ? title.replace('\n', ' ') : title;
+  const revealName = P ? nameBlock(884, 150, 100) : nameBlock(420, 170, 104);
   const revealPill = agePill(1064);
-  const greetingName = nameBlock(64, 150, 78);
-  const greetingPanel = { x: 48, y: 452, width: W - 96, height: 560, radius: 40 };
+  const greetingName = P ? nameBlock(356, 130, 78) : nameBlock(64, 150, 78);
+  const greetingPanel = { x: 48, y: P ? 552 : 452, width: W - 96, height: P ? 468 : 560, radius: 40 };
   const greetingPill = agePill(greetingPanel.y - 28);
-  const holdName = nameBlock(300, 150, 104);
+  const holdName = P ? nameBlock(610, 140, 92) : nameBlock(300, 150, 104);
   const holdPanel = { x: 48, y: 806, width: W - 96, height: 272, radius: 36 };
   const holdPill = agePill(holdPanel.y - 28);
 
   const hero = (y, r) => ({ x: cx, y, r, photo: hasPhoto, number: model.ageNumber || '' });
   const layers = {
     reveal: {
-      blocks: [titleBlock(110, 270, twoLine ? 142 : 76), revealName, revealPill].filter(Boolean),
-      ribbon: ribbonFor(revealName), panels: [], hero: hero(830, 190),
+      blocks: [P ? titleBlock(60, 220, twoLine ? 122 : 70) : titleBlock(110, 270, twoLine ? 142 : 76), revealName, revealPill].filter(Boolean),
+      ribbon: ribbonFor(revealName), panels: [], hero: P ? hero(612, 246) : hero(830, 190),
     },
     greeting: {
       blocks: [greetingName, wish(greetingPanel, 60), greetingPill].filter(Boolean),
-      ribbon: ribbonFor(greetingName), panels: [greetingPanel], hero: hero(326, 92),
+      ribbon: ribbonFor(greetingName), panels: [greetingPanel], hero: P ? hero(202, 146) : hero(326, 92),
     },
     hold: {
       blocks: [
-        titleBlock(66, 224, twoLine ? 122 : 66), holdName, wish(holdPanel, 44), holdPill,
+        P ? titleBlock(38, 112, twoLine ? 84 : 48, oneLine) : titleBlock(66, 224, twoLine ? 122 : 66), holdName, wish(holdPanel, 44), holdPill,
         model.footer ? fitBlock(ctx, model.footer, { box: { x: 160, y: 1094, width: W - 320, height: 34 }, weight: 700, maxSize: 20, minSize: 16, maxLines: 1, kind: 'footer', color: '#ffffff' }) : null,
       ].filter(Boolean),
-      ribbon: ribbonFor(holdName), panels: [holdPanel], hero: hero(618, 136),
+      ribbon: ribbonFor(holdName), panels: [holdPanel], hero: P ? hero(396, 224) : hero(618, 136),
     },
   };
 
@@ -421,6 +425,17 @@ function drawNumber(ctx, text, x, y, r, fill, t) {
 function drawPhoto(ctx, { x, y, r }, img, art, t) {
   ctx.save();
   ctx.translate(x, y);
+  // In the video the picture bounces in; afterwards it sways very gently.
+  const k = Math.min(1, Math.max(0, (t - 0.55) / 0.9));
+  const pop = t < 5 ? Math.max(0.001, 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2) : 1;
+  ctx.scale(pop, pop);
+  // Stars and dots circle the birthday person.
+  for (let i = 0; i < 16; i += 1) {
+    const a = (i * Math.PI) / 8 + t * 0.22;
+    const R = r * (1.35 + Math.sin(t * 2.2 + i * 2) * 0.03);
+    if (i % 2) star(ctx, Math.cos(a) * R, Math.sin(a) * R, r * 0.085, art.pop[i % art.pop.length], a, 4.5);
+    else { ctx.beginPath(); ctx.arc(Math.cos(a) * R, Math.sin(a) * R, r * 0.035, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); }
+  }
   // A turning flower edge around the picture.
   const petals = 14;
   const edge = (R) => {
@@ -438,9 +453,14 @@ function drawPhoto(ctx, { x, y, r }, img, art, t) {
   const iw = img.naturalWidth || img.width;
   const ih = img.naturalHeight || img.height;
   const side = Math.min(iw, ih);
-  ctx.drawImage(img, (iw - side) / 2, (ih - side) / 2, side, side, -r + 10, -r + 10, r * 2 - 20, r * 2 - 20);
+  // Faces sit in the upper part of tall photos, so the crop leans up. A slow zoom keeps it alive.
+  const zoom = 1.04 + Math.sin(t * 0.45) * 0.04;
+  ctx.scale(zoom, zoom);
+  ctx.drawImage(img, (iw - side) / 2, (ih - side) * 0.3, side, side, -r + 10, -r + 10, r * 2 - 20, r * 2 - 20);
   ctx.restore();
   ctx.beginPath(); ctx.arc(0, 0, r - 10, 0, Math.PI * 2); ctx.lineWidth = 5; ctx.stroke();
+  // The party hat sits on the frame, never on the photo itself.
+  partyHat(ctx, -r * 0.74, -r * 0.8, r / 260, -0.74 + Math.sin(t * 2) * 0.04, art.pop[0], art.pop[3]);
   ctx.restore();
 }
 
@@ -448,7 +468,12 @@ function drawHero(ctx, h, photoImg, style, art, t) {
   const fill = style.palette?.colors ? art.pop[0] : '#ffc93c';
   if (h.photo && photoImg) {
     drawPhoto(ctx, h, photoImg, art, t);
-    if (h.number) drawNumber(ctx, h.number, h.x + h.r * 1.02, h.y + h.r * 0.68, h.r * 0.42, fill, t);
+    if (h.number) {
+      // Longer ages are drawn smaller, so the number never covers the face.
+      const size = h.r * [0.44, 0.33, 0.25][Math.min(h.number.length, 3) - 1];
+      const half = size * (h.number.length > 1 ? 1.75 : 1);
+      drawNumber(ctx, h.number, Math.min(h.x + h.r * 0.98, STAGE.width - 22 - half), h.y + h.r * 0.68, size, fill, t);
+    }
   } else if (h.number) {
     drawNumber(ctx, h.number, h.x, h.y, h.r, fill, t);
     [[-1.62, -0.5, 0.17], [1.62, -0.62, 0.2], [-1.5, 0.62, 0.13], [1.52, 0.56, 0.14]].forEach(([dx, dy, k], i) => star(ctx, h.x + dx * h.r, h.y + dy * h.r + Math.sin(t * 2 + i) * 5, h.r * k, art.pop[i % art.pop.length], Math.sin(t + i) * 0.3, 5));

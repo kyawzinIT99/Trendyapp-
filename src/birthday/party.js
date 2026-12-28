@@ -161,6 +161,15 @@ const lantern = (g, x, y, s, fill, sway = 0) => at(g, x, y, s, sway * 0.1, () =>
   shape(g, () => { g.moveTo(-14, -62); g.quadraticCurveTo(-24, 0, -12, 56); g.moveTo(14, -62); g.quadraticCurveTo(24, 0, 12, 56); }, null, 4, 'rgba(120,40,10,.45)');
   oval(g, 0, 58, 36, 9, '#ffe9a6', 5);
 });
+export const partyHat = (g, x, y, s, rot, a, b) => at(g, x, y, s, rot, () => {
+  const cone = () => { g.moveTo(-50, 0); g.lineTo(0, -128); g.lineTo(50, 0); g.quadraticCurveTo(0, 22, -50, 0); g.closePath(); };
+  shape(g, cone, a, 0);
+  g.save(); g.beginPath(); cone(); g.clip();
+  [-20, -62, -104].forEach((q) => shape(g, () => { g.moveTo(-70, q + 22); g.lineTo(70, q - 22); }, null, 15, b));
+  g.restore();
+  shape(g, cone, null, 7);
+  oval(g, 0, -132, 19, 19, '#ffffff', 6);
+});
 const trophy = (g, x, y, s) => at(g, x, y, s, 0, () => {
   [-1, 1].forEach((k) => shape(g, () => g.ellipse(k * 62, -46, 30, 34, 0, 0, TAU), null, 22));
   [-1, 1].forEach((k) => shape(g, () => g.ellipse(k * 62, -46, 30, 34, 0, 0, TAU), null, 10, '#f0a11b'));

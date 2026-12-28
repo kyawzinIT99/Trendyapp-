@@ -9,6 +9,7 @@ import { MISSIONS, nextStep } from '../src/english/missions.js';
 import { wordsOf } from '../src/english/progress.js';
 import { PACKS } from '../src/english/words.js';
 import { QUICK } from '../src/english/quick.js';
+import { STORIES } from '../src/english/stories.js';
 
 const BASE = process.argv[2] || 'http://127.0.0.1:4179/english/', OUT = process.argv[3] || path.join(tmpdir(), 'english-e2e');
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -92,6 +93,11 @@ async function playQuick(b, tag, { width, height, mobile, ages, shots = false, s
   try {
     for (const age of ages) {
       await p.go(BASE + '?age=' + age); await p.press(`[data-testid=em-${age}]`); await fits(age);
+      { const story = STORIES[age]; await p.press('[data-testid=em-q-story]'); await n('[data-testid=em-story]');
+        for (let i = 0; i < 4; i += 1) { await p.until(`[...document.querySelectorAll('.em-play img')].every(x=>x.complete&&x.naturalWidth)&&document.querySelector('.em-panel h2').textContent===${JSON.stringify(story.scenes[i].text)}`); await fits('story ' + i); if (shots && i === 3) await p.shot(`${tag}-${age}-story`); await p.press('[data-testid=em-next]'); }
+        await p.press('.em-order [data-at="3"]'); if (await p.run(`!!document.querySelector('.em-order .is-right')`)) bad.push('the story order took a wrong picture'); for (let i = 0; i < 4; i += 1) { await p.press(`.em-order [data-at="${i}"]`); await fits('order'); if (shots && i === 1) await p.shot(`${tag}-${age}-order`); } await p.press('[data-testid=em-next]');
+        for (const q of story.asks) { await p.until(`document.querySelector('.em-panel h2').textContent===${JSON.stringify(q.ask)}`); await p.press('.em-game :is(.em-pics, .em-options) button:not([data-right])'); if (await p.run(`!!document.querySelector('[data-testid=em-next]')`)) bad.push('the story took a wrong answer'); await fits('question'); if (shots && q === story.asks[0]) await p.shot(`${tag}-${age}-ask`); await p.press('.em-game [data-right]'); await p.press('[data-testid=em-next]'); }
+        if (!await n('[data-testid=em-home]')) bad.push('the story did not finish'); await p.press('[data-testid=em-home]'); await p.until(`!document.querySelector('.em-play')`); }
       for (const g of QUICK[age]) {
         await p.press(`[data-testid=em-q-${g.id}]`); await n('[data-testid=em-quick]');
         for (let i = 0; i < 6; i += 1) {
@@ -104,7 +110,7 @@ async function playQuick(b, tag, { width, height, mobile, ages, shots = false, s
         }
         if (!await n('[data-testid=em-home]')) bad.push(g.id + ' did not finish'); await p.press('[data-testid=em-home]'); await p.until(`!document.querySelector('.em-play')`);
       }
-      if (!shared && (await p.run(`JSON.parse(localStorage.getItem('trendy:english:v1')).games['quick-${age}'].length`)) !== 3) bad.push(age + ' was not kept');
+      if (!shared && (await p.run(`JSON.parse(localStorage.getItem('trendy:english:v1')).games['quick-${age}'].length`)) !== 4) bad.push(age + ' was not kept');
     }
     check(`${tag}: quick games for ${ages.join(', ')}`, !bad.length, bad.join('; ')); check(`${tag}: no errors in the quick games`, !p.errors.length, p.errors.slice(0, 3).join(' | '));
   } catch (e) { check(`${tag}: quick games finished`, false, e.message + ' ' + bad + p.errors.slice(0, 2)); await p.shot(tag + '-stopped').catch(() => {}); }
@@ -124,7 +130,10 @@ async function playGames(b, tag, { width, height, mobile, packs, shots = false, 
         for (const c of cards) await p.press(`.em-cards button:nth-child(${c})`); if (shots && pack === packs[0] && w === pack.words[2]) await p.shot(`${tag}-pairs-open`); await p.until(`document.querySelectorAll('.em-cards .is-right').length>=${(pack.words.indexOf(w) + 1) * 2}||!document.querySelector('.em-cards')`, 3000); } await finish('pairs');
       await start('spell'); for (let i = 0; i < 4; i += 1) { const word = await p.run(`(()=>{const u=document.querySelector('.is-spell .em-art img').src;return u.split('/').pop().replace('.webp','')})()`), w = pack.words.find(x => x.art === word); for (const c of w.word.replace(' ', '')) { await p.press(`.em-letters [data-letter="${c}"]:not(:disabled)`); await sleep(25); } await p.press('[data-testid=em-next]'); await sleep(60); } await finish('spell');
       await start('jigsaw'); for (let i = 0; i < 2; i += 1) { for (let to = 0; to < 9; to += 1) { const from = await p.run(`[...document.querySelectorAll('.em-jigsaw button')].findIndex(b=>+b.dataset.piece===${to})`); if (from !== to) { await p.press(`.em-jigsaw button:nth-child(${from + 1})`); await p.press(`.em-jigsaw button:nth-child(${to + 1})`); await sleep(25); } } if (shots && pack === packs[0] && !i) await p.shot(`${tag}-jigsaw-whole`); await p.press('.em-options [data-right]'); await p.press('[data-testid=em-next]'); await sleep(60); } await finish('jigsaw');
-      if (!shared && (await p.run(`JSON.parse(localStorage.getItem('trendy:english:v1')).games.${pack.id}.length`)) !== 5) bad.push(pack.id + ' was not kept'); await p.press('.em-close'); await p.until(`!document.querySelector('.em-play')`);
+      await start('search'); for (const w of pack.words) { const word = w.word.replace(' ', ''), ends = await p.run(`(()=>{const g=[...document.querySelectorAll('.em-grid button')].map(b=>b.textContent),w=${JSON.stringify(word)};for(let c=0;c<100;c++)for(const d of [1,10]){const e=c+d*(w.length-1);if(e<100&&(d===10||Math.floor(c/10)===Math.floor(e/10))&&[...w].every((l,n)=>g[c+d*n]===l))return [c,e]}})()`);
+        if (w === pack.words[0]) { await p.press(`.em-grid [data-c="${ends[0]}"]`); await p.press(`.em-grid [data-c="${ends[0] ? 0 : 99}"]`); if (await p.run(`!!document.querySelector('.em-find .is-right')`)) bad.push('search took a wrong word'); }
+        for (const c of ends) await p.press(`.em-grid [data-c="${c}"]`); await sleep(25); if (shots && pack === packs[0] && w === pack.words[2]) await p.shot(`${tag}-search`); } await p.press('[data-testid=em-next]'); await finish('search');
+      if (!shared && (await p.run(`JSON.parse(localStorage.getItem('trendy:english:v1')).games.${pack.id}.length`)) !== 6) bad.push(pack.id + ' was not kept'); await p.press('.em-close'); await p.until(`!document.querySelector('.em-play')`);
     }
     check(`${tag}: word games ${packs.map(x => x.name).join(', ')}`, !bad.length, bad.join('; ')); bad.length = 0;
     if (week) {
@@ -170,6 +179,6 @@ try {
   const o = await b.page(375, 700, true); check('the internet is really off', await o.run(`fetch('https://trendyshop.app/').then(()=>false,()=>true)`)); await o.close();
   await Promise.all([playAll(b, 'offline', { ...phone, missions: MISSIONS.slice(0, 5) }), playAll(b, 'offline-2', { ...phone, missions: MISSIONS.slice(5, 11), way: 1 }), playAll(b, 'offline-3', { ...phone, missions: MISSIONS.slice(11) }), playGames(b, 'offline-games', { ...phone, packs: PACKS.slice(3, 6), shared: true }), playQuick(b, 'offline-quick', { ...phone, ages: Object.keys(QUICK), shared: true })]);
   const s = await b.page(375, 700, true); await s.go(BASE);
-  check('offline: Pip’s voice plays from the device', await s.run(`(async()=>{const c=await caches.open('trendy-english');const k=(await c.keys()).filter(r=>r.url.endsWith('.mp3'));let ok=0;for(const r of k){const d=await (await fetch(r.url)).arrayBuffer();const a=await new OfflineAudioContext(1,44100,44100).decodeAudioData(d);if(a.duration>.5)ok++}return ok===k.length&&ok>=140})()`)); await s.close();
+  check('offline: Pip’s voice plays from the device', await s.run(`(async()=>{const c=await caches.open('trendy-english');const k=(await c.keys()).filter(r=>r.url.endsWith('.mp3'));let ok=0;for(const r of k){const d=await (await fetch(r.url)).arrayBuffer();const a=await new OfflineAudioContext(1,44100,44100).decodeAudioData(d);if(a.duration>.5)ok++}return ok===k.length&&ok>=160})()`)); await s.close();
 } finally { await b.quit(); rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
 console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Ear, HelpCircle, Layers, Puzzle, RotateCcw, Type, Volume2, X } from 'lucide-react';
+import { ArrowRight, Check, Ear, HelpCircle, Layers, Puzzle, RotateCcw, Search as Lens, Type, Volume2, X } from 'lucide-react';
 import { tally } from '../report.js';
 import { shuffled } from './progress.js';
 import { cheer, hush, speak, wake } from './sound.js';
-import { GAMES, letters, others, pairCards, pieces, quiz } from './words.js';
+import { GAMES, letters, others, pairCards, pieces, quiz, SIZE, wordSearch } from './words.js';
 import happy from './pip-happy.svg';
 import surprised from './pip-surprised.svg';
 import talking from './pip-talking.svg';
 import wellDone from './pip-well-done.svg';
 
 const painted = id => `../painted/${id}.webp`;
-const ICONS = { listen: Ear, pairs: Layers, jigsaw: Puzzle, spell: Type, riddle: HelpCircle };
+const ICONS = { listen: Ear, pairs: Layers, jigsaw: Puzzle, spell: Type, riddle: HelpCircle, search: Lens };
 export const Pic = ({ w }) => <img src={painted(w.art)} alt="" width="360" height="360" draggable="false" />;
 export const Hear = ({ w, big }) => <button type="button" className={big ? 'em-hear is-big' : 'em-hear'} onClick={() => { wake(); speak(w.voice); }}><Volume2 size={big ? 34 : 20} aria-hidden="true" /> Hear Pip</button>;
 
@@ -76,7 +76,24 @@ function Jigsaw({ words, onStep, onEnd }) {
       {named && <button type="button" ref={next} className="em-main" data-testid="em-next" onClick={forward}>Next <ArrowRight size={22} aria-hidden="true" /></button>}</div></section>;
 }
 
-const PLAY = { listen: Find, riddle: Find, pairs: Pairs, spell: Spell, jigsaw: Jigsaw };
+// Tap the first letter of a word, then its last letter.
+function WordSearch({ words, onStep, onEnd }) {
+  const { grid, spots } = useMemo(() => wordSearch(words), [words]), [from, setFrom] = useState(-1), [found, setFound] = useState([]), [no, setNo] = useState(false), all = found.length === words.length, key = w => w.word.replace(' ', '');
+  const lit = new Set(found.flatMap(w => spots[key(w)]));
+  function tap(c) {
+    if (from < 0) { setNo(false); setFrom(c); return; }
+    setFrom(-1); if (c === from) return;
+    const w = words.find(x => { const s = spots[key(x)]; return !found.includes(x) && ((s[0] === from && s.at(-1) === c) || (s[0] === c && s.at(-1) === from)); });
+    if (!w) { setNo(true); return; }
+    setNo(false); speak(w.voice); setFound([...found, w]); onStep((found.length + 1) / words.length);
+  }
+  return <section className="em-panel em-game is-search"><div><p className="em-how" role="status">{all ? 'You found them all!' : no ? 'Not a word yet. Try again.' : from < 0 ? 'Tap the first letter of a word.' : 'Now tap its last letter.'}</p>
+    <div className="em-grid" style={{ '--n': SIZE }}>{grid.map((l, c) => <button key={c} type="button" data-c={c} aria-label={`${l}, row ${Math.floor(c / SIZE) + 1}, column ${c % SIZE + 1}`} aria-pressed={from === c} className={from === c ? 'is-from' : lit.has(c) ? 'is-lit' : ''} onClick={() => tap(c)}>{l}</button>)}</div></div>
+    <div><div className="em-find">{words.map(w => <button key={w.word} type="button" className={found.includes(w) ? 'is-right' : ''} onClick={() => speak(w.voice)}><Pic w={w} /><b>{w.word}</b>{found.includes(w) && <Check size={20} aria-label="found" />}</button>)}</div>
+      {all && <button type="button" className="em-main" data-testid="em-next" onClick={onEnd}>Next <ArrowRight size={22} aria-hidden="true" /></button>}</div></section>;
+}
+
+const PLAY = { listen: Find, riddle: Find, pairs: Pairs, spell: Spell, jigsaw: Jigsaw, search: WordSearch };
 // First the board, where every picture says its name. Then the games.
 export default function WordGames({ pack, played, onClose, onPlayed }) {
   const [game, setGame] = useState(''), [run, setRun] = useState(0), [bar, setBar] = useState(0), [over, setOver] = useState(false), [said, setSaid] = useState('');

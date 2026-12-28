@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { QUICK } from '../src/english/quick.js';
-import { GAMES, letters, PACKS, pairCards, pieces, quiz } from '../src/english/words.js';
+import { STORIES } from '../src/english/stories.js';
+import { GAMES, letters, PACKS, pairCards, pieces, quiz, SIZE, wordSearch } from '../src/english/words.js';
 import { AGES, DAYS, MISSIONS, nextStep, onSpot, POTS, stepsLeft, wordsKnown } from '../src/english/missions.js';
 import { dayDone, firstWrong, planOf, rememberRound, sentence, shuffled, wordsOf } from '../src/english/progress.js';
 
@@ -91,7 +92,7 @@ test('the Telegram bot only points to the page, keeps nothing, and leaves the re
 });
 
 test('word games: every word has its picture, voice and riddle, and every game can be finished', () => {
-  const all = PACKS.flatMap(p => p.words); assert.equal(all.length, 48); assert.equal(new Set(all.map(w => w.word)).size, 48); assert.equal(new Set(all.map(w => w.art)).size, 48); assert.equal(GAMES.length, 5);
+  const all = PACKS.flatMap(p => p.words); assert.equal(all.length, 48); assert.equal(new Set(all.map(w => w.word)).size, 48); assert.equal(new Set(all.map(w => w.art)).size, 48); assert.equal(GAMES.length, 6);
   for (const w of all) { assert.ok(here(`public/painted/${w.art}.webp`), w.art); assert.ok(here(`src/english/voice/${w.voice}.mp3`), w.voice); assert.ok(w.says.toLowerCase().endsWith(w.word)); assert.ok(w.riddle && !w.riddle.toLowerCase().includes(w.word), w.word); }
   for (const p of PACKS) for (let i = 0; i < 40; i += 1) {
     const q = quiz(p.words, shuffled); assert.equal(q.length, 6); for (const one of q) { assert.equal(new Set(one.options.map(o => o.word)).size, 4); assert.ok(one.options.some(o => o.word === one.word) && !one.options.some(o => o.word === one.not)); }
@@ -110,5 +111,21 @@ test('quick games: three for each age, all with a picture, one right answer and 
     if (a.id === 'a5') for (const i of games[1].items) { assert.equal(new Set(i.words).size, 4); for (const w of i.words) assert.ok(words.has(w), w); }
     else for (const i of games[1].items) { assert.equal(i.text.split(' ').filter(w => w.replace(/[.,?!]/g, '') === i.wrong).length, 1, i.text); assert.notEqual(i.wrong, i.right); assert.ok(i.why); }
     for (const i of games[2].items) { voice(i.voice); assert.equal(i.wrong.length, a.id === 'a5' ? 0 : 2); for (const [line, why] of i.wrong) assert.ok(line !== i.line && why); }
+  }
+});
+
+test('word search: every word is in the square once, in line, and can be found', () => {
+  for (const p of PACKS) for (let i = 0; i < 60; i += 1) {
+    const { grid, spots } = wordSearch(p.words); assert.equal(grid.length, SIZE * SIZE); assert.ok(grid.every(l => /^[a-z]$/.test(l)));
+    const lines = Array.from({ length: SIZE }, (_, n) => [grid.slice(n * SIZE, (n + 1) * SIZE).join(''), grid.filter((_, c) => c % SIZE === n).join('')]).flat();
+    for (const w of p.words) { const word = w.word.replace(' ', ''); assert.equal(spots[word].map(c => grid[c]).join(''), word); assert.equal(lines.reduce((n, l) => n + l.split(word).length - 1, 0), 1, word); }
+  }
+});
+test('stories: one for each age, with pictures, Pip’s voice, and one right answer', () => {
+  const pic = a => assert.ok(here(`public/painted/${a}.webp`), a), voice = v => assert.ok(here(`src/english/voice/${v}.mp3`), v); voice('order');
+  for (const a of AGES) {
+    const s = STORIES[a.id]; assert.equal(s.scenes.length, 4); assert.equal(new Set(s.scenes.map(x => x.art)).size, 4); assert.ok(s.title && s.asks.length >= 2);
+    for (const x of s.scenes) { pic(x.art); voice(x.voice); }
+    for (const q of s.asks) if (q.pics) { assert.equal(new Set(q.pics).size, 3); q.pics.forEach(pic); voice(q.voice); } else { assert.equal(q.options.length, 3); assert.ok(!q.options[0][1]); for (const o of q.options.slice(1)) assert.ok(o[1], o[0]); }
   }
 });

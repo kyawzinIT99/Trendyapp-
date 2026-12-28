@@ -149,7 +149,7 @@ button.em-light { padding: 0; } .em-stage button.em-light { display: block; }
 .em-words-board button[aria-pressed=true] { background: var(--tone); }
 .em-words-board img, .is-four img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; } .em-words-board b { display: block; padding-top: 7px; }
 .em-words-board img { aspect-ratio: 1.25; }
-.em-game-list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.em-game-list { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
 .em-game-list button { position: relative; display: grid; justify-items: center; gap: 4px; min-height: 76px; padding: 10px 4px; border: 0; border-radius: 16px; background: var(--jade); color: #fff; font-size: 17px; font-weight: 750; }
 .em-game-list button svg + svg { position: absolute; top: 7px; right: 7px; }
 .em-hear.is-big { min-height: 72px; padding: 0 28px; font-size: 24px; background: var(--tone); }
@@ -170,9 +170,17 @@ button.em-light { padding: 0; } .em-stage button.em-light { display: block; }
 .em > .em-lead { margin: 4px auto 0; color: var(--soft); font-size: 18px; }
 @media (min-width: 701px) and (max-width: 1000px) { .em-list { grid-template-columns: 1fr 1fr; } }
 
-.em-packs.is-three { grid-template-columns: repeat(3, 1fr); }
 .em-yesno { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .em-yesno button { display: grid; justify-items: center; gap: 2px; padding: 14px; border: 3px solid var(--ink); border-radius: 20px; font-size: 24px; font-weight: 800; }
 .em-yesno .is-yes { background: #c9f0e1; } .em-yesno .is-no { background: #ffe3dc; }
 .em-fix { display: flex; flex-wrap: wrap; gap: 8px; } .em-fix button { min-height: 52px; padding: 6px 14px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: inherit; font-size: 23px; font-weight: 750; opacity: 1; } .em-fix .is-right { border-color: var(--jade); background: #c9f0e1; } .em-fix .is-wrong { background: #ffe3dc; }
 .em-forward { position: sticky; bottom: 18px; z-index: 2; margin: 18px auto 0; }
-@media (max-width: 700px) { .em-packs.is-three { gap: 9px; } .em-packs.is-three strong { padding-inline: 9px; font-size: clamp(14px, 4.2vw, 18px); } .em-packs.is-three small { padding-inline: 9px; } .em-packs.is-three button { border-radius: 17px; } .em-fix button { font-size: 20px; min-height: 48px; padding-inline: 11px; } }
+@media (max-width: 700px) { .em-fix button { font-size: 20px; min-height: 48px; padding-inline: 11px; } }
+.em-order button { position: relative; } .em-order b { position: absolute; top: 8px; left: 8px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--jade); color: #fff; font-size: 22px; }
+.em-pics.is-three { grid-template-columns: repeat(3, 1fr); } .em-pics.is-three button { padding: 0; } .em-pics.is-three img { display: block; width: 100%; height: auto; }
+.em-options .is-right { border-color: var(--jade); background: #c9f0e1; opacity: 1; }
+.is-search { grid-template-columns: minmax(0, 1.25fr) 1fr; align-items: start; } .em-panel .em-how { margin-bottom: 10px; font-size: 19px; font-weight: 750; }
+.em-grid { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 2px; } .em-grid button { min-width: 0; aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; background: #eef3f2; color: inherit; font-size: clamp(17px, 2.6vw, 25px); font-weight: 750; }
+.em-grid .is-from { background: var(--ink); color: #fff; } .em-grid .is-lit { background: var(--tone); }
+.em-find { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; } .em-find button { position: relative; padding: 0 0 6px; overflow: hidden; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: inherit; font-size: 17px; } .em-find img { display: block; width: 100%; height: auto; aspect-ratio: 1.7; object-fit: cover; } .em-find b { display: block; padding-top: 4px; }
+.em-find .is-right { border-color: var(--jade); background: #c9f0e1; } .em-find svg { position: absolute; top: 6px; right: 6px; padding: 2px; border-radius: 50%; background: var(--jade); color: #fff; } .is-search .em-main { margin-top: 14px; }
+@media (max-width: 700px) { .is-search { grid-template-columns: 1fr; } .em-stage.is-games:has(.is-search) .em-panel { padding: 14px 10px; } .em-grid button { font-size: clamp(16px, 5.2vw, 22px); border-radius: 6px; } .em-find { grid-template-columns: repeat(3, 1fr); gap: 6px; } .em-find button { font-size: clamp(11px, 3.5vw, 15px); } }

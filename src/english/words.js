@@ -35,7 +35,7 @@ export const PACKS = [
     ['baker', 'town-bakery', 'A baker', 'I make bread every morning.', 'cupcakes'], ['tent', 'cafe-tent', 'A tent', 'Sleep inside me when you go camping.']] },
 ].map(p => ({ ...p, words: p.words.map(([word, art, says, riddle, not]) => ({ word, art, says, riddle, not, voice: 'w-' + word.replace(' ', '-') })) }));
 
-export const GAMES = [['listen', 'Listen'], ['pairs', 'Pairs'], ['jigsaw', 'Jigsaw'], ['spell', 'Spell'], ['riddle', 'Riddles']];
+export const GAMES = [['listen', 'Listen'], ['pairs', 'Pairs'], ['jigsaw', 'Jigsaw'], ['spell', 'Spell'], ['riddle', 'Riddles'], ['search', 'Word search']];
 
 // Other words for a question. `not` is a word whose picture would also be a fair answer.
 export const others = (words, w, n, mix) => mix(words.filter(o => o !== w && o.word !== w.not)).slice(0, n);
@@ -53,4 +53,22 @@ export function pieces(mix) {
   const home = [0, 1, 2, 3, 4, 5, 6, 7, 8];
   for (let i = 0; i < 20; i += 1) { const p = mix(home); if (p.filter((n, at) => n !== at).length > 5) return p; }
   return [8, 0, 1, 2, 3, 4, 5, 6, 7];
+}
+// A square of letters with every word across or down. The letters between are consonants, so no other word appears by accident.
+export const SIZE = 10;
+export function wordSearch(words, random = Math.random) {
+  const pick = n => Math.floor(random() * n), list = words.map(w => w.word.replace(' ', '')).sort((a, b) => b.length - a.length);
+  for (;;) {
+    const grid = Array(SIZE * SIZE).fill(''), spots = {};
+    const ok = list.every(word => {
+      for (let i = 0; i < 300; i += 1) {
+        const down = pick(2), a = pick(SIZE - word.length + 1), b = pick(SIZE), cells = [...word].map((_, n) => (down ? (a + n) * SIZE + b : b * SIZE + a + n));
+        if (cells.every((c, n) => !grid[c] || grid[c] === word[n]) && !Object.values(spots).some(s => cells.every(c => s.includes(c)))) { cells.forEach((c, n) => { grid[c] = word[n]; }); spots[word] = cells; return true; }
+      }
+      return false;
+    });
+    if (!ok) continue;
+    const full = grid.map(c => c || 'bcdfghjklmnprstvwz'[pick(18)]), lines = Array.from({ length: SIZE }, (_, n) => full.slice(n * SIZE, n * SIZE + SIZE).join('') + ' ' + full.filter((_, c) => c % SIZE === n).join('')).join(' ');
+    if (list.every(word => lines.split(word).length === 2)) return { grid: full, spots };
+  }
 }

@@ -11,6 +11,8 @@ import { cheer, hush, SOUND_FILES, speak, wake } from './sound.js';
 import WordGames from './games.jsx';
 import Quick from './quick.jsx';
 import { QUICK } from './quick.js';
+import Story from './story.jsx';
+import { STORIES } from './stories.js';
 import { GAMES, PACKS } from './words.js';
 import happy from './pip-happy.svg';
 import hello from './pip-hello.svg';
@@ -215,7 +217,7 @@ function Week({ age, progress, onStart, onAgain }) {
 function EnglishMissions() {
   const [progress, setProgress] = useState(readProgress);
   const [age, setAge] = useState(() => [missionOf(ASKED.get('m'))?.age, ASKED.get('age'), progress.age].find(a => AGES.some(x => x.id === a)) || 'a5');
-  const [playing, setPlaying] = useState(null), [again, setAgain] = useState(false), [doing, setDoing] = useState(null), [pack, setPack] = useState(null), [quick, setQuick] = useState(null), [offline, setOffline] = useState(APP), asked = missionOf(ASKED.get('m'));
+  const [playing, setPlaying] = useState(null), [again, setAgain] = useState(false), [doing, setDoing] = useState(null), [pack, setPack] = useState(null), [quick, setQuick] = useState(null), [story, setStory] = useState(null), [offline, setOffline] = useState(APP), asked = missionOf(ASKED.get('m'));
   const words = wordsKnown(progress.done), list = MISSIONS.filter(m => m.age === age), band = AGES.find(a => a.id === age);
   const keep = change => { const now = readProgress(), n = { ...now, ...change(now) }; saveProgress(n); setProgress(old => ({ ...n, done: [...new Set([...old.done, ...n.done])] })); };
 
@@ -228,7 +230,7 @@ function EnglishMissions() {
     const send = async () => {
       try {
         await navigator.serviceWorker.register('./sw.js');
-        const { active } = await navigator.serviceWorker.ready, arts = new Set([...MISSIONS.flatMap(m => [m.art, ...m.steps.flatMap(s => [s.art, ...(s.pics ? s.options.map(o => o[0]) : [])])]), ...PACKS.flatMap(k => k.words.map(w => w.art)), ...Object.values(QUICK).flat().flatMap(g => [g.art, ...g.items.map(i => i.art)]), ...Object.values(DAYS).flat().flatMap(d => [d.art, ...(d.acts || []).map(a => a[0])])].filter(Boolean));
+        const { active } = await navigator.serviceWorker.ready, arts = new Set([...MISSIONS.flatMap(m => [m.art, ...m.steps.flatMap(s => [s.art, ...(s.pics ? s.options.map(o => o[0]) : [])])]), ...PACKS.flatMap(k => k.words.map(w => w.art)), ...Object.values(STORIES).flatMap(s => [...s.scenes.map(x => x.art), ...s.asks.flatMap(q => q.pics || [])]), ...Object.values(QUICK).flat().flatMap(g => [g.art, ...g.items.map(i => i.art)]), ...Object.values(DAYS).flat().flatMap(d => [d.art, ...(d.acts || []).map(a => a[0])])].filter(Boolean));
         const page = new URL('./', location.href).href, icons = ['../favicon.ico', '../favicon.svg'], own = performance.getEntriesByType('resource').map(r => r.name).filter(u => u.startsWith(location.origin) && !u.endsWith('/sw.js'));
         const code = [...document.querySelectorAll('script[src], link[rel=stylesheet], link[rel=modulepreload]')].map(e => e.src || e.href);
         active.postMessage({ files: [...new Set([page, ...own, ...code, ...[...icons, happy, hello, standing, surprised, talking, wellDone, ...SOUND_FILES, ...[...arts].map(painted), ...MISSIONS.flatMap(m => m.steps.filter(s => s.k === 'paint').map(s => lines(s.art)))].map(u => new URL(u, page).href)])].filter(u => u.startsWith(location.origin)) });
@@ -251,11 +253,11 @@ function EnglishMissions() {
         <img src={hello} alt="Trendy Pip waving" width="300" height="300" /></div>
       <div className="em-ages" role="group" aria-label="Age">{AGES.map(a => <button key={a.id} type="button" className={'is-' + a.id} data-testid={'em-' + a.id} aria-pressed={age === a.id} onClick={() => { setAge(a.id); keep(() => ({ age: a.id })); }}><small>Age</small>{a.ages}</button>)}</div>
       <Week age={age} progress={progress} onStart={day => { wake(); if (day.mission) start(missionOf(day.mission)); else if (day.remember) setAgain(true); else setDoing(day); }} onAgain={() => keep(p => ({ plan: { ...p.plan, [age]: { d: 0, on: '' } } }))} />
-      <h2>Quick games for ages {band.ages}</h2>
-      <div className="em-packs is-three">{QUICK[age].map(g => { const done = (progress.games['quick-' + age] || []).includes(g.id); return <button key={g.id} type="button" className={'is-' + age} data-testid={'em-q-' + g.id} onClick={() => { wake(); setQuick(g); }}><img src={painted(g.art)} alt="" width="720" height="576" loading="lazy" /><strong>{g.name}</strong><small aria-label={done ? 'finished' : 'not finished yet'}><i className={done ? 'is-on' : ''} /></small></button>; })}</div>
+      <h2>A story and quick games for ages {band.ages}</h2>
+      <div className="em-packs is-quick">{[{ id: 'story', name: STORIES[age].title, art: STORIES[age].scenes[0].art }, ...QUICK[age]].map(g => { const done = (progress.games['quick-' + age] || []).includes(g.id); return <button key={g.id} type="button" className={'is-' + age} data-testid={'em-q-' + g.id} onClick={() => { wake(); if (g.id === 'story') setStory(STORIES[age]); else setQuick(g); }}><img src={painted(g.art)} alt="" width="720" height="576" loading="lazy" /><strong>{g.name}</strong><small aria-label={done ? 'finished' : 'not finished yet'}><i className={done ? 'is-on' : ''} /></small></button>; })}</div>
       <h2>Play with words</h2>
       <p className="em-lead">New to English? Start here. Tap, listen and play.</p>
-      <div className="em-packs">{PACKS.map(k => <button key={k.id} type="button" className={'is-' + k.tone} data-testid={'em-p-' + k.id} onClick={() => { wake(); setPack(k); }}><img src={painted(k.art)} alt="" width="720" height="576" loading="lazy" /><strong>{k.name}</strong><small aria-label={`${(progress.games[k.id] || []).length} of 5 games finished`}>{GAMES.map(([id]) => <i key={id} className={(progress.games[k.id] || []).includes(id) ? 'is-on' : ''} />)}</small></button>)}</div>
+      <div className="em-packs">{PACKS.map(k => <button key={k.id} type="button" className={'is-' + k.tone} data-testid={'em-p-' + k.id} onClick={() => { wake(); setPack(k); }}><img src={painted(k.art)} alt="" width="720" height="576" loading="lazy" /><strong>{k.name}</strong><small aria-label={`${(progress.games[k.id] || []).length} of 6 games finished`}>{GAMES.map(([id]) => <i key={id} className={(progress.games[k.id] || []).includes(id) ? 'is-on' : ''} />)}</small></button>)}</div>
       <h2>{band.name}</h2>
       <div className="em-list">{list.map(m => <button key={m.id} type="button" data-testid={'em-m-' + m.id} onClick={() => start(m)}>
         <img src={painted(m.art)} alt="" width="720" height="720" loading="lazy" /><span><strong>{m.title}</strong><small>{m.about}</small></span>{progress.done.includes(m.id) && <i><Check size={18} aria-hidden="true" /> Done</i>}</button>)}</div>
@@ -267,6 +269,7 @@ function EnglishMissions() {
     </main>
     {playing && <Player key={playing.id} mission={playing} onClose={() => setPlaying(null)} onDone={m => { keep(p => ({ done: p.done.includes(m.id) ? p.done : [...p.done, m.id] })); if (today.mission === m.id) tick(); }} onNext={() => setPlaying(after(playing))} />}
     {pack && <WordGames pack={pack} played={progress.games[pack.id] || []} onClose={() => setPack(null)} onPlayed={id => keep(p => ({ games: { ...p.games, [pack.id]: [...new Set([...(p.games[pack.id] || []), id])] } }))} />}
+    {story && <Story story={story} age={age} onClose={() => setStory(null)} onDone={() => keep(p => ({ games: { ...p.games, ['quick-' + age]: [...new Set([...(p.games['quick-' + age] || []), 'story'])] } }))} />}
     {quick && <Quick game={quick} age={age} onClose={() => setQuick(null)} onDone={() => keep(p => ({ games: { ...p.games, ['quick-' + age]: [...new Set([...(p.games['quick-' + age] || []), quick.id])] } }))} />}
     {doing && <Challenge day={doing} age={age} onClose={() => setDoing(null)} onDone={tick} />}
     {again && <Remember words={words} box={progress.box} onDone={() => { if (today.remember) tick(); }} onClose={() => setAgain(false)} onAnswer={(word, right) => keep(p => ({ box: { ...p.box, [word]: right ? (Number(p.box[word]) || 0) + 1 : 0 } }))} />}

@@ -6,7 +6,7 @@ import { loadColoringFonts } from '../coloring/pageRenderer.js';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { tally, tallyOnce } from '../report.js';
 import { AGES, DAYS, MISSIONS, missionOf, nextStep, onSpot, POTS, stepsLeft, wordsKnown } from './missions.js';
-import { dayDone, firstWrong, planOf, readProgress, rememberRound, saveProgress, sentence, shuffled, wordsOf } from './progress.js';
+import { dayDone, firstWrong, PLAN, planOf, readProgress, rememberRound, saveProgress, sentence, shuffled, wordsOf } from './progress.js';
 import { cheer, hush, SOUND_FILES, speak, wake } from './sound.js';
 import WordGames from './games.jsx';
 import Quick from './quick.jsx';
@@ -199,17 +199,17 @@ function Challenge({ day, age, onClose, onDone }) {
   </div>;
 }
 
-// The week as seven pictures. A finished day is in full colour; today's is the big one.
+// The two weeks as fourteen pictures. A finished day is in full colour; today's is the big one.
 const dayArt = day => day.mission ? missionOf(day.mission).art : day.art;
 function Week({ age, progress, onStart, onAgain }) {
-  const { d, wait } = planOf(progress.plan, age), over = d > 6, at = over ? 6 : wait ? d - 1 : d, day = DAYS[age][at], lit = over || wait, name = day.mission ? missionOf(day.mission).title : day.name;
+  const { d, wait } = planOf(progress.plan, age), over = d >= PLAN, at = over ? PLAN - 1 : wait ? d - 1 : d, day = DAYS[age][at], lit = over || wait, name = day.mission ? missionOf(day.mission).title : day.name;
   return <section className="em-week" data-testid="em-week">
     <button type="button" className={'em-art em-light em-today' + (lit ? ' is-lit' : '')} data-testid="em-today" disabled={lit} aria-label={lit ? name + ', finished' : 'Start ' + name} onClick={() => onStart(day)}>
       <img src={painted(dayArt(day))} alt="" width="720" height="720" />{!lit && <b aria-hidden="true"><Play size={34} fill="currentColor" /></b>}</button>
-    <div><h2>{over ? 'You finished the week!' : `Day ${at + 1}: ${name}`}</h2>
-      <p>{over ? 'Seven days of English, all in colour.' : wait ? `Today is in colour! Day ${d + 1} opens tomorrow.` : 'Finish it to turn the picture to full colour.'}</p>
-      <ol aria-label={`${d} of 7 days finished`}>{DAYS[age].map((one, i) => <li key={i} className={'em-light' + (i < d ? ' is-lit' : '') + (i === at && !lit ? ' is-now' : '')}><img src={painted(dayArt(one))} alt={`Day ${i + 1}${i < d ? ', finished' : ''}`} width="96" height="96" /></li>)}</ol>
-      {over ? <button type="button" className="em-plain" data-testid="em-week-again" onClick={onAgain}><RotateCcw size={19} aria-hidden="true" /> Play the week again</button>
+    <div><h2>{over ? 'You finished both weeks!' : `Day ${at + 1}: ${name}`}</h2>
+      <p>{over ? 'Fourteen days of English, all in colour.' : wait ? `${d === 7 ? 'Week 1 is' : 'Today is'} in colour! Day ${d + 1} opens tomorrow.` : 'Finish it to turn the picture to full colour.'}</p>
+      <ol aria-label={`${d} of ${PLAN} days finished`}>{DAYS[age].map((one, i) => <li key={i} className={'em-light' + (i < d ? ' is-lit' : '') + (i === at && !lit ? ' is-now' : '')}><img src={painted(dayArt(one))} alt={`Day ${i + 1}${i < d ? ', finished' : ''}`} width="96" height="96" /></li>)}</ol>
+      {over ? <button type="button" className="em-plain" data-testid="em-week-again" onClick={onAgain}><RotateCcw size={19} aria-hidden="true" /> Play both weeks again</button>
         : !wait && <button type="button" className="em-main" onClick={() => onStart(day)}>Start <ArrowRight size={22} aria-hidden="true" /></button>}</div>
   </section>;
 }
@@ -252,7 +252,7 @@ function EnglishMissions() {
         {asked && !progress.done.includes(asked.id) && <button type="button" className="em-main" data-testid="em-asked" onClick={() => start(asked)}>Start “{asked.title}” <ArrowRight size={22} aria-hidden="true" /></button>}</div>
         <img src={hello} alt="Trendy Pip waving" width="300" height="300" /></div>
       <div className="em-ages" role="group" aria-label="Age">{AGES.map(a => <button key={a.id} type="button" className={'is-' + a.id} data-testid={'em-' + a.id} aria-pressed={age === a.id} onClick={() => { setAge(a.id); keep(() => ({ age: a.id })); }}><small>Age</small>{a.ages}</button>)}</div>
-      <Week age={age} progress={progress} onStart={day => { wake(); if (day.mission) start(missionOf(day.mission)); else if (day.remember) setAgain(true); else setDoing(day); }} onAgain={() => keep(p => ({ plan: { ...p.plan, [age]: { d: 0, on: '' } } }))} />
+      <Week age={age} progress={progress} onStart={day => { wake(); if (day.mission) start(missionOf(day.mission)); else if (day.remember) setAgain(true); else if (day.story) setStory(STORIES[age]); else setDoing(day); }} onAgain={() => keep(p => ({ plan: { ...p.plan, [age]: { d: 0, on: '' } } }))} />
       <h2>A story and quick games for ages {band.ages}</h2>
       <div className="em-packs is-quick">{[{ id: 'story', name: STORIES[age].title, art: STORIES[age].scenes[0].art }, ...QUICK[age]].map(g => { const done = (progress.games['quick-' + age] || []).includes(g.id); return <button key={g.id} type="button" className={'is-' + age} data-testid={'em-q-' + g.id} onClick={() => { wake(); if (g.id === 'story') setStory(STORIES[age]); else setQuick(g); }}><img src={painted(g.art)} alt="" width="720" height="576" loading="lazy" /><strong>{g.name}</strong><small aria-label={done ? 'finished' : 'not finished yet'}><i className={done ? 'is-on' : ''} /></small></button>; })}</div>
       <h2>Play with words</h2>
@@ -269,7 +269,7 @@ function EnglishMissions() {
     </main>
     {playing && <Player key={playing.id} mission={playing} onClose={() => setPlaying(null)} onDone={m => { keep(p => ({ done: p.done.includes(m.id) ? p.done : [...p.done, m.id] })); if (today.mission === m.id) tick(); }} onNext={() => setPlaying(after(playing))} />}
     {pack && <WordGames pack={pack} played={progress.games[pack.id] || []} onClose={() => setPack(null)} onPlayed={id => keep(p => ({ games: { ...p.games, [pack.id]: [...new Set([...(p.games[pack.id] || []), id])] } }))} />}
-    {story && <Story story={story} age={age} onClose={() => setStory(null)} onDone={() => keep(p => ({ games: { ...p.games, ['quick-' + age]: [...new Set([...(p.games['quick-' + age] || []), 'story'])] } }))} />}
+    {story && <Story story={story} age={age} onClose={() => setStory(null)} onDone={() => { keep(p => ({ games: { ...p.games, ['quick-' + age]: [...new Set([...(p.games['quick-' + age] || []), 'story'])] } })); if (today.story) tick(); }} />}
     {quick && <Quick game={quick} age={age} onClose={() => setQuick(null)} onDone={() => keep(p => ({ games: { ...p.games, ['quick-' + age]: [...new Set([...(p.games['quick-' + age] || []), quick.id])] } }))} />}
     {doing && <Challenge day={doing} age={age} onClose={() => setDoing(null)} onDone={tick} />}
     {again && <Remember words={words} box={progress.box} onDone={() => { if (today.remember) tick(); }} onClose={() => setAgain(false)} onAnswer={(word, right) => keep(p => ({ box: { ...p.box, [word]: right ? (Number(p.box[word]) || 0) + 1 : 0 } }))} />}

@@ -215,7 +215,7 @@ export const MISSIONS = [
     ],
     end: 'Two days later your phone rings. “Can you start on Saturday?”', try: 'Say one strength of yours and one true example, out loud, in under 20 seconds.',
   },
-  // ---------- one more for each age, outside the week ----------
+  // ---------- for the second week ----------
   {
     id: 'thirsty-flowers', age: 'a5', title: 'The Thirsty Flowers', art: 'town-garden', about: 'In the garden',
     words: [['flower', 'It grows in the garden and smells nice.', '🌻'], ['butterfly', 'It is small, it has wings, and it flies.', '🦋'], ['cloud', 'It is in the sky, and it brings rain.', '☁️']],
@@ -277,6 +277,67 @@ export const MISSIONS = [
     ],
     end: 'Dan’s pictures get the loudest applause. He speaks for three whole minutes.', try: 'Suggest one plan to a friend today. Use “How about …ing?” and “Does that work for you?”',
   },
+  {
+    id: 'birthday-table', age: 'a5', title: 'The Birthday Table', art: 'party-table', about: 'Party words',
+    words: [['cake', 'It is sweet, and we eat it on a birthday.', '🎂'], ['candle', 'It is small and bright. Blow it out!', '🕯️'], ['present', 'You open it on your birthday.', '🎁']],
+    steps: [
+      { k: 'tap', art: 'party-table', text: 'Find the big cake!', voice: 'cake-1', spot: [.5, .58, .27, .22] },
+      { k: 'tap', art: 'party-table', text: 'Where are the candles?', voice: 'cake-2', spot: [.5, .29, .2, .11] },
+      { k: 'tap', art: 'party-table', text: 'Find the purple present!', voice: 'cake-3', spot: [.87, .65, .14, .15] },
+      { k: 'paint', art: 'party-table', text: 'Paint the table green!', voice: 'cake-4', colour: 'green', spots: [{ at: [.5, .88, .5, .09], seed: [.49, .91] }] },
+      { k: 'pick', text: 'Which picture has cakes?', voice: 'cake-5', pics: true, options: [['park-cakes', 'Three cupcakes'], ['town-train', 'A train'], ['ocean-crab', 'A crab']] },
+      { k: 'say', art: 'party-table', text: 'Happy birthday to you!', voice: 'cake-6' },
+    ],
+    end: 'The table is green, and the party can start.', try: 'Sing “Happy birthday” in English to someone, or to a toy!',
+  },
+  {
+    id: 'slow-clock', age: 'a8', title: 'The Slow Clock', art: 'cafe-clock', about: 'Telling the time',
+    words: [['half past', 'Thirty minutes after the hour.'], ['quarter past', 'Fifteen minutes after the hour.'], ['watch', 'A small clock you wear on your arm.'], ['on time', 'Not early and not late.']],
+    steps: [
+      { k: 'pick', art: 'cafe-clock', text: 'The clock in the café says four o’clock. Your watch says half past four. Your watch is right!', ask: 'What is wrong with the clock?', options: [['It is thirty minutes slow.'], ['It is fifteen minutes slow.', '“Half past” is thirty minutes after the hour.'], ['It is thirty minutes fast.', 'Four o’clock comes before half past four, so the clock is behind.']] },
+      { k: 'pick', art: 'town-train', text: 'Your train leaves at quarter past five. You need twenty minutes to walk to the station.', ask: 'When can you leave and still catch it?', options: [['At ten to five.'], ['At quarter past five.', 'That is when the train leaves! You need time to walk.'], ['At five past five.', 'Then you arrive at twenty-five past five. The train is gone.']] },
+      { k: 'build', art: 'cafe-clock', text: 'You want to be sure. Ask the waiter.', answer: 'What time does the train leave ?', extra: ['leaves'], tip: 'After “does”, use the simple word: leave.' },
+      { k: 'pick', art: 'cafe-clock', text: 'A little bird looks out of the clock. “I’m sorry! I was sleeping when the clock stopped.”', ask: 'What happened first?', options: [['The bird fell asleep.'], ['The clock stopped.', 'The bird was already sleeping when that happened.'], ['The train left.', 'Not yet! You still have time.']] },
+      { k: 'pick', art: 'cafe-clock', text: 'You help the bird. Now the clock must say half past four.', ask: 'Where does the long hand go?', options: [['To the six.'], ['To the twelve.', 'That is for “o’clock”. We need thirty minutes.'], ['To the three.', 'That is “quarter past”, only fifteen minutes.']] },
+      { k: 'say', art: 'town-train', text: 'We’re right on time!', voice: 'say-clock' },
+    ],
+    end: 'You catch the train. Far behind you, a little bird sings five times.', try: 'Three times today, look at a clock and say the time in English.',
+  },
+  {
+    id: 'noodle-stall', age: 'a11', title: 'One Night at the Noodle Stall', art: 'cozy-ramen-shop', about: 'Helping customers politely',
+    words: [['spicy', 'With a strong, hot taste, like chilli.'], ['recommend', 'To say that something is good for someone.'], ['avoid', 'To stay away from something.'], ['right away', 'Now, without waiting.']],
+    steps: [
+      { k: 'pick', art: 'cozy-ramen-shop', text: 'Chef Bo runs the best noodle stall in town. Tonight he can only whisper: “I’ve lost my voice. Could you take the orders?”', ask: 'What does he need?', options: [['Someone to talk to the customers.'], ['Someone to look for his hat.', 'It’s on his head! What can’t he do tonight?'], ['Someone to eat the noodles.', 'Nice idea! But “take the orders” means asking people what they want.']] },
+      { k: 'go', art: 'cozy-ramen-shop', text: 'The first customer looks worried. “I can’t eat anything spicy. What do you recommend?”', ask: 'What do you do?', options: [['Suggest the vegetable noodles', 'veg'], ['Check with Chef Bo first', 'check']] },
+      { id: 'veg', k: 'pick', art: 'cozy-ramen-shop', text: '“What’s in them?” asks the customer.', ask: 'Which answer helps most?', options: [['They’re made with vegetables and egg, and they aren’t spicy.'], ['It’s just food.', 'That doesn’t help someone who has to be careful.'], ['They make with vegetables.', 'The noodles don’t cook themselves! Say “they’re made with”.']], to: 'cold' },
+      { id: 'check', k: 'pick', art: 'cozy-ramen-shop', text: 'Chef Bo writes on a card: “Vegetable noodles: fine. Red soup: VERY hot!”', ask: 'What do you tell the customer?', options: [['Try the vegetable noodles, and avoid the red soup.'], ['Try the red soup.', 'Here “hot” means spicy. That is the wrong bowl!'], ['The soup is red.', 'True, but what should the customer do?']], to: 'cold' },
+      { id: 'cold', k: 'pick', art: 'cozy-ramen-shop', text: 'Another customer has waited for twenty minutes, and now her noodles are cold.', ask: 'What do you say?', options: [['I’m so sorry. I’ll bring you a hot bowl right away.'], ['It’s not my fault.', 'Maybe not, but she is still hungry. What can you do for her?'], ['You can wait again.', 'She has waited long enough. Say sorry and fix it.']] },
+      { k: 'build', art: 'cozy-ramen-shop', text: '“How was it?” Chef Bo writes at midnight.', answer: 'Everyone who tried the noodles loved them .', extra: ['which'], tip: 'Use “who” for people and “which” for things.' },
+      { k: 'say', art: 'cozy-ramen-shop', text: 'What do you recommend?', voice: 'say-noodles' },
+    ],
+    end: 'Every bowl is empty. Chef Bo writes one more word on his card: “Partners?”', try: 'Recommend a dish to someone today. Say what it’s made with.',
+  },
+  {
+    id: 'lost-backpack', age: 'a14', title: 'The Lost Backpack', art: 'future-crystal-train', about: 'Describing something you have lost',
+    words: [['lost property', 'The place where lost things are kept.'], ['proof of identity', 'Something official that shows who you are.'], ['zip', 'It opens and closes a bag or a jacket.'], ['badge', 'A small sign you fix to clothes or a bag.']],
+    steps: [
+      { k: 'pick', art: 'future-crystal-train', text: 'You are home. Your backpack is not. The website says: “Lost property is open until 6 p.m. Please bring proof of identity.”', ask: 'What should you take with you?', options: [['A card or document that shows who you are.'], ['A photo of the train.', 'They need to know who you are, not which train it was.'], ['Money for a new ticket.', 'Nothing here is about paying. What does “identity” mean?']] },
+      { k: 'talk', art: 'future-crystal-train', text: 'You reach the desk at 5:40.', who: 'Clerk', line: 'Good afternoon. What have you lost?', options: [
+        ['A backpack. I left it on the 3:20 train from Riverside.', 'What, which train and where from. They can start looking now.'],
+        ['My bag is gone! This is terrible!', 'They can hear that you are upset, but they still need the facts.'],
+        ['I have lost my bag yesterday.', 'With “yesterday”, use the past: “I lost my bag yesterday”.']] },
+      { k: 'talk', art: 'future-crystal-train', who: 'Clerk', line: 'Could you describe it for me?', options: [
+        ['It’s dark green, with a broken zip and a cat badge on the front.', 'Colour, one problem and one special thing. Nobody else’s bag is like that.'],
+        ['It’s a normal bag.', 'There are twenty “normal” bags on the shelf. What makes yours different?'],
+        ['It has the colour green.', 'We say “it’s green”. And add something special about it.']] },
+      { k: 'go', art: 'future-crystal-train', text: 'The clerk puts two dark green backpacks on the desk. Both have a cat badge!', ask: 'How do you prove which one is yours?', options: [['Say what is inside', 'inside'], ['Call the phone you left in it', 'phone']] },
+      { id: 'inside', k: 'pick', art: 'future-crystal-train', text: '“What should I find inside?” asks the clerk.', ask: 'Which answer helps most?', options: [['There should be a chemistry book and a blue lunch box in it.'], ['There are some things in it.', 'Every bag has “some things”. Name two of them.'], ['That’s private.', 'It’s your right, but then they can’t be sure that it is yours.']], to: 'thanks' },
+      { id: 'phone', k: 'pick', art: 'future-crystal-train', text: 'You borrow the desk phone and call your number. The bag on the left starts to sing.', ask: 'What do you say?', options: [['That’s mine! The one on the left.'], ['Which one is mine?', 'You know that now. Which bag is ringing?'], ['Somebody should answer that.', 'It’s your phone!']], to: 'thanks' },
+      { id: 'thanks', k: 'build', art: 'future-crystal-train', text: 'Thank the clerk. Say what almost happened.', answer: 'If you hadn’t kept it , I would have lost everything .', extra: ['didn’t'], tip: 'For a past that did not happen: “if you hadn’t kept it”.' },
+      { k: 'say', art: 'future-crystal-train', text: 'You’ve saved my day!', voice: 'say-lost' },
+    ],
+    end: 'You walk out with your backpack. The lunch box needs a very good wash.', try: 'Describe an object in your room without naming it. Can someone guess it?',
+  },
 ];
 
 // A week for each age: a mission, then three real things to do, then the words come back.
@@ -290,6 +351,14 @@ export const DAYS = {
     { mission: 'sleepy-moon' },
     { name: 'Remember day', art: 'cafe-books', remember: true },
     { name: 'Move like me!', art: 'ocean-turtle', acts: [['ocean-turtle', 'Swim like a turtle!', 'do-swim'], ['park-jump', 'Jump up high!', 'do-jump'], ['park-cheer', 'Now shout: I did it!', 'do-shout']] },
+    // Week 2
+    { mission: 'thirsty-flowers' },
+    { name: 'Count with me!', art: 'park-cakes', acts: [['park-cakes', 'Find three spoons!', 'do-spoons'], ['cool-sneaker-pop', 'Put on your shoes!', 'do-shoes'], ['party-band', 'Clap five times!', 'do-clap']] },
+    { name: 'Momo’s Day', art: 'park-balloons', story: true },
+    { name: 'Be kind', art: 'party-letter', acts: [['party-letter', 'Draw a picture for someone!', 'do-draw'], ['cafe-tent', 'Give it, and say: This is for you!', 'do-give'], ['cozy-picnic-bear', 'Give someone a big hug!', 'do-hug']] },
+    { mission: 'birthday-table' },
+    { name: 'Remember day', art: 'cafe-books', remember: true },
+    { name: 'Show time!', art: 'party-band', acts: [['char-kpop-idol', 'Sing a song!', 'do-sing'], ['ocean-crab', 'Walk like a crab!', 'do-crab'], ['party-balloons', 'Now shout: I can speak English!', 'do-speak']] },
   ],
   a8: [
     { mission: 'missing-cupcake' },
@@ -299,6 +368,14 @@ export const DAYS = {
     { mission: 'bottle-letter' },
     { name: 'Remember day', art: 'cafe-books', remember: true },
     { name: 'Teach a recipe', art: 'town-bakery', acts: [['town-bakery', 'Choose something easy to make. Say: “First, you need …”'], ['cafe-teapot', 'Explain it. Say: “Then, you …”'], ['park-cakes', 'Finish it. Say: “Last, you …” Did they understand?']] },
+    // Week 2
+    { mission: 'robot-gardener' },
+    { name: 'Weather reporter', art: 'cafe-umbrella', acts: [['cafe-umbrella', 'Look outside. Say what the weather is like now.'], ['moon-scope', 'What about tomorrow? Say: “I think it will …”'], ['char-kpop-idol', 'Now say it all again, like a TV reporter!']] },
+    { name: 'The Star That Fell', art: 'moon-scope', story: true },
+    { name: 'Open a shop', art: 'town-bakery', acts: [['town-bakery', 'Put five things on a table. Give each one a price.'], ['park-mango', 'Ask a customer: “What would you like?”'], ['party-table', 'Sell something. Say: “Here you are. Thank you!”']] },
+    { mission: 'slow-clock' },
+    { name: 'Remember day', art: 'cafe-books', remember: true },
+    { name: 'My best day', art: 'park-home', acts: [['park-home', 'Think of a great day. Where did you go?'], ['park-catch', 'Tell someone three things you did. “I went …, I saw …”'], ['party-letter', 'Draw that day. Write one sentence under it.']] },
   ],
   a11: [
     { mission: 'last-lantern' },
@@ -308,6 +385,14 @@ export const DAYS = {
     { mission: 'skate-park' },
     { name: 'Remember day', art: 'cafe-books', remember: true },
     { name: 'Two reasons why', art: 'fantasy-dragon-pagoda', acts: [['fantasy-dragon-pagoda', 'Name a film you love. Give two reasons.'], ['future-mech-dragon', 'Name one you don’t like. Give two reasons.'], ['park-catch', 'Ask someone: “Do you agree? Why?”']] },
+    // Week 2
+    { mission: 'dragon-rumour' },
+    { name: 'Sell it!', art: 'cool-sneaker-pop', acts: [['cool-sneaker-pop', 'Choose something ordinary, like a sock.'], ['char-gamer-pop', 'Make a 30-second advert. Use “the best”, “easier” and “you’ll love”.'], ['party-balloons', 'Would anyone buy it? Ask them why, or why not.']] },
+    { name: 'The Map in the Bottle', art: 'reef-bottle', story: true },
+    { name: 'House on the moon', art: 'moon-home', acts: [['moon-home', 'Invent a house on the moon and draw it.'], ['moon-rover', 'Make three rules: “You must …”, “You mustn’t …”, “You don’t have to …”'], ['moon-garden', 'Explain one rule to someone. Why does it matter?']] },
+    { mission: 'noodle-stall' },
+    { name: 'Remember day', art: 'cafe-books', remember: true },
+    { name: 'Hello, future me', art: 'bldg-future-city', acts: [['bldg-future-city', 'Imagine your life in ten years. Where will you live?'], ['future-hover-board', 'Say three things: “I’ll probably …”, “I might …”, “I won’t …”'], ['reef-chest', 'Write them down and hide the paper. Read it next year!']] },
   ],
   a14: [
     { mission: 'order-food' },
@@ -317,6 +402,14 @@ export const DAYS = {
     { mission: 'first-interview' },
     { name: 'Remember day', art: 'cafe-books', remember: true },
     { name: 'Write it politely', art: 'party-letter', acts: [['party-letter', 'Write three polite lines to a teacher or a manager.'], ['garden-robot', 'Read it out loud. Fix one thing that sounds rude or unclear.'], ['future-crystal-train', 'Read the final message again, with confidence.']] },
+    // Week 2
+    { mission: 'group-project' },
+    { name: 'One-minute expert', art: 'moon-scope', acts: [['moon-scope', 'Choose something you know well.'], ['cafe-books', 'Explain it in one minute to someone who knows nothing about it.'], ['char-chill-capybara', 'Ask what wasn’t clear. Explain that part again.']] },
+    { name: 'The Robot That Got It Wrong', art: 'bldg-future-city', story: true },
+    { name: 'Both sides', art: 'fantasy-dino-jungle', acts: [['fantasy-dino-jungle', 'Choose a question, such as “Should schools ban phones?”'], ['future-mech-dragon', 'Say yes, and argue for one minute.'], ['cozy-picnic-bear', 'Now argue for no. Which side was stronger?']] },
+    { mission: 'lost-backpack' },
+    { name: 'Remember day', art: 'cafe-books', remember: true },
+    { name: 'Plan a trip', art: 'valley-balloon', acts: [['valley-balloon', 'Choose a place you would love to visit.'], ['future-sky-train', 'Plan one day: “First we’ll …, and if it rains, we’ll …”'], ['bldg-tokyo-street', 'Present your plan. Would they come with you?']] },
   ],
 };
 

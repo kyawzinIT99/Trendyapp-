@@ -9,8 +9,8 @@ import { dayDone, firstWrong, planOf, rememberRound, sentence, shuffled, wordsOf
 
 const root = new URL('../', import.meta.url), here = p => existsSync(new URL(p, root));
 
-test('there are four missions for each age, and every picture and recording is there', () => {
-  for (const a of AGES) assert.equal(MISSIONS.filter(m => m.age === a.id).length, 4, a.id);
+test('there are five missions for each age, and every picture and recording is there', () => {
+  for (const a of AGES) assert.equal(MISSIONS.filter(m => m.age === a.id).length, 5, a.id);
   assert.equal(new Set(MISSIONS.map(m => m.id)).size, MISSIONS.length);
   for (const m of MISSIONS) {
     assert.ok(m.title && m.about && m.end && m.try && m.words.length >= 3, m.id);
@@ -32,7 +32,7 @@ test('every way through every mission reaches the end, and the bar counts it rig
     for (const to of s.k === 'go' ? s.options.map(o => o[1]) : [undefined]) walk(m, nextStep(m, at, to), [...seen, at]);
   };
   for (const m of MISSIONS) { walk(m, 0, []); assert.ok(stepsLeft(m, 0) >= 6 && stepsLeft(m, 0) <= 8, m.id + stepsLeft(m, 0)); assert.equal(m.steps.at(-1).k, 'say'); }
-  assert.equal(ways, 24);
+  assert.equal(ways, 30);
 });
 
 test('each question has one right answer, and a wrong one says why', () => {
@@ -66,19 +66,21 @@ test('the offline helper only looks after this page', () => {
   assert.match(readFileSync(new URL('src/english/main.jsx', root), 'utf8'), /register\('\.\/sw\.js'\)/);
 });
 
-test('each age has a week of seven days that opens one day at a time', () => {
+test('each age has two weeks, fourteen days, that opens one day at a time', () => {
   for (const a of AGES) {
-    const week = DAYS[a.id]; assert.equal(week.length, 7);
-    assert.deepEqual(week.filter(d => d.mission).map(d => d.mission), MISSIONS.filter(m => m.age === a.id).slice(0, 3).map(m => m.id));
+    const week = DAYS[a.id]; assert.equal(week.length, 14);
+    assert.deepEqual(week.filter(d => d.mission).map(d => d.mission), MISSIONS.filter(m => m.age === a.id).map(m => m.id));
     for (const d of week) {
-      assert.equal([d.mission, d.acts, d.remember].filter(Boolean).length, 1);
+      assert.equal([d.mission, d.acts, d.remember, d.story].filter(Boolean).length, 1);
       if (!d.mission) assert.ok(d.name && here(`public/painted/${d.art}.webp`));
+      if (d.story) assert.deepEqual([d.name, d.art], [STORIES[a.id].title, STORIES[a.id].scenes[0].art]);
       if (d.acts) assert.equal(new Set(d.acts.map(x => x[0])).size, 3);
       for (const [art, words, voice] of d.acts || []) { assert.ok(words && here(`public/painted/${art}.webp`), art); if (a.id === 'a5') assert.ok(voice && here(`src/english/voice/${voice}.mp3`), words); }
     }
+    assert.deepEqual(planOf({ [a.id]: { d: 7, on: '2026-12-31' } }, a.id, '2027-01-01'), { d: 7, wait: false }); // Someone who finished week 1 goes on to day 8.
     let plan = {};
-    for (let n = 0; n < 7; n += 1) { const date = `2027-01-0${n + 1}`; assert.deepEqual(planOf(plan, a.id, date), { d: n, wait: false }); plan = dayDone(plan, a.id, date); assert.equal(planOf(plan, a.id, date).wait, true); assert.equal(dayDone(plan, a.id, date), plan); }
-    assert.equal(planOf(plan, a.id, '2027-01-08').d, 7); assert.equal(dayDone(plan, a.id, '2027-01-08'), plan);
+    for (let n = 0; n < 14; n += 1) { const date = `2027-01-${String(n + 1).padStart(2, '0')}`; assert.deepEqual(planOf(plan, a.id, date), { d: n, wait: false }); plan = dayDone(plan, a.id, date); assert.equal(planOf(plan, a.id, date).wait, true); assert.equal(dayDone(plan, a.id, date), plan); }
+    assert.equal(planOf(plan, a.id, '2027-01-15').d, 14); assert.equal(dayDone(plan, a.id, '2027-01-15'), plan);
   }
   for (const bad of [null, { a5: 3 }, { a5: { d: 'x' } }, { a5: { d: 99 } }]) assert.deepEqual(planOf(bad, 'a5'), { d: 0, wait: false });
 });

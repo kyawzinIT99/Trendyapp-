@@ -7,41 +7,59 @@ import { PNG_TIME, computeLayout, drawFrame } from './renderer.js';
 // Free designs come first, so nobody has to hunt for them.
 const ORDERED = [...SCENES].sort((a, b) => Number(isBirthdaySceneFree(b.id)) - Number(isBirthdaySceneFree(a.id)));
 
-/** Draws a list of small cards one by one after typing settles, so the page stays smooth. */
-function useSmallCards(jobs) {
+/**
+ * Draws a list of small cards one by one after typing settles, so the page stays smooth.
+ * They become ordinary pictures: thirty live canvases are heavy, and some phones leave them blank.
+ */
+function useSmallCards(jobs, width, height) {
   const root = useRef(null);
+  const urls = useRef(new Map());
+  useEffect(() => {
+    const made = urls.current;
+    return () => { made.forEach((url) => URL.revokeObjectURL(url)); made.clear(); };
+  }, []);
   useEffect(() => {
     if (!jobs.length) return undefined;
-    const stage = document.createElement('canvas');
-    stage.width = STAGE.width;
-    stage.height = STAGE.height;
+    const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const stage = canvas(STAGE.width, STAGE.height);
     const ctx = stage.getContext('2d', { alpha: false });
-    let i = 0;
+    const small = canvas(width, height);
+    const out = small.getContext('2d', { alpha: false });
+    out.imageSmoothingQuality = 'high';
+    let stopped = false;
     let timer;
-    const next = () => {
+    const next = (i) => {
       const job = jobs[i];
-      i += 1;
-      const target = root.current?.querySelector(`canvas[data-small="${job.id}"]`);
-      if (target) {
-        drawFrame(ctx, PNG_TIME, job.layout, { style: job.style, seed: 20261211, photoImg: job.photoImg });
-        const out = target.getContext('2d');
-        out.imageSmoothingQuality = 'high';
-        out.drawImage(stage, ...job.crop, 0, 0, target.width, target.height);
-        target.dataset.ready = '1';
-      }
-      if (i < jobs.length) timer = setTimeout(next, 8);
+      drawFrame(ctx, PNG_TIME, job.layout, { style: job.style, seed: 20261211, photoImg: job.photoImg });
+      out.drawImage(stage, ...job.crop, 0, 0, width, height);
+      small.toBlob((blob) => {
+        if (stopped) return;
+        const target = root.current?.querySelector(`img[data-small="${job.id}"]`);
+        if (target && blob) {
+          const before = urls.current.get(job.id);
+          const url = URL.createObjectURL(blob);
+          urls.current.set(job.id, url);
+          target.src = url;
+          target.dataset.ready = '1';
+          if (before) URL.revokeObjectURL(before);
+        }
+        if (i + 1 < jobs.length) timer = setTimeout(next, 4, i + 1);
+      }, 'image/jpeg', 0.9);
     };
-    timer = setTimeout(next, 220);
-    return () => clearTimeout(timer);
-  }, [jobs]);
+    timer = setTimeout(next, 220, 0);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [jobs, width, height]);
   return root;
 }
+
+// A see-through dot, so a card that is not drawn yet shows its plain colour and no broken picture.
+const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 export function DesignPicker({ layout, paletteId, frameId, photoImg, sceneId, language, isClub, disabled, onPick, onLocked }) {
   const jobs = useMemo(() => (layout ? ORDERED.map((s) => ({
     id: s.id, layout, photoImg, style: resolveStyle({ sceneId: s.id, paletteId, frameId }), crop: [0, 0, STAGE.width, STAGE.height],
   })) : []), [layout, paletteId, frameId, photoImg]);
-  const root = useSmallCards(jobs);
+  const root = useSmallCards(jobs, 216, 384);
   return (
     <div className="bs-scenes" role="radiogroup" aria-label="Card design" ref={root}>
       {ORDERED.map((s) => {
@@ -57,7 +75,7 @@ export function DesignPicker({ layout, paletteId, frameId, photoImg, sceneId, la
             onClick={() => (locked ? onLocked(s) : onPick(s.id))}
             disabled={disabled}
           >
-            <canvas data-small={s.id} width="216" height="384" aria-hidden="true" />
+            <img data-small={s.id} src={EMPTY} width="216" height="384" alt="" draggable="false" />
             {locked && <em className="bs-vip-pill">VIP</em>}
             <span className="bs-scene-name">{language === 'my' ? s.label.my : s.label.en}</span>
           </button>
@@ -77,7 +95,7 @@ export function PaperPicker({ value, fontsReady, sceneId, paletteId, photoImg, f
       return { id: f.id, style, photoImg, layout: computeLayout(ctx, model, style, Boolean(photoImg)), crop: [10, 762, 700, 334] };
     });
   }, [fontsReady, value, sceneId, paletteId, photoImg]);
-  const root = useSmallCards(jobs);
+  const root = useSmallCards(jobs, 280, 134);
   return (
     <div className="bs-frames" role="radiogroup" aria-label="Card paper" ref={root}>
       {FRAMES.map((f) => (
@@ -91,7 +109,7 @@ export function PaperPicker({ value, fontsReady, sceneId, paletteId, photoImg, f
           onClick={() => onPick(f.id)}
           disabled={disabled}
         >
-          <canvas data-small={f.id} width="280" height="134" aria-hidden="true" />
+          <img data-small={f.id} src={EMPTY} width="280" height="134" alt="" draggable="false" />
           <span>{f.label}</span>
         </button>
       ))}

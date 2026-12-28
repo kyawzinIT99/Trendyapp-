@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Brush, Download, Heart, KeyRound, LibraryBig, Palette, Pencil, Printer, ShoppingBag, Sparkles, Tag, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Brush, Download, Heart, KeyRound, Languages, LibraryBig, Palette, Pencil, Printer, ShoppingBag, Sparkles, Tag, X } from 'lucide-react';
 import { useI18n } from '../services/i18n.jsx';
 import { useClubAccess } from '../services/clubAccess.js';
 import { redeemPackCode, followStripeCheckout } from '../coloring/paidPacks.js';
@@ -202,6 +202,7 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
         <p>{my?'ကလေးများအတွက် အခမဲ့ ပုံပြင်များနှင့် ဆေးခြယ်ပုံများ':'Free stories and painting for children.'}</p>
         <div className="bs-hero-actions">
           <a href={'/coloring/?paint=1&lang='+(my?'my':'en')+'&theme=all-pictures&scene='+FIRST_PAINTING}><Brush size={18}/>{my?'အခမဲ့ ဆေးခြယ်မယ်':'Paint free'}</a>
+          <a href="/english/" data-testid="shop-english"><Languages size={18}/>{my?'အင်္ဂလိပ်စာ မစ်ရှင်များ':'English Missions'}</a>
           <button onClick={()=>document.getElementById('shop-books')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}><BookOpen size={18}/>{my?'Pip စာအုပ်များ':"Pip's books"}</button>
         </div>
       </div>

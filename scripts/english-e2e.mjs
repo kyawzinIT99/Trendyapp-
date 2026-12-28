@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+// Plays every English mission with real taps in the installed Google Chrome, then again with the internet cut off.
+// Usage: node scripts/english-e2e.mjs http://127.0.0.1:4179/english/ /tmp/english
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { MISSIONS, nextStep } from '../src/english/missions.js';
+import { wordsOf } from '../src/english/progress.js';
+
+const BASE = process.argv[2] || 'http://127.0.0.1:4179/english/', OUT = process.argv[3] || path.join(tmpdir(), 'english-e2e');
+const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+mkdirSync(OUT, { recursive: true });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let passed = 0, failed = 0;
+const check = (name, ok, more = '') => { if (ok) passed += 1; else failed += 1; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + more}`); };
+
+async function browser(profile, more = []) {
+  const proc = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required', '--mute-audio', ...more, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const root = await new Promise((yes, no) => { let b = ''; setTimeout(() => no(new Error('Chrome did not start')), 20000).unref(); proc.stderr.on('data', d => { b += d; const m = b.match(/listening on (ws:\S+)/); if (m) yes(m[1]); }); });
+  const port = new URL(root).port;
+  async function page(width, height, mobile = false) {
+    const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json(), ws = new WebSocket(t.webSocketDebuggerUrl);
+    await new Promise(r => { ws.onopen = r; });
+    let id = 0; const wait = new Map(), errors = [];
+    ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { wait.get(d.id)?.(d); wait.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text); else if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') errors.push(d.params.entry.text + ' ' + (d.params.entry.url || '')); };
+    const send = (method, params = {}) => new Promise((yes, no) => { const n = ++id; wait.set(n, d => d.error ? no(new Error(method + d.error.message)) : yes(d.result)); ws.send(JSON.stringify({ id: n, method, params })); });
+    for (const d of ['Page', 'Runtime', 'Log']) await send(d + '.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+    const run = async code => { const r = await send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; };
+    const until = async (code, ms = 9000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await run(`(v=>v instanceof Node||v)(${code})`); if (v) return v; } catch { /* The page is changing. */ } await sleep(40); } return false; };
+    const tap = async (x, y) => { for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
+    // A real tap: it fails if something covers the button.
+    const press = async sel => {
+      const p = await until(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e||e.disabled) return 0; e.scrollIntoView({block:'nearest'}); const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,t=document.elementFromPoint(x,y); return e.contains(t)?[x,y]:0})()`, 4000);
+      if (!p) throw new Error('Cannot tap ' + sel); await tap(...p);
+    };
+    const shot = async name => { await sleep(350); const r = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(OUT, name + '.png'), Buffer.from(r.data, 'base64')); };
+    const go = async url => { await send('Page.navigate', { url }); return until(`document.querySelector('.em-list')&&document.fonts.status==='loaded'`, 15000); };
+    return { run, until, press, tap, shot, go, errors, close: () => send('Page.close').catch(() => {}) };
+  }
+  const quit = async () => { const end = new Promise(r => proc.on('exit', r)); proc.kill('SIGTERM'); await Promise.race([end, sleep(5000)]); };
+  return { page, quit };
+}
+
+async function playAll(b, tag, { width, height, mobile, missions, way = 0, wrongFirst = false, shots = false }) {
+  const p = await b.page(width, height, mobile);
+  try {
+    for (const m of missions) {
+      if (!await p.go(BASE + '?m=' + m.id)) throw new Error('page did not open');
+      await p.press(`[data-testid="em-m-${m.id}"]`); await p.until(`document.querySelector('[data-testid=em-play]')`);
+      let at = 0, bad = '';
+      for (let n = 0; at !== null; n += 1) {
+        const s = m.steps[at], art = `document.querySelector('.em-art.is-tap')`;
+        await p.until(`document.querySelector('.em-panel h2')?.textContent.includes(${JSON.stringify(s.text || (s.k === 'talk' ? s.who : s.ask))})&&[...document.querySelectorAll('.em-play img')].every(i=>i.complete&&i.naturalWidth)`);
+        const fit = await p.run(`(()=>{const e=document.documentElement; const st=document.querySelector('.em-stage'); return e.scrollWidth<=innerWidth+1&&st.scrollWidth<=st.clientWidth+1&&(()=>{const a=document.querySelector('.em-stage .em-art')?.getBoundingClientRect(),b=document.querySelector('.em-panel').getBoundingClientRect();return !a||a.bottom<=b.top+1||a.right<=b.left+1})()})()`);
+        if (!fit) bad += ` ${at}:does not fit`;
+        if (shots) await p.shot(`${tag}-${m.id}-${String(n).padStart(2, '0')}`);
+        let to;
+        if (s.k === 'tap' || s.k === 'paint') {
+          await p.run(`${art}.scrollIntoView({block:'nearest'})`);
+          if (s.k === 'paint') { await p.until(`${art}.dataset.ready==='true'`); await p.press(`.em-pots [aria-label=${s.colour}]`); }
+          const [x, y] = s.k === 'paint' ? s.spots[0].at : s.spot;
+          const [px, py, hx, hy] = await p.run(`(()=>{const r=${art}.getBoundingClientRect(); return [r.x+r.width*${x},r.y+r.height*${y},r.x+r.width*.93,r.y+r.height*.05]})()`);
+          if (wrongFirst) { await p.tap(hx, hy); if (!await p.until(`document.querySelector('.em-note:not(.is-good)')`, 2000)) bad += ` ${at}:wrong tap was silent`; }
+          await p.tap(px, py);
+        } else if (s.k === 'pick' || s.k === 'talk') {
+          if (wrongFirst) { await p.press(`:is(.em-options,.em-pics) button:not([data-right])`); if (!await p.until(`document.querySelector('.em-note:not(.is-good)')&&!document.querySelector('[data-testid=em-next]')`, 2000)) bad += ` ${at}:wrong answer accepted`; }
+          await p.press(`:is(.em-options,.em-pics) [data-right]`);
+        } else if (s.k === 'go') { to = s.options[way % s.options.length][1]; await p.press(`.em-options button:nth-child(${way % s.options.length + 1})`); }
+        else if (s.k === 'build') for (const w of wordsOf(s.answer)) { const i = await p.run(`[...document.querySelectorAll('.em-tiles button')].findIndex(b=>!b.disabled&&b.textContent===${JSON.stringify(w)})+1`); await p.press(`.em-tiles button:nth-child(${i})`); await sleep(30); }
+        else if (s.k === 'say') await p.press('[data-testid=em-said]');
+        if (s.k !== 'go' && s.k !== 'say') { if (shots && ['paint', 'build'].includes(s.k)) await p.shot(`${tag}-${m.id}-${String(n).padStart(2, '0')}-done`); await p.press('[data-testid=em-next]'); }
+        at = nextStep(m, at, to); await sleep(30);
+      }
+      const end = await p.until(`document.querySelector('.em-panel h2')?.textContent==='Mission complete!'`, 3000);
+      if (shots) await p.shot(`${tag}-${m.id}-end`);
+      const saved = await p.run(`JSON.parse(localStorage.getItem('trendy:english:v1')||'{}').done?.includes(${JSON.stringify(m.id)})`);
+      check(`${tag}: ${m.title}`, end && saved && !bad, bad || 'did not finish');
+    }
+    check(`${tag}: no errors on the page`, !p.errors.length, p.errors.slice(0, 3).join(' | '));
+  } catch (e) { check(`${tag}: finished`, false, e.message + ' ' + p.errors.slice(0, 2)); await p.shot(tag + '-stopped').catch(() => {}); }
+  await p.close();
+}
+
+const profile = mkdtempSync(path.join(tmpdir(), 'english-chrome-')), first = process.argv.includes('--shots');
+let b = await browser(profile);
+try {
+  const wide = { width: 1280, height: 800 }, phone = { width: 375, height: 700, mobile: true };
+  await Promise.all([
+    playAll(b, 'computer', { ...wide, missions: MISSIONS.slice(0, 6), shots: first }), playAll(b, 'computer-2', { ...wide, missions: MISSIONS.slice(6), way: 0, shots: first }),
+    playAll(b, 'phone', { ...phone, missions: MISSIONS.slice(0, 6), way: 1, wrongFirst: true, shots: first }), playAll(b, 'phone-2', { ...phone, missions: MISSIONS.slice(6), way: 1, wrongFirst: true, shots: first }),
+  ]);
+  const p = await b.page(375, 700, true); await p.go(BASE);
+  for (const a of ['a5', 'a8', 'a11', 'a14']) { await p.press(`[data-testid=em-${a}]`); if (await p.run('document.documentElement.scrollWidth>innerWidth')) check('phone page fits ' + a, false); }
+  await p.shot('home-phone');
+  await p.press('[data-testid=em-again]'); for (let i = 0; i < 6; i += 1) { if (i === 0) { await p.press('.em-options button:not([data-right])'); } await p.press('.em-options [data-right]'); await p.press('[data-testid=em-next]'); await sleep(40); }
+  check('the Remember round counts first tries', await p.until(`document.querySelector('.em-panel h2').textContent==='5 of 6 right first time'`)); await p.press('[data-testid=em-home]');
+  check('it says when it works without internet', await p.until(`document.querySelector('[data-testid=em-offline]')`, 20000), await p.run(`(async()=>{const c=await caches.open('trendy-english');const k=(await c.keys()).map(r=>r.url);return k.length+' kept, missing '+performance.getEntriesByType('resource').map(r=>r.name).filter(u=>!k.includes(u)).slice(0,5)})()`)); await p.close();
+  const q = await b.page(1280, 860); await q.go(BASE + '?age=a8'); await q.shot('home-computer'); await q.close();
+  await b.quit();
+  // A new browser that cannot reach anything at all, with the same storage: only what was kept can answer.
+  b = await browser(profile, ['--proxy-server=127.0.0.1:9', '--proxy-bypass-list=<-loopback>']);
+  const o = await b.page(375, 700, true); check('the internet is really off', await o.run(`fetch('https://trendyshop.app/').then(()=>false,()=>true)`)); await o.close();
+  await Promise.all([playAll(b, 'offline', { ...phone, missions: MISSIONS.slice(0, 4) }), playAll(b, 'offline-2', { ...phone, missions: MISSIONS.slice(4, 8), way: 1 }), playAll(b, 'offline-3', { ...phone, missions: MISSIONS.slice(8) })]);
+  const s = await b.page(375, 700, true); await s.go(BASE);
+  check('offline: Pip’s voice plays from the device', await s.run(`(async()=>{const c=await caches.open('trendy-english');const k=(await c.keys()).filter(r=>r.url.endsWith('.mp3'));let ok=0;for(const r of k){const d=await (await fetch(r.url)).arrayBuffer();const a=await new OfflineAudioContext(1,44100,44100).decodeAudioData(d);if(a.duration>.5)ok++}return ok===k.length&&ok>=29})()`)); await s.close();
+} finally { await b.quit(); rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
+console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

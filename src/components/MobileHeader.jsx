@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogOut, User, Tag, Gift, Cake, Palette, BookOpen, Pencil, FileText
+  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogOut, User, Tag, Gift, Cake, Palette, BookOpen, Pencil, FileText, Languages
 } from 'lucide-react';
 import trendyMark from '../assets/trendy-mark.png';
 import { LANGS, useI18n } from '../services/i18n.jsx';
@@ -47,6 +47,7 @@ export function MobileHeader({
   const cardLabel = cardEvent?.from ? (my ? inLang(cardEvent.name, 'my') + ' ကတ်' : cardEvent.name.en + ' card') : (my ? 'သူငယ်ချင်းအတွက် ကတ်' : 'Card for a friend');
   const studioLinks = [
     { href: './coloring/?draw=1&lang=' + (my ? 'my' : 'en'), label: my ? 'ပုံဆွဲနှင့် ရောင်စုံခြစ်ခန်း' : 'Drawing Studio', Icon: Pencil },
+    { href: './english/', label: my ? 'အင်္ဂလိပ်စာ မစ်ရှင်များ (အသက် ၅ မှ ၁၈)' : 'English Missions, ages 5 to 18', Icon: Languages },
     { href: './worksheets/', label: my ? 'အခမဲ့ လေ့ကျင့်ခန်းစာရွက်များ' : 'Free Worksheet Maker', Icon: FileText },
   ];
 

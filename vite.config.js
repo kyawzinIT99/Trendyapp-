@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => {
   const input = {
     birthday: fileURLToPath(new URL('./birthday/index.html', import.meta.url)),
     coloring: fileURLToPath(new URL('./coloring/index.html', import.meta.url)),
+    english: fileURLToPath(new URL('./english/index.html', import.meta.url)),
     gift: fileURLToPath(new URL('./gift/index.html', import.meta.url)),
     worksheets: fileURLToPath(new URL('./worksheets/index.html', import.meta.url)),
     translate: fileURLToPath(new URL('./translate/index.html', import.meta.url)),

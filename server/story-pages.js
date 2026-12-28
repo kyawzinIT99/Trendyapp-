@@ -228,7 +228,7 @@ export function storyPages() {
   for (const gift of gifts) {
     for (const lang of ['en', 'my']) pages.set(storyPath(gift, lang), render(gift, lang));
   }
-  const paths = ['/', '/gift/', '/coloring/', '/birthday/', ...pages.keys()];
+  const paths = ['/', '/gift/', '/coloring/', '/birthday/', '/english/', ...pages.keys()];
   pages.set('/sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     paths.map((path) => '  <url><loc>' + origin + path + '</loc></url>').join('\n') + '\n</urlset>');
   pages.set('/robots.txt', 'User-agent: *\nAllow: /\nSitemap: ' + origin + '/sitemap.xml\n');

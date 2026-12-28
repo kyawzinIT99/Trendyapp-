@@ -1,7 +1,7 @@
 import { pictureCard } from './painted.js';
 import { useEffect, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, BookPlus, Download, Eye, Paintbrush, Send, ShoppingBag,
+  ArrowLeft, ArrowRight, BookPlus, Download, Eye, Languages, Paintbrush, Send, ShoppingBag,
 } from 'lucide-react';
 import trendyMark from '../assets/trendy-mark.png';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
@@ -254,6 +254,7 @@ export default function StudioHome() {
             : tStudio(uiLang, 'hero_sub', { pics: PICTURES.length, books: gifts.length })}</p>
           <div className="studio-actions">
             <a href={pageFile + '?paint=1&lang=' + uiLang + '&theme=all-pictures'} data-activity="paint"><Paintbrush />{tStudio(uiLang, 'start_painting')}</a>
+            <a href={'../english/' + (isNativeMobile ? 'index.html' : '')} data-testid="studio-english"><Languages />English Missions</a>
             <a
               href="/five-colouring-adventures.pdf"
               download

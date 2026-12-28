@@ -131,7 +131,7 @@ async function playGames(b, tag, { width, height, mobile, packs, shots = false, 
       await start('spell'); for (let i = 0; i < 4; i += 1) { const word = await p.run(`(()=>{const u=document.querySelector('.is-spell .em-art img').src;return u.split('/').pop().replace('.webp','')})()`), w = pack.words.find(x => x.art === word); for (const c of w.word.replace(' ', '')) { await p.press(`.em-letters [data-letter="${c}"]:not(:disabled)`); await sleep(25); } await p.press('[data-testid=em-next]'); await sleep(60); } await finish('spell');
       await start('jigsaw'); for (let i = 0; i < 2; i += 1) { for (let to = 0; to < 9; to += 1) { const from = await p.run(`[...document.querySelectorAll('.em-jigsaw button')].findIndex(b=>+b.dataset.piece===${to})`); if (from !== to) { await p.press(`.em-jigsaw button:nth-child(${from + 1})`); await p.press(`.em-jigsaw button:nth-child(${to + 1})`); await sleep(25); } } if (shots && pack === packs[0] && !i) await p.shot(`${tag}-jigsaw-whole`); await p.press('.em-options [data-right]'); await p.press('[data-testid=em-next]'); await sleep(60); } await finish('jigsaw');
       await start('search'); for (const w of pack.words) { const word = w.word.replace(' ', ''), ends = await p.run(`(()=>{const g=[...document.querySelectorAll('.em-grid button')].map(b=>b.textContent),w=${JSON.stringify(word)};for(let c=0;c<100;c++)for(const d of [1,10]){const e=c+d*(w.length-1);if(e<100&&(d===10||Math.floor(c/10)===Math.floor(e/10))&&[...w].every((l,n)=>g[c+d*n]===l))return [c,e]}})()`);
-        if (w === pack.words[0]) { await p.press(`.em-grid [data-c="${ends[0]}"]`); await p.press(`.em-grid [data-c="${ends[0] ? 0 : 99}"]`); if (await p.run(`!!document.querySelector('.em-find .is-right')`)) bad.push('search took a wrong word'); }
+        if (w === pack.words[0]) { await p.press(`.em-grid [data-c="${ends[0]}"]`); await p.press(`.em-grid [data-c="${ends[0] + (ends[0] % 10 < 9 ? 1 : -1)}"]`); if (await p.run(`!!document.querySelector('.em-find .is-right')`)) bad.push('search took a wrong word'); }
         for (const c of ends) await p.press(`.em-grid [data-c="${c}"]`); await sleep(25); if (shots && pack === packs[0] && w === pack.words[2]) await p.shot(`${tag}-search`); } await p.press('[data-testid=em-next]'); await finish('search');
       if (!shared && (await p.run(`JSON.parse(localStorage.getItem('trendy:english:v1')).games.${pack.id}.length`)) !== 6) bad.push(pack.id + ' was not kept'); await p.press('.em-close'); await p.until(`!document.querySelector('.em-play')`);
     }
@@ -210,16 +210,21 @@ if (process.argv.includes('--days')) {
 
 const profile = mkdtempSync(path.join(tmpdir(), 'english-chrome-')), first = process.argv.includes('--shots');
 let b = await browser(profile);
+// On the real site one visit keeps the page and every browser starts from that copy: many empty browsers at once are turned away by the host.
+const far = /^https:/.test(BASE);
+if (far) { const p = await b.page(375, 700, true); await p.go(BASE); check('one visit keeps everything', await p.until(`document.querySelector('[data-testid=em-offline]')`, 100000)); await p.close(); await b.quit(); }
+const start = far ? profile + '-kept' : '';
+if (far) { cpSync(profile, start, { recursive: true, filter: f => !/Singleton/.test(f) }); b = await browser(profile); }
 try {
   const wide = { width: 1280, height: 800 }, phone = { width: 375, height: 700, mobile: true };
   // Each of these has its own storage, like another child's device, so they can run beside the missions.
   const games = Promise.all([
     ['games-phone', { ...phone, packs: PACKS.slice(4, 6), week: true }], ['games-phone-2', { ...phone, packs: [...PACKS.slice(0, 2), ...PACKS.slice(6)] }],
     ['games-computer', { ...wide, packs: PACKS.slice(2, 5) }], ['games-computer-2', { ...wide, packs: PACKS.slice(5) }], ['quick-phone', { ...phone, ages: Object.keys(QUICK) }], ['quick-computer', { ...wide, ages: Object.keys(QUICK) }],
-  ].map(([tag, more]) => alone(more.ages ? playQuick : playGames, tag, { ...more, shots: first })));
+  ].map(([tag, more]) => alone(more.ages ? playQuick : playGames, tag, { ...more, shots: first }, start)));
   games.catch(() => {});
   await Promise.all([
-    ...[0, 1, 2, 3].flatMap(k => { const missions = MISSIONS.slice(k * 16, k * 16 + 16); return [alone(playAll, 'computer-' + (k + 1), { ...wide, missions, shots: first }), (k ? (...a) => alone(playAll, ...a) : (...a) => playAll(b, ...a))('phone-' + (k + 1), { ...phone, missions, way: 1, wrongFirst: true, shots: first })]; }),
+    ...[0, 1, 2, 3].flatMap(k => { const missions = MISSIONS.slice(k * 16, k * 16 + 16); return [alone(playAll, 'computer-' + (k + 1), { ...wide, missions, shots: first }, start), (k ? (tag, more) => alone(playAll, tag, more, start) : (...a) => playAll(b, ...a))('phone-' + (k + 1), { ...phone, missions, way: 1, wrongFirst: true, shots: first })]; }),
   ]);
   const p = await b.page(375, 700, true); await p.go(BASE);
   for (const a of ['a5', 'a8', 'a11', 'a14']) { await p.press(`[data-testid=em-${a}]`); if (await p.run('document.documentElement.scrollWidth>innerWidth')) check('phone page fits ' + a, false); }
@@ -239,5 +244,5 @@ try {
   b = await browser(profile, cut);
   const s = await b.page(375, 700, true); await s.go(BASE);
   check('offline: Pip’s voice plays from the device', await s.run(`(async()=>{const c=await caches.open('trendy-english'),k=(await c.keys()).map(r=>r.url);let ok=0;for(const u of k.filter(u=>u.endsWith('.mp3'))){const a=await new OfflineAudioContext(1,44100,44100).decodeAudioData(await (await fetch(u)).arrayBuffer());if(a.duration>.5)ok++}return ok>=180&&k.filter(u=>u.endsWith('.bin')).length})()`) === 44); await s.close();
-} finally { await b.quit(); rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
+} finally { await b.quit(); if (start) rmSync(start, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
 console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

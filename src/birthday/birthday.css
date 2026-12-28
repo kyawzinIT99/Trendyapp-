@@ -20,7 +20,7 @@ html, body {
   overflow-x: clip;
   background: var(--bs-bg);
   color: var(--bs-ink);
-  font-family: 'Outfit', 'Noto Sans Myanmar', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: 'Outfit', 'TBS Latin', 'Noto Sans Myanmar', 'TBS Myanmar', system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-text-size-adjust: 100%;
 }
 button, input, textarea { font: inherit; color: inherit; }

@@ -45,7 +45,15 @@ function SayIt({ q, solve, solved }) {
     {found && !solved && <button type="button" className="em-main" data-testid="em-said" onClick={() => { hush(); solve(); }}><Check size={22} aria-hidden="true" /> I said it out loud!</button>}</section></>;
 }
 
-const PLAY = { look: Look, odd: Odd, fix: Fix, say: SayIt };
+// One word is missing. The right one drops into its place.
+function Gap({ q, solve, solved }) {
+  const options = useMemo(() => shuffled(q.options), [q]), [no, setNo] = useState([]), [before, after] = q.text.split('___');
+  return <><div className="em-art"><Pic w={q} /></div><section className="em-panel"><Say face={solved ? happy : no.length ? surprised : talking}><p>Which word is missing?</p><h2>{before}<b className={'em-gap' + (solved ? ' is-right' : '')}>{solved ? q.options[0] : <span aria-label="missing word" />}</b>{after}</h2></Say>
+    {!solved && <div className="em-options">{options.map(o => { const right = o === q.options[0]; return <button key={o} type="button" data-right={right || undefined} disabled={no.includes(o)} className={no.includes(o) ? 'is-wrong' : ''} onClick={() => { if (right) solve(); else setNo([...no, o]); }}>{o}</button>; })}</div>}
+    {solved ? <Note good>{q.why}</Note> : no.length > 0 && <Note>Read the whole sentence with that word. Does it work?</Note>}</section></>;
+}
+
+const PLAY = { look: Look, odd: Odd, fix: Fix, say: SayIt, gap: Gap };
 export default function Quick({ game, age, onClose, onDone }) {
   const [run, setRun] = useState(0), round = useMemo(() => shuffled(game.items), [game, run]), [at, setAt] = useState(0), [solved, setSolved] = useState(false), [over, setOver] = useState(false), next = useRef(null), Play = PLAY[game.id];
   useEffect(() => { document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = ''; hush(); }; }, []);

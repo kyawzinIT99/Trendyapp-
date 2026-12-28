@@ -1,6 +1,12 @@
 // English Missions with Trendy Pip. Every word is written and checked by hand: nothing here is made by an AI while a child plays.
 // In each list of options the first one is right; the page shuffles them. `go` options are all fine and lead to different parts.
 // Spots in a picture are [x, y, half width, half height], as parts of its width and height.
+import { readTerm } from './term/read.js';
+import a5 from './term/a5.js';
+import a8 from './term/a8.js';
+import a11 from './term/a11.js';
+import a14 from './term/a14.js';
+
 export const AGES = [
   { id: 'a5', ages: '5–7', name: 'Hear it, find it, paint it' },
   { id: 'a8', ages: '8–10', name: 'Solve a small mystery' },
@@ -10,7 +16,7 @@ export const AGES = [
 
 export const POTS = { red: '#ef4a45', blue: '#3c8fd9', yellow: '#ffcf33', green: '#3fae6b' };
 
-export const MISSIONS = [
+const FIRST = [
   // ---------- 5 to 7 ----------
   {
     id: 'red-boat', age: 'a5', title: 'The Red Boat', art: 'reef-light', about: 'Things by the sea',
@@ -342,7 +348,7 @@ export const MISSIONS = [
 
 // A week for each age: a mission, then three real things to do, then the words come back.
 // Every day is a picture that turns to full colour when it is finished. Each thing to do is [picture, words, voice].
-export const DAYS = {
+const START = {
   a5: [
     { mission: 'red-boat' },
     { name: 'Good night!', art: 'cozy-cat-room', acts: [['cozy-picnic-bear', 'Say good night to a toy!', 'do-toy'], ['cozy-cat-room', 'Say good night to your bed!', 'do-bed'], ['moon-home', 'Say good night to the moon!', 'do-moon']] },
@@ -412,6 +418,12 @@ export const DAYS = {
     { name: 'Plan a trip', art: 'valley-balloon', acts: [['valley-balloon', 'Choose a place you would love to visit.'], ['future-sky-train', 'Plan one day: “First we’ll …, and if it rains, we’ll …”'], ['bldg-tokyo-street', 'Present your plan. Would they come with you?']] },
   ],
 };
+
+// Weeks 1 and 2 are above. Weeks 3 to 13 come from their own files.
+const TERM = Object.fromEntries(Object.entries({ a5, a8, a11, a14 }).map(([age, text]) => [age, readTerm(age, text)]));
+export const MISSIONS = [...FIRST, ...Object.values(TERM).flatMap(t => t.missions)];
+export const DAYS = Object.fromEntries(Object.entries(TERM).map(([age, t]) => [age, [...START[age], ...t.days]]));
+export const WEEKS = Object.fromEntries(Object.entries(TERM).map(([age, t]) => [age, ['Hello, Pip!', 'Try it yourself', ...t.weeks]]));
 
 export const missionOf = id => MISSIONS.find(m => m.id === id) || null;
 // The step that follows, or null at the end. Parts that belong to the other choice are skipped by `to`.

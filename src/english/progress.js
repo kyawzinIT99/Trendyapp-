@@ -36,8 +36,8 @@ export function sentence(answer, chosen) {
 }
 export const firstWrong = (answer, chosen) => wordsOf(answer).findIndex((w, i) => w !== chosen[i]);
 
-export const PLAN = 14;
-// The 14-day plan: one day is ticked, and the next opens on another date. `d` is how many days are finished.
+export const PLAN = 91;
+// The three-month plan, 13 weeks: one day is ticked, and the next opens on another date. `d` is how many days are finished.
 export const dateOf = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 export function planOf(plan, age, date = dateOf()) {
   const p = plan?.[age], d = Number.isInteger(p?.d) && p.d >= 0 && p.d <= PLAN ? p.d : 0;

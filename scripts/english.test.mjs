@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { QUICK } from '../src/english/quick.js';
 import { STORIES } from '../src/english/stories.js';
 import { GAMES, letters, PACKS, pairCards, pieces, quiz, SIZE, wordSearch } from '../src/english/words.js';
-import { AGES, DAYS, MISSIONS, nextStep, onSpot, POTS, stepsLeft, wordsKnown } from '../src/english/missions.js';
-import { dayDone, firstWrong, planOf, rememberRound, sentence, shuffled, wordsOf } from '../src/english/progress.js';
+import { ALT } from '../src/english/term/alt.js';
+import { AGES, DAYS, MISSIONS, nextStep, onSpot, POTS, stepsLeft, WEEKS, wordsKnown } from '../src/english/missions.js';
+import { dayDone, firstWrong, PLAN, planOf, rememberRound, sentence, shuffled, wordsOf } from '../src/english/progress.js';
 
 const root = new URL('../', import.meta.url), here = p => existsSync(new URL(p, root));
 
-test('there are five missions for each age, and every picture and recording is there', () => {
-  for (const a of AGES) assert.equal(MISSIONS.filter(m => m.age === a.id).length, 5, a.id);
+test('there are sixteen missions for each age, and every picture and recording is there', () => {
+  for (const a of AGES) assert.equal(MISSIONS.filter(m => m.age === a.id).length, 16, a.id);
   assert.equal(new Set(MISSIONS.map(m => m.id)).size, MISSIONS.length);
   for (const m of MISSIONS) {
     assert.ok(m.title && m.about && m.end && m.try && m.words.length >= 3, m.id);
@@ -32,7 +33,7 @@ test('every way through every mission reaches the end, and the bar counts it rig
     for (const to of s.k === 'go' ? s.options.map(o => o[1]) : [undefined]) walk(m, nextStep(m, at, to), [...seen, at]);
   };
   for (const m of MISSIONS) { walk(m, 0, []); assert.ok(stepsLeft(m, 0) >= 6 && stepsLeft(m, 0) <= 8, m.id + stepsLeft(m, 0)); assert.equal(m.steps.at(-1).k, 'say'); }
-  assert.equal(ways, 30);
+  assert.equal(ways, 74);
 });
 
 test('each question has one right answer, and a wrong one says why', () => {
@@ -66,23 +67,53 @@ test('the offline helper only looks after this page', () => {
   assert.match(readFileSync(new URL('src/english/main.jsx', root), 'utf8'), /register\('\.\/sw\.js'\)/);
 });
 
-test('each age has two weeks, fourteen days, that opens one day at a time', () => {
+// The same checks for every quick game, story and real-life day, wherever it is used.
+const word = new Set(PACKS.flatMap(p => p.words.map(w => w.word))), pic = a => assert.ok(here(`public/painted/${a}.webp`), a), voice = v => assert.ok(v && here(`src/english/voice/${v}.mp3`), v);
+function goodQuick(g, age) {
+  assert.equal(g.items.length, 6, g.name); g.items.map(i => i.art).filter(Boolean).forEach(pic);
+  for (const i of g.items) {
+    if (g.id === 'look') { voice(i.voice); assert.equal(Boolean(i.why), !i.yes, i.text); }
+    else if (g.id === 'odd') { assert.equal(new Set(i.words).size, 4); for (const w of i.words) assert.ok(word.has(w), w); }
+    else if (g.id === 'fix') { assert.equal(i.text.split(' ').filter(w => w.replace(/[.,?!]/g, '') === i.wrong).length, 1, i.text); assert.notEqual(i.wrong, i.right); assert.ok(i.right && i.why); }
+    else if (g.id === 'gap') { assert.equal(i.text.split('___').length, 2, i.text); assert.equal(new Set(i.options).size, 3); assert.ok(i.options.every(Boolean) && i.why, i.text); }
+    else { assert.equal(g.id, 'say'); voice(i.voice); assert.ok(i.when); assert.equal(i.wrong.length, age === 'a5' ? 0 : 2, i.line); for (const [line, why] of i.wrong) assert.ok(line && line !== i.line && why, i.line); }
+  }
+  if (g.id === 'look') { const yes = g.items.filter(i => i.yes).length; assert.ok(yes >= 2 && yes <= 5, g.items[0].text); }
+}
+function goodStory(s) {
+  assert.equal(s.scenes.length, 4); assert.equal(new Set(s.scenes.map(x => x.art)).size, 4, s.title); assert.ok(s.title && s.asks.length >= 2);
+  for (const x of s.scenes) { pic(x.art); voice(x.voice); }
+  for (const q of s.asks) if (q.pics) { assert.equal(new Set(q.pics).size, 3); q.pics.forEach(pic); voice(q.voice); } else { assert.equal(q.options.length, 3); assert.ok(!q.options[0][1]); for (const o of q.options.slice(1)) assert.ok(o[1], o[0]); }
+}
+
+test('each age has thirteen weeks, 91 days, that open one day at a time', () => {
+  assert.equal(PLAN, 91);
   for (const a of AGES) {
-    const week = DAYS[a.id]; assert.equal(week.length, 14);
-    assert.deepEqual(week.filter(d => d.mission).map(d => d.mission), MISSIONS.filter(m => m.age === a.id).map(m => m.id));
-    for (const d of week) {
-      assert.equal([d.mission, d.acts, d.remember, d.story].filter(Boolean).length, 1);
-      if (!d.mission) assert.ok(d.name && here(`public/painted/${d.art}.webp`));
+    const days = DAYS[a.id]; assert.equal(days.length, PLAN); assert.equal(WEEKS[a.id].length, 13); assert.ok(WEEKS[a.id].every(Boolean));
+    assert.deepEqual(days.filter(d => d.mission).map(d => d.mission), MISSIONS.filter(m => m.age === a.id).map(m => m.id));
+    for (const d of days) {
+      assert.equal([d.mission, d.acts, d.remember, d.story, d.tale, d.quick, d.pack].filter(Boolean).length, 1);
+      if (!d.mission) { assert.ok(d.name); pic(d.art); }
       if (d.story) assert.deepEqual([d.name, d.art], [STORIES[a.id].title, STORIES[a.id].scenes[0].art]);
-      if (d.acts) assert.equal(new Set(d.acts.map(x => x[0])).size, 3);
-      for (const [art, words, voice] of d.acts || []) { assert.ok(words && here(`public/painted/${art}.webp`), art); if (a.id === 'a5') assert.ok(voice && here(`src/english/voice/${voice}.mp3`), words); }
+      if (d.tale) goodStory(d.tale); if (d.quick) goodQuick(d.quick, a.id);
+      if (d.pack) assert.ok(PACKS.some(p => p.id === d.pack) && GAMES.some(g => g[0] === d.game), d.name);
+      if (d.acts) { assert.equal(d.acts.length, 3); assert.equal(new Set(d.acts.map(x => x[0])).size, 3, d.name); }
+      for (const [art, words, v] of d.acts || []) { assert.ok(words); pic(art); if (a.id === 'a5') voice(v); }
     }
-    assert.deepEqual(planOf({ [a.id]: { d: 7, on: '2026-12-31' } }, a.id, '2027-01-01'), { d: 7, wait: false }); // Someone who finished week 1 goes on to day 8.
-    let plan = {};
-    for (let n = 0; n < 14; n += 1) { const date = `2027-01-${String(n + 1).padStart(2, '0')}`; assert.deepEqual(planOf(plan, a.id, date), { d: n, wait: false }); plan = dayDone(plan, a.id, date); assert.equal(planOf(plan, a.id, date).wait, true); assert.equal(dayDone(plan, a.id, date), plan); }
-    assert.equal(planOf(plan, a.id, '2027-01-15').d, 14); assert.equal(dayDone(plan, a.id, '2027-01-15'), plan);
+    for (let w = 2; w < 13; w += 1) { const week = days.slice(w * 7, w * 7 + 7); assert.ok(week[0].mission && week[6].remember, a.id + w); }
+    const games = days.filter(d => d.pack).map(d => d.pack + d.game); assert.equal(new Set(games).size, games.length);
+    assert.deepEqual(planOf({ [a.id]: { d: 14, on: '2026-12-31' } }, a.id, '2027-01-01'), { d: 14, wait: false }); // Someone who finished two weeks goes on to day 15.
+    let plan = {}; const date = n => new Date(Date.UTC(2027, 0, 1 + n)).toISOString().slice(0, 10);
+    for (let n = 0; n < PLAN; n += 1) { assert.deepEqual(planOf(plan, a.id, date(n)), { d: n, wait: false }); plan = dayDone(plan, a.id, date(n)); assert.equal(planOf(plan, a.id, date(n)).wait, true); assert.equal(dayDone(plan, a.id, date(n)), plan); }
+    assert.equal(planOf(plan, a.id, date(PLAN)).d, PLAN); assert.equal(dayDone(plan, a.id, date(PLAN)), plan);
   }
   for (const bad of [null, { a5: 3 }, { a5: { d: 'x' } }, { a5: { d: 99 } }]) assert.deepEqual(planOf(bad, 'a5'), { d: 0, wait: false });
+});
+
+test('every picture has words for a screen reader, and no two lines share one recording', () => {
+  assert.deepEqual(Object.keys(ALT).sort(), readdirSync(new URL('public/painted/', root)).filter(f => f.endsWith('.webp') && !f.startsWith('cosy-world')).map(f => f.slice(0, -5)).sort());
+  const heard = new Map(), look = v => { if (Array.isArray(v)) v.forEach(look); else if (v && typeof v === 'object') { if (typeof v.voice === 'string' && v.voice.startsWith('t-')) { const line = v.line || v.text || v.ask; assert.ok(!heard.has(v.voice), v.voice); heard.set(v.voice, line); } Object.values(v).forEach(look); } };
+  look(MISSIONS); look(DAYS); assert.ok(heard.size > 550, String(heard.size));
 });
 
 test('the Telegram bot only points to the page, keeps nothing, and leaves the rest to the shop', () => {
@@ -105,15 +136,8 @@ test('word games: every word has its picture, voice and riddle, and every game c
 });
 
 test('quick games: three for each age, all with a picture, one right answer and Pip’s voice', () => {
-  const words = new Set(PACKS.flatMap(p => p.words.map(w => w.word))), voice = v => assert.ok(here(`src/english/voice/${v}.mp3`), v); voice('odd');
-  for (const a of AGES) {
-    const games = QUICK[a.id]; assert.deepEqual(games.map(g => g.id), ['look', a.id === 'a5' ? 'odd' : 'fix', 'say']);
-    for (const g of games) { assert.equal(g.items.length, 6); for (const art of [g.art, ...g.items.map(i => i.art)].filter(Boolean)) assert.ok(here(`public/painted/${art}.webp`), art); }
-    assert.equal(games[0].items.filter(i => i.yes).length, 3); for (const i of games[0].items) { voice(i.voice); assert.equal(Boolean(i.why), !i.yes, i.text); }
-    if (a.id === 'a5') for (const i of games[1].items) { assert.equal(new Set(i.words).size, 4); for (const w of i.words) assert.ok(words.has(w), w); }
-    else for (const i of games[1].items) { assert.equal(i.text.split(' ').filter(w => w.replace(/[.,?!]/g, '') === i.wrong).length, 1, i.text); assert.notEqual(i.wrong, i.right); assert.ok(i.why); }
-    for (const i of games[2].items) { voice(i.voice); assert.equal(i.wrong.length, a.id === 'a5' ? 0 : 2); for (const [line, why] of i.wrong) assert.ok(line !== i.line && why); }
-  }
+  voice('odd');
+  for (const a of AGES) { const games = QUICK[a.id]; assert.deepEqual(games.map(g => g.id), ['look', a.id === 'a5' ? 'odd' : 'fix', 'say']); for (const g of games) { pic(g.art); goodQuick(g, a.id); } }
 });
 
 test('word search: every word is in the square once, in line, and can be found', () => {
@@ -123,11 +147,4 @@ test('word search: every word is in the square once, in line, and can be found',
     for (const w of p.words) { const word = w.word.replace(' ', ''); assert.equal(spots[word].map(c => grid[c]).join(''), word); assert.equal(lines.reduce((n, l) => n + l.split(word).length - 1, 0), 1, word); }
   }
 });
-test('stories: one for each age, with pictures, Pip’s voice, and one right answer', () => {
-  const pic = a => assert.ok(here(`public/painted/${a}.webp`), a), voice = v => assert.ok(here(`src/english/voice/${v}.mp3`), v); voice('order');
-  for (const a of AGES) {
-    const s = STORIES[a.id]; assert.equal(s.scenes.length, 4); assert.equal(new Set(s.scenes.map(x => x.art)).size, 4); assert.ok(s.title && s.asks.length >= 2);
-    for (const x of s.scenes) { pic(x.art); voice(x.voice); }
-    for (const q of s.asks) if (q.pics) { assert.equal(new Set(q.pics).size, 3); q.pics.forEach(pic); voice(q.voice); } else { assert.equal(q.options.length, 3); assert.ok(!q.options[0][1]); for (const o of q.options.slice(1)) assert.ok(o[1], o[0]); }
-  }
-});
+test('stories: one for each age, with pictures, Pip’s voice, and one right answer', () => { voice('order'); for (const a of AGES) goodStory(STORIES[a.id]); });

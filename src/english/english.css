@@ -131,6 +131,10 @@ button.em-light { padding: 0; } .em-stage button.em-light { display: block; }
 .em-today { width: 100%; } .em-today img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
 .em-today b { position: absolute; inset: 0; display: grid; place-items: center; width: 84px; height: 84px; margin: auto; padding-left: 5px; border: 4px solid var(--ink); border-radius: 50%; background: var(--tone); color: var(--ink); }
 .em-week ol { display: grid; grid-template-columns: repeat(7, minmax(0, 76px)); gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.em-week h3 { margin: 18px 0 0; font-size: 19px; }
+.em-week h3 + ol { margin-top: 9px; }
+.em-months { display: flex; gap: 5px; max-width: 588px; margin-top: 16px; } .em-months i { flex: 1; height: 11px; overflow: hidden; border: 2px solid #9fabb3; border-radius: 9px; background: #fff; } .em-months b { display: block; height: 100%; background: var(--jade); }
+.em-gap span { display: inline-block; width: 2.6em; height: .16em; border-radius: 9px; background: currentColor; } .em-gap.is-right { color: var(--jade); }
 .em-week li { overflow: hidden; border: 3px solid #c3ccd2; border-radius: 13px; background: #fff; } .em-week li img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
 .em-week li.is-lit { border-color: var(--ink); } .em-week li.is-now { border-color: var(--jade); box-shadow: 0 0 0 3px var(--tone); }
 .em-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .em-trio img { width: 100%; height: auto; border: 3px solid var(--ink); border-radius: 18px; }

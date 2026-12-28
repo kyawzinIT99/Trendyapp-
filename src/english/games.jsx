@@ -95,8 +95,8 @@ function WordSearch({ words, onStep, onEnd }) {
 
 const PLAY = { listen: Find, riddle: Find, pairs: Pairs, spell: Spell, jigsaw: Jigsaw, search: WordSearch };
 // First the board, where every picture says its name. Then the games.
-export default function WordGames({ pack, played, onClose, onPlayed }) {
-  const [game, setGame] = useState(''), [run, setRun] = useState(0), [bar, setBar] = useState(0), [over, setOver] = useState(false), [said, setSaid] = useState('');
+export default function WordGames({ pack, first = '', played, onClose, onPlayed }) {
+  const [game, setGame] = useState(first), [run, setRun] = useState(0), [bar, setBar] = useState(0), [over, setOver] = useState(false), [said, setSaid] = useState('');
   useEffect(() => { document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = ''; hush(); }; }, []);
   const open = id => { wake(); setGame(id); setBar(0); setOver(false); setRun(n => n + 1); }, Game = PLAY[game];
   const board = () => { hush(); setGame(''); setOver(false); };

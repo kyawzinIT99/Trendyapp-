@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Check, Lightbulb, Play, RotateCcw, Volume2, X } 
 import { loadColoringFonts } from '../coloring/pageRenderer.js';
 import MobileTabBar from '../components/MobileTabBar.jsx';
 import { tally, tallyOnce } from '../report.js';
-import { AGES, DAYS, MISSIONS, missionOf, nextStep, onSpot, POTS, stepsLeft, wordsKnown } from './missions.js';
+import { AGES, DAYS, MISSIONS, WEEKS, missionOf, nextStep, onSpot, POTS, stepsLeft, wordsKnown } from './missions.js';
 import { dayDone, firstWrong, PLAN, planOf, readProgress, rememberRound, saveProgress, sentence, shuffled, wordsOf } from './progress.js';
 import { cheer, hush, SOUND_FILES, speak, wake } from './sound.js';
 import WordGames from './games.jsx';
@@ -13,6 +13,7 @@ import Quick from './quick.jsx';
 import { QUICK } from './quick.js';
 import Story from './story.jsx';
 import { STORIES } from './stories.js';
+import { ALT } from './term/alt.js';
 import { GAMES, PACKS } from './words.js';
 import happy from './pip-happy.svg';
 import hello from './pip-hello.svg';
@@ -199,17 +200,19 @@ function Challenge({ day, age, onClose, onDone }) {
   </div>;
 }
 
-// The two weeks as fourteen pictures. A finished day is in full colour; today's is the big one.
-const dayArt = day => day.mission ? missionOf(day.mission).art : day.art;
+// Three months as one picture a day, a week at a time. A finished day is in full colour; today's is the big one.
+const dayArt = day => day.mission ? missionOf(day.mission).art : day.art, LAST = PLAN / 7;
 function Week({ age, progress, onStart, onAgain }) {
-  const { d, wait } = planOf(progress.plan, age), over = d >= PLAN, at = over ? PLAN - 1 : wait ? d - 1 : d, day = DAYS[age][at], lit = over || wait, name = day.mission ? missionOf(day.mission).title : day.name;
+  const { d, wait } = planOf(progress.plan, age), over = d >= PLAN, at = over ? PLAN - 1 : wait ? d - 1 : d, day = DAYS[age][at], lit = over || wait, name = day.mission ? missionOf(day.mission).title : day.name, week = Math.floor(at / 7), first = week * 7;
   return <section className="em-week" data-testid="em-week">
     <button type="button" className={'em-art em-light em-today' + (lit ? ' is-lit' : '')} data-testid="em-today" disabled={lit} aria-label={lit ? name + ', finished' : 'Start ' + name} onClick={() => onStart(day)}>
       <img src={painted(dayArt(day))} alt="" width="720" height="720" />{!lit && <b aria-hidden="true"><Play size={34} fill="currentColor" /></b>}</button>
-    <div><h2>{over ? 'You finished both weeks!' : `Day ${at + 1}: ${name}`}</h2>
-      <p>{over ? 'Fourteen days of English, all in colour.' : wait ? `${d === 7 ? 'Week 1 is' : 'Today is'} in colour! Day ${d + 1} opens tomorrow.` : 'Finish it to turn the picture to full colour.'}</p>
-      <ol aria-label={`${d} of ${PLAN} days finished`}>{DAYS[age].map((one, i) => <li key={i} className={'em-light' + (i < d ? ' is-lit' : '') + (i === at && !lit ? ' is-now' : '')}><img src={painted(dayArt(one))} alt={`Day ${i + 1}${i < d ? ', finished' : ''}`} width="96" height="96" /></li>)}</ol>
-      {over ? <button type="button" className="em-plain" data-testid="em-week-again" onClick={onAgain}><RotateCcw size={19} aria-hidden="true" /> Play both weeks again</button>
+    <div><h2>{over ? 'You finished all three months!' : `Day ${at + 1}: ${name}`}</h2>
+      <p>{over ? 'Ninety-one days of English, all in colour.' : wait ? `${d % 7 ? 'Today' : `Week ${week + 1}`} is in colour! Day ${d + 1} opens tomorrow.` : 'Finish it to turn the picture to full colour.'}</p>
+      <h3 data-testid="em-week-name">Week {week + 1} of {LAST}: {WEEKS[age][week]}</h3>
+      <ol aria-label={`${Math.min(d - first, 7)} of 7 days finished this week`}>{DAYS[age].slice(first, first + 7).map((one, i) => <li key={first + i} className={'em-light' + (first + i < d ? ' is-lit' : '') + (first + i === at && !lit ? ' is-now' : '')}><img src={painted(dayArt(one))} alt={`Day ${first + i + 1}${first + i < d ? ', finished' : ''}`} width="96" height="96" /></li>)}</ol>
+      <div className="em-months" role="img" aria-label={`${d} of ${PLAN} days finished`}>{Array.from({ length: LAST }, (_, i) => <i key={i}><b style={{ width: Math.max(0, Math.min(1, (d - i * 7) / 7)) * 100 + '%' }} /></i>)}</div>
+      {over ? <button type="button" className="em-plain" data-testid="em-week-again" onClick={onAgain}><RotateCcw size={19} aria-hidden="true" /> Play all three months again</button>
         : !wait && <button type="button" className="em-main" onClick={() => onStart(day)}>Start <ArrowRight size={22} aria-hidden="true" /></button>}</div>
   </section>;
 }
@@ -217,7 +220,7 @@ function Week({ age, progress, onStart, onAgain }) {
 function EnglishMissions() {
   const [progress, setProgress] = useState(readProgress);
   const [age, setAge] = useState(() => [missionOf(ASKED.get('m'))?.age, ASKED.get('age'), progress.age].find(a => AGES.some(x => x.id === a)) || 'a5');
-  const [playing, setPlaying] = useState(null), [again, setAgain] = useState(false), [doing, setDoing] = useState(null), [pack, setPack] = useState(null), [quick, setQuick] = useState(null), [story, setStory] = useState(null), [offline, setOffline] = useState(APP), asked = missionOf(ASKED.get('m'));
+  const [playing, setPlaying] = useState(null), [again, setAgain] = useState(false), [doing, setDoing] = useState(null), [pack, setPack] = useState(null), [first, setFirst] = useState(''), [quick, setQuick] = useState(null), [story, setStory] = useState(null), [offline, setOffline] = useState(APP), asked = missionOf(ASKED.get('m'));
   const words = wordsKnown(progress.done), list = MISSIONS.filter(m => m.age === age), band = AGES.find(a => a.id === age);
   const keep = change => { const now = readProgress(), n = { ...now, ...change(now) }; saveProgress(n); setProgress(old => ({ ...n, done: [...new Set([...old.done, ...n.done])] })); };
 
@@ -230,10 +233,10 @@ function EnglishMissions() {
     const send = async () => {
       try {
         await navigator.serviceWorker.register('./sw.js');
-        const { active } = await navigator.serviceWorker.ready, arts = new Set([...MISSIONS.flatMap(m => [m.art, ...m.steps.flatMap(s => [s.art, ...(s.pics ? s.options.map(o => o[0]) : [])])]), ...PACKS.flatMap(k => k.words.map(w => w.art)), ...Object.values(STORIES).flatMap(s => [...s.scenes.map(x => x.art), ...s.asks.flatMap(q => q.pics || [])]), ...Object.values(QUICK).flat().flatMap(g => [g.art, ...g.items.map(i => i.art)]), ...Object.values(DAYS).flat().flatMap(d => [d.art, ...(d.acts || []).map(a => a[0])])].filter(Boolean));
+        const { active } = await navigator.serviceWorker.ready, arts = Object.keys(ALT);
         const page = new URL('./', location.href).href, icons = ['../favicon.ico', '../favicon.svg'], own = performance.getEntriesByType('resource').map(r => r.name).filter(u => u.startsWith(location.origin) && !u.endsWith('/sw.js'));
         const code = [...document.querySelectorAll('script[src], link[rel=stylesheet], link[rel=modulepreload]')].map(e => e.src || e.href);
-        active.postMessage({ files: [...new Set([page, ...own, ...code, ...[...icons, happy, hello, standing, surprised, talking, wellDone, ...SOUND_FILES, ...[...arts].map(painted), ...MISSIONS.flatMap(m => m.steps.filter(s => s.k === 'paint').map(s => lines(s.art)))].map(u => new URL(u, page).href)])].filter(u => u.startsWith(location.origin)) });
+        active.postMessage({ files: [...new Set([page, ...own, ...code, ...[...icons, happy, hello, standing, surprised, talking, wellDone, ...SOUND_FILES, ...arts.map(painted), ...MISSIONS.flatMap(m => m.steps.filter(s => s.k === 'paint').map(s => lines(s.art)))].map(u => new URL(u, page).href)])].filter(u => u.startsWith(location.origin)) });
       } catch { /* Without it the page simply needs internet. */ }
     };
     const timer = setTimeout(send, 2500);
@@ -242,6 +245,7 @@ function EnglishMissions() {
 
   // The day is ticked when its mission, word round or real-life task is finished.
   const tick = () => { const now = readProgress().plan, plan = dayDone(now, age); if (plan !== now) { tallyOnce('english.day'); keep(() => ({ plan })); } };
+  const played = id => keep(p => ({ games: { ...p.games, ['quick-' + age]: [...new Set([...(p.games['quick-' + age] || []), id])] } }));
   const today = DAYS[age][planOf(progress.plan, age).d] || {};
   const start = m => { wake(); setPlaying(m); };
   const after = m => { const all = MISSIONS.filter(x => x.age === m.age); return all.find(x => !progress.done.includes(x.id) && x.id !== m.id) || all[(all.indexOf(m) + 1) % all.length]; };
@@ -252,12 +256,12 @@ function EnglishMissions() {
         {asked && !progress.done.includes(asked.id) && <button type="button" className="em-main" data-testid="em-asked" onClick={() => start(asked)}>Start “{asked.title}” <ArrowRight size={22} aria-hidden="true" /></button>}</div>
         <img src={hello} alt="Trendy Pip waving" width="300" height="300" /></div>
       <div className="em-ages" role="group" aria-label="Age">{AGES.map(a => <button key={a.id} type="button" className={'is-' + a.id} data-testid={'em-' + a.id} aria-pressed={age === a.id} onClick={() => { setAge(a.id); keep(() => ({ age: a.id })); }}><small>Age</small>{a.ages}</button>)}</div>
-      <Week age={age} progress={progress} onStart={day => { wake(); if (day.mission) start(missionOf(day.mission)); else if (day.remember) setAgain(true); else if (day.story) setStory(STORIES[age]); else setDoing(day); }} onAgain={() => keep(p => ({ plan: { ...p.plan, [age]: { d: 0, on: '' } } }))} />
+      <Week age={age} progress={progress} onStart={day => { wake(); if (day.mission) start(missionOf(day.mission)); else if (day.remember) setAgain(true); else if (day.story) setStory(STORIES[age]); else if (day.tale) setStory(day.tale); else if (day.quick) setQuick(day.quick); else if (day.pack) { setFirst(day.game); setPack(PACKS.find(k => k.id === day.pack)); } else setDoing(day); }} onAgain={() => keep(p => ({ plan: { ...p.plan, [age]: { d: 0, on: '' } } }))} />
       <h2>A story and quick games for ages {band.ages}</h2>
       <div className="em-packs is-quick">{[{ id: 'story', name: STORIES[age].title, art: STORIES[age].scenes[0].art }, ...QUICK[age]].map(g => { const done = (progress.games['quick-' + age] || []).includes(g.id); return <button key={g.id} type="button" className={'is-' + age} data-testid={'em-q-' + g.id} onClick={() => { wake(); if (g.id === 'story') setStory(STORIES[age]); else setQuick(g); }}><img src={painted(g.art)} alt="" width="720" height="576" loading="lazy" /><strong>{g.name}</strong><small aria-label={done ? 'finished' : 'not finished yet'}><i className={done ? 'is-on' : ''} /></small></button>; })}</div>
       <h2>Play with words</h2>
       <p className="em-lead">New to English? Start here. Tap, listen and play.</p>
-      <div className="em-packs">{PACKS.map(k => <button key={k.id} type="button" className={'is-' + k.tone} data-testid={'em-p-' + k.id} onClick={() => { wake(); setPack(k); }}><img src={painted(k.art)} alt="" width="720" height="576" loading="lazy" /><strong>{k.name}</strong><small aria-label={`${(progress.games[k.id] || []).length} of 6 games finished`}>{GAMES.map(([id]) => <i key={id} className={(progress.games[k.id] || []).includes(id) ? 'is-on' : ''} />)}</small></button>)}</div>
+      <div className="em-packs">{PACKS.map(k => <button key={k.id} type="button" className={'is-' + k.tone} data-testid={'em-p-' + k.id} onClick={() => { wake(); setFirst(''); setPack(k); }}><img src={painted(k.art)} alt="" width="720" height="576" loading="lazy" /><strong>{k.name}</strong><small aria-label={`${(progress.games[k.id] || []).length} of 6 games finished`}>{GAMES.map(([id]) => <i key={id} className={(progress.games[k.id] || []).includes(id) ? 'is-on' : ''} />)}</small></button>)}</div>
       <h2>{band.name}</h2>
       <div className="em-list">{list.map(m => <button key={m.id} type="button" data-testid={'em-m-' + m.id} onClick={() => start(m)}>
         <img src={painted(m.art)} alt="" width="720" height="720" loading="lazy" /><span><strong>{m.title}</strong><small>{m.about}</small></span>{progress.done.includes(m.id) && <i><Check size={18} aria-hidden="true" /> Done</i>}</button>)}</div>
@@ -268,9 +272,9 @@ function EnglishMissions() {
         <p>Play the first one together, and do the “Try it for real” idea at home. That is where the English stays.</p></section>
     </main>
     {playing && <Player key={playing.id} mission={playing} onClose={() => setPlaying(null)} onDone={m => { keep(p => ({ done: p.done.includes(m.id) ? p.done : [...p.done, m.id] })); if (today.mission === m.id) tick(); }} onNext={() => setPlaying(after(playing))} />}
-    {pack && <WordGames pack={pack} played={progress.games[pack.id] || []} onClose={() => setPack(null)} onPlayed={id => keep(p => ({ games: { ...p.games, [pack.id]: [...new Set([...(p.games[pack.id] || []), id])] } }))} />}
-    {story && <Story story={story} age={age} onClose={() => setStory(null)} onDone={() => { keep(p => ({ games: { ...p.games, ['quick-' + age]: [...new Set([...(p.games['quick-' + age] || []), 'story'])] } })); if (today.story) tick(); }} />}
-    {quick && <Quick game={quick} age={age} onClose={() => setQuick(null)} onDone={() => keep(p => ({ games: { ...p.games, ['quick-' + age]: [...new Set([...(p.games['quick-' + age] || []), quick.id])] } }))} />}
+    {pack && <WordGames pack={pack} first={first} played={progress.games[pack.id] || []} onClose={() => setPack(null)} onPlayed={id => { keep(p => ({ games: { ...p.games, [pack.id]: [...new Set([...(p.games[pack.id] || []), id])] } })); if (today.pack === pack.id && today.game === id) tick(); }} />}
+    {story && <Story story={story} age={age} onClose={() => setStory(null)} onDone={() => { if (story === STORIES[age]) played('story'); if (today.story ? story === STORIES[age] : today.tale === story) tick(); }} />}
+    {quick && <Quick game={quick} age={age} onClose={() => setQuick(null)} onDone={() => { if (QUICK[age].includes(quick)) played(quick.id); if (today.quick === quick) tick(); }} />}
     {doing && <Challenge day={doing} age={age} onClose={() => setDoing(null)} onDone={tick} />}
     {again && <Remember words={words} box={progress.box} onDone={() => { if (today.remember) tick(); }} onClose={() => setAgain(false)} onAnswer={(word, right) => keep(p => ({ box: { ...p.box, [word]: right ? (Number(p.box[word]) || 0) + 1 : 0 } }))} />}
     <MobileTabBar active="english" lang="en" basePrefix="../" />

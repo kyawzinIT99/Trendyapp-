@@ -34,6 +34,7 @@ import {
   HSL_BANDS,
   MASK_OPTIONS,
   applyCmykSoftProof,
+  applyCutoutBrushLine,
   applyCutoutBrushSpot,
   applyHealingSpot,
   applyHslMixer,
@@ -1080,6 +1081,7 @@ export default function DrawStudio() {
         type: 'cutoutBrush',
         mode: tool === 'bgRestore' ? 'restore' : 'erase',
         ws,
+        at: mapped,
       };
       safeCapture(e.currentTarget, e.pointerId);
       if (mapped) {
@@ -1213,12 +1215,13 @@ export default function DrawStudio() {
         if (mapped) {
           const radiusPx = Math.max(6, Math.round(cutoutBrushSize * mapped.scaleRatio));
           const cur = drag.ws.workCtx.getImageData(0, 0, drag.ws.cw, drag.ws.ch);
-          if (applyCutoutBrushSpot(cur.data, drag.ws.origData, drag.ws.cw, drag.ws.ch, mapped.px, mapped.py, radiusPx, drag.mode)) {
+          if (applyCutoutBrushLine(cur.data, drag.ws.origData, drag.ws.cw, drag.ws.ch, drag.at, mapped, radiusPx, drag.mode)) {
             drag.ws.workCtx.putImageData(cur, 0, 0);
             cutoutDirtyRef.current = true;
             scheduleCutoutPreviewCommit(drag.ws);
           }
         }
+        drag.at = mapped;
         return;
       }
       if (drag.type === 'movePhoto') {

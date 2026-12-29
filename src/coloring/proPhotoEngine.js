@@ -380,6 +380,17 @@ export function applyCutoutBrushSpot(
   return changed;
 }
 
+/** A stroke of the cutout brush. A quick finger gives only a few points, so the places between them are filled too. */
+export function applyCutoutBrushLine(workingData, origData, width, height, from, to, radius = 22, mode = 'erase') {
+  const start = from || to, steps = Math.max(1, Math.ceil(Math.hypot(to.px - start.px, to.py - start.py) / Math.max(2, radius * 0.4)));
+  let changed = false;
+  for (let i = from ? 1 : steps; i <= steps; i += 1) {
+    const t = i / steps;
+    if (applyCutoutBrushSpot(workingData, origData, width, height, start.px + (to.px - start.px) * t, start.py + (to.py - start.py) * t, radius, mode)) changed = true;
+  }
+  return changed;
+}
+
 export function buildToneLut({
   blackPoint = 0,
   midtone = 1,

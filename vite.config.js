@@ -19,10 +19,11 @@ export default defineConfig(({ mode }) => {
     english: fileURLToPath(new URL('./english/index.html', import.meta.url)),
     gift: fileURLToPath(new URL('./gift/index.html', import.meta.url)),
     worksheets: fileURLToPath(new URL('./worksheets/index.html', import.meta.url)),
-    translate: fileURLToPath(new URL('./translate/index.html', import.meta.url)),
   }
   if (!isMobile) {
     input.main = fileURLToPath(new URL('./index.html', import.meta.url))
+    // Live Translate sends speech to an outside AI service, so it is not part of the children's apps.
+    input.translate = fileURLToPath(new URL('./translate/index.html', import.meta.url))
     // The apps carry no links to the website, so the shareable card lives on the web only.
     input.card = fileURLToPath(new URL('./card/index.html', import.meta.url))
   }

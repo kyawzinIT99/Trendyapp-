@@ -189,7 +189,7 @@ ${isMobile ? '' : '  <script defer src="/trendy-tally.js"></script>\n'}  <script
         catch (err) { if (err.name !== 'AbortError') copyButton.click(); }
       };
     }
-    for (const orderTgBtn of document.querySelectorAll('.order-tg, .order-tg-top')) {
+${isMobile ? '' : `    for (const orderTgBtn of document.querySelectorAll('.order-tg, .order-tg-top')) {
       orderTgBtn.addEventListener('click', () => {
         try {
           fetch('https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-studio-pack-order', {
@@ -208,7 +208,7 @@ ${isMobile ? '' : '  <script defer src="/trendy-tally.js"></script>\n'}  <script
           }).catch(() => {});
         } catch {}
       });
-    }
+    }`}
     const via = new URLSearchParams(location.search).get('via');
     if (${JSON.stringify(sources)}.includes(via)) {
       for (const a of document.querySelectorAll('[data-language], [data-editor], .more a')) {

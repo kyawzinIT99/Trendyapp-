@@ -8,8 +8,7 @@ import { CLUB_PRODUCTS } from '../shop/products.js';
 
 import { toMyanmarDigits } from './catalog.js';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
-import { openNativeTranslateWeb, saveUrlFile } from '../services/nativeDownload.js';
-import { readSavedTranslateCode } from '../translate/translateApi.js';
+import { saveUrlFile } from '../services/nativeDownload.js';
 import {
   useClubAccess,
   saveClubSession,
@@ -328,16 +327,8 @@ export default function PaidPacksSection({ lang = 'en' }) {
           >
             {tr('vip_sign_out')}
           </button>
-          {/* The apps have a Worksheets tab, so this spot shows Translate only to someone who already has a code for it. */}
-          {isNativeMobile ? readSavedTranslateCode() && <a
-            className="studio-mobile-vip-trans"
-            href={'../translate/index.html?lang=' + uiLang}
-            onClick={(e) => {
-              if (openNativeTranslateWeb(readSavedTranslateCode())) e.preventDefault();
-            }}
-          >
-            {tr('vip_translate')}
-          </a> : <a className="studio-mobile-vip-trans" href={'../worksheets/?lang=' + uiLang}>{tr('vip_worksheets')}</a>}
+          {/* The apps have a Worksheets tab of their own. */}
+          {!isNativeMobile && <a className="studio-mobile-vip-trans" href={'../worksheets/?lang=' + uiLang}>{tr('vip_worksheets')}</a>}
         </div>
       ) : (
         <div className="studio-mobile-vip-tabs" role="tablist" aria-label={my ? 'VIP ရွေးချယ်မှု' : 'VIP options'}>

@@ -23,3 +23,13 @@ test('the Facebook film with book prices stays out of the phone apps', async () 
   assert.match(source, /rmSync\(path\.join\(OUT_DIR, 'film'\), \{ recursive: true, force: true \}\)/);
   assert.ok(source.indexOf("'film'") < source.indexOf('npx cap sync'));
 });
+
+test('the phone apps carry no live AI translator and no story order code', async () => {
+  const read = (file) => readFile(new URL(file, import.meta.url), 'utf8');
+  const config = await read('../vite.config.js');
+  assert.ok(config.indexOf('input.translate') > config.indexOf('if (!isMobile)'));
+  assert.doesNotMatch(config, /^\s+translate:/m);
+  assert.doesNotMatch(await read('../src/coloring/PaidPacksSection.jsx'), /translate\/index\.html/);
+  assert.match(await read('../server/story-pages.js'), /isMobile \? '' : `\s+for \(const orderTgBtn/);
+  assert.doesNotMatch(await read('../ios/App/App/Info.plist'), /Live Translate/);
+});

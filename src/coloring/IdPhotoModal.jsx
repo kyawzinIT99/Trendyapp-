@@ -268,9 +268,9 @@ export default function IdPhotoModal({ lang = 'en', onClose }) {
         <button type="button" className="joy-photo-pill" disabled={busy} onClick={fromLibrary} data-testid="id-choose"><ImageIcon size={15} aria-hidden="true" /> {t('choose')}</button>
       </div>
       {shot ? <>
+        {kind === 'job' && <label className="id-adult"><input type="checkbox" checked={adult} disabled={busy} onChange={(e) => { setAdult(e.target.checked); setOwn(!e.target.checked); }} data-testid="id-adult" /> {t('adult')}</label>}
         <div className="id-stage" aria-busy={busy} style={{ '--shape': ID_SIZES[size].w / ID_SIZES[size].h }}><canvas ref={view} tabIndex={0} role="img" aria-label={t('fit')} data-testid="id-view" {...pull} /></div>
         {hidden && <p className="id-near" role="alert" data-testid={`id-hidden${hidden === 'little' ? '-little' : ''}`}>{t(hidden === 'none' ? 'hidden' : 'cam_neck')}</p>}
-        {kind === 'job' && <label className="id-adult"><input type="checkbox" checked={adult} disabled={busy} onChange={(e) => { setAdult(e.target.checked); setOwn(!e.target.checked); }} data-testid="id-adult" /> {t('adult')}</label>}
         {clothes}
         <button type="button" className="id-auto" disabled={busy} onClick={auto} data-testid="id-auto"><Sparkles size={20} aria-hidden="true" /> {t('auto')}</button>
         {kind === 'job' && <button type="button" className="id-auto is-edit" disabled={busy || Boolean(missing)} onClick={() => setEditing(true)} data-testid="id-edit"><Brush size={20} aria-hidden="true" /> {t('edit')}</button>}

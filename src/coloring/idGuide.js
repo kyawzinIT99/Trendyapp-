@@ -9,10 +9,23 @@ export function guideHint(face, w, h, light = 128, held = false) {
   if (!face) return 'cam_face';
   if (light < (held ? 26 : 34)) return 'cam_light';
   const tall = (face.chin - face.top) / h, mid = (face.chin + face.top) / 2 / h, want = OVAL.top + OVAL.height / 2;
-  if (tall < OVAL.height * (1 - 0.42 * easy)) return 'cam_closer';
-  if (tall > OVAL.height * (1 + 0.36 * easy) || face.top < 1) return 'cam_back';
-  if (Math.abs(face.cx / w - OVAL.cx) > 0.13 * easy || Math.abs(mid - want) > 0.12 * easy) return 'cam_middle';
+  if (tall < OVAL.height * (1 - 0.44 * easy)) return 'cam_closer';
+  if (tall > OVAL.height * (1 + 0.44 * easy) || face.top < (held ? -h * 0.03 : 0)) return 'cam_back';
+  if (Math.abs(face.cx / w - OVAL.cx) > 0.145 * easy || Math.abs(mid - want) > 0.145 * easy) return 'cam_middle';
   return 'cam_good';
+}
+/** The part of the camera picture that is shown and taken: 3 : 4, from the middle. zoom = how much bigger than the whole width it looks.
+    Phones have a wide lens: a face that fills the oval would be so near that the cheeks look big and hide the ears. So a phone shows five sevenths
+    of the height of its picture. A tall, narrow picture (9 : 16) is already cut at the sides and is hardly made bigger: else no arm is long enough. */
+export function cameraCrop(vw, vh) {
+  const all = Math.min(vw, vh * 0.75), w = vh > vw ? Math.min(all, vh / 1.4 * 0.75) : all, h = w / 0.75;
+  return { x: (vw - w) / 2, y: (vh - h) / 2, w, h, zoom: all / w };
+}
+/** The head from real points on the face, in the same form as findHead(). */
+export function headFromPoints(p) {
+  if (!p) return null;
+  const a = p.jaw[0], b = p.jaw[p.jaw.length - 1];
+  return { top: p.chin[1] - 1.36 * Math.hypot(p.chin[0] - p.brow[0], p.chin[1] - p.brow[1]), chin: p.chin[1], cx: (a[0] + b[0]) / 2, head: Math.hypot(b[0] - a[0], b[1] - a[1]) * 1.12 };
 }
 /** Middle brightness of the face, from the small camera picture. */
 export function faceLight(rgba, w, h, face) {

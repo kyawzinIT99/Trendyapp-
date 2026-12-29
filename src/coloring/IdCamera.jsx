@@ -3,10 +3,12 @@ import { createPortal } from 'react-dom';
 import { ImageUp, SwitchCamera, X } from 'lucide-react';
 import { personMask } from './aiBgRemoval.js';
 import { findHead } from './idPhoto.js';
-import { NECK_MIN, faceLight, guideHint, neckShare, steadyHint } from './idGuide.js';
+import { facePoints } from './facePoints.js';
+import { NECK_MIN, cameraCrop, faceLight, guideHint, headFromPoints, neckShare, steadyHint } from './idGuide.js';
 import IdFrame from './IdFrame.jsx';
 
-const MW = 144, MH = 192;
+const MW = 240, MH = 320;
+const cropOf = (v) => cameraCrop(v.videoWidth, v.videoHeight), zoomOf = (v) => cropOf(v).zoom;
 
 /** Live camera with a face oval. Everything stays on the device; the camera stops when this closes. */
 export default function IdCamera({ t, onPhoto, onClose, onOther }) {
@@ -35,16 +37,18 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
         try {
           // Look at exactly the part the person sees.
           const c = cropOf(v), small = document.createElement('canvas'); small.width = MW; small.height = MH;
-          small.getContext('2d').drawImage(v, c.x, c.y, c.w, c.h, 0, 0, MW, MH);
-          const { mask, rgba } = await personMask(small, MW, MH);
+          small.getContext('2d', { willReadFrequently: true }).drawImage(v, c.x, c.y, c.w, c.h, 0, 0, MW, MH);
+          // First the face itself, which also works before a busy wall or beside other people; then the shape of the person.
+          let head = headFromPoints(await facePoints(small).catch(() => null));
+          if (!head) head = findHead((await personMask(small, MW, MH)).mask, MW, MH);
           if (gone) return;
-          const head = findHead(mask, MW, MH);
+          const rgba = small.getContext('2d').getImageData(0, 0, MW, MH).data;
           const place = guideHint(head, MW, MH, faceLight(rgba, MW, MH, head), held);
           held = place === 'cam_good';
           // The face is right. An outfit also needs the person's own neck, so a hidden neck gets a reminder.
           steady = steadyHint(steady, held && (neckShare(rgba, MW, MH, head) ?? 1) < NECK_MIN ? 'cam_neck' : place);
           setHint(steady.hint);
-        } catch { if (!gone) setHint('cam_face'); return; }
+        } catch { if (gone) return; setHint('cam_face'); } // One bad picture never stops the guide.
       }
       timer = setTimeout(watch, 180);
     };
@@ -85,13 +89,4 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
       <button type="button" className="id-turn" aria-label={t('cam_turn')} disabled={state === 'wait'} onClick={() => setFace(face === 'user' ? 'environment' : 'user')} data-testid="id-turn"><SwitchCamera size={24} /></button>
     </div>
   </div>, document.body);
-}
-
-// Phones have a wide lens: a face that fills the oval would be so near that the cheeks look big and hide the ears.
-// Shown a little bigger, the same face fills it at arm's length, as in a photo shop. Computer cameras are far enough already.
-const zoomOf = (v) => (v.videoHeight > v.videoWidth ? 1.4 : 1);
-// The middle 3 : 4 part of the camera picture, as shown on screen.
-function cropOf(v) {
-  const w = Math.min(v.videoWidth, v.videoHeight * 0.75) / zoomOf(v), h = w / 0.75;
-  return { x: (v.videoWidth - w) / 2, y: (v.videoHeight - h) / 2, w, h };
 }

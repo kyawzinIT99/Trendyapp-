@@ -2,9 +2,9 @@ import { frameBox, insidePhoto } from '../src/coloring/idFrame.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { along, faceShape, steps } from '../src/coloring/idEdit.js';
-import { FRAME, ID_PAPERS, ID_SIZES, autoPlace, autoWear, coversFrame, findHead, frameWidth, headGuide, idSheet, evenLight, joinMasks, jpegDpi, lightCurve, measureFace, mendFace, zoomPlace, tooClose, softEdge, widenRows, clothesEdge, neckFit, closeCollar, hangingHair, neckSide, shirtLine, smoothNeck } from '../src/coloring/idPhoto.js';
+import { chinFit, FRAME, ID_PAPERS, ID_SIZES, autoPlace, autoWear, coversFrame, findHead, frameWidth, headGuide, idSheet, evenLight, joinMasks, jpegDpi, lightCurve, measureFace, mendFace, zoomPlace, tooClose, softEdge, widenRows, clothesEdge, neckFit, closeCollar, hangingHair, neckSide, shirtLine, smoothNeck } from '../src/coloring/idPhoto.js';
 import { shopSheet } from '../src/coloring/idShop.js';
-import { OVAL, faceLight, alignCrop, alignStart, guideHint, neckShare, steadyHint, NECK_MIN } from '../src/coloring/idGuide.js';
+import { OVAL, cameraCrop, faceLight, headFromPoints, alignCrop, alignStart, guideHint, neckShare, steadyHint, NECK_MIN } from '../src/coloring/idGuide.js';
 import { CLOTH, COLOURS, LOOKS, OUTFITS, clothOf, dye, lookKey } from '../src/coloring/idOutfits.js';
 
 test('every sheet keeps the true size, stays on the paper and never overlaps', () => {
@@ -226,4 +226,21 @@ test('a white shirt on a white wall gets its real shoulder line, a dark jacket a
   const white = run(250, () => 233); assert.ok(white.n > 60 && white.held, `${white.n}`); assert.ok(white.after < white.before * 0.4, `${white.before} ${white.after}`);
   assert.ok(run(250, (x) => 226 + x / 40).after < white.before * 0.4, 'also where the light falls off');
   assert.ok(run(40, () => 233).same); assert.ok(run(250, (x, y) => ((x >> 4) + (y >> 4)) % 2 ? 120 : 235).same);
+});
+test('a suit is never hidden: with no neck to be seen the collar closes under the chin', () => {
+  const w = 200, h = 300, chin = 100, at = { bx: 100, chin, throat: 40, k: 1 }, cloth = new Uint8ClampedArray(w * h * 4);
+  for (let x = 0; x < w; x += 1) for (let y = 150 - Math.abs(x - 100); y < h; y += 1) if (y >= 0) cloth.set([90, 90, 90, 255], (y * w + x) * 4);
+  assert.equal(neckFit(cloth, w, h, new Map(), at), null);
+  const sits = chinFit(cloth, w, h, at), up = sits.lift, c = new Uint8ClampedArray(w * h * 4); c.set(cloth.subarray(up * w * 4)); for (let i = (h - up) * w * 4; i < c.length; i += 1) c[i] = i % 4 === 3 ? 255 : 90;
+  closeCollar(c, w, h, sits, at);
+  for (let x = 75; x <= 125; x += 5) { let y = 0; while (c[(y * w + x) * 4 + 3] < 128) y += 1; assert.ok(y <= chin + 4, `${x} ${y}`); }
+});
+test('the camera shows the same part of the height on every phone, never outside the picture', () => {
+  for (const [w, h] of [[1080, 1920], [1440, 1920], [1200, 1600], [720, 1280], [480, 640], [1920, 1080], [1280, 720], [1000, 1000]]) {
+    const c = cameraCrop(w, h); assert.ok(Math.abs(c.w / c.h - 0.75) < 1e-9); assert.ok(c.x >= -1e-9 && c.y >= -1e-9 && c.x + c.w <= w + 1e-6 && c.y + c.h <= h + 1e-6); assert.ok(c.zoom >= 1);
+    if (h > w) assert.ok(Math.abs(c.h / h - 1 / 1.4) < 0.001, `${w}x${h}`);
+    // A head at arm's length is about 0.36 of the height of a phone picture: it must be good.
+    if (h > w) { const tall = 0.36 * h / c.h * 400, top = 400 * (OVAL.top + OVAL.height / 2) - tall / 2; assert.equal(guideHint({ top, chin: top + tall, cx: 150, head: tall / 1.35 }, 300, 400), 'cam_good', `${w}x${h}`); }
+  }
+  const head = headFromPoints({ jaw: [[100, 150], [150, 230], [200, 150]], chin: [150, 230], brow: [150, 110] }); assert.equal(head.cx, 150); assert.ok(Math.abs(head.top - (230 - 1.36 * 120)) < 1e-9); assert.equal(headFromPoints(null), null);
 });

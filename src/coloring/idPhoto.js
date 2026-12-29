@@ -441,6 +441,13 @@ export function neckFit(cloth, w, h, reach, { bx, chin, throat, k }) {
   const close = share.length ? between(share[Math.floor(share.length * 0.04)], 0.14, 1) : 1;
   return { lift, close, from, end: Math.max(...list.map((c) => c.top)) - lift };
 }
+/** No neck can be seen, or its colour cannot be read (a scarf, a beard, a dark or a grey photo): the collar is closed right under the chin.
+    No skin is made up, and the outfit is still there. */
+export function chinFit(cloth, w, h, { bx, chin, throat, k }) {
+  const tops = [];
+  for (let u = -Math.floor(throat * 0.82); u <= throat * 0.82; u += 1) { const x = Math.round((bx + u) * k); if (x < 0 || x >= w) continue; let y = Math.max(0, Math.round((chin - 40) * k)); while (y < h && cloth[(y * w + x) * 4 + 3] <= 200) y += 1; tops.push(y / k); }
+  return tops.length ? { lift: 14, close: 0.14, from: chin - 6, end: Math.max(...tops) - 14, bare: true } : null;
+}
 /** Closes the opening of an outfit: what lies between `from` and `end` becomes less high, and the cloth below follows softly. d = its RGBA, changed in place. */
 export function closeCollar(d, w, h, { close, from, end }, { bx, throat, k }) {
   if (close >= 0.995) return;
@@ -643,7 +650,7 @@ export function drawIdPhoto(canvas, { photo, cut, face = null, place, size, kind
     lay(oy);
     // Skin is never made up. So the outfit goes up until its opening shows only the person's own neck.
     // What was decided for the photo on screen (fit) also counts for the page and the shared file, so all of them are the same.
-    const sits = fit === undefined ? neckFit(o.getImageData(0, 0, W, H).data, W, H, reach, { bx, chin, throat, k }) : fit;
+    const seat0 = () => { const c = o.getImageData(0, 0, W, H).data, at0 = { bx, chin, throat, k }; return neckFit(c, W, H, reach, at0) || (robe ? null : chinFit(c, W, H, at0)); }, sits = fit === undefined ? seat0() : fit;
     canvas.fits = sits !== null; canvas.fit = sits;
     if (!sits) { ctx.drawImage(person, 0, 0); return canvas; }
     // A higher collar closes the opening further; it never opens it over a place without skin.

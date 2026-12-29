@@ -68,8 +68,9 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
   const shoot = () => {
     const v = video.current;
     if (!v?.videoWidth) return;
-    const c = cropOf(v), canvas = document.createElement('canvas'); canvas.width = Math.round(c.w); canvas.height = Math.round(c.h);
-    canvas.getContext('2d').drawImage(v, c.x, c.y, c.w, c.h, 0, 0, canvas.width, canvas.height);
+    // The whole picture, not only the part on the screen: a visa photo needs room above and beside the head. framePhoto() cuts it around the face.
+    const canvas = document.createElement('canvas'); canvas.width = v.videoWidth; canvas.height = v.videoHeight;
+    canvas.getContext('2d').drawImage(v, 0, 0);
     const raw = atob(canvas.toDataURL('image/jpeg', 0.95).split(',')[1]);
     onPhoto(new File([Uint8Array.from(raw, (x) => x.charCodeAt(0))], 'photo.jpg', { type: 'image/jpeg' }));
   };

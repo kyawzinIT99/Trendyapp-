@@ -269,12 +269,13 @@ export default function IdPhotoModal({ lang = 'en', onClose }) {
       </div>
       {shot ? <>
         {kind === 'job' && <label className="id-adult"><input type="checkbox" checked={adult} disabled={busy} onChange={(e) => { setAdult(e.target.checked); setOwn(!e.target.checked); }} data-testid="id-adult" /> {t('adult')}</label>}
+        {gap && <p className="id-near" role="alert" data-testid="id-gap">{t('gap')}</p>}
         <div className="id-stage" aria-busy={busy} style={{ '--shape': ID_SIZES[size].w / ID_SIZES[size].h }}><canvas ref={view} tabIndex={0} role="img" aria-label={t('fit')} data-testid="id-view" {...pull} /></div>
         {hidden && <p className="id-near" role="alert" data-testid={`id-hidden${hidden === 'little' ? '-little' : ''}`}>{t(hidden === 'none' ? 'hidden' : 'cam_neck')}</p>}
         {clothes}
         <button type="button" className="id-auto" disabled={busy} onClick={auto} data-testid="id-auto"><Sparkles size={20} aria-hidden="true" /> {t('auto')}</button>
         {kind === 'job' && <button type="button" className="id-auto is-edit" disabled={busy || Boolean(missing)} onClick={() => setEditing(true)} data-testid="id-edit"><Brush size={20} aria-hidden="true" /> {t('edit')}</button>}
-        <p className="id-tip">{gap ? <b>{t('gap')}</b> : t('fit')}</p>
+        {!gap && <p className="id-tip">{t('fit')}</p>}
         {near && !hidden && <p className="id-near" data-testid="id-near">{t('near')}</p>}
         <div className="id-slides">{slide('zoom', zoom, 0.6, 1.8, setZoom)}<button type="button" className="joy-photo-pill" disabled={busy} onClick={() => align()} data-testid="id-reset">{t('reset')}</button></div>
         {kind === 'job' && <>

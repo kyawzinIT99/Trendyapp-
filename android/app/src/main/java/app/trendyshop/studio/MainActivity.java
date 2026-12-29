@@ -24,6 +24,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.browser.customtabs.CustomTabColorSchemeParams;
 import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.core.content.FileProvider;
@@ -33,10 +34,12 @@ import com.getcapacitor.BridgeActivity;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends BridgeActivity {
     @Override
@@ -45,6 +48,32 @@ public class MainActivity extends BridgeActivity {
         if (this.bridge != null && this.bridge.getWebView() != null) {
             WebView webView = this.bridge.getWebView();
             webView.addJavascriptInterface(new TrendyNativeBridge(), "TrendyNative");
+            handleBack(webView);
+        }
+    }
+
+    // Back closes an open window, then returns to the last screen, and only then leaves the app.
+    private void handleBack(WebView webView) {
+        final String closeTopWindow = readRaw(R.raw.back);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                webView.evaluateJavascript(closeTopWindow, closed -> {
+                    if ("true".equals(closed)) return;
+                    if (webView.canGoBack()) webView.goBack();
+                    else moveTaskToBack(true);
+                });
+            }
+        });
+    }
+
+    private String readRaw(int id) {
+        try (InputStream in = getResources().openRawResource(id); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] part = new byte[4096];
+            for (int n; (n = in.read(part)) > 0; ) out.write(part, 0, n);
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "false";
         }
     }
 

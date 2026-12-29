@@ -160,6 +160,8 @@ export function createPaidPacksHandler({
   adminSecret = '',
   // Codes allowed on CLUB_GROUP_MAX_DEVICES devices. Kept in a server secret, never in source.
   clubGroupCodes = [],
+  // App store reviewers must open everything, so these codes also open the books sold one by one.
+  storeReviewCodes = [],
   allowOfflineIssue = false,
   stripeConfig = null,
   sendGiftEmail = null,
@@ -171,6 +173,7 @@ export function createPaidPacksHandler({
   if (!store) throw new Error('store is required');
   const originSet = new Set(allowedOrigins);
   const groupCodes = new Set(clubGroupCodes);
+  const reviewCodes = new Set(storeReviewCodes);
   const secondsToWait = createVisitorLimit({ count: store.countVisitor, salt: adminSecret, nowMs: () => now().getTime() });
   const maxDevicesFor = (code, sub) => sub?.max_devices || (groupCodes.has(code) ? CLUB_GROUP_MAX_DEVICES : CLUB_MAX_DEVICES);
 
@@ -278,23 +281,26 @@ export function createPaidPacksHandler({
     const activePacks = typeof store.listActivePacksWithStorage === 'function'
       ? await store.listActivePacksWithStorage()
       : [];
-    const signedPacks = [];
-    for (const pack of activePacks) {
+    const openPacks = activePacks.filter((pack) => pack?.active && pack?.storage_path
       // Pip's World books are sold one by one and are not part of VIP.
-      if (!pack?.active || !pack?.storage_path || pack.id.startsWith('world-')) continue;
+      && (!pack.id.startsWith('world-') || reviewCodes.has(code)));
+    const signedPacks = (await Promise.all(openPacks.map(async (pack) => {
       try {
-        const downloadUrl = await store.createSignedDownloadUrl(pack.storage_path, SIGNED_URL_TTL_SECONDS);
         const a5Path = a5PathFor(pack);
-        const a5Url = a5Path ? await store.createSignedDownloadUrl(a5Path, SIGNED_URL_TTL_SECONDS) : null;
-        signedPacks.push({
+        const [downloadUrl, a5Url] = await Promise.all([
+          store.createSignedDownloadUrl(pack.storage_path, SIGNED_URL_TTL_SECONDS),
+          a5Path ? store.createSignedDownloadUrl(a5Path, SIGNED_URL_TTL_SECONDS) : null,
+        ]);
+        return {
           pack: sanitizePack(pack),
           downloadUrl,
           ...(a5Url ? { a5Url } : {}),
-        });
+        };
       } catch {
         // Keep CLUB- VIP unlock working for all apps even if an optional PDF isn't uploaded yet.
+        return null;
       }
-    }
+    }))).filter(Boolean);
 
     if (typeof store.markSubscriptionUnlocked === 'function') {
       await store.markSubscriptionUnlocked(sub.id, now().toISOString());

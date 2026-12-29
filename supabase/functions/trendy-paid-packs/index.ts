@@ -49,6 +49,8 @@ async function sendGiftEmail(payload: { idempotencyKey: string }) {
 const adminSecret = Deno.env.get('TRENDY_PACKS_ADMIN_SECRET') || '';
 const clubGroupCodes = (Deno.env.get('TRENDY_CLUB_GROUP_CODES') || '')
   .split(',').map((code) => code.trim().toUpperCase()).filter(Boolean);
+const storeReviewCodes = (Deno.env.get('TRENDY_STORE_REVIEW_CODES') || '')
+  .split(',').map((code) => code.trim().toUpperCase()).filter(Boolean);
 const launchMilestoneWebhookUrl = Deno.env.get('LAUNCH_MILESTONE_WEBHOOK_URL') || 'https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-launch-milestone';
 
 function restHeaders(extra = {}) {
@@ -341,6 +343,7 @@ Deno.serve(createPaidPacksHandler({
   store,
   adminSecret,
   clubGroupCodes,
+  storeReviewCodes,
   stripeConfig: stripePaymentsConfig(),
   sendGiftEmail,
   onLaunchMilestone: (payload) => {

@@ -124,7 +124,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 @media (prefers-reduced-motion: reduce) { .em-play *, .em * { animation: none !important; transition: none !important; } }
 
-.em-light { transition: none; } .em-light img { filter: grayscale(1) contrast(.72) brightness(1.3); transition: filter .9s ease-out; } .em-light.is-lit img { filter: none; }
+/* Own layer: older Android web views repeat a strip of the page behind a filtered picture. */
+.em-light { transition: none; transform: translateZ(0); } .em-light img { filter: grayscale(1) contrast(.72) brightness(1.3); transition: filter .9s ease-out; } .em-light.is-lit img { filter: none; }
 button.em-light { padding: 0; } .em-stage button.em-light { display: block; }
 .em-week { display: grid; grid-template-columns: 270px 1fr; align-items: center; gap: 28px; margin-top: 34px; }
 .em-week h2 { margin: 0; } .em-week p { margin-top: 4px; color: var(--soft); font-size: 18px; } .em-week .em-main, .em-week .em-plain { margin-top: 18px; }

@@ -6,6 +6,7 @@ import MemberSearch from './MemberSearch.jsx';
 import OwnerReport from './OwnerReport.jsx';
 import SalesDashboard from './SalesDashboard.jsx';
 import { normalizeAdminSecret } from './paidPacks.js';
+import { ownerLink, ownerTab } from './ownerLink.js';
 import './owner.css';
 
 const SESSION_KEY = 'trendy_admin_secret_session';
@@ -54,8 +55,8 @@ const TABS = [['sales', 'Sales', BarChart3], ['report', 'Report', Activity], ['g
 export default function AdminIssuer() {
   const [secret, setSecret] = useState(readSecret);
   const [failed, setFailed] = useState(false);
-  // Telegram alerts link straight to the code form.
-  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).has('mode') ? 'give' : 'sales');
+  // Telegram alerts link straight to the code form or to one customer.
+  const [tab, setTab] = useState(() => ownerTab(ownerLink(window.location)));
   const signedIn = secret.length === 64;
 
   function signIn(value, remember) {

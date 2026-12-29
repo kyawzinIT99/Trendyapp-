@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { adminClearDevices, adminListSubscriptions, adminSetSubscriptionStatus } from './paidPacks.js';
 import { buildCustomerReplyMessage } from './customerMessage.js';
+import { ownerLink } from './ownerLink.js';
 import { Contact, CopyButton, day, EmailCode, explain, Tag } from './ownerParts.jsx';
 
 const working = s => s.status === 'active' && new Date(s.renewsAt) > new Date();
 const TONES = { active: ['Working', 'good'], paused: ['Paused', 'wait'], cancelled: ['Stopped', 'bad'] };
 
 export default function MemberSearch({ adminSecret, onWrongPassword }) {
-  const [query, setQuery] = useState('');
+  // Only the Telegram link "Did they pay?" starts with a customer. The tab itself starts with everyone.
+  const [query, setQuery] = useState(() => { const link = ownerLink(window.location); return link.get('mode') === 'find' ? (link.get('contact') || '').slice(0, 80) : ''; });
   const [members, setMembers] = useState(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -22,7 +24,7 @@ export default function MemberSearch({ adminSecret, onWrongPassword }) {
     finally { setBusy(''); }
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { find(''); }, []);
+  useEffect(() => { find(query); }, []);
 
   async function toggle(sub) {
     setBusy(sub.id);

@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { KeyRound, Send } from 'lucide-react';
 import { buildTelegramPrefillUrl, ownerIssueClubKey } from './paidPacks.js';
 import { buildCustomerReplyMessage } from './customerMessage.js';
+import { ownerLink } from './ownerLink.js';
 import { CopyButton, day, EmailCode, explain } from './ownerParts.jsx';
 
 const DURATIONS = [[7, '7 days'], [14, '14 days'], [30, '1 month'], [60, '2 months'], [90, '3 months'], [180, '6 months'], [365, '1 year']];
 const PEOPLE = [[0, 'One person or family (3 devices)'], [10, 'Organization, up to 10 people'], [20, 'Organization, up to 20 people'], [100, 'Organization, up to 100 people']];
 
 export default function GiveCode({ adminSecret, onWrongPassword }) {
-  const params = new URLSearchParams(window.location.search);
+  const params = ownerLink(window.location);
   const mode = params.get('mode');
   const asked = ['ref', 'contact', 'name'].some(key => params.has(key));
   const [days, setDays] = useState(() => {
@@ -47,7 +48,7 @@ export default function GiveCode({ adminSecret, onWrongPassword }) {
   return (
     <section aria-label="Give a code">
       <div className="own-head"><div><h1>Give a code</h1><p>For gifts, charity and helping a customer. People who pay with Stripe get their code by email.</p></div></div>
-      {asked && <p className="own-note" data-testid="admin-inquiry"><strong>{params.get('name') || params.get('contact') || 'Someone'} asked on Telegram.</strong> They have not paid. Make a code only if you want to give it free.</p>}
+      {asked && <p className="own-note" data-testid="admin-inquiry"><strong>{params.get('name') || params.get('contact') || 'Someone'} sent a request.</strong> A request is not a payment. Make a code only if you want to give it free.</p>}
       {mode === 'translate' && <p className="own-note">Trendy no longer gives new Translate codes. Codes you already gave keep working.</p>}
       {mode === 'pack' && <p className="own-note">Books are sold only through Stripe. The customer pays on trendyshop.app and gets the book code by email.</p>}
       <div className="own-give">

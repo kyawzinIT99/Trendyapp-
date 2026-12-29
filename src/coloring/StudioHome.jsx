@@ -1,5 +1,5 @@
 import { pictureCard } from './painted.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, BookPlus, Download, Eye, Languages, Paintbrush, Send, ShoppingBag,
 } from 'lucide-react';
@@ -7,10 +7,12 @@ import trendyMark from '../assets/trendy-mark.png';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
 import { gifts, storyPath, sources } from '../gift/offers.js';
 import { isPictureFree, isStoryFree, useClubAccess } from '../services/clubAccess.js';
+import { isGift } from '../services/welcomeGift.js';
 import PaidPacksSection from './PaidPacksSection.jsx';
 import { TELEGRAM_SHOP_URL } from './paidPacks.js';
 import BookPreviewModal from './BookPreviewModal.jsx';
 import AppBookShelf from './AppBookShelf.jsx';
+import PipGift from './PipGift.jsx';
 import { computeBadges, listPaintedGallery, readArtistProgress } from './artistProgress.js';
 import './art-joy.css';
 import BedtimeStoryPlayer from './BedtimeStoryPlayer.jsx';
@@ -167,6 +169,7 @@ const FREE_PDF_LIBRARY = [
 
 export default function StudioHome() {
   const { isClub } = useClubAccess();
+  const [, showNewGift] = useReducer((n) => n + 1, 0);
   const [expanded, setExpanded] = useState(false);
   const [booksExpanded, setBooksExpanded] = useState(false);
   const [requested, setRequested] = useState(false);
@@ -484,7 +487,7 @@ export default function StudioHome() {
                 <img src={'/story-thumbs/' + gift.id + '.webp'} alt="" width="480" height="340"
                   loading={index < 6 ? 'eager' : 'lazy'} decoding="async" />
                 {!free && !isClub && <span className="studio-tier-vip">VIP</span>}
-                {free && <span className="studio-tier-free">FREE</span>}
+                {free && <span className="studio-tier-free">{isGift('stories', gift.id) ? '🎁 GIFT' : 'FREE'}</span>}
                 {hasAi && <span className="studio-tier-ai">✨ AI Voice</span>}
               </div>
               <div className="studio-book-meta">
@@ -559,6 +562,7 @@ export default function StudioHome() {
       </footer>
       )}
     </main>
+    {isNativeMobile && !isClub && <PipGift lang={uiLang} onChange={showNewGift} />}
     <MobileTabBar active={storiesView ? 'stories' : 'studio'} lang={uiLang} basePrefix="./" />
   </div>;
 }

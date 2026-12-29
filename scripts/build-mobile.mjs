@@ -36,6 +36,9 @@ for (const file of fs.readdirSync(OUT_DIR, { recursive: true })) {
   }
 }
 
+// The apps read the newest gift list from the website.
+fs.rmSync(path.join(OUT_DIR, 'app-gift.json'), { force: true });
+
 // Landing entry redirects straight into Coloring Studio (no e-commerce storefront).
 // The apps also serve this file for any address without a file name, such as /privacy/,
 // so it must open that page's own index.html.

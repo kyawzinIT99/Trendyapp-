@@ -88,7 +88,7 @@ ${isMobile ? '' : '  <script defer src="/trendy-tally.js"></script>\n'}  <script
   <main>
     <section class="opening">
       <div>
-        <strong>${isFree ? (my ? 'အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင်' : 'Free coloring story') : (my ? 'VIP ပုံပြင်' : 'VIP story preview')}</strong>
+        <strong>${isFree ? (my ? 'အခမဲ့ ဆေးရောင်ခြယ်ပုံပြင်' : 'Free coloring story') : (isMobile ? (my ? 'ဆေးရောင်ခြယ်ပုံပြင်' : 'Coloring story') : (my ? 'VIP ပုံပြင်' : 'VIP story preview'))}</strong>
         <h1>${escape(label[lang])}</h1>
         <p>${prompts[0]}</p>
         <p class="edition">${my ? 'နှစ်ဘာသာ ပုံပြင် ၅ ပုဒ် · ပုံ ၅၀ · 17 MB' : '5 illustrated stories · 50 pictures · 17 MB'}</p>

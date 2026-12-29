@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { redeemPackCode } from '../coloring/paidPacks.js';
+import { isGift } from './welcomeGift.js';
 
 export const CLUB_STORAGE_KEY = 'trendy_club_member_v1';
 export const CLUB_LAST_CODE_KEY = 'trendy_club_last_code_v1';
@@ -71,15 +72,15 @@ export const FREE_PAINT_IDS = new Set([
 ]);
 
 export function isPictureFree(artId) {
-  return FREE_PAINT_IDS.has(String(artId || ''));
+  return FREE_PAINT_IDS.has(String(artId || '')) || isGift('pictures', artId);
 }
 
 export function isStoryFree(giftId) {
-  return FREE_STORY_IDS.has(String(giftId || ''));
+  return FREE_STORY_IDS.has(String(giftId || '')) || isGift('stories', giftId);
 }
 
 export function isBirthdaySceneFree(sceneId) {
-  return FREE_BIRTHDAY_SCENES.has(String(sceneId || ''));
+  return FREE_BIRTHDAY_SCENES.has(String(sceneId || '')) || isGift('backgrounds', sceneId);
 }
 
 export function isBirthdayTrackFree(trackId) {

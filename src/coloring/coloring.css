@@ -2619,7 +2619,7 @@ body {
 .grown-up { width: min(360px, calc(100vw - 32px)); box-sizing: border-box; padding: 22px; border: 0; border-radius: 20px; background: #fffefa; color: #0d1f23; font-family: inherit; text-align: center; }
 .grown-up::backdrop { background: rgba(13, 31, 35, 0.6); }
 .grown-up h2 { margin: 0 0 6px; font-size: 22px; line-height: 1.5; }
-.grown-up p { margin: 0; font-size: 15px; line-height: 1.6; }
+.grown-up p { margin: 0; font-size: 15px; line-height: 1.6; text-wrap: balance; }
 .grown-up label { display: grid; gap: 10px; margin: 16px 0 8px; }
 .grown-up strong { font-size: 28px; }
 .grown-up input { box-sizing: border-box; width: 100%; min-height: 48px; border: 1.5px solid #7d968d; border-radius: 12px; background: white; color: inherit; font: inherit; font-size: 20px; text-align: center; }

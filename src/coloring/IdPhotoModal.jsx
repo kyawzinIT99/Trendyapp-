@@ -67,6 +67,7 @@ export default function IdPhotoModal({ lang = 'en', onClose }) {
   const [art, setArt] = useState({});
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const job = useRef(0), quiet = useRef(0); // The newest photo wins; taps before this moment do nothing.
   const closing = useRef(onClose); closing.current = onClose;
 
   useEffect(() => {
@@ -149,6 +150,7 @@ export default function IdPhotoModal({ lang = 'en', onClose }) {
   };
 
   async function open(file, ready = null) {
+    const mine = job.current += 1;
     setBusy(true); setNote('');
     try {
       // Any photo, taken or chosen, is first made upright and put around the face like the oval of the camera does.
@@ -193,11 +195,13 @@ export default function IdPhotoModal({ lang = 'en', onClose }) {
       const exact = points && { jaw: points.jaw.map(at), chin: at(points.chin), brow: at(points.brow), eyes: points.eyes.map(at), mouthY: points.mouthY * up };
       const widthAt = (y) => { const o = Math.min(probe.height - 1, Math.max(0, Math.round(y / k))) * probe.width, on = (x) => x >= 0 && x < probe.width && px[(o + x) * 4 + 3] > 128, m = Math.round((exact ? exact.chin[0] : photo.width / 2) / k); if (!on(m)) return 0; let a = m, b = m; while (on(a - 1)) a -= 1; while (on(b + 1)) b += 1; return (b - a + 1) * k; };
       const next = { photo, cut, source, inside: framed?.inside, face: measureFace(big, exact, widthAt) || framed?.oval || { top: photo.height * 0.12, chin: photo.height * 0.6, cx: photo.width / 2, head: photo.width * 0.4, neck: photo.width * 0.25 } };
+      if (mine !== job.current) return;
+      quiet.current = performance.now() + 700;
       // A new photo can be another person: own clothes first, and the age is asked again.
       setAdult(false); setOwn(true); setShot(next); setLight(0); setNatural(false); setEdit(NO_EDIT); align(next);
       if (!face && !points) setNote(t('nobody'));
       setNear(Boolean(exact && face && tooClose(exact, next.face.wide, widthAt)));
-    } catch { setNote(t('error')); } finally { setBusy(false); }
+    } catch { if (mine === job.current) setNote(t('error')); } finally { if (mine === job.current) setBusy(false); }
   }
 
   // act: 'save', 'share' or 'print'. Printing always uses the whole page.
@@ -257,7 +261,9 @@ export default function IdPhotoModal({ lang = 'en', onClose }) {
     {wearing && <div className="id-slides">{slide('wear', wear.scale, 0.75, 1.6, (scale) => setWear((w) => ({ ...w, scale })))}{slide('lift', -wear.dy, -75, 45, (v) => setWear((w) => ({ ...w, dy: -v })))}</div>}
   </>;
 
-  return createPortal(<div className="joy-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+  // Only the X closes this window: a thumb on the edge of the phone must never throw a photo away.
+  // A second tap on the camera button lands on what is behind the camera, like Share. It was meant for the camera, so it does nothing.
+  return createPortal(<div className="joy-backdrop" role="presentation" onClickCapture={(e) => { if (e.nativeEvent.timeStamp < quiet.current) { e.preventDefault(); e.stopPropagation(); } }}>
     <div className="joy-modal dup-modal id-modal" role="dialog" aria-modal="true" aria-labelledby="id-title" data-testid="id-window">
       <div className="joy-head"><h3 id="id-title"><UserRound size={18} aria-hidden="true" /> {t('title')}</h3><button ref={closeBtn} type="button" className="joy-close" aria-label={t('close')} onClick={onClose}><X size={18} /></button></div>
       <input ref={input} type="file" accept="image/*" hidden data-testid="id-file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void choose(f); }} />
@@ -298,7 +304,7 @@ export default function IdPhotoModal({ lang = 'en', onClose }) {
       <p className="dup-note" role="status" data-testid="id-note">{busy ? t('busy') : note || t('private')}</p>
     </div>
     {editing && shot && !missing && <IdEditor t={t} photo={shot.photo} place={place} size={size} value={{ edit, wear, light }} wearing={wearing} look={(height) => look(wearing, height)} blocked={busy || Boolean(gap) || Boolean(missing)} busy={busy} note={note} onChange={(v) => { setEdit(v.edit); setWear(v.wear); setLight(v.light); }} onFinish={finish} onClose={() => setEditing(false)} />}
-    {camera && <IdCamera t={t} onClose={() => setCamera(false)} onPhoto={(f) => { setCamera(false); void open(f); }} onOther={() => { setCamera(false); takePhoto((f) => void choose(f)); }} />}
+    {camera && <IdCamera t={t} onClose={() => setCamera(false)} onPhoto={(f) => { quiet.current = performance.now() + 700; setCamera(false); void open(f); }} onOther={() => { setCamera(false); takePhoto((f) => void choose(f)); }} />}
     {aligning && <IdAlign t={t} photo={aligning.photo} face={aligning.face} onUse={use} onClose={() => setAligning(null)} />}
   </div>, document.body);
 }

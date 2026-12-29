@@ -270,3 +270,9 @@ test('the camera says it is preparing until it has looked once', () => {
   assert.match(code, /useState\('busy'\)/); assert.match(code, /steady = \{ hint: 'busy'/);
   let s = steadyHint({ hint: 'busy', seen: '', times: 0 }, 'cam_face'); assert.equal(s.hint, 'busy'); s = steadyHint(s, 'cam_face'); assert.equal(s.hint, 'cam_face');
 });
+
+test('a photo that was taken cannot vanish: one photo for two taps, and only the X closes the window', () => {
+  const at = (f) => readFileSync(new URL(`../src/coloring/${f}`, import.meta.url), 'utf8'), cam = at('IdCamera.jsx'), win = at('IdPhotoModal.jsx');
+  assert.match(cam, /taken\.current\) return;\n\s+taken\.current = true/);
+  assert.doesNotMatch(win, /e\.target === e\.currentTarget/); assert.match(win, /mine !== job\.current\) return/); assert.match(win, /timeStamp < quiet\.current/);
+});

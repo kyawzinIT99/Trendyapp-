@@ -12,7 +12,7 @@ const cropOf = (v, face) => cameraCrop(v.videoWidth, v.videoHeight, face === 'us
 
 /** Live camera with a face oval. Everything stays on the device; the camera stops when this closes. */
 export default function IdCamera({ t, onPhoto, onClose, onOther }) {
-  const video = useRef(null), stream = useRef(null), box = useRef(null);
+  const video = useRef(null), stream = useRef(null), box = useRef(null), taken = useRef(false);
   const [face, setFace] = useState('user'), [zoom, setZoom] = useState(1);
   const [state, setState] = useState('wait');
   const [hint, setHint] = useState('busy'); // Until the camera has really looked once, nobody is told to move.
@@ -28,6 +28,9 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
   }, []);
 
   useEffect(() => {
+    // One small picture for all looks: a new one each time fills the memory of a phone.
+    const small = document.createElement('canvas'); small.width = MW; small.height = MH;
+    const g = small.getContext('2d', { willReadFrequently: true });
     let gone = false, timer = 0, steady = { hint: 'busy', seen: '', times: 0 }, held = false;
     const stop = () => { stream.current?.getTracks().forEach((x) => x.stop()); stream.current = null; };
     const watch = async () => {
@@ -36,13 +39,13 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
       if (v?.videoWidth) {
         try {
           // Look at exactly the part the person sees.
-          const c = cropOf(v, face), small = document.createElement('canvas'); small.width = MW; small.height = MH;
-          small.getContext('2d', { willReadFrequently: true }).drawImage(v, c.x, c.y, c.w, c.h, 0, 0, MW, MH);
+          const c = cropOf(v, face);
+          g.drawImage(v, c.x, c.y, c.w, c.h, 0, 0, MW, MH);
           // First the face itself, which also works before a busy wall or beside other people; then the shape of the person.
           let head = headFromPoints(await facePoints(small).catch(() => null));
           if (!head) head = findHead((await personMask(small, MW, MH)).mask, MW, MH);
           if (gone) return;
-          const rgba = small.getContext('2d').getImageData(0, 0, MW, MH).data;
+          const rgba = g.getImageData(0, 0, MW, MH).data;
           const place = guideHint(head, MW, MH, faceLight(rgba, MW, MH, head), held, face === 'user');
           held = place === 'cam_good';
           // The face is right. An outfit also needs the person's own neck, so a hidden neck gets a reminder.
@@ -62,16 +65,19 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
         if (!gone) { setState('on'); void watch(); }
       } catch { if (!gone) setState('no'); }
     })();
-    return () => { gone = true; clearTimeout(timer); stop(); };
+    return () => { gone = true; clearTimeout(timer); stop(); small.width = small.height = 0; };
   }, [face]);
 
   const shoot = () => {
     const v = video.current;
-    if (!v?.videoWidth) return;
+    // Two quick taps are one photo.
+    if (!v?.videoWidth || taken.current) return;
+    taken.current = true;
     // The whole picture, not only the part on the screen: a visa photo needs room above and beside the head. framePhoto() cuts it around the face.
     const canvas = document.createElement('canvas'); canvas.width = v.videoWidth; canvas.height = v.videoHeight;
     canvas.getContext('2d').drawImage(v, 0, 0);
     const raw = atob(canvas.toDataURL('image/jpeg', 0.95).split(',')[1]);
+    canvas.width = canvas.height = 0;
     onPhoto(new File([Uint8Array.from(raw, (x) => x.charCodeAt(0))], 'photo.jpg', { type: 'image/jpeg' }));
   };
 

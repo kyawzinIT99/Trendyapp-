@@ -2,9 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { workflow } from '../n8n/build-vip-auto-reply-workflow.mjs';
+import { BOOK_SALE } from '../src/shop/products.js';
 
 const code = workflow.nodes.find(n => n.name === 'Check limits').parameters.jsCode;
-const run = (json, data = {}) => new Function('$input', '$getWorkflowStaticData', code)({ first: () => ({ json }) }, () => data);
+const runAt = (at, json, data = {}) => new Function('$input', '$getWorkflowStaticData', 'Date', code)({ first: () => ({ json }) }, () => data,
+  at ? class extends Date { static now() { return Date.parse(at); } } : Date);
+const run = (json, data) => runAt('', json, data);
 
 test('each choice gets one reply per address per day, without storing the address', () => {
   const data = {};
@@ -41,7 +44,7 @@ test('bad addresses send nothing and visitor text never reaches the email', () =
 
 test('the email follows the choice, always covers books and VIP, and ignores anything not on our list', () => {
   const html = (interest) => run({ buyerEmail: 'mum@example.com', interest, note: 'SECRET NOTE' })[0].json;
-  const first = (mail) => mail.html.indexOf('US$2 each') < mail.html.indexOf('US$10') ? 'book' : 'vip';
+  const first = (mail) => mail.html.indexOf('Printable books') < mail.html.indexOf('US$10') ? 'book' : 'vip';
   assert.equal(first(html('book')), 'book');
   for (const other of ['vip', 'question', undefined, '<script>', 'constructor']) assert.equal(first(html(other)), 'vip');
   for (const i of ['book', 'vip', 'question', '<script>']) {
@@ -50,6 +53,14 @@ test('the email follows the choice, always covers books and VIP, and ignores any
     assert.doesNotMatch(JSON.stringify(html(i)), /SECRET NOTE|<script>/);
   }
   assert.match(html('question').html, /received your question/);
+});
+
+test('the email gives the New Year price only while the sale runs', () => {
+  const html = at => runAt(at, { buyerEmail: 'mum@example.com', interest: 'book', lang: 'my' })[0].json.html;
+  for (const at of ['2026-12-30T00:00:00Z', '2027-01-02T16:59:00Z']) assert.match(html(at), /US\$1 each until 2 January 2027[^]*တစ်အုပ် US\$1 /);
+  assert.match(html('2027-01-02T17:01:00Z'), /US\$2 each\.[^]*တစ်အုပ် US\$2။/);
+  assert.doesNotMatch(html('2027-01-02T17:01:00Z'), /US\$1 /);
+  assert.equal(BOOK_SALE.until, Date.parse('2027-01-02T17:00:00Z'));
 });
 
 test('the reply is English, with Burmese only for customers using Trendy in Burmese', () => {

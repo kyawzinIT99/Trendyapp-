@@ -29,10 +29,12 @@ recent[turn] = now;
 const button = (link, text) => '<p style="text-align:center;margin:18px 0"><a href="' + link + '" style="display:inline-block;background:#096b50;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:700">' + text + '</a></p>';
 const shop = 'https://trendyshop.app/', club = 'https://trendyshop.app/coloring/#packs';
 const h = text => '<h3 style="color:#096b50;margin:18px 0 6px">' + text + '</h3>';
+// The New Year sale price ends by itself, at the same moment as on the website (src/shop/products.js).
+const onSale = now < Date.parse('2027-01-02T17:00:00Z');
 const parts = {
   en: {
     book: h('Printable books') +
-      '<p><strong>Pip’s World books: US$2 each.</strong> 24 or 32 pages to colour, draw and solve, as A4 and A5 PDF files to print at home. You pay once.</p>' +
+      '<p><strong>Pip’s World books: ' + (onSale ? 'US$1 each until 2 January 2027 (New Year sale, normally US$2).' : 'US$2 each.') + '</strong> 24 or 32 pages to colour, draw and solve, as A4 and A5 PDF files to print at home. You pay once.</p>' +
       '<ol><li>Open trendyshop.app, choose a book and tap <strong>Buy</strong>.</li><li>Pay by card. Your book code will arrive by email.</li>' +
       '<li>Tap <strong>Redeem code</strong> on the website, or <strong>Have code?</strong> in the Trendy app.</li></ol>' + button(shop, 'See the books'),
     vip: h('Trendy Club VIP') +
@@ -42,7 +44,7 @@ const parts = {
   },
   my: {
     book: h('ပုံနှိပ်နိုင်သော စာအုပ်များ') +
-      '<p><strong>Pip’s World စာအုပ် တစ်အုပ် US$2။</strong> ၂၄ မျက်နှာ၊ အိမ်တွင် ပုံနှိပ်ရန် A4 နှင့် A5 PDF။ တစ်ကြိမ်သာ ပေးချေရပါသည်။</p>' +
+      '<p><strong>Pip’s World စာအုပ် တစ်အုပ် ' + (onSale ? 'US$1 (နှစ်သစ်ကူး အထူးဈေး၊ ၂၀၂၇ ဇန်နဝါရီ ၂ ရက်အထိ၊ ပုံမှန် US$2)။' : 'US$2။') + '</strong> ၂၄ မျက်နှာ၊ အိမ်တွင် ပုံနှိပ်ရန် A4 နှင့် A5 PDF။ တစ်ကြိမ်သာ ပေးချေရပါသည်။</p>' +
       '<ol><li>trendyshop.app ကိုဖွင့်ပြီး စာအုပ်ရွေးကာ <strong>ဝယ်မည်</strong> ကိုနှိပ်ပါ။</li><li>ကတ်ဖြင့် ပေးချေပါ။ ကုဒ်ကို အီးမေးလ်ဖြင့် ရရှိပါမည်။</li>' +
       '<li>ဝဘ်ဆိုက် သို့မဟုတ် Trendy app တွင် စာအုပ်ကုဒ်ကို ထည့်ပါ။</li></ol>' + button(shop, 'စာအုပ်များ ကြည့်ရန်'),
     vip: h('Trendy Club VIP') +

@@ -27,6 +27,15 @@ fs.rmSync(path.join(OUT_DIR, 'film'), { recursive: true, force: true });
 // The owner's report counts the website only.
 fs.rmSync(path.join(OUT_DIR, 'trendy-tally.js'), { force: true });
 
+// The privacy page runs no scripts, so it cannot ask for a grown-up. Its outside links become plain text.
+const privacy = path.join(OUT_DIR, 'privacy/index.html');
+fs.writeFileSync(privacy, fs.readFileSync(privacy, 'utf8').replace(/<a [^>]*href="https?:[^>]*>(.*?)<\/a>/g, '$1'));
+for (const file of fs.readdirSync(OUT_DIR, { recursive: true })) {
+  if (file.endsWith('.html') && /<a [^>]*href="(https?:|mailto:|tel:)/i.test(fs.readFileSync(path.join(OUT_DIR, file), 'utf8'))) {
+    throw new Error(`${file} has a link that leaves the app without asking for a grown-up.`);
+  }
+}
+
 // Landing entry redirects straight into Coloring Studio (no e-commerce storefront).
 // The apps also serve this file for any address without a file name, such as /privacy/,
 // so it must open that page's own index.html.

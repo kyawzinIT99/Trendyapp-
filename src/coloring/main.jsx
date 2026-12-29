@@ -2,6 +2,7 @@ import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import './coloring.css';
 import { telegramShopTarget } from '../services/telegramShop.js';
+import { guardOutsideLinks } from './grownUp.js';
 
 const params = new URLSearchParams(location.search);
 const admin = params.has('admin');
@@ -14,6 +15,8 @@ const Page = admin
     : editor
       ? lazy(() => import('./ColoringStudio.jsx'))
       : lazy(() => import('./StudioHome.jsx'));
+
+if (import.meta.env.VITE_MOBILE_APP === '1' && !admin) guardOutsideLinks();
 
 const shopTarget = import.meta.env.VITE_MOBILE_APP !== '1' && telegramShopTarget(location);
 if (admin && window.top !== window.self) {

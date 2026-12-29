@@ -7,6 +7,7 @@ import { CLUB_CHECKOUT } from '../shop/checkout.js';
 import { CLUB_PRODUCTS } from '../shop/products.js';
 
 import { toMyanmarDigits } from './catalog.js';
+import { askGrownUp } from './grownUp.js';
 import { readStudioLang, tStudio } from '../services/studioLocale.js';
 import { saveUrlFile } from '../services/nativeDownload.js';
 import {
@@ -22,6 +23,8 @@ import {
 } from './paidPacks.js';
 
 const isNativeMobile = import.meta.env.VITE_MOBILE_APP === '1';
+// The email form asks for a name and email, so in the apps a grown-up opens it.
+const forGrownUps = async (open) => { if (!isNativeMobile || await askGrownUp()) open(); };
 const FEEDBACK_SERVICES = [
   STUDIO_SERVICES.club_subscription,
   STUDIO_SERVICES.birthday_card,
@@ -80,7 +83,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
       focusCodeBox(100);
     };
     // Open Register Email with a book chosen, or a question from the website's footer.
-    const askForBook = (event) => {
+    const askForBook = (event) => forGrownUps(() => {
       setMobileTab('register');
       setUnlockOpen(true);
       setRegStatus(null);
@@ -89,7 +92,7 @@ export default function PaidPacksSection({ lang = 'en' }) {
         // No focus here: on iPhone, focusing the select opens its menu.
         document.querySelector('.studio-mobile-vip-register')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 100);
-    };
+    });
     window.addEventListener('trendy-open-unlock', openUnlock);
     window.addEventListener('trendy-ask-book', askForBook);
     const scrollToHash = () => {
@@ -354,11 +357,11 @@ export default function PaidPacksSection({ lang = 'en' }) {
             role="tab"
             aria-selected={mobileTab === 'register'}
             className={mobileTab === 'register' ? 'is-active' : ''}
-            onClick={() => {
+            onClick={() => forGrownUps(() => {
               setMobileTab('register');
               setUnlockOpen(true);
               setRegStatus(null);
-            }}
+            })}
           >
             <Send size={15} />
             {tr('vip_register_email')}

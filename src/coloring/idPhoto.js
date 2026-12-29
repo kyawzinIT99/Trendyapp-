@@ -617,16 +617,32 @@ export function drawIdPhoto(canvas, { photo, cut, face = null, place, size, kind
     // What the Keep brush touched stays, whatever the colours say.
     const kept = keepMask && make(W, H), first = kept && d.slice(y0 * W * 4); let hold = null;
     if (kept) { const q = kept.getContext('2d'); put(q, keepMask); hold = q.getImageData(0, y0, W, rows).data; for (let n = 0; n < keep.length; n += 1) if (hold[n * 4 + 3] > 128 && first[n * 4 + 3] > 128) keep[n] = 1; }
-    // Every column of the neck stays whole from the chin to its last piece of skin, also where a shadow falls on it.
-    const reach = new Map();
-    for (let x = Math.max(0, Math.round((bx - throat - 8) * k)); x < Math.min(W, (bx + throat + 8) * k); x += 1) {
-      let last = -1;
-      const from = Math.max(y0, Math.round((chin - 6) * k)), stop = Math.min(H, Math.round((chin + 110) * k));
-      for (let y = from; y < stop; y += 1) if (keep[(y - y0) * W + x]) last = y; else if (y - Math.max(last, from) > 7 * k) break;
-      if (last < 0) continue;
+    // The chin throws a shadow on the neck, mostly in a selfie or with light from one side. Skin in shade is darker and redder, but it is still skin:
+    // it has none of the colours of the clothes. So every column is followed from the chin through the shade, down to the place where the clothes begin.
+    const lum = (c) => c[0] + c[1] + c[2], face0 = lum(skin), sameCloth = (c) => cloths.some((q) => far(c, q) < 30 && far(c, q) < far(c, neck));
+    const isShade = (c) => lum(c) < face0 * 0.86 && lum(c) > face0 * 0.12 && red(c) > red(skin) - 0.035 && red(c) < reddest + 0.13 && strong(c) > pale * 0.8 && !sameCloth(c);
+    const x0 = Math.max(0, Math.round((bx - throat - 8) * k)), x1 = Math.min(W, (bx + throat + 8) * k), found = [];
+    const from = Math.max(y0, Math.round((chin - 6) * k)), stop = Math.min(H, Math.round((chin + 110) * k));
+    for (let x = x0; x < x1; x += 1) {
+      let last = -1, shaded = false;
+      for (let y = from; y < stop; y += 1) {
+        const i = (y * W + x) * 4, u = x / k, v = y / k, c = pixel(i);
+        if (keep[(y - y0) * W + x]) { last = y; continue; }
+        // Shade makes skin redder at once, just as a red shirt does. But shade is much darker, and lighter skin may follow below it.
+        const deep = isShade(c) && lum(c) < face0 * 0.62; if (deep) shaded = true;
+        if (d[i + 3] > 128 && inNeck(u, v) && Math.abs(u - bx) < throat + 2 && (deep || (isShade(c) && (shaded || !under(u, v))) || (shaded && isSkin(c) && !sameCloth(c)))) { last = y; continue; }
+        if (y - Math.max(last, from) > 7 * k) break;
+      }
+      found.push(last);
+    }
+    // A narrow stripe that was read wrongly does not decide about the whole collar: every column goes by its neighbours.
+    const span = Math.max(1, Math.round(11 * k)), reach = new Map();
+    found.forEach((v, n) => {
+      const x = x0 + n, l = found.slice(Math.max(0, n - span), n + span + 1).sort((p1, p2) => p1 - p2), last = v < 0 ? v : l[l.length >> 1];
+      if (last < 0) return;
       for (let y = from; y < last; y += 1) if (d[(y * W + x) * 4 + 3] > 128 && inNeck(x / k, y / k)) keep[(y - y0) * W + x] = 1;
       reach.set(x, last / k);
-    }
+    });
     const soft = boxMean(keep, W, rows, Math.max(1, Math.round(2.2 * k)));
     for (let i = 0; i < soft.length; i += 1) d[(y0 * W + i) * 4 + 3] *= between(soft[i] * 2 - 0.7, 0, 1);
     if (jaw) smoothNeck(d, W, H, { from: chin - headH * 0.1, chin, bx, wide: throat + 10, k, sides: [-1, 1].map((n) => { let on = 0; for (let y = Math.round((chin - headH * 0.1) * k); y < Math.min(H, (chin + 24) * k); y += 1) for (let u = half * 0.52; u < throat + 14; u += 2) on += hangs[(y - y0) * W + Math.round((mid + n * u) * k)] || 0; return on < 12 * k; }), isSkin });

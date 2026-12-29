@@ -15,7 +15,7 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
   const video = useRef(null), stream = useRef(null), box = useRef(null);
   const [face, setFace] = useState('user'), [zoom, setZoom] = useState(1);
   const [state, setState] = useState('wait');
-  const [hint, setHint] = useState('cam_face');
+  const [hint, setHint] = useState('busy'); // Until the camera has really looked once, nobody is told to move.
   const leave = useRef(onClose); leave.current = onClose;
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
   }, []);
 
   useEffect(() => {
-    let gone = false, timer = 0, steady = { hint: 'cam_face', seen: '', times: 0 }, held = false;
+    let gone = false, timer = 0, steady = { hint: 'busy', seen: '', times: 0 }, held = false;
     const stop = () => { stream.current?.getTracks().forEach((x) => x.stop()); stream.current = null; };
     const watch = async () => {
       const v = video.current;
@@ -53,7 +53,7 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
       timer = setTimeout(watch, 180);
     };
     (async () => {
-      setState('wait'); stop();
+      setState('wait'); setHint('busy'); stop();
       try {
         const got = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: face, width: { ideal: 1920 }, height: { ideal: 1440 } } });
         if (gone) { got.getTracks().forEach((x) => x.stop()); return; }

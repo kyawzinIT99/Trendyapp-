@@ -1,4 +1,5 @@
 import { frameBox, insidePhoto } from '../src/coloring/idFrame.js';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { along, faceShape, steps } from '../src/coloring/idEdit.js';
@@ -252,4 +253,20 @@ test('a selfie is good from 22 to 75 cm, and the picture of the front camera is 
     assert.equal(guideHint({ top: Math.max(0, top), chin: Math.max(0, top) + tall, cx: 150, head: tall / 1.35 }, 300, 400, 128, false, true), 'cam_good', `${cm} cm`);
   }
   assert.equal(guideHint({ top: 5, chin: 345, cx: 150, head: 250 }, 300, 400, 128, false, true), 'cam_back');
+});
+
+test('a neck in the shadow of the chin keeps the collar open, and one wrong stripe does not close it', () => {
+  // The cloth starts 60 below the chin; the neck can be seen for 70.
+  const w = 300, h = 400, chin = 200, cloth = new Uint8ClampedArray(w * h * 4), reach = new Map();
+  for (let y = chin + 60; y < h; y += 1) for (let x = 0; x < w; x += 1) cloth[(y * w + x) * 4 + 3] = 255;
+  for (let x = 100; x <= 200; x += 1) reach.set(x, chin + 70);
+  const open = neckFit(cloth, w, h, reach, { bx: 150, chin, throat: 40, k: 1 });
+  assert.ok(open.close > 0.95 && open.lift < 2);
+  const code = readFileSync(new URL('../src/coloring/idPhoto.js', import.meta.url), 'utf8');
+  assert.match(code, /isShade/); assert.match(code, /found\.slice\(Math\.max\(0, n - span\)/);
+});
+test('the camera says it is preparing until it has looked once', () => {
+  const code = readFileSync(new URL('../src/coloring/IdCamera.jsx', import.meta.url), 'utf8');
+  assert.match(code, /useState\('busy'\)/); assert.match(code, /steady = \{ hint: 'busy'/);
+  let s = steadyHint({ hint: 'busy', seen: '', times: 0 }, 'cam_face'); assert.equal(s.hint, 'busy'); s = steadyHint(s, 'cam_face'); assert.equal(s.hint, 'cam_face');
 });

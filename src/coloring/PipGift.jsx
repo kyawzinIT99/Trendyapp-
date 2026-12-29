@@ -41,7 +41,12 @@ export default function PipGift({ lang, onChange }) {
     });
     return () => { active = false; };
   }, [onChange]);
-  useEffect(() => { if (show && !box.current?.open) box.current?.showModal(); }, [show]);
+  useEffect(() => {
+    if (!show || box.current?.open) return;
+    box.current?.showModal();
+    // Without this, iPhone draws a box around the first picture.
+    box.current?.querySelector('h2').focus();
+  }, [show]);
 
   if (!show) return null;
   const close = () => {
@@ -52,7 +57,7 @@ export default function PipGift({ lang, onChange }) {
   return (
     <dialog ref={box} className="pip-gift" aria-labelledby="pip-gift-title" onCancel={(event) => { event.preventDefault(); close(); }}>
       <img className="pip-gift-pip" src="/pip.webp" alt="" width="112" height="112" />
-      <h2 id="pip-gift-title">{title}</h2>
+      <h2 id="pip-gift-title" tabIndex={-1}>{title}</h2>
       <p>{note}</p>
       <div className="pip-gift-pictures">
         {items.stories.slice(0, 3).map((g) => (

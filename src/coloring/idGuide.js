@@ -2,6 +2,9 @@
 // Space is left around the head, so the photo can still be trimmed to any size and wear an outfit.
 export const OVAL = { cx: 0.5, top: 0.16, height: 0.46, width: 0.46 };
 
+/** How far a head may be tilted, in degrees, see facePoints(). */
+export const TILT = { down: 13, up: -11, side: 14 };
+
 /** face = findHead() of a w x h mask, light = middle brightness of the face (0-255). Returns a word key.
     Near enough is good: the photo is made upright and centred afterwards. held = it was good a moment ago, so a small move does not spoil it. */
 export function guideHint(face, w, h, light = 128, held = false, selfie = false) {
@@ -12,6 +15,11 @@ export function guideHint(face, w, h, light = 128, held = false, selfie = false)
   if (tall < OVAL.height * (1 - (selfie ? (held ? 0.66 : 0.62) : 0.44 * easy))) return 'cam_closer';
   if (tall > OVAL.height * (1 + 0.44 * easy) || face.top < (held ? -h * 0.03 : 0)) return 'cam_back';
   if (Math.abs(face.cx / w - OVAL.cx) > (selfie ? 0.17 : 0.145) * easy || Math.abs(mid - want) > (selfie ? 0.17 : 0.145) * easy) return 'cam_middle';
+  // A head that nods looks down in the photo, also when the place is right. Faces differ: a straight head measures from about 0 to 11 degrees.
+  const more = held ? 1.5 : 0;
+  if (Math.abs(face.side) > TILT.side + more) return 'cam_side';
+  if (face.down > TILT.down + more) return 'cam_up';
+  if (face.down < TILT.up - more) return 'cam_down';
   return 'cam_good';
 }
 /** The part of the camera picture that is shown and taken: 3 : 4, from the middle. zoom = how much bigger than the whole width it looks.
@@ -26,7 +34,7 @@ export function cameraCrop(vw, vh, selfie = false) {
 export function headFromPoints(p) {
   if (!p) return null;
   const a = p.jaw[0], b = p.jaw[p.jaw.length - 1];
-  return { top: p.chin[1] - 1.36 * Math.hypot(p.chin[0] - p.brow[0], p.chin[1] - p.brow[1]), chin: p.chin[1], cx: (a[0] + b[0]) / 2, head: Math.hypot(b[0] - a[0], b[1] - a[1]) * 1.12 };
+  return { top: p.chin[1] - 1.36 * Math.hypot(p.chin[0] - p.brow[0], p.chin[1] - p.brow[1]), chin: p.chin[1], cx: (a[0] + b[0]) / 2, head: Math.hypot(b[0] - a[0], b[1] - a[1]) * 1.12, down: p.down, side: p.side };
 }
 /** Middle brightness of the face, from the small camera picture. */
 export function faceLight(rgba, w, h, face) {

@@ -51,6 +51,9 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
           // The face is right. An outfit also needs the person's own neck, so a hidden neck gets a reminder.
           steady = steadyHint(steady, held && (neckShare(rgba, MW, MH, head) ?? 1) < NECK_MIN ? 'cam_neck' : place);
           setHint(steady.hint);
+          // Only numbers, only on the screen of this device: they show why a place is not good yet.
+          const say = box.current?.querySelector('[data-testid="id-hint"]'), n = (v, d = 2) => (v == null ? '-' : v.toFixed(d));
+          if (say) say.dataset.look = head ? `${place} tall ${n((head.chin - head.top) / MH)} top ${n(head.top / MH)} chin ${n(head.chin / MH)} cx ${n(head.cx / MW)} down ${n(head.down, 0)} side ${n(head.side, 0)} light ${n(faceLight(rgba, MW, MH, head), 0)} neck ${n(neckShare(rgba, MW, MH, head))}` : 'no face';
         } catch { if (gone) return; setHint('cam_face'); } // One bad picture never stops the guide.
       }
       timer = setTimeout(watch, 180);

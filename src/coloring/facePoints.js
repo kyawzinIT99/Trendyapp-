@@ -31,5 +31,7 @@ export async function facePoints(source) {
   if (!raw) return null;
   const c = Math.cos(turn), s = Math.sin(turn), at = (i) => { const x = (raw[i * 3] / 192 - 0.5) * side, y = (raw[i * 3 + 1] / 192 - 0.5) * side; return [cx + x * c - y * s, cy + x * s + y * c]; };
   const mouth = [at(61), at(291)];
-  return { score: categories?.[0]?.score ?? 0, jaw: JAW.map(at), chin: at(152), brow: at(10), mouthY: (mouth[0][1] + mouth[1][1]) / 2, eyes: [at(33), at(263)] };
+  // The depth of the points tells how the head is held, in degrees: down is above zero when the forehead is nearer than the chin (a nod), side when one cheek is nearer.
+  const far = (i) => (raw[i * 3 + 2] / 192) * side, gap = (i, j) => Math.hypot(at(i)[0] - at(j)[0], at(i)[1] - at(j)[1]), angle = (i, j) => Math.atan2(far(j) - far(i), gap(i, j)) * 180 / Math.PI;
+  return { score: categories?.[0]?.score ?? 0, jaw: JAW.map(at), chin: at(152), brow: at(10), mouthY: (mouth[0][1] + mouth[1][1]) / 2, eyes: [at(33), at(263)], down: angle(10, 152), side: angle(234, 454) };
 }

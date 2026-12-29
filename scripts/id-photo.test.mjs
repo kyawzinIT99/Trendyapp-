@@ -276,3 +276,12 @@ test('a photo that was taken cannot vanish: one photo for two taps, and only the
   assert.match(cam, /taken\.current\) return;\n\s+taken\.current = true/);
   assert.doesNotMatch(win, /e\.target === e\.currentTarget/); assert.match(win, /mine !== job\.current\) return/); assert.match(win, /timeStamp < quiet\.current/);
 });
+
+test('the camera is only happy with a head that is held straight', () => {
+  const at = (down, side = 0) => ({ top: 64, chin: 248, cx: 150, head: 130, down, side });
+  for (const d of [0, 6, 11]) assert.equal(guideHint(at(d), 300, 400), 'cam_good');
+  assert.equal(guideHint(at(16), 300, 400), 'cam_up'); assert.equal(guideHint(at(25), 300, 400, 128, true, true), 'cam_up');
+  assert.equal(guideHint(at(-16), 300, 400), 'cam_down'); assert.equal(guideHint(at(5, 18), 300, 400), 'cam_side'); assert.equal(guideHint(at(5, -18), 300, 400), 'cam_side');
+  assert.equal(guideHint(at(14), 300, 400, 128, true), 'cam_good', 'a small move does not spoil it');
+  assert.equal(guideHint(at(undefined, undefined), 300, 400), 'cam_good', 'without points only the place counts');
+});

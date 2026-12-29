@@ -244,9 +244,9 @@ test('the camera shows the same part of the height on every phone, never outside
   }
   const head = headFromPoints({ jaw: [[100, 150], [150, 230], [200, 150]], chin: [150, 230], brow: [150, 110] }); assert.equal(head.cx, 150); assert.ok(Math.abs(head.top - (230 - 1.36 * 120)) < 1e-9); assert.equal(headFromPoints(null), null);
 });
-test('a selfie is good from 22 to 58 cm, and the picture of the front camera is not made bigger', () => {
+test('a selfie is good from 22 to 75 cm, and the picture of the front camera is not made bigger', () => {
   // A phone sees about 1.56 times its distance from top to bottom; a head is about 22 cm tall.
-  for (const cm of [22, 25, 30, 35, 40, 50, 58]) {
+  for (const cm of [22, 25, 30, 35, 40, 50, 60, 75]) {
     const c = cameraCrop(1440, 1920, true); assert.equal(c.zoom, 1); assert.equal(c.h, 1920);
     const tall = 22 / (1.56 * cm) * 400, top = 400 * (OVAL.top + OVAL.height / 2) - tall / 2;
     assert.equal(guideHint({ top: Math.max(0, top), chin: Math.max(0, top) + tall, cx: 150, head: tall / 1.35 }, 300, 400, 128, false, true), 'cam_good', `${cm} cm`);

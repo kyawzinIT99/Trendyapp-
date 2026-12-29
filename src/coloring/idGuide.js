@@ -9,7 +9,7 @@ export function guideHint(face, w, h, light = 128, held = false, selfie = false)
   if (!face) return 'cam_face';
   if (light < (held ? 26 : 34)) return 'cam_light';
   const tall = (face.chin - face.top) / h, mid = (face.chin + face.top) / 2 / h, want = OVAL.top + OVAL.height / 2;
-  if (tall < OVAL.height * (1 - (selfie ? 0.5 : 0.44) * easy)) return 'cam_closer';
+  if (tall < OVAL.height * (1 - (selfie ? (held ? 0.66 : 0.62) : 0.44 * easy))) return 'cam_closer';
   if (tall > OVAL.height * (1 + 0.44 * easy) || face.top < (held ? -h * 0.03 : 0)) return 'cam_back';
   if (Math.abs(face.cx / w - OVAL.cx) > (selfie ? 0.17 : 0.145) * easy || Math.abs(mid - want) > (selfie ? 0.17 : 0.145) * easy) return 'cam_middle';
   return 'cam_good';

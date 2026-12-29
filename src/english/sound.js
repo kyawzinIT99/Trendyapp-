@@ -18,7 +18,8 @@ const kept = new Map(), weeks = new Map();
 const APP = import.meta.env.VITE_MOBILE_APP === '1', player = APP && typeof Audio !== 'undefined' ? new Audio() : null, clips = new Map();
 let waiting = 0, broken = false, usePlayer = !!player;
 
-const bytes = url => fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+// The iPhone app gives its own sound files without a status (0), so only a real error number is a failure.
+const bytes = url => fetch(url).then(r => { if (r.status >= 400) throw new Error(r.status); return r.arrayBuffer(); }).then(data => { if (data.byteLength < 1000) throw new Error('empty'); return data; });
 const part = ({ url, from, to }) => { if (!weeks.has(url)) weeks.set(url, bytes(url).catch(e => { weeks.delete(url); throw e; })); return weeks.get(url).then(all => all.slice(from, to)); };
 const load = url => {
   if (!kept.has(url)) kept.set(url, (typeof url === 'string' ? bytes(url) : part(url)).then(data => new Promise((yes, no) => { context.decodeAudioData(data, yes, no); }))

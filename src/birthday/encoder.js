@@ -1,6 +1,7 @@
 // In-browser MP4 export: canvas frames -> WebCodecs H.264 -> MP4 (moov first / faststart).
 // No server, no upload. Browsers without an H.264 WebCodecs encoder get a clear "not supported" result.
-import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, canEncodeAudio, canEncodeVideo } from 'mediabunny';
+import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, canEncodeAudio } from 'mediabunny';
+import { h264Format } from '../services/videoFormat.js';
 import { STAGE, TIMELINE } from './template.js';
 import { drawFrame } from './renderer.js';
 
@@ -8,13 +9,11 @@ export const VIDEO_FPS = 30;
 export const VIDEO_BITRATE = 2_000_000;
 export const MAX_EXPORT_MS = 180_000; // hard cap on how long one export may run
 
+const videoFormat = () => h264Format({ width: STAGE.width, height: STAGE.height, bitrate: VIDEO_BITRATE });
+
 export async function canExportMp4() {
   if (typeof window === 'undefined' || typeof window.VideoEncoder === 'undefined') return false;
-  try {
-    return await canEncodeVideo('avc', { width: STAGE.width, height: STAGE.height, bitrate: VIDEO_BITRATE });
-  } catch {
-    return false;
-  }
+  return Boolean(await videoFormat());
 }
 
 const VOICE_RATE = 48000;
@@ -48,6 +47,7 @@ export async function exportMp4(layout, { renderOpts, soundtrack, onProgress, si
   });
   const source = new CanvasSource(canvas, {
     codec: 'avc',
+    ...await videoFormat(),
     bitrate: VIDEO_BITRATE,
     keyFrameInterval: 2,
     alpha: 'discard',

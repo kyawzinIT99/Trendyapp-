@@ -1,6 +1,7 @@
 // The card as a ten second film: the evening rushes by, the lights open one after another, and the names shine at the end.
 // It is made on the person's own phone. Nothing is uploaded, and the names stay on the phone.
-import { ALL_FORMATS, BufferSource, BufferTarget, canEncodeVideo, CanvasSource, EncodedAudioPacketSource, EncodedPacketSink, Input, Mp4OutputFormat, Output } from 'mediabunny';
+import { ALL_FORMATS, BufferSource, BufferTarget, CanvasSource, EncodedAudioPacketSource, EncodedPacketSink, Input, Mp4OutputFormat, Output } from 'mediabunny';
+import { h264Format } from '../services/videoFormat.js';
 import { loadColoringFonts } from '../coloring/pageRenderer.js';
 import { eventById } from './events.js';
 import { clamp, COLOURS, dot, fairyLights, firework, H, hill, loadFamily, noise, ornament, out, place, PLACE, rgba, shiningTitle, topStar, treeLand, treeSky, W, WATER, write } from './scene.js';
@@ -126,9 +127,10 @@ export function createFilm(canvas, img, card) {
   };
 }
 
+const videoFormat = () => h264Format({ width: FILM.width, height: FILM.height, bitrate: FILM.bitrate });
 export async function canFilm() {
   if (typeof VideoEncoder === 'undefined') return false;
-  try { return await canEncodeVideo('avc', { width: FILM.width, height: FILM.height, bitrate: FILM.bitrate }); } catch { return false; }
+  return Boolean(await videoFormat());
 }
 
 // The sound is ready-made, so phones that cannot make sound tracks themselves still send a film with Pip's voice.
@@ -146,7 +148,7 @@ export async function makeFilm(card, { canvas, onProgress, signal, limit = 60000
   const [img, sound] = await Promise.all([loadFamily(), soundFor(eventById(card.event)).catch(() => null), loadColoringFonts().catch(() => {})]);
   canvas.width = FILM.width; canvas.height = FILM.height;
   const seek = createFilm(canvas, img, card), output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
-  const video = new CanvasSource(canvas, { codec: 'avc', bitrate: FILM.bitrate, keyFrameInterval: 2, latencyMode: 'quality' }), voice = sound && new EncodedAudioPacketSource(sound.codec);
+  const video = new CanvasSource(canvas, { codec: 'avc', ...await videoFormat(), bitrate: FILM.bitrate, keyFrameInterval: 2, latencyMode: 'quality' }), voice = sound && new EncodedAudioPacketSource(sound.codec);
   output.addVideoTrack(video, { frameRate: FILM.fps }); if (voice) output.addAudioTrack(voice);
   const total = FILM.fps * FILM.seconds, began = performance.now(); let next = 0;
   try {

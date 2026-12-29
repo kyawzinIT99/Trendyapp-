@@ -12,8 +12,8 @@ import {
   Mp4OutputFormat,
   Output,
   canEncodeAudio,
-  canEncodeVideo,
 } from 'mediabunny';
+import { h264Format } from '../services/videoFormat.js';
 
 export const VIDEO_FPS = 30;
 export const VIDEO_BITRATE = 2_400_000;
@@ -139,11 +139,7 @@ export async function canJoinVideos() {
   if (typeof window === 'undefined' || typeof window.VideoEncoder === 'undefined' || typeof window.VideoDecoder === 'undefined') {
     return false;
   }
-  try {
-    return await canEncodeVideo('avc', { width: 720, height: 1280, bitrate: VIDEO_BITRATE });
-  } catch {
-    return false;
-  }
+  return Boolean(await h264Format({ width: 720, height: 1280, bitrate: VIDEO_BITRATE }));
 }
 
 async function pickAudioCodec() {
@@ -347,6 +343,7 @@ export async function joinTwoVideos({
   });
   const videoSource = new CanvasSource(canvas, {
     codec: 'avc',
+    ...await h264Format({ width: canvas.width, height: canvas.height, bitrate: VIDEO_BITRATE }),
     bitrate: VIDEO_BITRATE,
     keyFrameInterval: 2,
     alpha: 'discard',

@@ -2627,3 +2627,19 @@ body {
 .grown-up form > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
 .grown-up button { min-height: 48px; border: 1.5px solid #006956; border-radius: 12px; background: white; color: #006956; font: inherit; font-size: 16px; font-weight: 700; }
 .grown-up button[type=submit] { background: #006956; color: white; }
+
+.cs-need-name {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px solid #f4bd4a;
+  border-radius: 14px;
+  background: #fff7e0;
+  color: #5a3d00;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}

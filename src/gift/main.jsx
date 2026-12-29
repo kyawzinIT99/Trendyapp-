@@ -183,6 +183,7 @@ function Gift() {
             value={wish} onChange={(e) => setWish(e.target.value)} />
         </label>
         {((name.trim() && !book.ok) || !fits) && <small role="alert">{my ? 'နာမည် သို့မဟုတ် ဆုတောင်းစာကို တိုပေးပါ' : 'Shorten the name or wish. Use up to four lines.'}</small>}
+        {!name.trim() && <small>{my ? 'သိမ်းရန် အပေါ်တွင် နာမည် ရိုက်ပါ။' : 'Type a name above, then you can save.'}</small>}
         <button className="primary" disabled={!ready || !valid || busy} onClick={() => download(true)}>
           <Download size={18} /> {busy ? Math.round(progress * 100) + '%' : my ? 'လက်ဆောင် PDF ရယူရန်' : 'Download gift PDF'} · {theme.pages.length + 3} {my ? 'မျက်နှာ' : 'pages'}
         </button>

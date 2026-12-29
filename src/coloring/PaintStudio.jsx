@@ -23,6 +23,7 @@ import { loadArtImage } from './pageRenderer.js';
 import { pictureCard } from './painted.js';
 import { loadImageFile, photoToColoringImage } from './photoToColoring.js';
 import { buildRegionMask, fill, initPaint, paintedImage, replay, replayStrokeInRegion, stroke } from './paint.js';
+import { softContext } from './softContext.js';
 import './art-joy.css';
 
 // Loaded only when somebody opens the visa and job photo tool.
@@ -360,7 +361,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
       const baseCanvas = document.createElement('canvas');
       baseCanvas.width = ctx.canvas.width;
       baseCanvas.height = ctx.canvas.height;
-      baseCanvas.getContext('2d').drawImage(ctx.canvas, 0, 0);
+      softContext(baseCanvas).drawImage(ctx.canvas, 0, 0);
       const scratchCanvas = document.createElement('canvas');
       scratchCanvas.width = ctx.canvas.width;
       scratchCanvas.height = ctx.canvas.height;
@@ -471,7 +472,7 @@ export default function PaintStudio({ artId, onSelect, actions, onChange, downlo
     const out = document.createElement('canvas');
     out.width = result.naturalWidth || result.width;
     out.height = result.naturalHeight || result.height;
-    out.getContext('2d').drawImage(result, 0, 0);
+    softContext(out).drawImage(result, 0, 0);
     let blob;
     try {
       blob = canvasBlob(out, 'image/png');

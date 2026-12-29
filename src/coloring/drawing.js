@@ -1,3 +1,4 @@
+import { softContext } from './softContext.js';
 // Store brush instructions only. A tracing photo is never part of a draft.
 export function readDrawing(key) {
   try {
@@ -142,7 +143,7 @@ function layer(set, name) {
     const made = document.createElement('canvas');
     made.width = set.w;
     made.height = set.h;
-    set[name] = made.getContext('2d');
+    set[name] = softContext(made);
   }
   return set[name];
 }
@@ -186,7 +187,7 @@ function segment(ctx, { points }, i, operation, extra = 0) {
 }
 
 function scratchPoint(canvas, stroke, i) {
-  const ctx = canvas.getContext('2d');
+  const ctx = softContext(canvas);
   const set = layersOf(canvas);
   const area = touchedArea(stroke, i);
   if (stroke.erase) {
@@ -238,7 +239,7 @@ export function paintPoint(canvas, mode, stroke, i) {
   if (stroke.erase || !stroke.line) drawPoint(paint, mode, stroke, i);
   if (stroke.erase || stroke.line) drawPoint(line, mode, stroke, i);
   const area = touchedArea(stroke, i);
-  within(canvas.getContext('2d'), area, (ctx) => {
+  within(softContext(canvas), area, (ctx) => {
     ctx.clearRect(...area);
     ctx.drawImage(paint.canvas, 0, 0);
     ctx.drawImage(line.canvas, 0, 0);
@@ -258,7 +259,7 @@ export function adoptBoard(canvas, mode) {
 export function replayDrawing(canvas, mode, strokes) {
   if (!canvas) return;
   layerSets.delete(canvas);
-  const ctx = canvas.getContext('2d');
+  const ctx = softContext(canvas);
   ctx.globalCompositeOperation = 'source-over';
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (mode === 'scratch') {

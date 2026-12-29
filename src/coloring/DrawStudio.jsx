@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import BuyPanel from '../shop/BuyPanel.jsx';
 import { TEST_CHECKOUT } from '../shop/checkout.js';
 import { adoptBoard, BRUSH_TOOLS, isLineStroke, paintPoint, readDrawing, replayDrawing, saveDrawing } from './drawing.js';
+import { softContext } from './softContext.js';
 import {
   BLEND_MODES,
   CANVAS_PRESETS,
@@ -378,7 +379,7 @@ export default function DrawStudio() {
         const off = document.createElement('canvas');
         off.width = cw;
         off.height = ch;
-        const ctx = off.getContext('2d', { willReadFrequently: true });
+        const ctx = softContext(off);
         ctx.drawImage(effectiveGuide, 0, 0, cw, ch);
         const imgData = ctx.getImageData(0, 0, cw, ch);
         const shown = fitImageRect(effectiveGuide.naturalWidth, effectiveGuide.naturalHeight, CANVAS_W, CANVAS_H, photoFit);
@@ -566,7 +567,7 @@ export default function DrawStudio() {
     const frontObjects = objects.filter((o) => !o.behindMain);
     const un = underlayRef.current;
     if (un) {
-      const uctx = un.getContext('2d');
+      const uctx = softContext(un);
       uctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
       renderDesignObjects(uctx, behindObjects, {
         selectedId: null,
@@ -575,7 +576,7 @@ export default function DrawStudio() {
     }
     const ov = overlayRef.current;
     if (!ov) return;
-    const ctx = ov.getContext('2d');
+    const ctx = softContext(ov);
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
     renderDesignObjects(ctx, frontObjects, {
       draftShape,
@@ -660,7 +661,7 @@ export default function DrawStudio() {
     if (!draft) return;
     const last = draft.history.pop();
     if (last?.kind === 'heal') {
-      const ctx = canvasRef.current?.getContext('2d');
+      const ctx = (canvasRef.current && softContext(canvasRef.current));
       if (ctx && last.before) {
         ctx.putImageData(last.before, 0, 0);
         adoptBoard(canvasRef.current, mode);
@@ -724,7 +725,7 @@ export default function DrawStudio() {
     if (!draft || !draft.redo.length) return;
     const entry = draft.redo.pop();
     if (entry?.kind === 'heal' && entry.after) {
-      const ctx = canvasRef.current?.getContext('2d');
+      const ctx = (canvasRef.current && softContext(canvasRef.current));
       if (ctx) {
         ctx.putImageData(entry.after, 0, 0);
         adoptBoard(canvasRef.current, mode);
@@ -922,7 +923,7 @@ export default function DrawStudio() {
     const out = document.createElement('canvas');
     out.width = CANVAS_W;
     out.height = CANVAS_H;
-    const octx = out.getContext('2d');
+    const octx = softContext(out);
 
     drawBackground(octx, CANVAS_W, CANVAS_H, {
       mode,
@@ -1008,7 +1009,7 @@ export default function DrawStudio() {
       const comp = renderCompositeCanvas(false);
       const px = Math.min(CANVAS_W - 1, Math.max(0, Math.round(pt.x)));
       const py = Math.min(CANVAS_H - 1, Math.max(0, Math.round(pt.y)));
-      const [r, g, b, a] = comp.getContext('2d').getImageData(px, py, 1, 1).data;
+      const [r, g, b, a] = softContext(comp).getImageData(px, py, 1, 1).data;
       if (a > 0) {
         const hex = rgbToHex(r, g, b);
         setColor(hex);
@@ -1020,7 +1021,7 @@ export default function DrawStudio() {
 
     if (tool === 'heal') {
       if (!canvasRef.current) return;
-      const ctx = canvasRef.current.getContext('2d', { willReadFrequently: true });
+      const ctx = softContext(canvasRef.current);
       const before = ctx.getImageData(0, 0, CANVAS_W, CANVAS_H);
       const healed = applyHealingSpot(ctx, pt.x, pt.y, Math.max(12, size * 1.4));
       if (healed) {
@@ -1132,7 +1133,7 @@ export default function DrawStudio() {
     }
 
     if (tool === 'text') {
-      const ctx = overlayRef.current.getContext('2d');
+      const ctx = softContext(overlayRef.current);
       const hit = hitTestTextLayer(ctx, objects, pt.x, pt.y);
       if (hit) {
         const now = Date.now();
@@ -1243,7 +1244,7 @@ export default function DrawStudio() {
   function handleCanvasDoubleClick(e) {
     if (tool !== 'text' && tool !== 'movePhoto') return;
     const pt = getPoint(e);
-    const ctx = overlayRef.current?.getContext('2d');
+    const ctx = (overlayRef.current && softContext(overlayRef.current));
     if (!ctx) return;
     const hit = hitTestTextLayer(ctx, objects, pt.x, pt.y);
     if (hit) {
@@ -1449,14 +1450,14 @@ export default function DrawStudio() {
     const origCanvas = document.createElement('canvas');
     origCanvas.width = cw;
     origCanvas.height = ch;
-    const origCtx = origCanvas.getContext('2d', { willReadFrequently: true });
+    const origCtx = softContext(origCanvas);
     origCtx.drawImage(target.origImg, 0, 0, cw, ch);
     const origData = origCtx.getImageData(0, 0, cw, ch).data;
 
     const workCanvas = document.createElement('canvas');
     workCanvas.width = cw;
     workCanvas.height = ch;
-    const workCtx = workCanvas.getContext('2d', { willReadFrequently: true });
+    const workCtx = softContext(workCanvas);
     workCtx.drawImage(target.curImg, 0, 0, cw, ch);
 
     const ws = {
@@ -1624,7 +1625,7 @@ export default function DrawStudio() {
         const off = document.createElement('canvas');
         off.width = cw;
         off.height = ch;
-        const ctx = off.getContext('2d', { willReadFrequently: true });
+        const ctx = softContext(off);
         ctx.drawImage(targetImg, 0, 0, cw, ch);
         const src = ctx.getImageData(0, 0, cw, ch);
         const { data: cutout, removedPercent } = removeBackgroundPixels(src.data, cw, ch, {
@@ -1664,7 +1665,7 @@ export default function DrawStudio() {
   function handleExportPsd() {
     try {
       const comp = renderCompositeCanvas(false);
-      const rgba = comp.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, CANVAS_W, CANVAS_H).data;
+      const rgba = softContext(comp).getImageData(0, 0, CANVAS_W, CANVAS_H).data;
       const psdBuf = encodePsdBuffer(rgba, CANVAS_W, CANVAS_H);
       const blob = new Blob([psdBuf], { type: 'application/octet-stream' });
       saveBlobFile(blob, `trendy-studio-${mode}.psd`).then((res) => {
@@ -1710,7 +1711,7 @@ export default function DrawStudio() {
       const sc = Math.min(1, maxS / Math.max(baseImg.naturalWidth, baseImg.naturalHeight));
       off.width = Math.max(16, Math.round(baseImg.naturalWidth * sc));
       off.height = Math.max(16, Math.round(baseImg.naturalHeight * sc));
-      const ctx = off.getContext('2d', { willReadFrequently: true });
+      const ctx = softContext(off);
       ctx.drawImage(baseImg, 0, 0, off.width, off.height);
       const data = ctx.getImageData(0, 0, off.width, off.height).data;
       const next = computeAutoEnhance(data);
@@ -1756,7 +1757,7 @@ export default function DrawStudio() {
       setCanRedo(false);
     }
     const comp = renderCompositeCanvas(false);
-    const ctx = canvasRef.current.getContext('2d');
+    const ctx = softContext(canvasRef.current);
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
     ctx.drawImage(comp, 0, 0);
     adoptBoard(canvasRef.current, mode);

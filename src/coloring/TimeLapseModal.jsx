@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { tally } from '../report.js';
 import { Download, Film, Pause, Play, RotateCcw, Share2, X } from 'lucide-react';
 import { fill, initPaint, replayStrokeInRegion, stroke } from './paint.js';
+import { softContext } from './softContext.js';
 import { recordArtistEvent } from './artistProgress.js';
 import { shareBlobFile } from '../services/nativeDownload.js';
 import './art-joy.css';
@@ -27,7 +28,7 @@ export default function TimeLapseModal({ open, img, actions = [], title = 'Artwo
   const total = actions.length;
 
   function drawFrame(targetCanvas, workCanvas, outlineImg, showCredit = false) {
-    const ctx = targetCanvas.getContext('2d');
+    const ctx = softContext(targetCanvas);
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
     ctx.drawImage(workCanvas, 0, 0, targetCanvas.width, targetCanvas.height);

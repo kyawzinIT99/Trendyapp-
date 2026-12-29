@@ -1,4 +1,5 @@
 import FloodFill from 'q-floodfill';
+import { softContext } from './softContext.js';
 
 // Keep only drawing instructions in browser storage, never names or page images.
 const prefix = 'trendy-paint-v1:';
@@ -221,7 +222,7 @@ export function buildRegionMask(outline, width, height, startX, startY) {
   const maskCanvas = document.createElement('canvas');
   maskCanvas.width = width;
   maskCanvas.height = height;
-  const mctx = maskCanvas.getContext('2d');
+  const mctx = softContext(maskCanvas);
   const imgData = mctx.createImageData(width, height);
   const data = imgData.data;
 
@@ -290,7 +291,7 @@ export function replayStrokeInRegion(ctx, outline, action, maskCanvas = null, ba
     tmp.width = width;
     tmp.height = height;
   }
-  const tctx = tmp.getContext('2d');
+  const tctx = softContext(tmp);
   // During live dragging with a pre-allocated scratchCanvas, only draw the newest segment.
   tctx.globalCompositeOperation = 'source-over';
   if (!scratchCanvas) tctx.clearRect(0, 0, width, height);
@@ -330,7 +331,7 @@ export function initPaint(canvas, img) {
   const scale = Math.min(1, 1400 / Math.max(iw, ih));
   canvas.width = Math.round(iw * scale);
   canvas.height = Math.round(ih * scale);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const ctx = softContext(canvas);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -358,7 +359,7 @@ export function paintedImage(img, actions, lines = img) {
     const print = document.createElement('canvas');
     print.width = lines.naturalWidth;
     print.height = lines.naturalHeight;
-    const ctx = print.getContext('2d');
+    const ctx = softContext(print);
     ctx.drawImage(canvas, 0, 0, print.width, print.height);
     ctx.globalCompositeOperation = 'multiply';
     ctx.drawImage(lines, 0, 0, print.width, print.height);

@@ -97,6 +97,7 @@ export default function ColoringStudio() {
   const [pageIdx, setPageIdx] = useState(startPainting ? firstPage : 0);
   const [showAllPages, setShowAllPages] = useState(false);
   const [fontsReady, setFontsReady] = useState(false);
+  const nameBox = useRef(null);
   const [fontError, setFontError] = useState(false);
   const [loadedArt, setLoadedArt] = useState({ id: null, img: null });
   const [loadedCover, setLoadedCover] = useState({ id: null, img: null });
@@ -496,6 +497,7 @@ export default function ColoringStudio() {
             <span className="cs-label">{tr('bk_child_name')} <em>*</em></span>
             <input
               type="text"
+              ref={nameBox}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={language === 'my' ? 'ဥပမာ – မောင်မောင်' : 'e.g. Mia'}
@@ -780,6 +782,11 @@ export default function ColoringStudio() {
               </small>
             </div>
           </div>
+          {!name.trim() && (
+            <button type="button" className="cs-need-name" onClick={() => nameBox.current?.focus()}>
+              {tr('bk_need_name')}
+            </button>
+          )}
           <button
             type="button"
             className="cs-btn cs-btn-secondary"

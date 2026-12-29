@@ -8,7 +8,7 @@ import { NECK_MIN, cameraCrop, faceLight, guideHint, headFromPoints, neckShare, 
 import IdFrame from './IdFrame.jsx';
 
 const MW = 240, MH = 320;
-const cropOf = (v) => cameraCrop(v.videoWidth, v.videoHeight), zoomOf = (v) => cropOf(v).zoom;
+const cropOf = (v, face) => cameraCrop(v.videoWidth, v.videoHeight, face === 'user'), zoomOf = (v, face) => cropOf(v, face).zoom;
 
 /** Live camera with a face oval. Everything stays on the device; the camera stops when this closes. */
 export default function IdCamera({ t, onPhoto, onClose, onOther }) {
@@ -36,14 +36,14 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
       if (v?.videoWidth) {
         try {
           // Look at exactly the part the person sees.
-          const c = cropOf(v), small = document.createElement('canvas'); small.width = MW; small.height = MH;
+          const c = cropOf(v, face), small = document.createElement('canvas'); small.width = MW; small.height = MH;
           small.getContext('2d', { willReadFrequently: true }).drawImage(v, c.x, c.y, c.w, c.h, 0, 0, MW, MH);
           // First the face itself, which also works before a busy wall or beside other people; then the shape of the person.
           let head = headFromPoints(await facePoints(small).catch(() => null));
           if (!head) head = findHead((await personMask(small, MW, MH)).mask, MW, MH);
           if (gone) return;
           const rgba = small.getContext('2d').getImageData(0, 0, MW, MH).data;
-          const place = guideHint(head, MW, MH, faceLight(rgba, MW, MH, head), held);
+          const place = guideHint(head, MW, MH, faceLight(rgba, MW, MH, head), held, face === 'user');
           held = place === 'cam_good';
           // The face is right. An outfit also needs the person's own neck, so a hidden neck gets a reminder.
           steady = steadyHint(steady, held && (neckShare(rgba, MW, MH, head) ?? 1) < NECK_MIN ? 'cam_neck' : place);
@@ -80,7 +80,7 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
   return createPortal(<div className="id-cam" role="dialog" aria-modal="true" aria-label={t('take')} data-testid="id-camera" ref={box} tabIndex={-1}>
     <div className="id-cam-top"><p role="status" className={good ? 'is-good' : ''} data-testid="id-hint">{t(state === 'no' ? 'cam_no' : state === 'wait' ? 'busy' : hint)}</p><button type="button" aria-label={t('close')} onClick={onClose} data-testid="id-cam-close"><X size={24} /></button></div>
     <div className={`id-cam-view ${good ? 'is-good' : ''}`}>
-      <video ref={video} muted playsInline className={face === 'user' ? 'is-mirror' : ''} style={{ '--zoom': zoom }} onLoadedMetadata={(e) => setZoom(zoomOf(e.target))} onResize={(e) => setZoom(zoomOf(e.target))} />
+      <video ref={video} muted playsInline className={face === 'user' ? 'is-mirror' : ''} style={{ '--zoom': zoom }} onLoadedMetadata={(e) => setZoom(zoomOf(e.target, face))} onResize={(e) => setZoom(zoomOf(e.target, face))} />
       {state !== 'no' && <IdFrame />}
       {state === 'no' && <button type="button" className="id-cam-other" onClick={onOther} data-testid="id-cam-other"><ImageUp size={18} aria-hidden="true" /> {t('cam_other')}</button>}
     </div>

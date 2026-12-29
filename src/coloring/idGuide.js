@@ -4,21 +4,22 @@ export const OVAL = { cx: 0.5, top: 0.16, height: 0.46, width: 0.46 };
 
 /** face = findHead() of a w x h mask, light = middle brightness of the face (0-255). Returns a word key.
     Near enough is good: the photo is made upright and centred afterwards. held = it was good a moment ago, so a small move does not spoil it. */
-export function guideHint(face, w, h, light = 128, held = false) {
+export function guideHint(face, w, h, light = 128, held = false, selfie = false) {
   const easy = held ? 1.35 : 1;
   if (!face) return 'cam_face';
   if (light < (held ? 26 : 34)) return 'cam_light';
   const tall = (face.chin - face.top) / h, mid = (face.chin + face.top) / 2 / h, want = OVAL.top + OVAL.height / 2;
-  if (tall < OVAL.height * (1 - 0.44 * easy)) return 'cam_closer';
+  if (tall < OVAL.height * (1 - (selfie ? 0.5 : 0.44) * easy)) return 'cam_closer';
   if (tall > OVAL.height * (1 + 0.44 * easy) || face.top < (held ? -h * 0.03 : 0)) return 'cam_back';
-  if (Math.abs(face.cx / w - OVAL.cx) > 0.145 * easy || Math.abs(mid - want) > 0.145 * easy) return 'cam_middle';
+  if (Math.abs(face.cx / w - OVAL.cx) > (selfie ? 0.17 : 0.145) * easy || Math.abs(mid - want) > (selfie ? 0.17 : 0.145) * easy) return 'cam_middle';
   return 'cam_good';
 }
 /** The part of the camera picture that is shown and taken: 3 : 4, from the middle. zoom = how much bigger than the whole width it looks.
     Phones have a wide lens: a face that fills the oval would be so near that the cheeks look big and hide the ears. So a phone shows five sevenths
-    of the height of its picture. A tall, narrow picture (9 : 16) is already cut at the sides and is hardly made bigger: else no arm is long enough. */
-export function cameraCrop(vw, vh) {
-  const all = Math.min(vw, vh * 0.75), w = vh > vw ? Math.min(all, vh / 1.4 * 0.75) : all, h = w / 0.75;
+    of the height of its picture. A tall, narrow picture (9 : 16) is already cut at the sides and is hardly made bigger: else no arm is long enough.
+    A selfie is taken from an arm away, so the face is already big: that picture is never made bigger. */
+export function cameraCrop(vw, vh, selfie = false) {
+  const all = Math.min(vw, vh * 0.75), w = vh > vw && !selfie ? Math.min(all, vh / 1.4 * 0.75) : all, h = w / 0.75;
   return { x: (vw - w) / 2, y: (vh - h) / 2, w, h, zoom: all / w };
 }
 /** The head from real points on the face, in the same form as findHead(). */

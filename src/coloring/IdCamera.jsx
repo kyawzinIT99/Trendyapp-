@@ -4,7 +4,7 @@ import { ImageUp, SwitchCamera, X } from 'lucide-react';
 import { personMask } from './aiBgRemoval.js';
 import { findHead } from './idPhoto.js';
 import { facePoints } from './facePoints.js';
-import { NECK_MIN, cameraCrop, faceLight, guideHint, headFromPoints, neckShare, steadyHint } from './idGuide.js';
+import { cameraCrop, faceLight, guideHint, headFromPoints, steadyHint } from './idGuide.js';
 import IdFrame from './IdFrame.jsx';
 
 const MW = 240, MH = 320;
@@ -48,12 +48,13 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
           const rgba = g.getImageData(0, 0, MW, MH).data;
           const place = guideHint(head, MW, MH, faceLight(rgba, MW, MH, head), held, face === 'user');
           held = place === 'cam_good';
-          // The face is right. An outfit also needs the person's own neck, so a hidden neck gets a reminder.
-          steady = steadyHint(steady, held && (neckShare(rgba, MW, MH, head) ?? 1) < NECK_MIN ? 'cam_neck' : place);
+          // Nothing about the neck here: the shadow of a straight chin looks like a hidden neck, and a chin that nods looks like a neck.
+          // A neck that is really hidden gets its tip after the photo, when an outfit is chosen.
+          steady = steadyHint(steady, place);
           setHint(steady.hint);
           // Only numbers, only on the screen of this device: they show why a place is not good yet.
           const say = box.current?.querySelector('[data-testid="id-hint"]'), n = (v, d = 2) => (v == null ? '-' : v.toFixed(d));
-          if (say) say.dataset.look = head ? `${place} tall ${n((head.chin - head.top) / MH)} top ${n(head.top / MH)} chin ${n(head.chin / MH)} cx ${n(head.cx / MW)} down ${n(head.down, 0)} side ${n(head.side, 0)} light ${n(faceLight(rgba, MW, MH, head), 0)} neck ${n(neckShare(rgba, MW, MH, head))}` : 'no face';
+          if (say) say.dataset.look = head ? `${place} tall ${n((head.chin - head.top) / MH)} top ${n(head.top / MH)} chin ${n(head.chin / MH)} cx ${n(head.cx / MW)} down ${n(head.down, 0)} side ${n(head.side, 0)} light ${n(faceLight(rgba, MW, MH, head), 0)}` : 'no face';
         } catch { if (gone) return; setHint('cam_face'); } // One bad picture never stops the guide.
       }
       timer = setTimeout(watch, 180);
@@ -84,8 +85,7 @@ export default function IdCamera({ t, onPhoto, onClose, onOther }) {
     onPhoto(new File([Uint8Array.from(raw, (x) => x.charCodeAt(0))], 'photo.jpg', { type: 'image/jpeg' }));
   };
 
-  // The place is right with a hidden neck too: that is only a tip.
-  const good = state === 'on' && (hint === 'cam_good' || hint === 'cam_neck');
+  const good = state === 'on' && hint === 'cam_good';
   return createPortal(<div className="id-cam" role="dialog" aria-modal="true" aria-label={t('take')} data-testid="id-camera" ref={box} tabIndex={-1}>
     <div className="id-cam-top"><p role="status" className={good ? 'is-good' : ''} data-testid="id-hint">{t(state === 'no' ? 'cam_no' : state === 'wait' ? 'busy' : hint)}</p><button type="button" aria-label={t('close')} onClick={onClose} data-testid="id-cam-close"><X size={24} /></button></div>
     <div className={`id-cam-view ${good ? 'is-good' : ''}`}>

@@ -285,3 +285,11 @@ test('the camera is only happy with a head that is held straight', () => {
   assert.equal(guideHint(at(14), 300, 400, 128, true), 'cam_good', 'a small move does not spoil it');
   assert.equal(guideHint(at(undefined, undefined), 300, 400), 'cam_good', 'without points only the place counts');
 });
+
+test('real numbers from a selfie on a phone: a straight head is good, a nodding head is not', () => {
+  // tall, top, down as measured on 29 December 2026, for a person alone at arm's length.
+  const at = ([tall, top, down]) => ({ top: top * 320, chin: (top + tall) * 320, cx: 122, head: 90, down, side: -1 });
+  for (const m of [[0.42, 0.17, 6], [0.41, 0.19, 8], [0.38, 0.22, 3], [0.36, 0.2, -4], [0.4, 0.18, 2], [0.44, 0.15, 11], [0.6, 0.06, 9]]) for (const held of [false, true]) assert.equal(guideHint(at(m), 240, 320, 100, held, true), 'cam_good', m.join());
+  for (const m of [[0.42, 0.2, 17], [0.42, 0.19, 15], [0.41, 0.2, 21]]) for (const held of [false, true]) assert.equal(guideHint(at(m), 240, 320, 90, held, true), 'cam_up', m.join());
+  assert.doesNotMatch(readFileSync(new URL('../src/coloring/IdCamera.jsx', import.meta.url), 'utf8'), /cam_neck/);
+});

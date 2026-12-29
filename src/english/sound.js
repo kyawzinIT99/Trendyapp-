@@ -13,6 +13,10 @@ const WELL = [well1, well2, well3];
 export const SOUND_FILES = [...Object.values(files), ...Object.values(packs), ...WELL];
 let context = null, playing = null, turn = 0, wells = 0;
 const kept = new Map(), weeks = new Map();
+// In the iPhone and Android apps Pip is played like music, by the phone's own player. The sound engine below can be
+// muted by the iPhone's silent switch and can lose the phone's speaker without telling the page.
+const APP = import.meta.env.VITE_MOBILE_APP === '1', player = APP && typeof Audio !== 'undefined' ? new Audio() : null, clips = new Map();
+let waiting = 0, broken = false, usePlayer = !!player;
 
 const bytes = url => fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
 const part = ({ url, from, to }) => { if (!weeks.has(url)) weeks.set(url, bytes(url).catch(e => { weeks.delete(url); throw e; })); return weeks.get(url).then(all => all.slice(from, to)); };
@@ -21,17 +25,37 @@ const load = url => {
     .catch(() => { kept.delete(url); return null; }));
   return kept.get(url);
 };
+const clip = url => {
+  if (!clips.has(url)) clips.set(url, (typeof url === 'string' ? bytes(url) : part(url)).then(data => URL.createObjectURL(new Blob([data], { type: 'audio/mpeg' }))).catch(() => { clips.delete(url); return ''; }));
+  return clips.get(url);
+};
 // Phones allow sound only after a touch, so this runs on every touch.
 export function wake() {
   const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!context && Audio) context = new Audio();
+  if (usePlayer) return;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* Older phones do not have it. */ }
+  if (context && (broken || context.state === 'closed')) { context.close?.().catch?.(() => {}); context = null; }
+  if (!context && Audio) { broken = false; const made = new Audio(); context = made; made.onerror = () => { if (context === made) broken = true; }; }
   if (context && context.state !== 'running') context.resume().catch(() => {});
 }
-export function hush() { turn += 1; try { playing?.stop(); } catch { /* It had finished. */ } playing = null; }
+export function hush() { turn += 1; clearTimeout(waiting); player?.pause(); try { playing?.stop(); } catch { /* It had finished. */ } playing = null; }
 async function play(url, after = 0) {
-  if (!context || !url) return;
+  if (!url) return;
   hush();
-  const mine = turn, sound = await load(url);
+  const mine = turn;
+  if (usePlayer) {
+    const src = await clip(url);
+    if (mine !== turn) return;
+    if (src) {
+      if (after) await new Promise(done => { waiting = setTimeout(done, after * 1000); });
+      if (mine !== turn) return;
+      player.src = src;
+      try { await player.play(); return; } catch { if (mine !== turn) return; }
+    }
+    usePlayer = false; wake(); // The phone's player did not start, so the sound engine tries.
+  }
+  if (!context) return;
+  const sound = await load(url);
   if (!sound || mine !== turn) return;
   playing = context.createBufferSource();
   playing.buffer = sound; playing.connect(context.destination); playing.start(context.currentTime + after);

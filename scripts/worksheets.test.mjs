@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { counting, DOT_ART, DOTS, dotToDot, findAll, matching, maze, MAZE_SIZES, splitLetters, STORY_PLOTS, STORY_SCENES, storyOrder, WORD_ART, wordSearch } from '../src/worksheets/puzzles.js';
@@ -184,4 +185,16 @@ test('the fold-up book folds into the right order', () => {
   const sheets = buildSheets({ type: 'mini', lang: 'en', child: 'Mia' });
   assert.deepEqual(sheets.map(s => s.type), ['mini', 'fold']); assert.deepEqual(forPlaying(sheets).map(s => s.n), [0, 1, 2, 3, 4, 5, 6, 7]);
   assert.deepEqual(buildSheets({ type: 'mini', lang: 'en', child: ' ' }), []);
+});
+
+test('a page played on screen is bolder, and a printed page is drawn as before', async () => {
+  const { bolder } = await import('../src/worksheets/bolder.js');
+  class Page { #w = 1; #f = ''; strokeStyle = '#000000'; get lineWidth() { return this.#w; } set lineWidth(v) { this.#w = v; } get font() { return this.#f; } set font(v) { this.#f = v; } getTransform() { return { a: 1.4, b: 0 }; } }
+  const ctx = new Page(), plain = bolder(ctx, 1.4);
+  ctx.lineWidth = 4; assert.equal(ctx.lineWidth, 6); ctx.lineWidth = 40; assert.equal(ctx.lineWidth, 40);
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 40; assert.equal(ctx.lineWidth, 60);
+  ctx.font = '500 20px X'; assert.equal(ctx.font, '700 20px X'); ctx.font = '850 20px X'; assert.equal(ctx.font, '850 20px X');
+  plain(); ctx.lineWidth = 4; assert.equal(ctx.lineWidth, 4); ctx.font = '500 20px X'; assert.equal(ctx.font, '500 20px X');
+  const sheets = readFileSync(new URL('../src/worksheets/sheets.js', import.meta.url), 'utf8');
+  assert.match(sheets, /sheet\.play \? bolder\(/); assert.match(sheets, /drawSheet\(canvas, sheet, paperId, paper\.pxW\)/);
 });

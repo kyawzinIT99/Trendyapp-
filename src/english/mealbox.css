@@ -26,8 +26,8 @@
 .mb-tabs button[aria-pressed=true] { border-color: var(--ink); }
 .mb-shelf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; align-content: start; min-height: 0; padding: 10px; overflow-y: auto; overscroll-behavior: contain; border-radius: 22px; background: var(--food, #fff9e6); }
 .is-fill .mb-side { grid-template-rows: auto auto minmax(110px, 334px) auto; max-height: calc(100dvh - 90px); } .is-friends .mb-shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.mb-shelf button { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 98px; padding: 5px 2px; border: 3px solid transparent; border-radius: 16px; background: #fff; }
-.mb-shelf img { width: 64px; height: 64px; } .mb-shelf span { font-size: 14px; font-weight: 700; line-height: 1.15; } .mb-shelf span::first-letter { text-transform: uppercase; }
+.mb-shelf button { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 98px; padding: 5px 0; border: 3px solid transparent; border-radius: 16px; background: #fff; }
+.mb-shelf img { width: 64px; height: 64px; } .mb-shelf span { font-size: 13px; letter-spacing: -.015em; font-weight: 700; line-height: 1.15; } .mb-shelf span::first-letter { text-transform: uppercase; }
 .mb-shelf button[aria-pressed=true] { border-color: var(--jade); background: #d9f5ea; } .mb-shelf button:active { transform: scale(.94); }
 .mb-play .em-main:disabled { opacity: .4; }
 .mb-line { padding: 18px 20px; border-radius: 22px; background: #fff; font-size: 26px; font-weight: 750; line-height: 1.35; } .mb-line small { display: block; margin-bottom: 4px; color: var(--soft); font-size: 17px; font-weight: 600; } .mb-tip { font-size: 17px; font-weight: 600; }
@@ -51,7 +51,7 @@
   .mb-tabs { gap: 6px; } .mb-tabs button { height: 48px; } .mb-tabs img { height: 36px; }
   .mb-shelf, .is-friends .mb-shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 7px; } .mb-shelf button { min-height: 78px; padding-inline: 0; } .mb-shelf img { width: 50px; height: 50px; } .mb-shelf span { font-size: clamp(10px, 3.2vw, 14px); letter-spacing: -.01em; }
   .mb-play .em-main:disabled { opacity: 1; background: #9db5ac; color: var(--ink); }
-  .is-friends .mb-side { grid-row: 1; display: contents; } .mb-ask { order: 1; grid-template-columns: clamp(76px, 25vw, 130px) minmax(0, 1fr); gap: 14px; } .is-friends .mb-box { order: 2; } .is-friends .mb-shelf, .is-friends .mb-line, .is-friends .em-main, .is-friends .em-plain { order: 3; }
+  .mb-stage.is-friends { grid-auto-rows: max-content; } .is-friends .mb-side { display: contents; } .mb-ask { order: 1; grid-template-columns: clamp(76px, 25vw, 130px) minmax(0, 1fr); gap: 14px; } .is-friends .mb-box { order: 2; } .is-friends .mb-shelf, .is-friends .mb-line, .is-friends .em-main, .is-friends .em-plain { order: 3; }
   .mb-bubble { gap: 7px; padding: 9px 11px; } .mb-bubble p { font-size: 18px; } .mb-want i { width: 44px; height: 44px; font-size: 20px; } .mb-want img { width: 34px; height: 34px; } .mb-help { gap: 6px; } .mb-help button { min-height: 44px; padding: 0 10px; gap: 5px; font-size: 14px; }
   .is-friends .mb-box { height: clamp(210px, 33dvh, 460px); } .mb-line { padding: 12px 16px; font-size: 22px; }
   .mb-home { grid-template-columns: minmax(0, 460px); gap: 16px; } .mb-home button { padding: 20px 14px; } .mb-home strong { font-size: 27px; } .mb-home .mb-row { grid-template-columns: repeat(4, minmax(0, 72px)); margin-bottom: 2px; }

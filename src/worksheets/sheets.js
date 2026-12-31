@@ -2,6 +2,7 @@
 // Every sheet is laid out on a page 1000 units wide.
 import { PAPER_SIZES } from '../coloring/catalog.js';
 import { drawIllustration } from '../coloring/illustrations.js';
+import { bolder } from './bolder.js';
 import { box, drawPip, extent, FAMILY, group, header, INK, LEFT, paragraph, path, place, RIGHT, SITE, star, strokes, text, WIDE } from './ink.js';
 import { drawCards, drawFold, drawLeaf, drawMini, drawSecret, drawSpot, drawSudoku } from './games-draw.js';
 import { writeText } from './letters.js';
@@ -237,7 +238,9 @@ export function drawSheet(canvas, sheet, paperId, width) {
   const ctx = canvas.getContext('2d', { alpha: false });
   ctx.setTransform(width / 1000, 0, 0, width / 1000, 0, 0);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1000, H + 2);
+  const plain = sheet.play ? bolder(ctx, width / 1000) : null;
   const layout = DRAW[sheet.type](ctx, sheet, H);
+  plain?.();
   // The fold-up book has the name on its back page instead.
   if (sheet.type !== 'mini' && sheet.type !== 'leaf') text(ctx, SITE, 500, H - 38, 17, { align: 'center', weight: 500, color: '#5c6a8c' });
   // Where the answers go, for playing on screen.

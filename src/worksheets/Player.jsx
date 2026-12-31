@@ -17,7 +17,7 @@ function paintStrokes(ctx, strokes) {
   ctx.clearRect(0, 0, 1000, PAGE_H); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const { color, points } of strokes) {
     ctx.globalCompositeOperation = color ? 'source-over' : 'destination-out';
-    ctx.strokeStyle = color || '#000'; ctx.lineWidth = color ? 16 : 46; ctx.beginPath();
+    ctx.strokeStyle = color || '#000'; ctx.lineWidth = color ? 21 : 50; ctx.beginPath();
     points.forEach(p => ctx.lineTo(...p)); if (points.length === 1) ctx.lineTo(points[0][0] + 0.1, points[0][1]);
     ctx.stroke();
   }
@@ -33,7 +33,7 @@ function StoryCards({ sheet, moves, onPick }) {
 
 function Picture({ art }) {
   const canvas = useRef(null);
-  useEffect(() => { const ctx = canvas.current.getContext('2d'); ctx.clearRect(0, 0, 120, 120); drawIllustration(ctx, art, { x: 0, y: 0, w: 120, h: 120 }, 1.1); }, [art]);
+  useEffect(() => { const ctx = canvas.current.getContext('2d'); ctx.clearRect(0, 0, 120, 120); drawIllustration(ctx, art, { x: 0, y: 0, w: 120, h: 120 }, 1.6); }, [art]);
   return <canvas ref={canvas} width="120" height="120" aria-hidden="true" />;
 }
 
@@ -184,15 +184,15 @@ export default function Player({ sheets, start, lang, onClose }) {
   const cell = ([x, y]) => [layout.x0 + (x + 0.5) * layout.cell, layout.y0 + (y + 0.5) * layout.cell];
   const line = (from, to, props) => <line x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} strokeLinecap="round" {...props} />;
   const marks = layout && {
-    dots: () => layout.points && !finished && <><polyline points={layout.points.slice(0, moves.length).join(' ')} fill="none" stroke={MARK} strokeWidth="7" strokeLinejoin="round" strokeLinecap="round" />
-      {layout.points[moves.length] && <circle className="play-next" cx={layout.points[moves.length][0]} cy={layout.points[moves.length][1]} r="17" fill="none" stroke={MARK} strokeWidth="5" />}</>,
+    dots: () => layout.points && !finished && <><polyline points={layout.points.slice(0, moves.length).join(' ')} fill="none" stroke={MARK} strokeWidth="10" strokeLinejoin="round" strokeLinecap="round" />
+      {layout.points[moves.length] && <circle className="play-next" cx={layout.points[moves.length][0]} cy={layout.points[moves.length][1]} r="18" fill="none" stroke={MARK} strokeWidth="7" />}</>,
     maze: () => layout.cell && moves.length > 0 && <polyline points={moves.map(i => cell([i % puzzle.w, Math.floor(i / puzzle.w)])).join(' ')} fill="none" stroke={MARK} strokeWidth={layout.cell * 0.3} strokeLinejoin="round" strokeLinecap="round" />,
     words: () => layout.ticks && <g className="play-under">{moves.map(i => { const a = puzzle.answers[i]; return <g key={i}>{line(cell([a.x, a.y]), cell([a.x + a.dx * (a.length - 1), a.y + a.dy * (a.length - 1)]), { stroke: ['#ffd33e', '#ffb4cc', '#8be8fd', '#a5e6cf'][i % 4], strokeWidth: layout.cell * 0.74 })}
       <path d={`M${layout.ticks[a.label].join()}m3 -9l6 7l11 -16`} fill="none" stroke={MARK} strokeWidth="5" /></g>; })}
       {draft?.line && line(cell(draft.line[0]), cell(draft.line.at(-1)), { stroke: '#cfd8ea', strokeWidth: layout.cell * 0.74 })}</g>,
-    match: () => layout.a && <>{moves.map(l => <g key={l}>{line(mid(l, 'left'), mid(puzzle.right.indexOf(l), 'right'), { stroke: MARK, strokeWidth: 8 })}</g>)}
+    match: () => layout.a && <>{moves.map(l => <g key={l}>{line(mid(l, 'left'), mid(puzzle.right.indexOf(l), 'right'), { stroke: MARK, strokeWidth: 11 })}</g>)}
       {draft?.pick && <circle cx={mid(draft.pick[1], draft.pick[0])[0]} cy={mid(draft.pick[1], draft.pick[0])[1]} r="22" fill="none" stroke={MARK} strokeWidth="6" />}
-      {draft?.moved && line(mid(draft.pick[1], draft.pick[0]), draft.to, { stroke: MARK, strokeWidth: 8, opacity: 0.5 })}</>,
+      {draft?.moved && line(mid(draft.pick[1], draft.pick[0]), draft.to, { stroke: MARK, strokeWidth: 11, opacity: 0.5 })}</>,
     count: () => layout.boxes && <>{layout.boxes.map((b, i) => <g key={i}>{pad === i && <rect x={b.x - 6} y={b.y - 6} width={b.s + 12} height={b.s + 12} rx="16" fill="none" stroke={MARK} strokeWidth="6" />}
       {moves.includes(i) && <text x={b.x + b.s / 2} y={b.y + b.s * 0.71} textAnchor="middle" fontSize={b.s * 0.6} fontWeight="750" fill={MARK}>{b.value}</text>}</g>)}</>,
     secret: () => layout.cell && moves.map(i => <rect key={i} x={layout.x0 + (i % 12) * layout.cell} y={layout.y0 + Math.floor(i / 12) * layout.cell} width={layout.cell + 0.6} height={layout.cell + 0.6} fill={HUES[puzzle.cells[i]]} />),

@@ -1306,14 +1306,35 @@ html, body {
   border-radius: 0;
   object-fit: cover;
 }
+.studio-book-cell {
+  position: relative;
+  display: grid;
+}
+/* Sits over the picture, beside the card link and not inside it. */
+.studio-book-play {
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 1.42;
+  pointer-events: none;
+}
+.studio-books .studio-tier-ai svg {
+  color: inherit;
+}
 .studio-tier-ai {
   position: absolute;
-  bottom: 7px;
-  right: 7px;
-  padding: 2px 7px;
+  bottom: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 4px 12px;
   border-radius: 999px;
-  font-size: 10px;
+  font: inherit;
+  font-size: 12px;
   font-weight: 800;
+  cursor: pointer;
+  pointer-events: auto;
   background: linear-gradient(135deg, #24165c, #6366f1);
   color: #ffe28a;
   border: 1px solid rgba(255, 226, 138, 0.6);

@@ -108,7 +108,7 @@ function pickBestEnglishVoice() {
   return voices.find((v) => /^en(-|_)/i.test(v.lang)) || voices[0];
 }
 
-export default function BedtimeStoryPlayer({ lang = 'en' }) {
+export default function BedtimeStoryPlayer({ lang = 'en', launcher = true }) {
   const my = lang === 'my';
   const { isClub } = useClubAccess();
 
@@ -134,6 +134,7 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
   const overlayRef = useRef(null);
   const audioCtxRef = useRef(null);
   const voiceAudioRef = useRef(null);
+  const startedUrlRef = useRef(''); // the voice file already started by the opening tap
   const lullabyTimerRef = useRef(null);
   const noteIdxRef = useRef(0);
   const advanceTimerRef = useRef(null);
@@ -479,11 +480,17 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
           audio.addEventListener('ended', onEnded);
           audio.addEventListener('error', onError);
 
-          audio.pause();
-          audio.src = mp3Url;
-          audio.currentTime = 0;
+          // The opening tap has already asked for this file: asking again can leave the sound stuck at 0.
+          const alreadyStarted = startedUrlRef.current === mp3Url && startWord === 0 && !audio.error;
+          startedUrlRef.current = '';
+          if (!alreadyStarted) {
+            audio.pause();
+            audio.src = mp3Url;
+            audio.currentTime = 0;
+          }
           audio.playbackRate = voiceSpeed.id === 'sleepy' ? 0.90 : voiceSpeed.id === 'gentle' ? 1.08 : 1.0;
-          audio.load();
+          if (!alreadyStarted) audio.load();
+          else if (!audio.paused && audio.readyState > 2) setIsSpeaking(true);
 
           setUsingAiVoice(true);
           setActiveWordIdx(startWord);
@@ -651,7 +658,8 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     const audio = ensureUnlockedAudio();
     if (audio && Array.isArray(audioManifest[targetId]) && audioManifest[targetId].includes(0)) {
       try {
-        audio.src = `/bedtime-audio/${targetId}/01.mp3`;
+        startedUrlRef.current = `/bedtime-audio/${targetId}/01.mp3`;
+        audio.src = startedUrlRef.current;
         audio.play().catch(() => {});
       } catch { /* ignore */ }
     }
@@ -690,12 +698,29 @@ export default function BedtimeStoryPlayer({ lang = 'en' }) {
     setPlaying(true);
   }
 
+  // The "AI Voice" button on a story card plays that story. Same tap, so phones allow the sound.
+  const playStoryRef = useRef(null);
+  useEffect(() => {
+    playStoryRef.current = (id) => {
+      const entry = storyThemesList.find((e) => e.gift.id === id);
+      if (!entry) return;
+      if (!isClub && !entry.free) { window.dispatchEvent(new Event('trendy-open-unlock')); return; }
+      openPlayer(id);
+    };
+  });
+  useEffect(() => {
+    const onPlay = (event) => playStoryRef.current?.(event.detail);
+    window.addEventListener('trendy-play-story', onPlay);
+    return () => window.removeEventListener('trendy-play-story', onPlay);
+  }, []);
+
   // Vivid launcher poster stack (3 real full-color story covers)
   const previewCovers = useMemo(
     () => storyThemesList.slice(0, 3).map((e) => e.gift.id),
     [storyThemesList],
   );
 
+  if (!open && !launcher) return null;
   if (!open) {
     return (
       <div className="bedtime-cta-card" data-testid="bedtime-story-launcher">

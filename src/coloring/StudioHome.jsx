@@ -1,7 +1,7 @@
 import { pictureCard } from './painted.js';
 import { useEffect, useReducer, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, BookPlus, Download, Eye, Languages, Paintbrush, Send, ShoppingBag,
+  ArrowLeft, ArrowRight, BookPlus, Download, Eye, Languages, Lock, Paintbrush, Play, Send, ShoppingBag,
 } from 'lucide-react';
 import trendyMark from '../assets/trendy-mark.png';
 import { PICTURES, THEMES, toMyanmarDigits } from './catalog.js';
@@ -456,9 +456,9 @@ export default function StudioHome() {
             <a href={pageFile + '?book=1&lang=' + uiLang} data-activity="book"><BookPlus />{tStudio(uiLang, 'create_book')}</a>
           )}
         </div>
+        <BedtimeStoryPlayer lang={lang} launcher={storiesView || booksExpanded} />
         {(storiesView || booksExpanded) && (
           <>
-            <BedtimeStoryPlayer lang={lang} />
             <div className="studio-book-filters" role="tablist" aria-label="Filter storybooks">
               <button type="button" role="tab" aria-selected={bookFilter === 'all'} onClick={() => setBookFilter('all')}>
                 {tStudio(uiLang, 'filter_all', { count: uiLang === 'my' ? toMyanmarDigits(gifts.length) : gifts.length })}
@@ -482,19 +482,26 @@ export default function StudioHome() {
             const theme = THEMES.find(t => t.id === 'story-' + gift.id);
             const free = isStoryFree(gift.id);
             const hasAi = aiStoryIds.includes(gift.id);
-            return <a key={gift.id} className="studio-book-card" href={storyPath(gift, lang) + (isNativeMobile ? 'index.html' : '') + '?via=story'} data-activity="read">
+            return <div key={gift.id} className="studio-book-cell"><a className="studio-book-card" href={storyPath(gift, lang) + (isNativeMobile ? 'index.html' : '') + '?via=story'} data-activity="read">
               <div className="studio-book-thumb">
                 <img src={'/story-thumbs/' + gift.id + '.webp'} alt="" width="480" height="340"
                   loading={index < 6 ? 'eager' : 'lazy'} decoding="async" />
                 {!free && !isClub && <span className="studio-tier-vip">VIP</span>}
                 {free && <span className="studio-tier-free">{isGift('stories', gift.id) ? '🎁 GIFT' : 'FREE'}</span>}
-                {hasAi && <span className="studio-tier-ai">✨ AI Voice</span>}
               </div>
               <div className="studio-book-meta">
                 <strong>{theme.label[lang]}<ArrowRight /></strong>
                 {my && <small lang="en">{theme.label.en}</small>}
               </div>
-            </a>;
+            </a>
+              {hasAi && <div className="studio-book-play">
+                <button type="button" className="studio-tier-ai" data-play-story={gift.id}
+                  aria-label={'AI Voice: ' + theme.label[lang]}
+                  onClick={() => window.dispatchEvent(new CustomEvent('trendy-play-story', { detail: gift.id }))}>
+                  {free || isClub ? <Play size={12} fill="currentColor" aria-hidden="true" /> : <Lock size={12} aria-hidden="true" />} AI Voice
+                </button>
+              </div>}
+            </div>;
           })}
         </div>
       </section>

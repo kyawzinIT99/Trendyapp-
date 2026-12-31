@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import FloodFill from 'q-floodfill';
 import { ArrowLeft, ArrowRight, Check, Lightbulb, Play, RotateCcw, Volume2, X } from 'lucide-react';
@@ -24,6 +24,9 @@ import wellDone from './pip-well-done.svg';
 import './english.css';
 
 const APP = import.meta.env.VITE_MOBILE_APP === '1';
+// Pip's Meal Box is on the website only, so the apps never load it.
+const mealBox = import.meta.env.VITE_MOBILE_APP === '1' ? null : () => import('./mealbox.jsx');
+const MealBox = mealBox && lazy(() => mealBox().catch(() => ({ default: () => null })));
 const ASKED = new URLSearchParams(location.search);
 const painted = id => `../painted/${id}.webp`, lines = id => `../coloring-art/${id}.png`;
 
@@ -234,10 +237,10 @@ function EnglishMissions() {
     const send = async () => {
       try {
         await navigator.serviceWorker.register('./sw.js');
-        const { active } = await navigator.serviceWorker.ready, arts = Object.keys(ALT);
+        const { active } = await navigator.serviceWorker.ready, arts = Object.keys(ALT), meal = mealBox ? (await mealBox()).MEAL_FILES : [];
         const page = new URL('./', location.href).href, icons = ['../favicon.ico', '../favicon.svg'], own = performance.getEntriesByType('resource').map(r => r.name).filter(u => u.startsWith(location.origin) && !u.endsWith('/sw.js'));
         const code = [...document.querySelectorAll('script[src], link[rel=stylesheet], link[rel=modulepreload]')].map(e => e.src || e.href);
-        active.postMessage({ files: [...new Set([page, ...own, ...code, ...[...icons, happy, hello, standing, surprised, talking, wellDone, ...SOUND_FILES, ...arts.map(painted), ...MISSIONS.flatMap(m => m.steps.filter(s => s.k === 'paint').map(s => lines(s.art)))].map(u => new URL(u, page).href)])].filter(u => u.startsWith(location.origin)) });
+        active.postMessage({ files: [...new Set([page, ...own, ...code, ...[...icons, happy, hello, standing, surprised, talking, wellDone, ...SOUND_FILES, ...meal, ...arts.map(painted), ...MISSIONS.flatMap(m => m.steps.filter(s => s.k === 'paint').map(s => lines(s.art)))].map(u => new URL(u, page).href)])].filter(u => u.startsWith(location.origin)) });
       } catch { /* Without it the page simply needs internet. */ }
     };
     const timer = setTimeout(send, 2500);
@@ -258,6 +261,7 @@ function EnglishMissions() {
         <img src={hello} alt="Trendy Pip waving" width="300" height="300" /></div>
       <div className="em-ages" role="group" aria-label="Age">{AGES.map(a => <button key={a.id} type="button" className={'is-' + a.id} data-testid={'em-' + a.id} aria-pressed={age === a.id} onClick={() => { setAge(a.id); keep(() => ({ age: a.id })); }}><small>Age</small>{a.ages}</button>)}</div>
       <Week age={age} progress={progress} onStart={day => { wake(); if (day.mission) start(missionOf(day.mission)); else if (day.remember) setAgain(true); else if (day.story) setStory(STORIES[age]); else if (day.tale) setStory(day.tale); else if (day.quick) setQuick(day.quick); else if (day.pack) { setFirst(day.game); setPack(PACKS.find(k => k.id === day.pack)); } else setDoing(day); }} onAgain={() => keep(p => ({ plan: { ...p.plan, [age]: { d: 0, on: '' } } }))} />
+      {MealBox && <div className="mb-hold"><Suspense fallback={null}><MealBox /></Suspense></div>}
       <h2>A story and quick games for ages {band.ages}</h2>
       <div className="em-packs is-quick">{[{ id: 'story', name: STORIES[age].title, art: STORIES[age].scenes[0].art }, ...QUICK[age]].map(g => { const done = (progress.games['quick-' + age] || []).includes(g.id); return <button key={g.id} type="button" className={'is-' + age} data-testid={'em-q-' + g.id} onClick={() => { wake(); if (g.id === 'story') setStory(STORIES[age]); else setQuick(g); }}><img src={painted(g.art)} alt="" width="720" height="576" loading="lazy" /><strong>{g.name}</strong><small aria-label={done ? 'finished' : 'not finished yet'}><i className={done ? 'is-on' : ''} /></small></button>; })}</div>
       <h2>Play with words</h2>

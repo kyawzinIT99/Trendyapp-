@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
-import { boxSentence, EMPTY, FRIENDS, inBox, move, nextOrder, ORDERS, orderSentence, put, ROOM, shelfFor, spaceOf, SPACES, take, thatIs } from '../src/english/foods.js';
+import { boxSentence, EMPTY, FRIENDS, counted, inBox, inSpace, isFull, move, nextOrder, ORDERS, orderSentence, put, ROOM, shelfFor, sizeIn, spaceOf, SPACES, take, thatIs } from '../src/english/foods.js';
 
 const at = p => new URL('../src/english/' + p, import.meta.url), foods = SPACES.flatMap(s => s.foods.map(f => f[0]));
 
@@ -9,20 +9,6 @@ test('every food has its picture and Pip’s recording, once', () => {
   assert.equal(SPACES.length, 5); assert.equal(foods.length, 60); assert.equal(new Set(foods).size, 60);
   for (const id of foods) { assert.ok(existsSync(at(`foods/${id}.webp`)), id); assert.ok(statSync(at(`foods/f-${id}.mp3`)).size > 5000, id); }
   for (const v of ['f-box', 'm-who', 'm-yum-1', 'm-yum-2', 'm-yum-3', ...ORDERS.map((_, i) => 'o-' + (i + 1))]) assert.ok(statSync(at(`foods/${v}.mp3`)).size > 5000, v);
-});
-
-test('a food goes in its space, comes out again, and a full space makes room', () => {
-  let box = put(EMPTY, 'fruit', 'apple'); assert.deepEqual(inBox(box), ['apple']); assert.deepEqual(inBox(EMPTY), []);
-  assert.deepEqual(inBox(put(box, 'fruit', 'apple')), ['apple']);
-  for (const id of ['banana', 'mango', 'pear']) box = put(box, 'fruit', id);
-  assert.equal(box.fruit.length, ROOM); assert.deepEqual(box.fruit, ['banana', 'mango', 'pear']);
-  assert.deepEqual(take(box, 'fruit', 'mango').fruit, ['banana', 'pear']);
-});
-
-test('the box makes a correct sentence', () => {
-  assert.equal(boxSentence(EMPTY), '');
-  assert.equal(boxSentence(put(EMPTY, 'main', 'egg')), 'I have an egg.');
-  assert.equal(boxSentence(put(put(put(EMPTY, 'fruit', 'banana'), 'veg', 'carrot'), 'grain', 'rice')), 'I have rice, a carrot and a banana.');
 });
 
 test('the game is only on the website, never judges food, and keeps nothing', () => {
@@ -50,14 +36,38 @@ test('friends start with one food, then two, then three, and do not repeat too s
   assert.equal(new Set(seen.slice(5, 19)).size, 14);
 });
 
-test('foods in the box can be moved and swapped, and none is ever lost', () => {
-  const box = { ...EMPTY, grain: ['rice', 'bread'], fruit: ['apple', 'banana', 'mango'], treat: ['milk'] };
-  assert.deepEqual(move(box, 'apple', 'fruit', 'mango').fruit, ['mango', 'banana', 'apple']);
-  const swapped = move(box, 'rice', 'fruit', 'banana'); assert.deepEqual([swapped.grain, swapped.fruit], [['banana', 'bread'], ['apple', 'rice', 'mango']]);
-  const went = move(box, 'milk', 'veg', ''); assert.deepEqual([went.treat, went.veg], [[], ['milk']]);
-  assert.deepEqual(move(box, 'bread', 'grain', '', true).grain, ['bread', 'rice']); assert.deepEqual(move(box, 'milk', 'grain', '', true).grain, ['milk', 'rice', 'bread']);
-  assert.deepEqual(move(box, 'milk', 'fruit', '').fruit, ['apple', 'banana', 'milk'], 'a full space swaps');
-  assert.equal(move(box, 'egg', 'fruit', ''), box);
-  let b = box; const all = inBox(box).sort();
-  for (let i = 0; i < 400; i += 1) { const f = all[i * 7 % 6], o = all[i * 5 % 6]; b = move(b, f, SPACES[i * 3 % 5].id, i % 3 ? '' : o, i % 2 === 0); assert.deepEqual(inBox(b).sort(), all); assert.ok(SPACES.every(s => b[s.id].length <= ROOM)); }
+const fill = (space, ...ids) => ids.reduce((b, id) => put(b, space, id), EMPTY);
+test('the same food can go in again and again until the space is full, and one comes out at a time', () => {
+  let box = fill('fruit', 'apple', 'apple', 'apple', 'mango'); assert.equal(box.length, 4); assert.equal(new Set(box.map(f => f.k)).size, 4);
+  box = take(box, box[1].k); assert.deepEqual(inBox(box).filter(f => f === 'apple').length, 2);
+  for (let i = 0; i < 40; i += 1) box = put(box, 'fruit', 'kiwi');
+  assert.equal(inSpace(box, 'fruit').length, ROOM); assert.ok(isFull(box, 'fruit')); assert.ok(!isFull(box, 'treat')); assert.equal(put(box, 'treat', 'milk').length, ROOM + 1);
+});
+
+test('foods stand inside their space, in tidy rows until the child moves one', () => {
+  for (const s of SPACES) for (let n = 1, box = EMPTY; n <= ROOM; n += 1) {
+    box = put(box, s.id, s.foods[0][0]); const all = inSpace(box, s.id);
+    assert.ok(all.every(f => f.x >= 0 && f.x <= 1 && f.y >= 0 && f.y <= 1)); assert.equal(new Set(all.map(f => f.x.toFixed(3) + f.y.toFixed(3))).size, n, s.id + n);
+    assert.ok(sizeIn(s.id, n) >= .42 && sizeIn(s.id, n) <= 1);
+  }
+});
+
+test('a dragged food stays where it is dropped, the others keep their places, and none is lost', () => {
+  const box = fill('fruit', 'apple', 'apple', 'mango'), [a, b, c] = box, went = move(box, a.k, 'fruit', .9, .1), at = (list, f) => list.find(x => x.k === f.k);
+  assert.deepEqual([at(went, a).x, at(went, a).y], [.9, .1]); for (const f of [b, c]) assert.deepEqual([at(went, f).x, at(went, f).y], [f.x, f.y]);
+  const more = put(went, 'fruit', 'pear'); for (const f of went) assert.deepEqual([at(more, f).x, at(more, f).y], [f.x, f.y], 'one more food moves nothing');
+  const swapped = move(box, a.k, 'fruit', 0, 0, c.k); assert.deepEqual([at(swapped, a).x, at(swapped, c).x], [c.x, a.x]);
+  const across = move(put(box, 'treat', 'milk'), 4, 'veg', 5, -3); assert.deepEqual(across.find(f => f.k === 4), { k: 4, id: 'milk', s: 'veg', x: 1, y: 0, own: true });
+  let full = EMPTY; for (let i = 0; i < ROOM; i += 1) full = put(full, 'veg', 'peas'); full = put(full, 'treat', 'milk'); assert.equal(move(full, ROOM + 1, 'veg', .5, .5), full);
+  assert.equal(move(box, 99, 'fruit', 0, 0), box);
+});
+
+test('the box makes a correct sentence, and counts', () => {
+  assert.equal(boxSentence(EMPTY), ''); assert.equal(boxSentence(fill('main', 'egg')), 'I have an egg.');
+  assert.equal(boxSentence(put(put(put(EMPTY, 'fruit', 'banana'), 'veg', 'carrot'), 'grain', 'rice')), 'I have rice, a carrot and a banana.');
+  assert.equal(boxSentence(fill('fruit', 'apple', 'apple', 'apple')), 'I have three apples.');
+  assert.equal(boxSentence(put(put(fill('grain', 'rice', 'rice'), 'main', 'egg'), 'main', 'egg')), 'I have lots of rice and two eggs.');
+  const two = Object.fromEntries(foods.map(id => [id, counted(id, 2)])), ones = SPACES.flatMap(s => s.foods).filter(f => /^an? /.test(f[1]));
+  assert.deepEqual(['sandwich', 'tomato', 'potato', 'mango', 'strawberry', 'taco', 'kiwi', 'cookie', 'rice-ball', 'lychee', 'mushroom'].map(id => two[id]), ['two sandwiches', 'two tomatoes', 'two potatoes', 'two mangoes', 'two strawberries', 'two tacos', 'two kiwis', 'two cookies', 'two rice balls', 'two lychees', 'two mushrooms']);
+  assert.equal(two.peas, 'lots of peas'); assert.equal(two['ice-cream'], 'lots of ice cream'); assert.equal(counted('apple', 20), 'twenty apples'); console.log(ones.map(f => two[f[0]]).join(', '));
 });

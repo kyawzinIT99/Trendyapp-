@@ -13,11 +13,11 @@
 .mb-space.is-open { box-shadow: 0 0 0 4px #fff; }
 .mb-space b { position: relative; pointer-events: none; font-size: 17px; font-weight: 800; line-height: 1.2; }
 .mb-pick { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 19px; background: none; }
-.mb-in { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; pointer-events: none; }
-.mb-in button { flex: 0 1 62%; min-width: 0; height: 100%; padding: 0; border: 0; background: none; pointer-events: auto; animation: mb-drop .38s cubic-bezier(.3, 1.5, .5, 1); }
-.mb-in button { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .mb-in button.is-held { position: relative; z-index: 5; cursor: grabbing; animation: none; filter: drop-shadow(0 8px 8px rgb(0 0 0 / .28)); } .mb-in button.is-target { animation: none; border-radius: 18px; background: #fff; box-shadow: 0 0 0 4px #ffd34d; }
+.mb-in { position: relative; min-width: 0; min-height: 0; pointer-events: none; container-type: size; }
+.mb-in button { position: absolute; --size: min(calc(var(--h) * 100cqh), 100cqw); left: calc(var(--x) * (100cqw - var(--size))); top: calc(var(--y) * (100cqh - var(--size))); width: var(--size); height: var(--size); padding: 0; border: 0; background: none; pointer-events: auto; transition: left .2s, top .2s, width .2s, height .2s; animation: mb-drop .38s cubic-bezier(.3, 1.5, .5, 1); }
+.mb-in button { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .mb-space.is-from { z-index: 2; } .mb-in button.is-held { z-index: 5; transition: none; cursor: grabbing; animation: none; filter: drop-shadow(0 8px 8px rgb(0 0 0 / .28)); } .mb-in button.is-target { animation: none; border-radius: 18px; background: #fff; box-shadow: 0 0 0 4px #ffd34d; }
 .mb-space.is-over { box-shadow: 0 0 0 4px #ffd34d; } .mb-say h2 small { display: block; font-size: 15px; font-weight: 600; line-height: 1.25; text-transform: none; }
-.mb-in button + button { margin-left: -5%; } .mb-in img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.mb-in img { display: block; width: 100%; height: 100%; object-fit: contain; }
 @keyframes mb-drop { from { transform: translateY(-46px) scale(1.25); opacity: 0; } }
 .mb-side { display: grid; gap: 14px; min-width: 0; }
 .mb-say { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 84px; } .mb-say img { width: 84px; height: 84px; object-fit: contain; }
@@ -28,7 +28,8 @@
 .mb-tabs button[aria-pressed=true] { border-color: var(--ink); }
 .mb-shelf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; align-content: start; min-height: 0; padding: 10px; overflow-y: auto; overscroll-behavior: contain; border-radius: 22px; background: var(--food, #fff9e6); }
 .is-fill .mb-side { grid-template-rows: auto auto minmax(110px, 334px) auto; max-height: calc(100dvh - 90px); } .is-friends .mb-shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.mb-shelf button { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 98px; padding: 5px 0; border: 3px solid transparent; border-radius: 16px; background: #fff; }
+.mb-count { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 99px; background: var(--jade); color: #fff; font-size: 16px; font-weight: 800; line-height: 1; }
+.mb-shelf button { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 98px; padding: 5px 0; border: 3px solid transparent; border-radius: 16px; background: #fff; }
 .mb-shelf img { width: 64px; height: 64px; } .mb-shelf span { font-size: 13px; letter-spacing: -.015em; font-weight: 700; line-height: 1.15; } .mb-shelf span::first-letter { text-transform: uppercase; }
 .mb-shelf button[aria-pressed=true] { border-color: var(--jade); background: #d9f5ea; } .mb-shelf button:active { transform: scale(.94); }
 .mb-play .em-main:disabled { opacity: .4; }

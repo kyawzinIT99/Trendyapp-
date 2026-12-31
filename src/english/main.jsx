@@ -24,8 +24,8 @@ import wellDone from './pip-well-done.svg';
 import './english.css';
 
 const APP = import.meta.env.VITE_MOBILE_APP === '1';
-// Pip's Meal Box is on the website only, so the apps never load it.
-const mealBox = import.meta.env.VITE_MOBILE_APP === '1' ? null : () => import('./mealbox.jsx');
+// Pip's Meal Box is on the website, and in the owner's own test build of the apps. Store builds leave it out.
+const mealBox = import.meta.env.VITE_MOBILE_APP === '1' && import.meta.env.VITE_SHOP_LAB !== '1' ? null : () => import('./mealbox.jsx');
 const MealBox = mealBox && lazy(() => mealBox().catch(() => ({ default: () => null })));
 const ASKED = new URLSearchParams(location.search);
 const painted = id => `../painted/${id}.webp`, lines = id => `../coloring-art/${id}.png`;

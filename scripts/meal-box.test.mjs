@@ -27,7 +27,7 @@ test('the box makes a correct sentence', () => {
 
 test('the game is only on the website, never judges food, and keeps nothing', () => {
   const page = readFileSync(at('main.jsx'), 'utf8'), game = readFileSync(at('mealbox.jsx'), 'utf8') + readFileSync(at('foods.js'), 'utf8') + readFileSync(at('friends.jsx'), 'utf8');
-  assert.match(page, /VITE_MOBILE_APP === '1' \? null : \(\) => import\('\.\/mealbox\.jsx'\)/); assert.doesNotMatch(page, /from '\.\/mealbox/);
+  assert.match(page, /VITE_MOBILE_APP === '1' && import\.meta\.env\.VITE_SHOP_LAB !== '1' \? null : \(\) => import\('\.\/mealbox\.jsx'\)/); assert.doesNotMatch(page, /from '\.\/mealbox/);
   assert.doesNotMatch(game, /localStorage|fetch\(|tally|calorie|healthy|junk/i);
 });
 

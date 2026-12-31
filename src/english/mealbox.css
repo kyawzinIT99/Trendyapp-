@@ -6,7 +6,7 @@
 
 .mb-play { background: #fff3cf; } .mb-play header strong { font-size: 20px; font-weight: 800; }
 .is-grain { --food: #fff6da; } .is-veg { --food: #dff3d4; } .is-main { --food: #ffe3cd; } .is-fruit { --food: #ffdbe6; }
-.mb-stage { display: grid; grid-template-columns: minmax(0, min(52vw, 100dvh - 100px)) minmax(0, 470px); align-items: center; justify-content: center; gap: 30px; min-height: 0; padding: 4px 26px 22px; overflow-y: auto; }
+.mb-stage { display: grid; grid-template-columns: minmax(0, min(52vw, 100dvh - 100px)) minmax(0, 470px); align-items: center; justify-content: center; gap: 30px; min-height: 0; padding: 4px 26px 22px; overflow-y: auto; scroll-padding-bottom: 90px; }
 .mb-box { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 12px; width: 100%; aspect-ratio: 1.12; padding: 14px; border: 4px solid var(--ink); border-radius: 34px; background: #21ab9a; }
 .mb-space { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; padding: 8px 6px 6px; border: 3px solid var(--ink); border-radius: 22px; background: var(--food); text-align: center; }
 .mb-space.is-open { box-shadow: 0 0 0 4px #fff; }
@@ -35,6 +35,14 @@
   .is-say .mb-box { height: clamp(218px, 36dvh, 480px); }
   .mb-side { gap: 9px; } .mb-say { min-height: 58px; gap: 10px; } .mb-say img { width: 58px; height: 58px; } .mb-hear { width: 50px; height: 50px; }
   .mb-tabs button { height: 50px; } .mb-tabs img { height: 38px; } .mb-shelf { min-height: 0; gap: 6px; padding: 7px; } .mb-shelf button { min-height: 78px; padding-inline: 0; } .mb-shelf img { width: 50px; height: 50px; } .mb-shelf span { font-size: clamp(10px, 3.2vw, 14px); letter-spacing: -.01em; }
-  [data-testid=mb-ready] { position: sticky; bottom: 0; box-shadow: 0 0 0 8px #fff3cf; } .mb-play .em-main:disabled { opacity: 1; background: #9db5ac; color: var(--ink); }
+  [data-testid=mb-ready] { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 8px #fff3cf; } .mb-play .em-main:disabled { opacity: 1; background: #9db5ac; color: var(--ink); }
 }
 @media (max-width: 700px) { .mb-card { flex-direction: column; align-items: stretch; gap: 10px; padding: 16px; } .mb-row { grid-template-columns: repeat(4, 1fr); } .mb-card strong { font-size: 26px; } }
+/* A phone held sideways: the box stays on the left and the foods move past it. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .mb-stage { grid-template-columns: minmax(0, 42vw) minmax(0, 1fr); align-items: start; align-content: start; gap: 16px; padding: 0 16px 12px; }
+  .mb-box, .is-say .mb-box { position: sticky; top: 0; height: calc(100dvh - 82px); aspect-ratio: auto; }
+  .mb-play .em-main { min-height: 50px; }
+}
+/* A very small phone. */
+@media (orientation: portrait) and (max-height: 620px) { .mb-box, .is-say .mb-box { height: 176px; } .mb-space b { font-size: 12px; } .mb-play .em-main { min-height: 50px; } .mb-tabs button { height: 46px; } .mb-tabs img { height: 34px; } }

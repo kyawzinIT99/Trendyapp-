@@ -38,3 +38,10 @@ export function foundWord({ answers }, line) {
   const key = cells => cells.map(c => c.join()).join(' '), want = [key(line), key([...line].reverse())];
   return answers.findIndex(a => want.includes(key(Array.from({ length: a.length }, (_, i) => [a.x + a.dx * i, a.y + a.dy * i]))));
 }
+
+// Joins every dot that is next in line and close enough to the finger.
+export function dotsReached(points, moves, x, y, reach) {
+  let n = moves.length;
+  while (points && n < points.length && Math.hypot(points[n][0] - x, points[n][1] - y) < reach) n += 1;
+  return n === moves.length ? moves : Array.from({ length: n }, (_, i) => i);
+}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Eraser, Hand, RotateCcw, Undo2, X } from 'lucide-react';
 import { drawIllustration } from '../coloring/illustrations.js';
 import { HUES } from './games.js';
-import { done, foundWord, goal, letterLine, mazeMove, score, SOLVE } from './play.js';
+import { done, dotsReached, foundWord, goal, letterLine, mazeMove, score, SOLVE } from './play.js';
 import { drawPip } from './ink.js';
 import { hushPip, pipSaysWellDone, preparePip, wakePip } from './pipVoice.js';
 import { drawSheet, loadPictures, pictureUrl } from './sheets.js';
@@ -104,9 +104,8 @@ export default function Player({ sheets, start, lang, onClose }) {
   const letterAt = ([x, y]) => { const n = puzzle.grid.length, c = v => Math.min(n - 1, Math.max(0, Math.floor(v))); return [c((x - layout.x0) / layout.cell), c((y - layout.y0) / layout.cell)]; };
   const mazeAt = ([x, y]) => { const a = Math.floor((x - layout.x0) / layout.cell), b = Math.floor((y - layout.y0) / layout.cell); return a < 0 || b < 0 || a >= puzzle.w || b >= puzzle.h ? -1 : b * puzzle.w + a; };
   const partner = ([x, y]) => { const i = Math.floor((y - layout.top) / layout.row); return i < 0 || i > 4 ? null : x < 430 ? ['left', i] : x > 570 ? ['right', i] : null; };
-  function dotsTo([x, y, unit], reach) {
-    setMoves(m => { let n = m.length; while (n < layout.points.length && Math.hypot(layout.points[n][0] - x, layout.points[n][1] - y) < reach * unit) n += 1; return n === m.length ? m : Array.from({ length: n }, (_, i) => i); });
-  }
+  // The dots are gone as soon as the picture is out, while the finger may still be sliding.
+  function dotsTo([x, y, unit], reach) { const { points } = layout; setMoves(m => dotsReached(points, m, x, y, reach * unit)); }
   function join(left, right) {
     if (puzzle.right[right] !== left) return wrong();
     setNote(''); setMoves(m => m.includes(left) ? m : [...m, left]);

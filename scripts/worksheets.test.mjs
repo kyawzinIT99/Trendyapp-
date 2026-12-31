@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { counting, DOT_ART, DOTS, dotToDot, findAll, matching, maze, MAZE_SIZES, splitLetters, STORY_PLOTS, STORY_SCENES, storyOrder, WORD_ART, wordSearch } from '../src/worksheets/puzzles.js';
 import { FOLDING, HUES, LEAVES, memoryCards, pictureSudoku, SECRET_SIZE, secretPicture, SECRETS, SHELVES, spotDifference, TOYS, waysToFinish } from '../src/worksheets/games.js';
 import { buildSheets, forPlaying } from '../src/worksheets/build.js';
-import { done, foundWord, letterLine, mazeMove } from '../src/worksheets/play.js';
+import { done, dotsReached, foundWord, letterLine, mazeMove } from '../src/worksheets/play.js';
 import { ART_NAMES, KEYS, LANGUAGES, rowOf, say } from '../src/worksheets/words.js';
 import { isStoryFree } from '../src/services/clubAccess.js';
 import { LETTERS, startOf, writeText } from '../src/worksheets/letters.js';
@@ -197,4 +197,12 @@ test('a page played on screen is bolder, and a printed page is drawn as before',
   plain(); ctx.lineWidth = 4; assert.equal(ctx.lineWidth, 4); ctx.font = '500 20px X'; assert.equal(ctx.font, '500 20px X');
   const sheets = readFileSync(new URL('../src/worksheets/sheets.js', import.meta.url), 'utf8');
   assert.match(sheets, /sheet\.play \? bolder\(/); assert.match(sheets, /drawSheet\(canvas, sheet, paperId, paper\.pxW\)/);
+});
+
+test('dots join in order, and a finger that slides on after the last dot does no harm', () => {
+  const points = [[0, 0], [10, 0], [90, 0]];
+  assert.deepEqual(dotsReached(points, [], 90, 0, 13), []);
+  assert.deepEqual(dotsReached(points, [], 5, 0, 13), [0, 1]);
+  assert.deepEqual(dotsReached(points, [0, 1], 88, 0, 13), [0, 1, 2]);
+  const all = [0, 1, 2]; assert.equal(dotsReached(points, all, 88, 0, 13), all); assert.equal(dotsReached(undefined, all, 88, 0, 13), all);
 });

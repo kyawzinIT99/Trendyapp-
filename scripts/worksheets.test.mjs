@@ -127,7 +127,7 @@ test('playing a maze follows open paths only, and going back shortens the line',
     assert.deepEqual(path, puzzle.route); assert.ok(done(sheet, path));
     let quick = []; puzzle.route.forEach((i, n) => { if (n % 3 === 0 || n === puzzle.route.length - 1) quick = mazeMove(puzzle, quick, i); });
     assert.deepEqual(quick, puzzle.route);
-    assert.deepEqual(mazeMove(puzzle, path, puzzle.route[2]), puzzle.route.slice(0, 3));
+    assert.deepEqual(mazeMove(puzzle, path.slice(0, -1), puzzle.route[2]), puzzle.route.slice(0, 3));
     assert.deepEqual(mazeMove(puzzle, [0], puzzle.w * puzzle.h - 1), [0], 'no jumping to the star');
   }
 });
@@ -205,4 +205,10 @@ test('dots join in order, and a finger that slides on after the last dot does no
   assert.deepEqual(dotsReached(points, [], 5, 0, 13), [0, 1]);
   assert.deepEqual(dotsReached(points, [0, 1], 88, 0, 13), [0, 1, 2]);
   const all = [0, 1, 2]; assert.equal(dotsReached(points, all, 88, 0, 13), all); assert.equal(dotsReached(undefined, all, 88, 0, 13), all);
+});
+
+test('a maze stays won when the finger slides on after the star', () => {
+  const p = maze('easy', 7), route = p.route[0] === 0 ? p.route : [...p.route].reverse();
+  const won = route.reduce((path, i) => mazeMove(p, path, i), []);
+  assert.equal(won.at(-1), p.w * p.h - 1); assert.equal(mazeMove(p, won, route.at(-3)), won);
 });

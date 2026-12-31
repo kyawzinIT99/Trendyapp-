@@ -10,7 +10,8 @@ export const done = (sheet, moves) => SOLVE.has(sheet.type) && score(sheet, move
 
 // Follows a finger through the maze. Going back shortens the line, and walls stop it.
 export function mazeMove({ w, h, open }, path, to) {
-  if (to < 0 || to >= w * h) return path;
+  // At the star the maze is won, even if the finger slides on.
+  if (to < 0 || to >= w * h || path.at(-1) === w * h - 1) return path;
   const line = path.length ? path : [0], back = line.indexOf(to);
   if (back >= 0) return line.slice(0, back + 1);
   // A quick finger can skip a corner, so look up to three steps ahead, but only along open paths.

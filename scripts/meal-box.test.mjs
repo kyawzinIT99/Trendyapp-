@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
-import { boxSentence, EMPTY, inBox, put, ROOM, SPACES, take } from '../src/english/foods.js';
+import { boxSentence, EMPTY, FRIENDS, inBox, nextOrder, ORDERS, orderSentence, put, ROOM, shelfFor, spaceOf, SPACES, take, thatIs } from '../src/english/foods.js';
 
 const at = p => new URL('../src/english/' + p, import.meta.url), foods = SPACES.flatMap(s => s.foods.map(f => f[0]));
 
 test('every food has its picture and Pip’s recording, once', () => {
-  assert.equal(SPACES.length, 4); assert.equal(foods.length, 34); assert.equal(new Set(foods).size, 34);
+  assert.equal(SPACES.length, 5); assert.equal(foods.length, 60); assert.equal(new Set(foods).size, 60);
   for (const id of foods) { assert.ok(existsSync(at(`foods/${id}.webp`)), id); assert.ok(statSync(at(`foods/f-${id}.mp3`)).size > 5000, id); }
-  assert.ok(existsSync(at('foods/f-box.mp3')));
+  for (const v of ['f-box', 'm-who', 'm-yum-1', 'm-yum-2', 'm-yum-3', ...ORDERS.map((_, i) => 'o-' + (i + 1))]) assert.ok(statSync(at(`foods/${v}.mp3`)).size > 5000, v);
 });
 
 test('a food goes in its space, comes out again, and a full space makes room', () => {
@@ -26,7 +26,26 @@ test('the box makes a correct sentence', () => {
 });
 
 test('the game is only on the website, never judges food, and keeps nothing', () => {
-  const page = readFileSync(at('main.jsx'), 'utf8'), game = readFileSync(at('mealbox.jsx'), 'utf8') + readFileSync(at('foods.js'), 'utf8');
+  const page = readFileSync(at('main.jsx'), 'utf8'), game = readFileSync(at('mealbox.jsx'), 'utf8') + readFileSync(at('foods.js'), 'utf8') + readFileSync(at('friends.jsx'), 'utf8');
   assert.match(page, /VITE_MOBILE_APP === '1' \? null : \(\) => import\('\.\/mealbox\.jsx'\)/); assert.doesNotMatch(page, /from '\.\/mealbox/);
   assert.doesNotMatch(game, /localStorage|fetch\(|tally|calorie|healthy|junk/i);
+});
+
+test('friends ask for every food, and what they want is always on the shelf', () => {
+  assert.deepEqual([...new Set(ORDERS.flat())].sort(), [...foods].sort()); assert.equal(FRIENDS.length, 6);
+  for (const o of ORDERS) {
+    assert.equal(new Set(o).size, o.length); const shelf = shelfFor(o);
+    assert.equal(shelf.length, 8); assert.equal(new Set(shelf).size, 8); assert.ok(o.every(f => shelf.includes(f)));
+    let box = EMPTY; for (const f of o) box = put(box, spaceOf(f), f); assert.equal(inBox(box).length, o.length, o.join());
+  }
+  assert.equal(orderSentence(['rice', 'mango']), 'Can I have rice and a mango, please?'); assert.equal(orderSentence(['egg']), 'Can I have an egg, please?');
+  assert.equal(orderSentence(['spaghetti', 'meatballs', 'tomato']), 'Can I have spaghetti, meatballs and a tomato, please?');
+  assert.equal(thatIs('peas'), 'Those are peas.'); assert.equal(thatIs('onion'), 'That is an onion.');
+});
+
+test('friends start with one food, then two, then three, and do not repeat too soon', () => {
+  const seen = []; for (let turn = 0; turn < 60; turn++) seen.push(nextOrder(turn, seen));
+  assert.deepEqual(seen.slice(0, 7).map(n => ORDERS[n].length), [1, 1, 2, 2, 2, 3, 3]);
+  for (let i = 1; i < seen.length; i++) assert.notEqual(seen[i], seen[i - 1]);
+  assert.equal(new Set(seen.slice(5, 19)).size, 14);
 });

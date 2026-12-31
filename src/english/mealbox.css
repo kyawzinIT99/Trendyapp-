@@ -25,15 +25,16 @@
 .mb-tabs button[aria-pressed=true] { border-color: var(--ink); }
 .mb-shelf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-content: start; min-height: 330px; padding: 10px; border-radius: 22px; background: var(--food); }
 .mb-shelf button { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 98px; padding: 5px 2px; border: 3px solid transparent; border-radius: 16px; background: #fff; }
-.mb-shelf img { width: 64px; height: 64px; } .mb-shelf span { font-size: 14px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; } .mb-shelf span::first-letter { text-transform: uppercase; }
+.mb-shelf img { width: 64px; height: 64px; } .mb-shelf span { font-size: 14px; font-weight: 700; line-height: 1.15; } .mb-shelf span::first-letter { text-transform: uppercase; }
 .mb-shelf button[aria-pressed=true] { border-color: var(--jade); background: #d9f5ea; } .mb-shelf button:active { transform: scale(.94); }
 .mb-play .em-main:disabled { opacity: .4; }
 .mb-line { padding: 18px 20px; border-radius: 22px; background: #fff; font-size: 26px; font-weight: 750; line-height: 1.35; } .mb-line small { display: block; margin-bottom: 4px; color: var(--soft); font-size: 17px; font-weight: 600; } .mb-tip { font-size: 17px; font-weight: 600; }
 @media (max-width: 820px), (orientation: portrait) {
   .mb-stage { grid-template-columns: minmax(0, 560px); align-content: start; gap: 12px; padding: 0 14px 16px; }
   .mb-box { aspect-ratio: auto; height: clamp(218px, 34dvh, 400px); gap: 8px; padding: 9px; border-radius: 26px; } .mb-space { border-radius: 17px; padding: 5px 4px 4px; } .mb-space b { font-size: 14px; }
-  .is-say .mb-box { height: clamp(260px, 44dvh, 480px); }
+  .is-say .mb-box { height: clamp(218px, 36dvh, 480px); }
   .mb-side { gap: 9px; } .mb-say { min-height: 58px; gap: 10px; } .mb-say img { width: 58px; height: 58px; } .mb-hear { width: 50px; height: 50px; }
-  .mb-tabs button { height: 50px; } .mb-tabs img { height: 38px; } .mb-shelf { min-height: 0; gap: 6px; padding: 7px; } .mb-shelf button { min-height: 84px; } .mb-shelf img { width: 54px; height: 54px; } .mb-shelf span { font-size: 13px; }
+  .mb-tabs button { height: 50px; } .mb-tabs img { height: 38px; } .mb-shelf { min-height: 0; gap: 6px; padding: 7px; } .mb-shelf button { min-height: 78px; padding-inline: 0; } .mb-shelf img { width: 50px; height: 50px; } .mb-shelf span { font-size: clamp(10px, 3.2vw, 14px); letter-spacing: -.01em; }
+  [data-testid=mb-ready] { position: sticky; bottom: 0; box-shadow: 0 0 0 8px #fff3cf; } .mb-play .em-main:disabled { opacity: 1; background: #9db5ac; color: var(--ink); }
 }
 @media (max-width: 700px) { .mb-card { flex-direction: column; align-items: stretch; gap: 10px; padding: 16px; } .mb-row { grid-template-columns: repeat(4, 1fr); } .mb-card strong { font-size: 26px; } }

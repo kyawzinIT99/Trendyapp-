@@ -36,7 +36,7 @@ function Game({ onClose }) {
 
   return <div className="em-play mb-play" role="dialog" aria-modal="true" aria-label="Pip’s Meal Box" data-testid="mb-play" onPointerDown={wake}>
     <header><button type="button" className="em-close" aria-label="Close" onClick={onClose}><X size={24} /></button><strong>Pip’s Meal Box</strong></header>
-    {stage === 'fill' ? <div className="mb-stage">
+    {stage === 'fill' ? <div className="mb-stage" key="fill">
       <Box box={box} open={open} onOpen={setOpen} onFood={out} />
       <section className="mb-side">
         <div className="mb-say"><img src={last ? happy : talking} alt="" width="92" height="92" /><h2 ref={top} tabIndex="-1" aria-live="polite" data-testid="mb-word">{last ? label(last) : 'What is in your box?'}</h2>
@@ -45,7 +45,7 @@ function Game({ onClose }) {
         <div className={'mb-shelf is-' + open} data-testid="mb-shelf">{space.foods.map(([id]) => <button key={id} type="button" data-food={id} aria-pressed={box[open].includes(id)} onClick={() => tap(id)}><Food id={id} /><span>{label(id)}</span></button>)}</div>
         <button type="button" className="em-main" data-testid="mb-ready" disabled={!any} onClick={ready}>My box is ready <ArrowRight size={22} aria-hidden="true" /></button>
       </section>
-    </div> : <div className="mb-stage is-say">
+    </div> : <div className="mb-stage is-say" key="say">
       <Box box={box} onFood={(_, id) => { wake(); say(id); }} />
       <section className="mb-side">
         <div className="mb-say"><img src={stage === 'done' ? wellDone : talking} alt="" width="92" height="92" /><h2 ref={top} tabIndex="-1">{stage === 'done' ? 'Well done!' : 'What is in your box?'}</h2></div>

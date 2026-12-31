@@ -76,4 +76,4 @@
 .mb-play .is-big .mb-box { position: static; flex: 1 1 0; height: auto; min-height: 0; grid-template-rows: 1fr 1fr .6fr; }
 .mb-bar { display: flex; justify-content: center; gap: 10px; } .mb-bar button { flex: 0 1 340px; min-height: 54px; padding-inline: 10px; white-space: nowrap; font-size: 18px; } .mb-bar [data-testid=mb-ready] { position: static; box-shadow: none; }
 @media (min-aspect-ratio: 5/4) { .mb-play .is-big .mb-box { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: 1fr .5fr; } }
-@media (max-width: 380px) { .mb-size { padding: 0 11px; font-size: 14px; } .mb-bar button { font-size: 16px; } }
+@media (max-width: 380px) { .mb-play header { gap: 6px; padding-right: 12px; } .mb-play header strong { font-size: 16px; white-space: nowrap; } .mb-size { padding: 0 11px; font-size: 14px; } .mb-bar button { font-size: 16px; } }

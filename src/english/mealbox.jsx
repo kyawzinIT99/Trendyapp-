@@ -15,7 +15,12 @@ const SAID = files(import.meta.glob('./foods/*.mp3', { eager: true, query: '?url
 Object.assign(VOICES, SAID);
 export const MEAL_FILES = [...Object.values(PICS), ...Object.values(SAID)];
 const say = (id, after) => speak('f-' + id, after);
-const Food = ({ id }) => <img src={PICS[id]} alt="" width="312" height="312" draggable="false" />;
+// On weak internet a picture may not come the first time. It is asked for again, a little later each time.
+function Food({ id }) {
+  const [miss, setMiss] = useState(0), [ask, setAsk] = useState(0);
+  useEffect(() => { if (!miss || miss > 8) return undefined; const t = setTimeout(() => setAsk(miss), Math.min(8000, 500 * 2 ** (miss - 1))); return () => clearTimeout(t); }, [miss]);
+  return <img key={ask} src={PICS[id]} alt="" width="312" height="312" draggable="false" style={miss > ask ? { visibility: 'hidden' } : undefined} onError={() => setMiss(ask + 1)} />;
+}
 
 // Tap a food in the box, or drag it to any place the child likes.
 function Box({ box, open, onOpen, onFood, onGrab, onMove }) {

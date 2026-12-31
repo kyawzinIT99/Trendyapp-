@@ -15,6 +15,8 @@
 .mb-pick { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 19px; background: none; }
 .mb-in { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; pointer-events: none; }
 .mb-in button { flex: 0 1 62%; min-width: 0; height: 100%; padding: 0; border: 0; background: none; pointer-events: auto; animation: mb-drop .38s cubic-bezier(.3, 1.5, .5, 1); }
+.mb-in button { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .mb-in button.is-held { position: relative; z-index: 5; cursor: grabbing; animation: none; filter: drop-shadow(0 8px 8px rgb(0 0 0 / .28)); } .mb-in button.is-target { animation: none; border-radius: 18px; background: #fff; box-shadow: 0 0 0 4px #ffd34d; }
+.mb-space.is-over { box-shadow: 0 0 0 4px #ffd34d; } .mb-say h2 small { display: block; font-size: 15px; font-weight: 600; line-height: 1.25; text-transform: none; }
 .mb-in button + button { margin-left: -5%; } .mb-in img { display: block; width: 100%; height: 100%; object-fit: contain; }
 @keyframes mb-drop { from { transform: translateY(-46px) scale(1.25); opacity: 0; } }
 .mb-side { display: grid; gap: 14px; min-width: 0; }

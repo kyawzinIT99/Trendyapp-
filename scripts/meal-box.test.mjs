@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
-import { boxSentence, EMPTY, FRIENDS, inBox, nextOrder, ORDERS, orderSentence, put, ROOM, shelfFor, spaceOf, SPACES, take, thatIs } from '../src/english/foods.js';
+import { boxSentence, EMPTY, FRIENDS, inBox, move, nextOrder, ORDERS, orderSentence, put, ROOM, shelfFor, spaceOf, SPACES, take, thatIs } from '../src/english/foods.js';
 
 const at = p => new URL('../src/english/' + p, import.meta.url), foods = SPACES.flatMap(s => s.foods.map(f => f[0]));
 
@@ -48,4 +48,16 @@ test('friends start with one food, then two, then three, and do not repeat too s
   assert.deepEqual(seen.slice(0, 7).map(n => ORDERS[n].length), [1, 1, 2, 2, 2, 3, 3]);
   for (let i = 1; i < seen.length; i++) assert.notEqual(seen[i], seen[i - 1]);
   assert.equal(new Set(seen.slice(5, 19)).size, 14);
+});
+
+test('foods in the box can be moved and swapped, and none is ever lost', () => {
+  const box = { ...EMPTY, grain: ['rice', 'bread'], fruit: ['apple', 'banana', 'mango'], treat: ['milk'] };
+  assert.deepEqual(move(box, 'apple', 'fruit', 'mango').fruit, ['mango', 'banana', 'apple']);
+  const swapped = move(box, 'rice', 'fruit', 'banana'); assert.deepEqual([swapped.grain, swapped.fruit], [['banana', 'bread'], ['apple', 'rice', 'mango']]);
+  const went = move(box, 'milk', 'veg', ''); assert.deepEqual([went.treat, went.veg], [[], ['milk']]);
+  assert.deepEqual(move(box, 'bread', 'grain', '', true).grain, ['bread', 'rice']); assert.deepEqual(move(box, 'milk', 'grain', '', true).grain, ['milk', 'rice', 'bread']);
+  assert.deepEqual(move(box, 'milk', 'fruit', '').fruit, ['apple', 'banana', 'milk'], 'a full space swaps');
+  assert.equal(move(box, 'egg', 'fruit', ''), box);
+  let b = box; const all = inBox(box).sort();
+  for (let i = 0; i < 400; i += 1) { const f = all[i * 7 % 6], o = all[i * 5 % 6]; b = move(b, f, SPACES[i * 3 % 5].id, i % 3 ? '' : o, i % 2 === 0); assert.deepEqual(inBox(b).sort(), all); assert.ok(SPACES.every(s => b[s.id].length <= ROOM)); }
 });

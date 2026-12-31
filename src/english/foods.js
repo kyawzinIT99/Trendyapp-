@@ -21,6 +21,14 @@ export const inBox = box => SPACES.flatMap(s => box[s.id]);
 // Tap a food: it goes in its own space. If the space is full, the food that has been there longest goes back.
 export const put = (box, space, id) => ({ ...box, [space]: [...box[space].filter(f => f !== id), id].slice(-ROOM) });
 export const take = (box, space, id) => ({ ...box, [space]: box[space].filter(f => f !== id) });
+// Drag a food in the box: dropped on another food, the two change places. Dropped in a space, it goes there, first or last.
+export function move(box, id, space, onto, first) {
+  const from = SPACES.find(s => box[s.id].includes(id))?.id, other = onto || (from !== space && box[space].length >= ROOM ? box[space].at(-1) : '');
+  if (!from || other === id) return box;
+  if (other) return Object.fromEntries(SPACES.map(s => [s.id, box[s.id].map(f => f === id ? other : f === other ? id : f)]));
+  const out = take(box, from, id);
+  return { ...out, [space]: first ? [id, ...out[space]] : [...out[space], id] };
+}
 export const boxSentence = box => inBox(box).length ? `I have ${list(inBox(box))}.` : '';
 export const orderSentence = order => `Can I have ${list(order)}, please?`;
 export const thatIs = id => `${/s$/.test(id) ? 'Those are' : 'That is'} ${said[id]}.`;

@@ -40,7 +40,7 @@ const fill = (space, ...ids) => ids.reduce((b, id) => put(b, space, id), EMPTY);
 test('the same food can go in again and again until the space is full, and one comes out at a time', () => {
   let box = fill('fruit', 'apple', 'apple', 'apple', 'mango'); assert.equal(box.length, 4); assert.equal(new Set(box.map(f => f.k)).size, 4);
   box = take(box, box[1].k); assert.deepEqual(inBox(box).filter(f => f === 'apple').length, 2);
-  for (let i = 0; i < 40; i += 1) box = put(box, 'fruit', 'kiwi');
+  for (let i = 0; i < 60; i += 1) box = put(box, 'fruit', 'kiwi');
   assert.equal(inSpace(box, 'fruit').length, ROOM); assert.ok(isFull(box, 'fruit')); assert.ok(!isFull(box, 'treat')); assert.equal(put(box, 'treat', 'milk').length, ROOM + 1);
 });
 
@@ -69,5 +69,5 @@ test('the box makes a correct sentence, and counts', () => {
   assert.equal(boxSentence(put(put(fill('grain', 'rice', 'rice'), 'main', 'egg'), 'main', 'egg')), 'I have lots of rice and two eggs.');
   const two = Object.fromEntries(foods.map(id => [id, counted(id, 2)])), ones = SPACES.flatMap(s => s.foods).filter(f => /^an? /.test(f[1]));
   assert.deepEqual(['sandwich', 'tomato', 'potato', 'mango', 'strawberry', 'taco', 'kiwi', 'cookie', 'rice-ball', 'lychee', 'mushroom'].map(id => two[id]), ['two sandwiches', 'two tomatoes', 'two potatoes', 'two mangoes', 'two strawberries', 'two tacos', 'two kiwis', 'two cookies', 'two rice balls', 'two lychees', 'two mushrooms']);
-  assert.equal(two.peas, 'lots of peas'); assert.equal(two['ice-cream'], 'lots of ice cream'); assert.equal(counted('apple', 20), 'twenty apples'); console.log(ones.map(f => two[f[0]]).join(', '));
+  assert.equal(two.peas, 'lots of peas'); assert.equal(two['ice-cream'], 'lots of ice cream'); assert.equal(counted('apple', 20), 'twenty apples'); assert.equal(counted('apple', 36), '36 apples'); console.log(ones.map(f => two[f[0]]).join(', '));
 });

@@ -11,7 +11,7 @@ export const ORDERS = ['rice', 'apple', 'egg', 'banana', 'soup', 'cookie', 'fish
   'rice mango', 'noodles egg', 'bread cheese', 'sandwich juice', 'sushi cucumber', 'taco tomato', 'pizza water', 'curry rice', 'spring-roll lychee', 'dumpling soup', 'pancakes strawberry', 'chicken corn', 'prawn pepper', 'croissant milk',
   'spaghetti meatballs tomato', 'satay cucumber water', 'rice-ball tofu peas', 'sausage potato onion', 'crab corn coconut', 'yogurt kiwi grapes', 'papaya orange pineapple', 'beans rice eggplant', 'pumpkin mushroom broccoli', 'chicken cabbage carrot', 'pear watermelon ice-cream', 'yogurt dragon-fruit cupcake', 'bread egg milk', 'fish potato peas'].map(o => o.split(' '));
 export const FRIENDS = ['cat', 'rabbit', 'bear', 'panda', 'fox', 'dog'];
-export const ROOM = 20; // Foods that fit in one space. The same food may be there many times.
+export const ROOM = 40; // Foods that fit in one space. The same food may be there many times.
 const said = Object.fromEntries(SPACES.flatMap(s => s.foods));
 const list = ids => join(ids.map(id => said[id]));
 export const label = id => id.replaceAll('-', ' ');

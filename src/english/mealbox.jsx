@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Eye, RotateCcw, Volume2, X } from 'lucide-react';
+import { ArrowRight, Check, Eye, Maximize2, Minimize2, Plus, RotateCcw, Volume2, X } from 'lucide-react';
 import { cheer, hush, speak, VOICES, wake } from './sound.js';
 import { boxSentence, EMPTY, FRIENDS, inBox, inSpace, isFull, label, move, nextOrder, ORDERS, orderSentence, put, shelfFor, sizeIn, spaceOf, SPACES, take, thatIs } from './foods.js';
 import Friend from './friends.jsx';
@@ -54,7 +54,7 @@ function Box({ box, open, onOpen, onFood, onGrab, onMove }) {
     <b>{s.name}</b></div>; })}</div>;
 }
 
-function Fill({ onFriends }) {
+function Fill({ onFriends, big, setBig }) {
   const [box, setBox] = useState(EMPTY), [open, setOpen] = useState(SPACES[0].id), [last, setLast] = useState(''), [stage, setStage] = useState('fill'), [moved, setMoved] = useState(false);
   const top = useRef(null), shelf = useRef(null), space = SPACES.find(s => s.id === open), any = box.length > 0, count = id => box.filter(f => f.id === id).length;
   useEffect(() => { top.current?.focus({ preventScroll: true }); }, [stage]);
@@ -62,20 +62,22 @@ function Fill({ onFriends }) {
   function tap(id) { wake(); say(id); setLast(id); setBox(b => put(b, open, id)); }
   const grab = id => { wake(); say(id); setLast(id); }, shift = (...to) => { setMoved(true); setBox(b => move(b, ...to)); };
   function out(f) { hush(); setOpen(f.s); setLast(''); setBox(b => take(b, f.k)); }
-  function ready() { wake(); say('box', .1); setStage('say'); }
+  function ready() { setBig(false); wake(); say('box', .1); setStage('say'); }
   function again() { hush(); setBox(EMPTY); setLast(''); setOpen(SPACES[0].id); setStage('fill'); }
-  if (stage === 'fill') return <div className="mb-stage is-fill" key="fill">
+  const wide = big ? ' is-big' : '';
+  if (stage === 'fill') return <div className={'mb-stage is-fill' + wide} key="fill">
     <Box box={box} open={open} onOpen={setOpen} onFood={out} onGrab={grab} onMove={shift} />
-    <section className="mb-side">
+    {big ? <div className="mb-bar"><button type="button" className="em-plain" data-testid="mb-add" onClick={() => setBig(false)}><Plus size={22} aria-hidden="true" /> Add food</button>
+      <button type="button" className="em-main" data-testid="mb-ready" disabled={!any} onClick={ready}>My box is ready <ArrowRight size={22} aria-hidden="true" /></button></div> : <section className="mb-side">
       <div className="mb-say"><img src={last ? happy : talking} alt="" width="92" height="92" /><h2 ref={top} tabIndex="-1" aria-live="polite" data-testid="mb-word">{last ? label(last) : 'What is in your box?'}{isFull(box, open) ? <small>This space is full.</small> : !moved && any && <small>Tap again for more. Drag to move.</small>}</h2>
         {last && <button type="button" className="mb-hear" aria-label="Hear Pip again" onClick={() => { wake(); say(last); }}><Volume2 size={26} aria-hidden="true" /></button>}</div>
       <div className="mb-tabs" role="group" aria-label="Spaces in the box">{SPACES.map(s => <button key={s.id} type="button" className={'is-' + s.id} aria-pressed={open === s.id} aria-label={s.name} data-testid={'mb-tab-' + s.id} onClick={() => setOpen(s.id)}><Food id={s.foods[0][0]} /></button>)}</div>
       <div ref={shelf} className={'mb-shelf is-' + open} data-testid="mb-shelf">{space.foods.map(([id]) => <button key={id} type="button" data-food={id} aria-pressed={count(id) > 0} onClick={() => tap(id)}><Food id={id} />{count(id) > 1 && <b className="mb-count">{count(id)}</b>}<span>{label(id)}</span></button>)}</div>
       <button type="button" className="em-main" data-testid="mb-ready" disabled={!any} onClick={ready}>My box is ready <ArrowRight size={22} aria-hidden="true" /></button>
-    </section></div>;
-  return <div className="mb-stage is-say" key="say">
+    </section>}</div>;
+  return <div className={'mb-stage is-say' + wide} key="say">
     <Box box={box} onFood={f => { wake(); say(f.id); }} onGrab={grab} onMove={shift} />
-    <section className="mb-side">
+    {big ? <div className="mb-bar"><button type="button" className="em-main" data-testid="mb-small" onClick={() => setBig(false)}>Back <ArrowRight size={22} aria-hidden="true" /></button></div> : <section className="mb-side">
       <div className="mb-say"><img src={stage === 'done' ? wellDone : talking} alt="" width="92" height="92" /><h2 ref={top} tabIndex="-1">{stage === 'done' ? 'Well done!' : 'What is in your box?'}</h2></div>
       <p className="mb-line" data-testid="mb-line">{stage === 'say' && <small>Your turn. Say it out loud:</small>}{boxSentence(box)}</p>
       <p className="mb-tip">Tap a food in the box to hear it. Drag it to move it.</p>
@@ -83,7 +85,7 @@ function Fill({ onFriends }) {
         <button type="button" className="em-plain" data-testid="mb-back" onClick={() => { hush(); setStage('fill'); }}>Change my box</button></>
         : <><button type="button" className="em-main" data-testid="mb-again" onClick={again}><RotateCcw size={20} aria-hidden="true" /> Make another box</button>
           <button type="button" className="em-plain" data-testid="mb-to-friends" onClick={onFriends}>Pack for a friend</button></>}
-    </section></div>;
+    </section>}</div>;
 }
 
 // A friend asks for lunch. A food nobody asked for only says its own name, and the friend asks again.
@@ -124,13 +126,14 @@ function PackForFriend({ onFill }) {
 }
 
 function Game({ onClose }) {
-  const [mode, setMode] = useState('');
+  const [mode, setMode] = useState(''), [big, setBig] = useState(false);
   useEffect(() => { document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = ''; hush(); }; }, []);
   useEffect(() => { const key = e => { if (e.key === 'Escape') onClose(); }; addEventListener('keydown', key); return () => removeEventListener('keydown', key); }, [onClose]);
-  const go = to => { wake(); hush(); setMode(to); };
+  const go = to => { wake(); hush(); setBig(false); setMode(to); };
   return <div className="em-play mb-play" role="dialog" aria-modal="true" aria-label="Pip’s Meal Box" data-testid="mb-play" onPointerDown={wake}>
-    <header><button type="button" className="em-close" aria-label="Close" onClick={onClose}><X size={24} /></button><strong>Pip’s Meal Box</strong></header>
-    {mode === 'fill' ? <Fill onFriends={() => go('friends')} /> : mode === 'friends' ? <PackForFriend onFill={() => go('fill')} /> : <div className="mb-home">
+    <header><button type="button" className="em-close" aria-label="Close" onClick={onClose}><X size={24} /></button><strong>Pip’s Meal Box</strong>
+      {mode === 'fill' && <button type="button" className="mb-size" data-testid="mb-big" aria-pressed={big} onClick={() => setBig(b => !b)}>{big ? <Minimize2 size={20} aria-hidden="true" /> : <Maximize2 size={20} aria-hidden="true" />} {big ? 'Smaller box' : 'Bigger box'}</button>}</header>
+    {mode === 'fill' ? <Fill onFriends={() => go('friends')} big={big} setBig={setBig} /> : mode === 'friends' ? <PackForFriend onFill={() => go('fill')} /> : <div className="mb-home">
       <button type="button" data-testid="mb-go-fill" onClick={() => go('fill')}><span className="mb-row" aria-hidden="true">{['sushi', 'carrot', 'crab', 'mango'].map(id => <Food key={id} id={id} />)}</span><strong>Make my box</strong><small>Choose from {SPACES.flatMap(s => s.foods).length} foods.</small></button>
       <button type="button" data-testid="mb-go-friends" onClick={() => go('friends')}><span className="mb-row" aria-hidden="true">{['cat', 'panda', 'rabbit', 'fox'].map(id => <Friend key={id} id={id} mood={id === 'panda' ? 'yum' : 'ask'} />)}</span><strong>Pack for a friend</strong><small>Listen. What do they want for lunch?</small></button>
     </div>}

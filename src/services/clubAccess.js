@@ -69,6 +69,7 @@ export const FREE_PAINT_IDS = new Set([
   'reef-octo',
   'party-balloons',
   'town-bakery',
+  'fruit-apple', 'fruit-banana', 'fruit-orange', 'fruit-watermelon', 'fruit-grapes', 'fruit-pineapple',
 ]);
 
 export function isPictureFree(artId) {

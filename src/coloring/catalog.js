@@ -308,6 +308,17 @@ for (const { pages } of storyBooks) {
   }
 }
 
+// New pictures go last: links to a picture use its place in this list.
+const FRUITS = [
+  { id: 'fruit-apple', artId: 'fruit-apple', my: 'ပန်းသီး', en: 'Apple', traceEn: 'APPLE' },
+  { id: 'fruit-banana', artId: 'fruit-banana', my: 'ငှက်ပျောသီး', en: 'Banana', traceEn: 'BANANA' },
+  { id: 'fruit-orange', artId: 'fruit-orange', my: 'လိမ္မော်သီး', en: 'Orange', traceEn: 'ORANGE' },
+  { id: 'fruit-watermelon', artId: 'fruit-watermelon', my: 'ဖရဲသီး', en: 'Watermelon', traceEn: 'WATERMELON' },
+  { id: 'fruit-grapes', artId: 'fruit-grapes', my: 'စပျစ်သီး', en: 'Grapes', traceEn: 'GRAPES' },
+  { id: 'fruit-pineapple', artId: 'fruit-pineapple', my: 'နာနတ်သီး', en: 'Pineapple', traceEn: 'PINEAPPLE' },
+];
+PICTURES.push(...FRUITS);
+
 const BY_ART_ID = new Map(PICTURES.map((item) => [item.artId, item]));
 function pickArt(...ids) {
   const seen = new Set();
@@ -390,6 +401,14 @@ export const THEMES = [
       'party-letter', 'cafe-books', 'cafe-teapot', 'cafe-umbrella',
       'park-boba', 'park-cakes',
     ),
+  },
+  {
+    id: 'fruits',
+    emoji: '🍎',
+    ageTag: '6 Pages · 3–8',
+    label: { en: 'Fruits', my: 'အသီးများ' },
+    coverArtId: 'fruit-apple',
+    pages: FRUITS,
   },
   {
     id: 'all-pictures',
@@ -486,6 +505,7 @@ const THEME_COVER_MAP = {
   'future-worlds': 'cover-cyber.jpg',
   ocean: 'cover-reef.jpg',
   town: 'cover-bakery.jpg',
+  fruits: 'cover-fruits.jpg',
   'all-pictures': 'cover-shiba.jpg',
   'places-buildings': 'cover-bookshop.jpg',
   'cozy-adventure': 'cover-boba.jpg',

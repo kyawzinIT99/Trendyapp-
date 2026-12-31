@@ -88,8 +88,8 @@ export default function ClubGateBanner({
           </strong>
           <small style={{ fontSize: '12px', lineHeight: 1.45, color: '#cbe9df' }}>
             {my
-              ? 'CLUB-XXXX-XXXX တစ်ခုတည်းဖြင့် ဆေးခြယ်ပုံ (၇၉) + ပုံပြင် (၃၅) + မွေးနေ့ (၂၂ ပုံစံ · ၈ သီချင်း · 30s MP4) အားလုံးပွင့်ပါပြီ။'
-              : 'One CLUB-XXXX-XXXX key unlocks Painting (79), Stories (35), and Birthday (22 themes · 8 songs · 30s MP4).'}
+              ? 'CLUB-XXXX-XXXX တစ်ခုတည်းဖြင့် ဆေးခြယ်ပုံ (၈၅) + ပုံပြင် (၃၅) + မွေးနေ့ (၂၂ ပုံစံ · ၈ သီချင်း · 30s MP4) အားလုံးပွင့်ပါပြီ။'
+              : 'One CLUB-XXXX-XXXX key unlocks Painting (85), Stories (35), and Birthday (22 themes · 8 songs · 30s MP4).'}
           </small>
         </div>
         {onClose && (

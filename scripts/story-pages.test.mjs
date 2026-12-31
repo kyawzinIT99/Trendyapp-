@@ -51,9 +51,13 @@ test('Public story links and sitemap point to complete localized books', () => {
       assert.equal(publicLink(gift, lang, 'story', 'other&name=test'), url);
     }
   }
-  assert.equal(art.size, PICTURES.length);
+  // The fruits are colouring pages of their own and belong to no story.
+  const inStories = PICTURES.filter(p => !p.artId.startsWith('fruit-'));
+  assert.equal(PICTURES.length - inStories.length, 6);
+  assert.equal(art.size, inStories.length);
   for (const { artId } of PICTURES) {
-    assert.ok(art.has('/coloring-art/' + artId + '.png'), artId);
+    if (inStories.some(p => p.artId === artId)) assert.ok(art.has('/coloring-art/' + artId + '.png'), artId);
+    else for (const f of ['coloring-art/' + artId + '.png', 'coloring-lines/' + artId + '.svg', 'painted/' + artId + '.webp']) assert.ok(existsSync('public/' + f), f);
     assert.ok(existsSync('public/coloring-art/thumbs/' + artId + '.webp'), artId);
   }
 });

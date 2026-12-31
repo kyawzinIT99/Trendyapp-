@@ -426,7 +426,7 @@ test('club subscription issuing, multi-pack CLUB redeem, expiry check, and feedb
 });
 
 test('Hybrid Freemium allowances and Club session expiry behave accurately', () => {
-  assert.equal(FREE_PAINT_IDS.size, 27);
+  assert.equal(FREE_PAINT_IDS.size, 33);
   assert.equal(isPictureFree('park-home'), true);
   assert.equal(isPictureFree('ocean-turtle'), true);
   assert.equal(isPictureFree('cozy-cloud-cafe'), true);

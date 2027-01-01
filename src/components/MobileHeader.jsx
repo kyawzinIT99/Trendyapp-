@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogOut, User, Tag, Gift, Cake, Palette, BookOpen, Pencil, FileText, Languages
+  Search, ShoppingBag, X, Menu, Home, Package, Sparkles, Heart, Settings, LogOut, User, Tag, Gift, Cake, Palette, BookOpen, Pencil, FileText, Languages, Mic
 } from 'lucide-react';
 import trendyMark from '../assets/trendy-mark.png';
 import { LANGS, useI18n } from '../services/i18n.jsx';
@@ -49,7 +49,9 @@ export function MobileHeader({
     { href: './coloring/?draw=1&lang=' + (my ? 'my' : 'en'), label: my ? 'ပုံဆွဲနှင့် ရောင်စုံခြစ်ခန်း' : 'Drawing Studio', Icon: Pencil },
     { href: './english/', label: my ? 'အင်္ဂလိပ်စာ မစ်ရှင်များ (အသက် ၅ မှ ၁၈)' : 'English Missions, ages 5 to 18', Icon: Languages },
     { href: './worksheets/', label: my ? 'အခမဲ့ လေ့ကျင့်ခန်းစာရွက်များ' : 'Free Worksheet Maker', Icon: FileText },
-  ];
+    // Another app's download page: on the website only, never inside the phone apps.
+    import.meta.env.VITE_MOBILE_APP !== '1' && { href: './voice/', label: my ? 'Trendy Voice (Android အတွက်)' : 'Trendy Voice for Android', Icon: Mic },
+  ].filter(Boolean);
 
   const handleNavPick = (tabId) => {
     setMenuOpen(false);

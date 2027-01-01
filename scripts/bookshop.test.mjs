@@ -267,6 +267,7 @@ test('the bookshop has no shopping bag, even with old items saved in the browser
 test('the first page links to the Trendy Voice download page, and the phone apps do not', async () => {
   const read = f => readFile(new URL('../' + f, import.meta.url), 'utf8');
   assert.match(await read('src/shop/BookShelf.jsx'), /showHero && <a className="bs-card bs-voice" href="\/voice\/"/);
+  assert.match(await read('src/components/MobileHeader.jsx'), /VITE_MOBILE_APP !== '1' && \{ href: '\.\/voice\/'/);
   assert.match(await read('public/voice/index.html'), /id="get" href="https:\/\/github\.com\/[^"]+\.apk"/);
   for (const f of ['src/coloring/StudioHome.jsx', 'src/components/MobileTabBar.jsx']) assert.doesNotMatch(await read(f), /\/voice\//);
 });

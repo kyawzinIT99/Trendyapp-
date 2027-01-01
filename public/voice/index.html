@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trendy Voice for Android, public beta</title>
+<meta name="description" content="A free voice keyboard for Android. Speak in 73 languages and your words are typed for you. Your voice stays on your phone.">
+<meta property="og:title" content="Trendy Voice for Android, public beta">
+<meta property="og:description" content="Speak and your words are typed for you, in 73 languages. Your voice stays on your phone.">
+<meta property="og:image" content="https://trendyshop.app/voice/logo.png">
+<meta property="og:url" content="https://trendyshop.app/voice/">
+<link rel="canonical" href="https://trendyshop.app/voice/">
+<link rel="icon" href="logo.png">
+<style>
+:root{color-scheme:dark;--bg:#05231a;--band:#0a3326;--ink:#f0fdf7;--soft:#a9d0c2;--go:#1aabc9;--line:#1c5a46}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+section,footer{padding:clamp(32px,5vw,64px) max(5vw,20px,calc((100vw - 1000px)/2))}
+.top{padding-bottom:0;background:linear-gradient(#0c4634,#05231a)}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:clamp(24px,5vw,64px);align-items:center}
+.name{display:flex;align-items:center;gap:12px;font-weight:600;margin:0 0 20px}
+.name img{width:52px;height:52px;border-radius:13px}
+h1{font-size:clamp(34px,6vw,54px);line-height:1.07;margin:0 0 16px;text-wrap:balance}
+h2{font-size:clamp(24px,3.5vw,32px);line-height:1.2;margin:0 0 20px}
+p{margin:0 0 14px;max-width:64ch}
+.soft,small{color:var(--soft)}
+small{font-size:14px;display:block;margin-top:12px}
+.get{display:inline-block;background:var(--go);color:#03211a;font-weight:700;font-size:19px;padding:15px 28px;border-radius:14px;text-decoration:none;margin-top:8px}
+.get:hover{background:#4cc8e0}
+a{color:#6fd9ee}a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.phone{height:clamp(380px,48vw,540px);overflow:hidden;border:8px solid #021510;border-bottom:0;border-radius:36px 36px 0 0;width:min(300px,100%);justify-self:center;align-self:end;display:flex;align-items:flex-end}
+.phone img{width:100%;height:auto;flex:none;display:block}
+.band{background:var(--band)}
+ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:22px}
+ol li{counter-increment:n;padding-left:56px;position:relative}
+ol li::before{content:counter(n);position:absolute;left:0;top:0;width:38px;height:38px;border-radius:50%;background:var(--go);color:#03211a;font-weight:700;display:grid;place-items:center}
+li b{display:block;font-size:19px}
+.two{display:grid;grid-template-columns:repeat(3,1fr);gap:32px clamp(24px,5vw,64px)}
+.help{margin-top:36px;max-width:720px}details{border-top:1px solid var(--line)}summary{padding:13px 0;cursor:pointer;font-weight:600}details p{color:var(--soft)}
+h3{margin:0 0 6px;font-size:19px}
+code{font-size:13px;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line);font-size:15px}
+footer a{display:inline-block;padding:10px 18px 10px 0}
+@media(max-width:680px){.hero,.two{grid-template-columns:1fr}.phone{height:400px}}
+</style>
+</head>
+<body>
+<section class="top"><div class="hero">
+<div>
+<p class="name"><img src="logo.png" alt="">Trendy Voice, public beta</p>
+<h1>Speak, and your phone types it</h1>
+<p>A free voice keyboard for Android with 73 languages. Your voice is turned into text on your phone and is never sent to us.</p>
+<a class="get" href="https://github.com/kyawzinIT99/Trendyapp-/releases/download/voice-v0.1.0/Trendy-Voice-0.1.0.apk">Download for Android</a>
+<small>44 MB, version 0.1.0. Needs Android 8 or newer and a 64-bit phone. No account or sign-up. Not on iPhone yet.</small>
+</div>
+<div class="phone"><img src="phone.webp" width="450" height="1000" alt="Trendy Voice on a phone, with a large microphone button on the keyboard"></div>
+</div></section>
+
+<section class="band">
+<h2>Install in 3 steps</h2>
+<ol>
+<li><b>Tap Download, then open the file</b>Find it in your notifications or your Downloads folder.</li>
+<li><b>Tap Install</b>The first time, Android asks for permission because this is not from the Play Store. Tap Settings, turn on Allow, then go back and tap Install.</li>
+<li><b>Open Trendy Voice and follow the buttons</b>Choose your language, allow the microphone and turn on the keyboard. Then tap the microphone and speak.</li>
+</ol>
+<div class="help">
+<h3>If something stops you</h3>
+<details><summary>The download does not start</summary><p>Facebook, Messenger and other apps can block downloads inside them. Open <b>trendyshop.app/voice</b> in Chrome and tap Download there.</p></details>
+<details><summary>My Samsung phone blocks the install</summary><p>This is Samsung&rsquo;s Auto Blocker. Open Settings, then Security and privacy, then Auto Blocker, and turn it off. Install Trendy Voice, then turn Auto Blocker on again.</p></details>
+<details><summary>Android says the keyboard may collect what I type</summary><p>Android shows this for every keyboard you add. Trendy Voice does not send what you say or type to anyone. Read the <a href="/voice-privacy/">privacy policy</a>.</p></details>
+<details><summary>The language download is slow or stops</summary><p>Use Wi-Fi and try again. You need to download a language only once. After that it works without internet.</p></details>
+</div>
+</section>
+
+<section><div class="two">
+<div><h3>This is a beta</h3><p class="soft">It will make mistakes, more in some languages than others. Languages marked Beta in the list have had the least testing. Please read your text before you send it.</p></div>
+<div><h3>Tell us what went wrong</h3><p class="soft">Send us the language, your phone model and what happened, on <a href="https://t.me/TrendyAppShop_bot">Telegram</a>.</p></div>
+<div><h3>Updates</h3><p class="soft">This version does not update by itself. Come back to this page for a newer one and install it over the old one. Your History stays.</p></div>
+</div></section>
+
+<footer>
+<p><a href="/voice-privacy/">Privacy policy</a><a href="https://trendyshop.app/">Trendy</a><a href="https://t.me/TrendyAppShop_bot">Telegram</a></p>
+<p class="soft">To check your file, its SHA-256 is <code>998b3c805d118fd762796a15524aa5dcd2402b3206c328d3aa7509e059df6733</code></p>
+</footer>
+</body>
+</html>

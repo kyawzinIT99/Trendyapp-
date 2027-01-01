@@ -194,3 +194,10 @@ body:has(.bs-dialog[open]) {overflow:hidden}
 .bs-card strong { display: block; font-size: 18px; line-height: 1.35; }
 .bs-card small { color: #b5d0cd; font-size: 14px; }
 .bs-card:hover { background: #0a3b47; }
+.bs-card + .bs-card { margin-top: -12px; }
+.bs-voice { background: #d9f1e6; color: #12382d; }
+.bs-voice img { flex: none; border-radius: 12px; }
+.bs-voice svg { color: #0e6f53; }
+.bs-voice small { color: #335c4f; }
+.bs-voice:hover { background: #c6e9d9; }
+.bs-card:focus-visible { outline: 3px solid #0e6f53; outline-offset: 3px; }

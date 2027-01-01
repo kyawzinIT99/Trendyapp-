@@ -264,6 +264,13 @@ test('the bookshop has no shopping bag, even with old items saved in the browser
   assert.match(header, /const showBag = !bookShop;/);
 });
 
+test('the first page links to the Trendy Voice download page, and the phone apps do not', async () => {
+  const read = f => readFile(new URL('../' + f, import.meta.url), 'utf8');
+  assert.match(await read('src/shop/BookShelf.jsx'), /showHero && <a className="bs-card bs-voice" href="\/voice\/"/);
+  assert.match(await read('public/voice/index.html'), /id="get" href="https:\/\/github\.com\/[^"]+\.apk"/);
+  for (const f of ['src/coloring/StudioHome.jsx', 'src/components/MobileTabBar.jsx']) assert.doesNotMatch(await read(f), /\/voice\//);
+});
+
 test('the colouring page on the website has a clear way back to the main page', async () => {
   const page = await readFile(new URL('../src/coloring/StudioHome.jsx', import.meta.url), 'utf8');
   assert.match(page, /\{!isNativeMobile && <a className="studio-back" href="\/"[^]*?tStudio\(uiLang, 'main_page'\)\}<\/a>\}/);

@@ -211,6 +211,9 @@ export function BookShelf({tab,query,favorites,onSave,onHome}) {
     {showHero && cardEvent && <a className="bs-card" href={'/card/?event='+cardEvent.id+'&lang='+(my?'my':'en')}>
       <Sparkles size={26} aria-hidden="true"/><span><strong>{my?inLang(cardEvent.name,'my')+' ကတ်ကို မီးထွန်းပြီး သူငယ်ချင်းဆီ ပို့ပါ':'Light up a '+cardEvent.name.en+' card for a friend'}</strong><small>{my?'အခမဲ့။ အကောင့်မလို။':'Free. No sign-up.'}</small></span><ArrowRight size={20} aria-hidden="true"/>
     </a>}
+    {showHero && <a className="bs-card bs-voice" href="/voice/" data-testid="shop-voice">
+      <img src="/voice/logo.png" alt="" width="52" height="52"/><span><strong>{my?'Trendy Voice: ပြောလိုက်ရုံနဲ့ ဖုန်းက စာရိုက်ပေးမယ်':'Trendy Voice: speak, and your phone types it'}</strong><small>{my?'Android ဖုန်းအတွက် အခမဲ့။ ဘာသာစကား ၇၃ မျိုး။':'Free for Android phones. 73 languages.'}</small></span><Download size={22} aria-hidden="true"/>
+    </a>}
     <div className="bs-lead">
       <div>
         <h1>{title}</h1>

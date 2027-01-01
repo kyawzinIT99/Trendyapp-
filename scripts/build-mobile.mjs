@@ -27,6 +27,9 @@ fs.rmSync(path.join(OUT_DIR, 'film'), { recursive: true, force: true });
 // The owner's report counts the website only.
 fs.rmSync(path.join(OUT_DIR, 'trendy-tally.js'), { force: true });
 
+// Trendy Voice is another app. Its privacy page is for the website only.
+fs.rmSync(path.join(OUT_DIR, 'voice-privacy'), { recursive: true, force: true });
+
 // The privacy page runs no scripts, so it cannot ask for a grown-up. Its outside links become plain text.
 const privacy = path.join(OUT_DIR, 'privacy/index.html');
 fs.writeFileSync(privacy, fs.readFileSync(privacy, 'utf8').replace(/<a [^>]*href="https?:[^>]*>(.*?)<\/a>/g, '$1'));

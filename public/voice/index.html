@@ -93,8 +93,14 @@ const get=document.getElementById('get'),ua=navigator.userAgent;
 if(/iPhone|iPad|iPod/.test(ua)){get.textContent='Not on iPhone yet';get.href='#steps'}
 // Browsers inside other apps often block downloads, so open the page in Chrome first
 else if(/Android/.test(ua)&&/; wv\)|FBAN|FBAV|Instagram|Line\//.test(ua)){get.textContent='Open in Chrome to download';get.href='intent://trendyshop.app/voice/#Intent;scheme=https;package=com.android.chrome;end'}
-else get.addEventListener('click',()=>setTimeout(()=>document.getElementById('steps').scrollIntoView({behavior:'smooth'}),600));
+else{
+// The owner's report gets one more download, and nothing about the person. Once while this page stays open.
+const tally=action=>(window.trendyTallies||=[]).push(action);
+get.addEventListener('click',()=>tally('voice.download'),{once:true});
+get.addEventListener('click',()=>setTimeout(()=>document.getElementById('steps').scrollIntoView({behavior:'smooth'}),600));
+}
 }
 </script>
+<script src="/trendy-tally.js" defer></script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 // Everything the report counts. The website, the server and the owner page all read this one list.
 export const TOOLS = [
+  ['Trendy Voice', [['voice.download', 'Android download button pressed']]],
   ['Celebration card', [['card.open', 'Card page opened'], ['card.film', 'Videos made'], ['card.share', 'Shared, or link copied'], ['card.save', 'Saved to a phone or computer'], ['card.lit', 'Sent cards lit up by a friend']]],
   ['Colouring and painting', [['color.start', 'Pictures started'], ['color.save', 'Saved, printed or shared']]],
   ['Drawing and scratch board', [['draw.start', 'Drawings started'], ['draw.save', 'Saved or shared']]],

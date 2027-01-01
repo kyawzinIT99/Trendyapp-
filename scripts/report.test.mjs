@@ -52,7 +52,7 @@ test('a runaway page is stopped, and starts again the next minute', async () => 
 
 test('the website and the report use the same names', () => {
   const used = new Set();
-  for (const f of execSync('git ls-files --cached --others --exclude-standard src public', { encoding: 'utf8' }).trim().split('\n').filter(f => /\.jsx?$/.test(f)))
+  for (const f of execSync('git ls-files --cached --others --exclude-standard src public', { encoding: 'utf8' }).trim().split('\n').filter(f => /\.(jsx?|html)$/.test(f)))
     for (const [, a] of readFileSync(f, 'utf8').matchAll(/tally(?:Once)?\('([^']+)'/g)) used.add(a);
   // The Telegram bot in n8n counts this one.
   used.add('english.bot');
@@ -94,4 +94,19 @@ test('the owner can switch a browser off and on again', () => {
   assert.equal(page({ store: off.store }).sent.length, 0);
   assert.equal(page({ store: off.store, search: '?count=on' }).sent.length, 1);
   assert.match(readFileSync('public/trendy-count.js', 'utf8'), /trendy:count-off/);
+});
+
+test('the Trendy Voice page counts one Android download, and no iPhone or in-app taps', () => {
+  const html = readFileSync('public/voice/index.html', 'utf8');
+  assert.match(html, /<script src="\/trendy-tally\.js" defer>/);
+  const code = /<script>([\s\S]*?)<\/script>/.exec(html)[1];
+  const taps = (userAgent, times = 1) => {
+    const window = {}, heard = [], get = { href: 'file.apk', addEventListener: (_, f, o) => heard.push([f, o?.once]) };
+    vm.runInNewContext(code, { window, navigator: { userAgent }, setTimeout: () => {}, document: { getElementById: () => get } });
+    for (let i = 0; i < times; i += 1) for (const h of heard) if (h && !h.used) { h[0](); h.used = h[1]; }
+    return window.trendyTallies || [];
+  };
+  assert.deepEqual([...taps('Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile', 3)], ['voice.download']);
+  assert.equal(taps('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari').length, 0);
+  assert.equal(taps('Mozilla/5.0 (Linux; Android 14; wv) FBAN/FB4A').length, 0);
 });

@@ -31,17 +31,19 @@ a{color:#6fd9ee}a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .phone{height:clamp(380px,48vw,540px);overflow:hidden;border:8px solid #021510;border-bottom:0;border-radius:36px 36px 0 0;width:min(300px,100%);justify-self:center;align-self:end;display:flex;align-items:flex-end}
 .phone img{width:100%;height:auto;flex:none;display:block}
 .band{background:var(--band)}
-ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:22px}
-ol li{counter-increment:n;padding-left:56px;position:relative}
-ol li::before{content:counter(n);position:absolute;left:0;top:0;width:38px;height:38px;border-radius:50%;background:var(--go);color:#03211a;font-weight:700;display:grid;place-items:center}
-li b{display:block;font-size:19px}
+ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;grid-template-columns:repeat(3,1fr);gap:32px 24px}
+ol li{counter-increment:n;position:relative}
+ol li::before{content:counter(n);position:absolute;left:-8px;top:-10px;width:38px;height:38px;border-radius:50%;background:var(--go);color:#03211a;font-weight:700;display:grid;place-items:center}
+ol img{width:100%;height:auto;display:block;border-radius:14px}
+li b{display:block;font-size:19px;margin-top:12px}li span{color:var(--soft)}
 .two{display:grid;grid-template-columns:repeat(3,1fr);gap:32px clamp(24px,5vw,64px)}
 .help{margin-top:36px;max-width:720px}details{border-top:1px solid var(--line)}summary{padding:13px 0;cursor:pointer;font-weight:600}details p{color:var(--soft)}
 h3{margin:0 0 6px;font-size:19px}
 code{font-size:13px;overflow-wrap:anywhere}
 footer{border-top:1px solid var(--line);font-size:15px}
 footer a{display:inline-block;padding:10px 18px 10px 0}
-@media(max-width:680px){.hero,.two{grid-template-columns:1fr}.phone{height:400px}}
+@media(max-width:900px){ol{grid-template-columns:1fr 1fr}}
+@media(max-width:680px){ol{grid-template-columns:1fr}.hero,.two{grid-template-columns:1fr}.phone{height:400px}}
 </style>
 </head>
 <body>
@@ -50,22 +52,25 @@ footer a{display:inline-block;padding:10px 18px 10px 0}
 <p class="name"><img src="logo.png" alt="">Trendy Voice, public beta</p>
 <h1>Speak, and your phone types it</h1>
 <p>A free voice keyboard for Android with 73 languages. Your voice is turned into text on your phone and is never sent to us.</p>
-<a class="get" href="https://github.com/kyawzinIT99/Trendyapp-/releases/download/voice-v0.1.0/Trendy-Voice-0.1.0.apk">Download for Android</a>
-<small>44 MB, version 0.1.0. Needs Android 8 or newer and a 64-bit phone. No account or sign-up. Not on iPhone yet.</small>
+<a class="get" id="get" href="https://github.com/kyawzinIT99/Trendyapp-/releases/download/voice-v0.1.1/Trendy-Voice-0.1.1.apk">Download for Android</a>
+<small>44 MB, version 0.1.1. Needs Android 8 or newer and a 64-bit phone. No account or sign-up. Not on iPhone yet.</small>
 </div>
 <div class="phone"><img src="phone.webp" width="450" height="1000" alt="Trendy Voice on a phone, with a large microphone button on the keyboard"></div>
 </div></section>
 
-<section class="band">
-<h2>Install in 3 steps</h2>
+<section class="band" id="steps">
+<h2>Follow the pictures</h2>
 <ol>
-<li><b>Tap Download, then open the file</b>Chrome may say &ldquo;File might be harmful&rdquo;. It says this about app files from outside the Play Store. If you are on trendyshop.app, tap Download anyway. Then find the file in your notifications or Downloads folder.</li>
-<li><b>Tap Install</b>The first time, Android asks for permission because this is not from the Play Store. Tap Settings, turn on Allow, then go back and tap Install.</li>
-<li><b>Open Trendy Voice and follow the buttons</b>Choose your language, allow the microphone and turn on the keyboard. Then tap the microphone and speak.</li>
+<li><img src="step1.webp" width="720" height="467" loading="lazy" alt="Chrome alert with Download anyway circled"><b>Tap Download anyway</b><span>Normal for apps outside the Play Store. Check that it says trendyshop.app.</span></li>
+<li><img src="step2.webp" width="720" height="467" loading="lazy" alt="Android message with Settings circled"><b>Open the file, tap Settings</b><span>Only the first time.</span></li>
+<li><img src="step3.webp" width="720" height="467" loading="lazy" alt="Allow switch circled"><b>Turn on Allow, go back</b><span>Only the first time.</span></li>
+<li><img src="step4.webp" width="720" height="467" loading="lazy" alt="Install button circled"><b>Tap Install</b><span>Then tap Open.</span></li>
+<li><img src="step5.webp" width="720" height="467" loading="lazy" alt="See all languages button circled"><b>Follow the big button</b><span>It takes you through each step.</span></li>
+<li><img src="step6.webp" width="720" height="467" loading="lazy" alt="Microphone button circled"><b>Tap and speak</b><span>Tap again when you finish.</span></li>
 </ol>
 <div class="help">
 <h3>If something stops you</h3>
-<details><summary>The download does not start</summary><p>Facebook, Messenger and other apps can block downloads inside them. Open <b>trendyshop.app/voice</b> in Chrome and tap Download there.</p></details>
+<details><summary>The download does not start</summary><p>Facebook, Messenger and some other apps can block downloads inside them. Open <b>trendyshop.app/voice</b> in Chrome and tap Download there.</p></details>
 <details><summary>My Samsung phone blocks the install</summary><p>This is Samsung&rsquo;s Auto Blocker. Open Settings, then Security and privacy, then Auto Blocker, and turn it off. Install Trendy Voice, then turn Auto Blocker on again.</p></details>
 <details><summary>Android says the keyboard may collect what I type</summary><p>Android shows this for every keyboard you add. Trendy Voice does not send what you say or type to anyone. Read the <a href="/voice-privacy/">privacy policy</a>.</p></details>
 <details><summary>The language download is slow or stops</summary><p>Use Wi-Fi and try again. You need to download a language only once. After that it works without internet.</p></details>
@@ -80,7 +85,16 @@ footer a{display:inline-block;padding:10px 18px 10px 0}
 
 <footer>
 <p><a href="/voice-privacy/">Privacy policy</a><a href="https://trendyshop.app/">Trendy</a><a href="https://t.me/TrendyAppShop_bot">Telegram</a></p>
-<p class="soft">To check your file, its SHA-256 is <code>998b3c805d118fd762796a15524aa5dcd2402b3206c328d3aa7509e059df6733</code></p>
+<p class="soft">To check your file, its SHA-256 is <code>874ee59a15829bc1f6130d7b319749f56ad15ba9565b0acc708abc1210e44adc</code></p>
 </footer>
+<script>
+{
+const get=document.getElementById('get'),ua=navigator.userAgent;
+if(/iPhone|iPad|iPod/.test(ua)){get.textContent='Not on iPhone yet';get.href='#steps'}
+// Browsers inside other apps often block downloads, so open the page in Chrome first
+else if(/Android/.test(ua)&&/; wv\)|FBAN|FBAV|Instagram|Line\//.test(ua)){get.textContent='Open in Chrome to download';get.href='intent://trendyshop.app/voice/#Intent;scheme=https;package=com.android.chrome;end'}
+else get.addEventListener('click',()=>setTimeout(()=>document.getElementById('steps').scrollIntoView({behavior:'smooth'}),600));
+}
+</script>
 </body>
 </html>

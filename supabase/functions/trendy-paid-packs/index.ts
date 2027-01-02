@@ -1,7 +1,16 @@
 import { createPaidPacksHandler } from './handler.js';
 
 const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').replace(/\/+$/, '');
-const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+// Supabase's new secret key comes first; the old variable name is only a fallback.
+function readSecretKey() {
+  try {
+    const key = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default;
+    if (key) return key;
+  } catch { /* use the fallback */ }
+  console.warn('SUPABASE_SECRET_KEYS has no default key; using the old variable name.');
+  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+}
+const serviceRoleKey = readSecretKey();
 // TRENDY_STRIPE_MODE picks one mode, and neither mode falls back to the other's key.
 // Anything missing or malformed leaves only Stripe off.
 function stripePaymentsConfig() {

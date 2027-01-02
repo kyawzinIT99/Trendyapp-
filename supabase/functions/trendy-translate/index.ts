@@ -2,7 +2,16 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { createTranslateHandler } from './handler.js';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
-const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+// Supabase's new secret key comes first; the old variable name is only a fallback.
+function readSecretKey() {
+  try {
+    const key = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default;
+    if (key) return key;
+  } catch { /* use the fallback */ }
+  console.warn('SUPABASE_SECRET_KEYS has no default key; using the old variable name.');
+  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+}
+const serviceRoleKey = readSecretKey();
 const adminSecret = Deno.env.get('TRENDY_PACKS_ADMIN_SECRET') || Deno.env.get('PACK_ADMIN_SECRET') || Deno.env.get('ADMIN_SECRET') || '';
 const geminiApiKey = Deno.env.get('GEMINI_API_VOICE') || '';
 const reportWebhookUrl = Deno.env.get('TRANSLATE_REPORT_WEBHOOK_URL') || 'https://n8n-al8a.srv1707349.hstgr.cloud/webhook/trendy-translate-report';
